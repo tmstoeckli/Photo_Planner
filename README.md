@@ -32,7 +32,6 @@ tests/contracts        Gemeinsame Vertrags-Fixtures (von Rust und TypeScript gep
 scripts/               Prüfskripte (Lizenzregister, Gesamtprüfung)
 docs/                  ADRs, Register, Toleranzmatrix, Berichte
 scripts/verify.mjs     Lokale Gesamtprüfung (`npm run verify`, ersetzt die CI – ADR-0012)
-.github/workflows      Frühere GitHub-CI (ruht, ADR-0012)
 ```
 
 ## Voraussetzungen

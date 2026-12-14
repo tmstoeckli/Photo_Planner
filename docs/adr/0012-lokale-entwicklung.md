@@ -16,12 +16,14 @@ CI auf GitHub Actions. Tatsächlich wird nur auf einem Rechner (Windows 11) entw
    Vor jedem Commit, der als Stand gelten soll, muss `npm run verify` grün sein.
    `npm run verify:quick` (ohne Clippy und Oberflächen-Build) dient als schneller Zwischencheck.
 3. GitHub (`origin`) bleibt **nur als Sicherungskopie** bestehen: gelegentlich `git push origin main`,
-   ohne Pull Requests. Die Datei `.github/workflows/ci.yml` bleibt erhalten, ist aber nicht mehr
-   massgebend; ihre Schritte stimmen mit `scripts/verify.mjs` überein.
+   ohne Pull Requests.
+4. Die GitHub-Workflow-Datei `.github/workflows/ci.yml` ist **entfernt** (2026-12-14), damit ein Push
+   keine Prüfläufe mehr auf GitHub startet. `scripts/verify.mjs` enthält dieselben Schritte.
 
 ## Konsequenzen
 - Linux und macOS werden nicht mehr automatisch geprüft (früher CI-Matrix). Plattformfehler
   ausserhalb von Windows fallen erst bei einem späteren Wechsel auf.
 - Ohne regelmässigen Push gibt es keine Kopie ausserhalb dieses Rechners. Zu sichern sind das
   Repository (inkl. `.git` und `data/dem/`) und `%APPDATA%\ch.photoplanner.pro` (Projekte, Höhenkacheln).
-- Wird später wieder auf mehreren Rechnern gearbeitet, kann die CI ohne Änderung wieder aktiviert werden.
+- Wird später wieder auf mehreren Rechnern gearbeitet, lässt sich die CI aus der Git-Geschichte
+  wiederherstellen: `git checkout dde9eb6 -- .github/workflows/ci.yml`.

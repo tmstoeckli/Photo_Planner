@@ -4,7 +4,7 @@
 - Bezug: Masterprompt §13/§16, NFR-02, NFR-07
 
 > **Hinweis (2026-12-14):** Der CI-Teil ist durch [ADR-0012](0012-lokale-entwicklung.md) ersetzt –
-> Prüfungen laufen lokal mit `npm run verify`. Das Toolchain-Pinning gilt weiter.
+> Prüfungen laufen lokal mit `npm run verify`; die Workflow-Datei ist entfernt. Das Toolchain-Pinning gilt weiter.
 
 ## Entscheidung
 - Rust-Version fest in `rust-toolchain.toml` (1.100.1), `Cargo.lock` und `package-lock.json` werden versioniert.
