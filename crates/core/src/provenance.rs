@@ -95,6 +95,12 @@ pub enum WarningCode {
     ApproximateModel,
     /// Koordinate liegt in der Randzone ausserhalb der Schweiz.
     OutsidePrimaryDomain,
+    /// UT1−UTC nicht übergeben; UT1 = UTC angenommen.
+    Ut1Assumed,
+    /// Polbewegung nicht berücksichtigt.
+    PolarMotionIgnored,
+    /// Keine atmosphärische Refraktion angewendet (Elevation «airless»).
+    NoRefraction,
 }
 
 /// Warnung zu einem Ergebnis.
@@ -143,13 +149,14 @@ pub struct CalculationResult<T> {
 /// Version dieses Crates, für `MethodInfo::implementation_version`.
 pub const IMPLEMENTATION_VERSION: &str = env!("CARGO_PKG_VERSION");
 
-/// Hilfsfunktion zum Aufbau der Einheiten-Tabelle.
-pub(crate) fn units_map(pairs: &[(&str, &str)]) -> std::collections::BTreeMap<String, String> {
+/// Hilfsfunktion zum Aufbau der Einheiten-Tabelle (auch für andere Engine-Crates).
+pub fn units_map(pairs: &[(&str, &str)]) -> std::collections::BTreeMap<String, String> {
     pairs.iter().map(|(k, v)| ((*k).to_owned(), (*v).to_owned())).collect()
 }
 
-/// Hilfsfunktion zum Aufbau einer [`MethodInfo`].
-pub(crate) fn method(id: &str, description: &str) -> MethodInfo {
+/// Hilfsfunktion zum Aufbau einer [`MethodInfo`]. `implementation_version` ist die Version von pp-core;
+/// andere Crates setzen ihre eigene Version über [`MethodInfo`] direkt.
+pub fn method(id: &str, description: &str) -> MethodInfo {
     MethodInfo {
         id: id.to_owned(),
         description: description.to_owned(),

@@ -2,6 +2,8 @@
 
 Datum: 2026-12-14 · Grundlage: Masterprompt v1.0 §18, Pflichtenheft v1.0, Entwicklungskonzept v1.0
 
+> Nachtrag 2026-12-14: T-03 und ADR-02 wurden nachgeholt, siehe [bericht-adr02-t03.md](bericht-adr02-t03.md).
+
 **Gesamtstatus: P0 technisch umgesetzt, Abnahmekriterien erfüllt. Zwei im Pflichtenheft für P0
 genannte Punkte sind bewusst offen (T-03 Mondposition, Plattform-Spikes), siehe
 [konflikte.md](konflikte.md) K-3/K-5.** Die fachliche und technische Freigabe durch den Auftraggeber steht aus.

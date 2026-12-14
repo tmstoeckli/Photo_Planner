@@ -24,7 +24,8 @@ Geplante Struktur (Konzept §3.2):
 | `crates/core` | P0 ✔ |
 | `packages/contracts` | P0 ✔ |
 | `tests/reference`, `tests/contracts` | P0 ✔ |
-| `crates/astro`, `crates/geo`, `crates/photo`, `crates/storage` | P1 |
+| `crates/astro` | Gate B ✔ (ADR-0007) |
+| `crates/geo`, `crates/photo`, `crates/storage` | P1 |
 | `apps/desktop`, `packages/ui` | P1 (nach Gate A) |
 | `crates/search` | P2 |
 | `apps/mobile` | nach Gate A / ADR-07 |

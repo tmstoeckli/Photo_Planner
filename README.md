@@ -11,13 +11,16 @@ nach ausdrücklichem Folgeauftrag.
 - Toleranzmatrix (Entwurf): [docs/toleranzmatrix.md](docs/toleranzmatrix.md)
 - Dokumentkonflikte: [docs/konflikte.md](docs/konflikte.md)
 - P0-Bericht: [docs/p0-bericht.md](docs/p0-bericht.md)
+- Bericht ADR-02/T-03: [docs/bericht-adr02-t03.md](docs/bericht-adr02-t03.md)
+- Drittanbieter-Hinweise: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)
 
 ## Struktur
 
 ```
 crates/core            Rust Domain Core: Einheiten, Zeitbasis, Koordinaten/LV95, Provenienz, Verträge
+crates/astro           Astronomische Engine: Ephemeriden-Port (SOFA-Adapter), Sonne/Mond topozentrisch
 packages/contracts     Versionierte Datenverträge (Zod) + generierte JSON-Schemas
-tests/reference        Golden Cases (T-01, T-02, Zeitskalen)
+tests/reference        Golden Cases (T-01, T-02, T-03, Zeitskalen) und Abrufskript für Horizons-Referenzen
 tests/contracts        Gemeinsame Vertrags-Fixtures (von Rust und TypeScript geprüft)
 scripts/               Prüfskripte (Lizenzregister)
 docs/                  ADRs, Register, Toleranzmatrix, Berichte

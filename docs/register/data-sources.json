@@ -16,7 +16,9 @@
       "commercialUse": "yes",
       "status": "cleared",
       "bundledInRelease": true,
-      "usedIn": ["crates/core/src/time/leap_seconds.rs"],
+      "usedIn": [
+        "crates/core/src/time/leap_seconds.rs"
+      ],
       "notes": "Gültigkeit im Code bis 2026-06-28 hinterlegt; danach Warnung LEAP_SECOND_TABLE_EXPIRED. Aktualisierung bei jedem neuen Bulletin C nötig."
     },
     {
@@ -32,7 +34,9 @@
       "commercialUse": "yes",
       "status": "cleared",
       "bundledInRelease": true,
-      "usedIn": ["crates/core/src/coords/ellipsoid.rs"],
+      "usedIn": [
+        "crates/core/src/coords/ellipsoid.rs"
+      ],
       "notes": ""
     },
     {
@@ -48,7 +52,10 @@
       "commercialUse": "yes",
       "status": "cleared",
       "bundledInRelease": true,
-      "usedIn": ["crates/core/src/coords/lv95.rs", "crates/core/tests/reference_t01_lv95.rs"],
+      "usedIn": [
+        "crates/core/src/coords/lv95.rs",
+        "crates/core/tests/reference_t01_lv95.rs"
+      ],
       "notes": "Für cm-Genauigkeit wäre REFRAME/NTv2-Gitter nötig (eigener Registereintrag vor Nutzung)."
     },
     {
@@ -64,8 +71,48 @@
       "commercialUse": "yes",
       "status": "cleared",
       "bundledInRelease": true,
-      "usedIn": ["crates/core/src/time/local.rs"],
+      "usedIn": [
+        "crates/core/src/time/local.rs"
+      ],
       "notes": "Die TypeScript-Seite nutzt die tzdb der Laufzeit (Intl); Versionen können abweichen."
+    },
+    {
+      "id": "sofa-ephemerides",
+      "name": "IAU SOFA: Mondephemeride moon98, Erdephemeride epv00, IAU 2006/2000A",
+      "kind": "formula",
+      "origin": "IAU SOFA Board, über die Rust-Portierung sofars (crates.io)",
+      "version": "sofars 0.6.3 (IAU SOFA moon98/epv00)",
+      "licence": "MIT (sofars) und SOFA Software License (kommerzielle Nutzung erlaubt; Herkunftshinweis)",
+      "attribution": "siehe THIRD_PARTY_NOTICES.md",
+      "offlineCaching": "yes",
+      "redistribution": "yes",
+      "commercialUse": "yes",
+      "status": "cleared",
+      "bundledInRelease": true,
+      "usedIn": [
+        "crates/astro/src/ephemeris.rs",
+        "crates/astro/src/topocentric.rs"
+      ],
+      "notes": "Unverändert als Bibliothek genutzt; Version gepinnt. Genauigkeit gegen DE441 in T-03 belegt (2000–2040)."
+    },
+    {
+      "id": "jpl-horizons-de441",
+      "name": "JPL Horizons, Ephemeride DE441 (Referenzwerte für Tests)",
+      "kind": "dataset",
+      "origin": "NASA/JPL Solar System Dynamics, Horizons API",
+      "version": "DE441, abgerufen 2026-12-14",
+      "licence": "Öffentlich zugängliche Ephemeridendaten von NASA/JPL; Quellenangabe",
+      "attribution": "NASA/JPL Horizons",
+      "offlineCaching": "yes",
+      "redistribution": "yes",
+      "commercialUse": "yes",
+      "status": "cleared",
+      "bundledInRelease": false,
+      "usedIn": [
+        "tests/reference/golden/T-03_sun_moon_horizons.json",
+        "tests/reference/tools/fetch_horizons_t03.py"
+      ],
+      "notes": "Nur Testreferenz, wird nicht mit der Anwendung ausgeliefert. Abfrage nur für öffentliche Referenzorte."
     },
     {
       "id": "iers-eop-user-supplied",
@@ -80,7 +127,9 @@
       "commercialUse": "unknown",
       "status": "open",
       "bundledInRelease": false,
-      "usedIn": ["crates/core/src/time/scales.rs"],
+      "usedIn": [
+        "crates/core/src/time/scales.rs"
+      ],
       "notes": "Nur Platzhalter-ID für Provenienz, wenn ein Aufrufer einen Wert übergibt."
     },
     {
@@ -96,7 +145,9 @@
       "commercialUse": "yes",
       "status": "cleared",
       "bundledInRelease": false,
-      "usedIn": ["tests/"],
+      "usedIn": [
+        "tests/"
+      ],
       "notes": "Alle Fixtures sind als SYNTHETISCH gekennzeichnet."
     },
     {
@@ -149,19 +200,92 @@
     }
   ],
   "softwareDependencies": [
-    { "ecosystem": "cargo", "name": "chrono", "version": "0.4.46", "licence": "MIT OR Apache-2.0", "scope": "runtime" },
-    { "ecosystem": "cargo", "name": "chrono-tz", "version": "0.10.4", "licence": "MIT OR Apache-2.0", "scope": "runtime" },
-    { "ecosystem": "cargo", "name": "serde", "version": "1.0.230", "licence": "MIT OR Apache-2.0", "scope": "runtime" },
-    { "ecosystem": "cargo", "name": "serde_json", "version": "1.0.157", "licence": "MIT OR Apache-2.0", "scope": "runtime" },
-    { "ecosystem": "cargo", "name": "thiserror", "version": "2.0.21", "licence": "MIT OR Apache-2.0", "scope": "runtime" },
-    { "ecosystem": "cargo", "name": "uuid", "version": "1.29.3", "licence": "Apache-2.0 OR MIT", "scope": "runtime" },
-    { "ecosystem": "npm", "name": "zod", "version": "4.6.7", "licence": "MIT", "scope": "runtime" },
-    { "ecosystem": "npm", "name": "vitest", "version": "5.1.2", "licence": "MIT", "scope": "dev" },
-    { "ecosystem": "npm", "name": "typescript", "version": "7.0.2", "licence": "Apache-2.0", "scope": "dev" },
-    { "ecosystem": "npm", "name": "@types/node", "version": "26.6.12", "licence": "MIT", "scope": "dev" }
+    {
+      "ecosystem": "cargo",
+      "name": "chrono",
+      "version": "0.4.46",
+      "licence": "MIT OR Apache-2.0",
+      "scope": "runtime"
+    },
+    {
+      "ecosystem": "cargo",
+      "name": "chrono-tz",
+      "version": "0.10.4",
+      "licence": "MIT OR Apache-2.0",
+      "scope": "runtime"
+    },
+    {
+      "ecosystem": "cargo",
+      "name": "serde",
+      "version": "1.0.230",
+      "licence": "MIT OR Apache-2.0",
+      "scope": "runtime"
+    },
+    {
+      "ecosystem": "cargo",
+      "name": "serde_json",
+      "version": "1.0.157",
+      "licence": "MIT OR Apache-2.0",
+      "scope": "runtime"
+    },
+    {
+      "ecosystem": "cargo",
+      "name": "thiserror",
+      "version": "2.0.21",
+      "licence": "MIT OR Apache-2.0",
+      "scope": "runtime"
+    },
+    {
+      "ecosystem": "cargo",
+      "name": "uuid",
+      "version": "1.29.3",
+      "licence": "Apache-2.0 OR MIT",
+      "scope": "runtime"
+    },
+    {
+      "ecosystem": "cargo",
+      "name": "sofars",
+      "version": "0.6.3",
+      "licence": "MIT + SOFA Software License",
+      "scope": "runtime"
+    },
+    {
+      "ecosystem": "npm",
+      "name": "zod",
+      "version": "4.6.7",
+      "licence": "MIT",
+      "scope": "runtime"
+    },
+    {
+      "ecosystem": "npm",
+      "name": "vitest",
+      "version": "5.1.2",
+      "licence": "MIT",
+      "scope": "dev"
+    },
+    {
+      "ecosystem": "npm",
+      "name": "typescript",
+      "version": "7.0.2",
+      "licence": "Apache-2.0",
+      "scope": "dev"
+    },
+    {
+      "ecosystem": "npm",
+      "name": "@types/node",
+      "version": "26.6.12",
+      "licence": "MIT",
+      "scope": "dev"
+    }
   ],
   "transitiveLicencesSeen": {
-    "cargo": ["MIT", "MIT OR Apache-2.0", "Apache-2.0 OR MIT", "(MIT OR Apache-2.0) AND Unicode-3.0", "Unlicense OR MIT"],
-    "note": "Stand cargo metadata vom 2026-12-14 (35 Pakete). Automatische Prüfung (z. B. cargo-deny) ist offener Punkt."
+    "cargo": [
+      "MIT",
+      "MIT OR Apache-2.0",
+      "Apache-2.0 OR MIT",
+      "(MIT OR Apache-2.0) AND Unicode-3.0",
+      "Unlicense OR MIT"
+    ],
+    "note": "Stand cargo metadata vom 2026-12-14. Automatische Prüfung (z. B. cargo-deny) ist offener Punkt."
   }
 }

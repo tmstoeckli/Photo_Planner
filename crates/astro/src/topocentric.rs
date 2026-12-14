@@ -1,0 +1,401 @@
+//! Scheinbare topozentrische Positionen von Sonne und Mond (AST-001, T-03).
+//!
+//! Rechenweg (alle Vektoren in GCRS/BCRS-Achsen, Einheit au):
+//! 1. Zeitskalen aus `pp-core`: TT; UT1 = UTC + (UT1−UTC), falls übergeben, sonst UT1 = UTC.
+//! 2. Himmel→Erde-Matrix `c2t06a` (IAU 2006/2000A, Erdrotationswinkel, Polbewegung).
+//! 3. Beobachter: WGS84 → ITRS (ECEF) → GCRS; Geschwindigkeit = Erde baryzentrisch + Erddrehung.
+//! 4. Lichtlaufzeit iterativ: Ziel baryzentrisch zur Zeit t − τ minus Beobachter zur Zeit t.
+//! 5. Aberration (`ab`, inkl. relativistischer Normierung) mit der Beobachtergeschwindigkeit.
+//! 6. Richtung → ITRS → lokales ENU → Azimut (von Nord über Ost) und Elevation (geodätische Vertikale).
+//! 7. Zusätzlich RA/Dec bezüglich wahrem Äquator/Äquinoktium des Datums (`pnm06a`).
+//!
+//! Nicht enthalten: atmosphärische Refraktion (Elevation «airless»), Lichtablenkung durch die
+//! Sonne (für Sonne/Mond < 0,01″ bzw. vernachlässigbar), Lotabweichung.
+
+use crate::ephemeris::{Body, Ephemeris};
+use crate::vector::{add, cross, mul, mul_t, norm, scale, sub, unit};
+use pp_core::coords::ecef::{geodetic_to_ecef, Ecef};
+use pp_core::coords::ellipsoid::WGS84;
+use pp_core::coords::enu::ecef_delta_to_enu;
+use pp_core::coords::{GeodeticPosition, VerticalReference};
+use pp_core::provenance::{
+    units_map, CalculationResult, DataSourceRef, MethodInfo, Uncertainty, UncertaintyStatus, Warning, WarningCode,
+    CALCULATION_RESULT_SCHEMA_VERSION,
+};
+use pp_core::time::{time_scales, UtcInstant};
+use pp_core::units::Angle;
+use pp_core::{CoreError, CoreResult};
+use serde::{Deserialize, Serialize};
+
+/// Astronomische Einheit [m] (IAU 2012, exakt).
+pub const AU_M: f64 = 149_597_870_700.0;
+/// Lichtgeschwindigkeit [m/s] (exakt).
+pub const C_M_PER_S: f64 = 299_792_458.0;
+/// Lichtgeschwindigkeit [au/d].
+pub const C_AU_PER_DAY: f64 = C_M_PER_S * 86_400.0 / AU_M;
+/// Nominelle Winkelgeschwindigkeit der Erde [rad/s] (IERS Conventions 2010).
+pub const EARTH_ROTATION_RAD_PER_S: f64 = 7.292_115e-5;
+const J2000: f64 = 2_451_545.0;
+
+/// Version dieses Crates.
+const IMPLEMENTATION_VERSION: &str = env!("CARGO_PKG_VERSION");
+
+/// Nachgewiesene Schranke des Richtungsfehlers (Winkelabstand) gegen JPL DE441, ohne UT1-Anteil.
+/// T-03 (2026-12-14): 55 Mondfälle 2001–2035, max. 4,19″, RMS 2,64″ → Schranke 5″.
+pub const DIRECTION_BOUND_ARCSEC_MOON: f64 = 5.0;
+/// Wie [`DIRECTION_BOUND_ARCSEC_MOON`] für die Sonne: 48 Fälle, max. 0,05″ → Schranke 0,5″.
+pub const DIRECTION_BOUND_ARCSEC_SUN: f64 = 0.5;
+/// Zeitraum (JD TT), für den die Schranken durch T-03 belegt sind: 2000-01-01 bis 2041-01-01.
+/// Ausserhalb wird gerechnet (Ephemeride gültig 1900–2100), aber mit Warnung und
+/// Unsicherheitsstatus «geschätzt».
+pub const VALIDATED_JD_TT: (f64, f64) = (2_451_544.5, 2_466_520.5);
+/// Maximaler Azimutfehler (·cos Elevation) durch unbekanntes UT1−UTC (|UT1−UTC| ≤ 0,9 s):
+/// 0,9 s · 15,04″/s ≈ 13,6″.
+pub const UT1_UNKNOWN_BOUND_ARCSEC: f64 = 13.6;
+
+/// Erdorientierungsparameter (IERS). Fehlende Werte werden nicht geschätzt, sondern als
+/// Warnung und in der Unsicherheit ausgewiesen.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct EarthOrientation {
+    /// UT1 − UTC [s], z. B. aus IERS Bulletin A.
+    pub ut1_minus_utc_s: Option<f64>,
+    /// Polbewegung (x_p, y_p) [rad].
+    pub polar_motion_rad: Option<(f64, f64)>,
+}
+
+/// Ergebnis: scheinbare topozentrische Position.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TopocentricPosition {
+    /// Körper.
+    pub body: Body,
+    /// Azimut, von Nord über Ost [rad].
+    pub azimuth: Angle,
+    /// Scheinbare Elevation ohne Refraktion [rad].
+    pub elevation_airless: Angle,
+    /// Rektaszension bzgl. wahrem Äquinoktium des Datums [rad].
+    pub right_ascension_of_date: Angle,
+    /// Deklination bzgl. wahrem Äquator des Datums [rad].
+    pub declination_of_date: Angle,
+    /// Topozentrische Entfernung [m] (lichtzeitkorrigiert).
+    pub distance_m: f64,
+    /// Scheinbarer Winkeldurchmesser [rad] aus mittlerem Radius.
+    pub angular_diameter: Angle,
+}
+
+/// Berechnet die scheinbare topozentrische Position von Sonne oder Mond.
+pub fn apparent_topocentric(
+    ephemeris: &impl Ephemeris,
+    body: Body,
+    observer: &GeodeticPosition,
+    instant: UtcInstant,
+    eop: EarthOrientation,
+) -> CoreResult<CalculationResult<TopocentricPosition>> {
+    let mut warnings = Vec::new();
+
+    // 1. Zeit
+    let ts = time_scales(instant, eop.ut1_minus_utc_s)?;
+    warnings.extend(ts.warnings.iter().cloned());
+    let tt = (J2000, ts.value.jd_tt - J2000);
+    let jd_ut1 = match ts.value.jd_ut1 {
+        Some(v) => v,
+        None => {
+            warnings.push(Warning::new(
+                WarningCode::Ut1Assumed,
+                format!("UT1−UTC nicht übergeben; UT1 = UTC angenommen (Azimutfehler bis {UT1_UNKNOWN_BOUND_ARCSEC}″·sec(Elevation))."),
+            ));
+            ts.value.jd_utc
+        }
+    };
+    let ut1 = (J2000, jd_ut1 - J2000);
+
+    // 2. Erdorientierung
+    let (xp, yp) = match eop.polar_motion_rad {
+        Some(pm) => pm,
+        None => {
+            warnings.push(Warning::new(
+                WarningCode::PolarMotionIgnored,
+                "Polbewegung nicht berücksichtigt (Einfluss typischerweise < 1″).",
+            ));
+            (0.0, 0.0)
+        }
+    };
+    let c2t = sofars::pnp::c2t06a(tt.0, tt.1, ut1.0, ut1.1, xp, yp);
+
+    // 3. Beobachter
+    let h = observer_height(observer, &mut warnings)?;
+    let (lat, lon) = (observer.latitude().radians(), observer.longitude().radians());
+    let itrs = geodetic_to_ecef(lat, lon, h, &WGS84);
+    let r_itrs = [itrs.x, itrs.y, itrs.z];
+    let obs_gcrs_au = scale(mul_t(&c2t, r_itrs), 1.0 / AU_M);
+    let v_rot_itrs = cross([0.0, 0.0, EARTH_ROTATION_RAD_PER_S], r_itrs); // m/s
+    let obs_vel_gcrs_au_d = scale(mul_t(&c2t, v_rot_itrs), 86_400.0 / AU_M);
+
+    let earth = ephemeris.earth(tt)?;
+    let obs_bary = add(earth.barycentric_position_au, obs_gcrs_au);
+    let obs_vel = add(earth.barycentric_velocity_au_per_day, obs_vel_gcrs_au_d);
+
+    // 4. Lichtlaufzeit
+    let mut tau_days = 0.0;
+    let mut u = [0.0; 3];
+    for _ in 0..4 {
+        let target = ephemeris.barycentric_position_au(body, (tt.0, tt.1 - tau_days))?;
+        u = sub(target, obs_bary);
+        tau_days = norm(u) / C_AU_PER_DAY;
+    }
+    let distance_au = norm(u);
+
+    // 5. Aberration
+    let v_c = scale(obs_vel, 1.0 / C_AU_PER_DAY);
+    let bm1 = (1.0 - norm(v_c).powi(2)).sqrt();
+    let sun_observer_au = norm(add(earth.heliocentric_position_au, obs_gcrs_au));
+    let apparent = sofars::astro::ab(&unit(u), &v_c, sun_observer_au, bm1);
+
+    // 6. Azimut/Elevation
+    let d_itrs = mul(&c2t, apparent);
+    let enu = ecef_delta_to_enu(
+        Ecef {
+            x: d_itrs[0],
+            y: d_itrs[1],
+            z: d_itrs[2],
+        },
+        lat,
+        lon,
+    );
+
+    // 7. RA/Dec des Datums
+    let tod = mul(&sofars::pnp::pnm06a(tt.0, tt.1), apparent);
+    let ra = Angle::from_radians(tod[1].atan2(tod[0])).normalized_positive();
+    let dec = Angle::from_radians(tod[2].clamp(-1.0, 1.0).asin());
+
+    let distance_m = distance_au * AU_M;
+    warnings.push(Warning::new(
+        WarningCode::NoRefraction,
+        "Elevation ohne atmosphärische Refraktion («airless»).",
+    ));
+
+    let bound = match body {
+        Body::Moon => DIRECTION_BOUND_ARCSEC_MOON,
+        Body::Sun => DIRECTION_BOUND_ARCSEC_SUN,
+    };
+    let ut1_known = eop.ut1_minus_utc_s.is_some();
+    let validated = (VALIDATED_JD_TT.0..VALIDATED_JD_TT.1).contains(&ts.value.jd_tt);
+    if !validated {
+        warnings.push(Warning::new(
+            WarningCode::ApproximateModel,
+            "Zeitpunkt ausserhalb des durch Referenztests belegten Zeitraums 2000–2040; Genauigkeit nicht nachgewiesen.",
+        ));
+    }
+    let total_bound = if ut1_known {
+        bound
+    } else {
+        bound + UT1_UNKNOWN_BOUND_ARCSEC
+    };
+    let note = format!(
+        "Richtungsfehler gegen JPL DE441 im Test T-03 ≤ {bound}″ (Ephemeride, 2000–2040){}. \
+         Refraktion nicht enthalten: in Horizontnähe Abweichungen von mehreren Bogenminuten möglich.",
+        if ut1_known {
+            ""
+        } else {
+            " zuzüglich Azimutanteil aus unbekanntem UT1−UTC"
+        }
+    );
+    let uncertainty = if validated {
+        Uncertainty::bounded(total_bound, "arcsec", &note)
+    } else {
+        Uncertainty {
+            status: UncertaintyStatus::Estimated,
+            magnitude: Some(total_bound),
+            unit: Some("arcsec".into()),
+            note: format!("Nicht belegt (ausserhalb 2000–2040); Wert aus dem belegten Zeitraum übernommen. {note}"),
+        }
+    };
+    Ok(CalculationResult {
+        schema_version: CALCULATION_RESULT_SCHEMA_VERSION,
+        value: TopocentricPosition {
+            body,
+            azimuth: enu.azimuth(),
+            elevation_airless: enu.elevation(),
+            right_ascension_of_date: ra,
+            declination_of_date: dec,
+            distance_m,
+            angular_diameter: Angle::from_radians(2.0 * (body.mean_radius_m() / distance_m).asin()),
+        },
+        units: units_map(&[
+            ("azimuth", "rad"),
+            ("elevationAirless", "rad"),
+            ("rightAscensionOfDate", "rad"),
+            ("declinationOfDate", "rad"),
+            ("distanceM", "m"),
+            ("angularDiameter", "rad"),
+        ]),
+        method: MethodInfo {
+            id: "astro.topocentric.sofa.v1".into(),
+            description: "Lichtlaufzeit, Aberration, IAU 2006/2000A, Erdrotation (c2t06a); ohne Refraktion".into(),
+            implementation_version: IMPLEMENTATION_VERSION.into(),
+        },
+        sources: vec![
+            DataSourceRef {
+                id: ephemeris.source_id().into(),
+                version: ephemeris.version().into(),
+            },
+            DataSourceRef {
+                id: "iers-leap-seconds".into(),
+                version: pp_core::time::leap_seconds::TABLE_VERSION.into(),
+            },
+        ],
+        uncertainty,
+        warnings,
+        calculated_at: None,
+    })
+}
+
+/// Ellipsoidische Höhe des Beobachters; physikalische Höhen werden mit Warnung als Näherung
+/// verwendet (Geoidundulation in Europa < 100 m → Parallaxeneinfluss Mond < 0,06″).
+fn observer_height(observer: &GeodeticPosition, warnings: &mut Vec<Warning>) -> CoreResult<f64> {
+    match observer.height.reference {
+        VerticalReference::EllipsoidWgs84 => Ok(observer.height.meters),
+        VerticalReference::EllipsoidBessel1841 => Err(CoreError::HeightReferenceMismatch {
+            reference: VerticalReference::EllipsoidBessel1841.as_str(),
+            reason: "Beobachter muss im WGS84-Bezug angegeben sein",
+        }),
+        other => {
+            if other == VerticalReference::Unknown {
+                warnings.push(Warning::new(
+                    WarningCode::UnknownHeightReference,
+                    "Höhenbezug unbekannt.",
+                ));
+            }
+            warnings.push(Warning::new(
+                WarningCode::HeightNotTransformed,
+                "Höhe ohne Geoidmodell als ellipsoidische Höhe verwendet (Einfluss auf die Mondrichtung < 0,06″).",
+            ));
+            Ok(observer.height.meters)
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::SofaEphemeris;
+    use pp_core::coords::Height;
+
+    fn bern(reference: VerticalReference) -> GeodeticPosition {
+        GeodeticPosition::from_degrees(46.948, 7.4474, Height::new(600.0, reference).expect("h")).expect("pos")
+    }
+
+    fn at(iso: &str) -> UtcInstant {
+        UtcInstant::parse_iso8601(iso).expect("utc")
+    }
+
+    #[test]
+    fn warnings_and_uncertainty_without_eop() {
+        let r = apparent_topocentric(
+            &SofaEphemeris,
+            Body::Moon,
+            &bern(VerticalReference::EllipsoidWgs84),
+            at("2024-04-08T18:00:00Z"),
+            EarthOrientation::default(),
+        )
+        .expect("ok");
+        let codes: Vec<_> = r.warnings.iter().map(|w| w.code).collect();
+        assert!(codes.contains(&WarningCode::Ut1Assumed));
+        assert!(codes.contains(&WarningCode::PolarMotionIgnored));
+        assert!(codes.contains(&WarningCode::NoRefraction));
+        assert_eq!(r.uncertainty.status, UncertaintyStatus::Bounded);
+        assert_eq!(
+            r.uncertainty.magnitude,
+            Some(DIRECTION_BOUND_ARCSEC_MOON + UT1_UNKNOWN_BOUND_ARCSEC)
+        );
+    }
+
+    #[test]
+    fn known_ut1_removes_warning_and_tightens_bound() {
+        let eop = EarthOrientation {
+            ut1_minus_utc_s: Some(0.0),
+            polar_motion_rad: Some((0.0, 0.0)),
+        };
+        let r = apparent_topocentric(
+            &SofaEphemeris,
+            Body::Sun,
+            &bern(VerticalReference::EllipsoidWgs84),
+            at("2024-04-08T18:00:00Z"),
+            eop,
+        )
+        .expect("ok");
+        assert!(!r.warnings.iter().any(|w| w.code == WarningCode::Ut1Assumed));
+        assert_eq!(r.uncertainty.magnitude, Some(DIRECTION_BOUND_ARCSEC_SUN));
+    }
+
+    #[test]
+    fn outside_validated_period_is_estimated() {
+        let r = apparent_topocentric(
+            &SofaEphemeris,
+            Body::Moon,
+            &bern(VerticalReference::EllipsoidWgs84),
+            at("2080-01-01T00:00:00Z"),
+            EarthOrientation::default(),
+        )
+        .expect("ok");
+        assert_eq!(r.uncertainty.status, UncertaintyStatus::Estimated);
+        assert!(r.warnings.iter().any(|w| w.code == WarningCode::ApproximateModel));
+    }
+
+    #[test]
+    fn outside_ephemeris_range_is_error() {
+        let e = apparent_topocentric(
+            &SofaEphemeris,
+            Body::Moon,
+            &bern(VerticalReference::EllipsoidWgs84),
+            at("2150-01-01T00:00:00Z"),
+            EarthOrientation::default(),
+        )
+        .unwrap_err();
+        assert_eq!(e.code(), "E_EPHEMERIS_UNAVAILABLE");
+    }
+
+    #[test]
+    fn height_reference_handling() {
+        let t = at("2024-04-08T18:00:00Z");
+        let eop = EarthOrientation::default();
+        let ln02 =
+            apparent_topocentric(&SofaEphemeris, Body::Moon, &bern(VerticalReference::Ln02), t, eop).expect("ok");
+        assert!(ln02
+            .warnings
+            .iter()
+            .any(|w| w.code == WarningCode::HeightNotTransformed));
+        let bessel = apparent_topocentric(
+            &SofaEphemeris,
+            Body::Moon,
+            &bern(VerticalReference::EllipsoidBessel1841),
+            t,
+            eop,
+        );
+        assert_eq!(bessel.unwrap_err().code(), "E_HEIGHT_REFERENCE_MISMATCH");
+    }
+
+    #[test]
+    fn deterministic() {
+        let t = at("2027-09-15T20:15:00Z");
+        let eop = EarthOrientation::default();
+        let a = apparent_topocentric(
+            &SofaEphemeris,
+            Body::Moon,
+            &bern(VerticalReference::EllipsoidWgs84),
+            t,
+            eop,
+        )
+        .expect("ok");
+        let b = apparent_topocentric(
+            &SofaEphemeris,
+            Body::Moon,
+            &bern(VerticalReference::EllipsoidWgs84),
+            t,
+            eop,
+        )
+        .expect("ok");
+        assert_eq!(a, b);
+    }
+}

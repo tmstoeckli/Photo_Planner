@@ -129,7 +129,10 @@
               "UNKNOWN_HEIGHT_REFERENCE",
               "LEAP_SECOND_TABLE_EXPIRED",
               "APPROXIMATE_MODEL",
-              "OUTSIDE_PRIMARY_DOMAIN"
+              "OUTSIDE_PRIMARY_DOMAIN",
+              "UT1_ASSUMED",
+              "POLAR_MOTION_IGNORED",
+              "NO_REFRACTION"
             ]
           },
           "message": {

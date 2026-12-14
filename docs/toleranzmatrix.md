@@ -16,6 +16,16 @@
 | TDB − TT | USNO-Circ.-179-Näherung | \|Δ\| < 1,7 ms (Plausibilität) | – | Amplitude der Reihe | `tdb_minus_tt_amplitude` |
 | Lokale Zeit Europe/Zurich bei Zeitumstellung | tzdb | exakt | exakt | EU-Regel 2000/84/EG | `t02_dst_golden_cases` |
 
+| Mondrichtung RA/Dec des Datums, topozentrisch scheinbar | sofars moon98 + IAU 2006/2000A | 5″ | max. 4,19″, RMS 2,64″ (n = 55) | JPL Horizons DE441 | `t03_sun_and_moon_against_horizons_de441` |
+| Sonnenrichtung RA/Dec des Datums | sofars epv00 | 0,5″ | max. 0,05″ (n = 48) | JPL Horizons DE441 | ebd. |
+| Mond Azimut/Elevation ohne UT1-Daten (airless) | dito + c2t06a, UT1 = UTC | 5″ + 13,6″ | max. 5,44″, RMS 3,19″ | JPL Horizons DE441 | ebd. |
+| Sonne Azimut/Elevation ohne UT1-Daten | dito | 0,5″ + 13,6″ | max. 3,52″ | JPL Horizons DE441 | ebd. |
+| Mond horizontnah (|El| < 6°), airless | dito | 5″ + 13,6″ | max. 4,57″ (n = 7) | JPL Horizons DE441 | ebd. |
+| Mond-Winkeldurchmesser | R = 1737,4 km | (informativ) | max. 0,025″ | JPL Horizons | ebd. |
+
+Die Schranken für Sonne/Mond gelten für 2000–2040 (Referenzzeitraum 2001–2035). Ausserhalb wird mit
+Status «geschätzt» und Warnung gerechnet. Refraktion ist nicht enthalten.
+
 **Hinweis:** Die mm-Genauigkeit der LV95-Formeln ist noch **nicht** gegen amtliche Kontrollpunkte
 belegt. Die Tests zeigen nur, dass die Implementierung innerhalb der Genauigkeit der
 Näherungsformeln (≈ 1 m) liegt und in sich konsistent ist.

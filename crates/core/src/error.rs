@@ -115,6 +115,15 @@ pub enum CoreError {
         reason: &'static str,
     },
 
+    /// Für Körper oder Zeitpunkt steht keine Ephemeride zur Verfügung.
+    #[error("Ephemeride für '{body}' nicht verfügbar: {reason}")]
+    EphemerisUnavailable {
+        /// Himmelskörper.
+        body: &'static str,
+        /// Begründung, z. B. Gültigkeitsbereich überschritten.
+        reason: &'static str,
+    },
+
     /// Ein Datenvertrag ist syntaktisch oder inhaltlich ungültig.
     #[error("Ungültiger Vertrag '{contract}': {reason}")]
     InvalidContract {
@@ -154,6 +163,7 @@ impl CoreError {
             CoreError::LocalTimeAmbiguous { .. } => "E_LOCAL_TIME_AMBIGUOUS",
             CoreError::UtcBeforeLeapSecondTable => "E_UTC_BEFORE_1972",
             CoreError::ValueOutOfRange { .. } => "E_OUT_OF_RANGE",
+            CoreError::EphemerisUnavailable { .. } => "E_EPHEMERIS_UNAVAILABLE",
             CoreError::InvalidContract { .. } => "E_INVALID_CONTRACT",
             CoreError::UnsupportedSchemaVersion { .. } => "E_UNSUPPORTED_SCHEMA_VERSION",
         }

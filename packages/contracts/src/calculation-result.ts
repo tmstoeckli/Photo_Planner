@@ -10,6 +10,9 @@ export const WarningCode = z.enum([
   "LEAP_SECOND_TABLE_EXPIRED",
   "APPROXIMATE_MODEL",
   "OUTSIDE_PRIMARY_DOMAIN",
+  "UT1_ASSUMED",
+  "POLAR_MOTION_IGNORED",
+  "NO_REFRACTION",
 ]);
 
 export const Uncertainty = z

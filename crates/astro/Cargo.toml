@@ -1,0 +1,19 @@
+[package]
+name = "pp-astro"
+description = "PhotoPlanner Pro – Astronomische Engine: Ephemeriden-Port und topozentrische Positionen"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+pp-core = { path = "../core" }
+# Reine Rust-Portierung der IAU-SOFA-Routinen (MIT; SOFA-Lizenzbedingungen beachten, ADR-0007)
+sofars = "=0.6.3"
+serde = { version = "1", features = ["derive"] }
+
+[dev-dependencies]
+serde_json = "1"
+
+[lints]
+workspace = true

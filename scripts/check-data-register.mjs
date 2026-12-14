@@ -45,6 +45,8 @@ for (const file of walk(join(root, "crates"), ".rs")) {
   const text = readFileSync(file, "utf8");
   for (const m of text.matchAll(/DataSourceRef\s*\{\s*id:\s*"([^"]+)"/g))
     if (!ids.has(m[1])) errors.push(`${file}: DataSourceRef '${m[1]}' fehlt im Register`);
+  for (const m of text.matchAll(/fn source_id\(&self\)\s*->\s*&'static str\s*\{\s*"([^"]+)"/g))
+    if (!ids.has(m[1])) errors.push(`${file}: Ephemeriden-Quelle '${m[1]}' fehlt im Register`);
 }
 for (const file of walk(join(root, "tests/contracts"), ".json")) {
   const text = readFileSync(file, "utf8");
