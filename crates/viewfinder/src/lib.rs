@@ -7,7 +7,11 @@
 //! Konventionen: Gelände-Höhenwinkel mit terrestrischer Refraktion (k = 0,13), Sonne/Mond mit
 //! astronomischer Refraktion der Standardatmosphäre (`pp_astro::refraction`).
 
-use pp_astro::{apparent_topocentric, refraction, Body, EarthOrientation, SofaEphemeris};
+pub mod events;
+
+pub use events::{day_events, BodyEvents, DayEvents};
+
+use pp_astro::{apparent_topocentric, refraction, track, Body, EarthOrientation, SofaEphemeris};
 use pp_core::coords::ecef::geodetic_to_ecef;
 use pp_core::coords::ellipsoid::WGS84;
 use pp_core::coords::enu::ecef_delta_to_enu;
@@ -123,6 +127,37 @@ pub struct TargetView {
     pub image: Option<ImagePoint>,
 }
 
+/// Punkt der Bahn eines Körpers im Bild.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TrackImagePoint {
+    /// Zeitpunkt (UTC).
+    pub utc: UtcInstant,
+    /// Minuten relativ zum Szenenzeitpunkt.
+    pub offset_min: f64,
+    /// Azimut [°].
+    pub azimuth_deg: f64,
+    /// Beobachtete Höhe (Standardatmosphäre) [°].
+    pub elevation_deg: f64,
+    /// Lage im Bild.
+    pub image: ImagePoint,
+}
+
+/// Bahn eines Körpers um den Szenenzeitpunkt (AST-001 «Mondbahn»).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BodyTrack {
+    /// `sun` oder `moon`.
+    pub body: String,
+    /// Punkte vor der Kamera, zeitlich sortiert.
+    pub points: Vec<TrackImagePoint>,
+}
+
+/// Zeitspanne der Bahn vor und nach dem Szenenzeitpunkt [min].
+pub const TRACK_SPAN_MIN: f64 = 180.0;
+/// Abstand der Bahnpunkte [min].
+pub const TRACK_STEP_MIN: f64 = 10.0;
+
 /// Fertige Sucher-Szene.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -139,6 +174,8 @@ pub struct Scene {
     pub bodies: Vec<BodyView>,
     /// Ziel (falls angegeben).
     pub target: Option<TargetView>,
+    /// Bahnen von Sonne und Mond ± 3 h (Punkte alle 10 min).
+    pub tracks: Vec<BodyTrack>,
 }
 
 fn gaussian_radius(lat_rad: f64) -> f64 {
@@ -316,6 +353,41 @@ pub fn compose(input: &SceneInput, dem: &dyn ElevationModel) -> CoreResult<Calcu
          in Horizontnähe sind Abweichungen von mehreren Bogenminuten möglich.",
     ));
 
+    let mut tracks = Vec::new();
+    let t0 = input.instant.unix_seconds();
+    for body in [Body::Sun, Body::Moon] {
+        let pts = track(
+            &SofaEphemeris,
+            body,
+            &input.camera,
+            input.instant.plus_seconds(-TRACK_SPAN_MIN * 60.0)?,
+            input.instant.plus_seconds(TRACK_SPAN_MIN * 60.0)?,
+            TRACK_STEP_MIN * 60.0,
+        )?;
+        let points = pts
+            .into_iter()
+            .filter_map(|p| {
+                pointing
+                    .project(
+                        &frame,
+                        Angle::from_degrees(p.azimuth_deg),
+                        Angle::from_degrees(p.elevation_observed_deg),
+                    )
+                    .map(|image| TrackImagePoint {
+                        offset_min: ((p.utc.unix_seconds() - t0) / 60.0).round(),
+                        utc: p.utc,
+                        azimuth_deg: p.azimuth_deg,
+                        elevation_deg: p.elevation_observed_deg,
+                        image,
+                    })
+            })
+            .collect();
+        tracks.push(BodyTrack {
+            body: body.as_str().to_owned(),
+            points,
+        });
+    }
+
     let target = target_dir.map(|(az, el, d)| TargetView {
         azimuth_deg: az,
         elevation_deg: el,
@@ -336,6 +408,7 @@ pub fn compose(input: &SceneInput, dem: &dyn ElevationModel) -> CoreResult<Calcu
             horizon_complete: horizon.value.complete,
             bodies,
             target,
+            tracks,
         },
         units: units_map(&[
             ("pointing.azimuthDeg", "deg"),
@@ -417,6 +490,13 @@ mod tests {
         assert!((2.2..3.0).contains(&moon.radius_mm), "{}", moon.radius_mm);
         // Flaches Gelände 1,6 m unter der Kamera: Horizont knapp unter 0°.
         assert!(scene.horizon.is_empty() || scene.horizon.iter().all(|p| p.elevation_deg < 0.0));
+        // Bahnen: beide Körper, Punkte zeitlich sortiert, der Punkt «jetzt» liegt beim Körper.
+        assert_eq!(scene.tracks.len(), 2);
+        let mt = scene.tracks.iter().find(|t| t.body == "moon").expect("Mondbahn");
+        assert!(mt.points.windows(2).all(|w| w[0].offset_min < w[1].offset_min));
+        if let (Some(now), Some(img)) = (mt.points.iter().find(|p| p.offset_min == 0.0), moon.image) {
+            assert!((now.image.x_mm - img.x_mm).abs() < 1e-6 && (now.image.y_mm - img.y_mm).abs() < 1e-6);
+        }
     }
 
     #[test]

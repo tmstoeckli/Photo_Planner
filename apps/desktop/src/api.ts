@@ -134,6 +134,51 @@ export interface BodyView {
   radiusMm: number;
 }
 
+export interface TrackImagePoint {
+  utc: string;
+  offsetMin: number;
+  azimuthDeg: number;
+  elevationDeg: number;
+  image: ImagePoint;
+}
+
+export type Limb = "upper" | "center" | "lower";
+
+export interface HorizonCrossing {
+  utc: string;
+  rising: boolean;
+  limb: Limb;
+  azimuthDeg: number;
+  horizonElevationDeg: number;
+}
+
+export interface BodyEvents {
+  body: "sun" | "moon";
+  astronomical: HorizonCrossing[];
+  transits: { utc: string; azimuthDeg: number; elevationAirlessDeg: number }[];
+  terrainContacts: HorizonCrossing[];
+}
+
+export interface DayEvents {
+  from: string;
+  to: string;
+  bodies: BodyEvents[];
+  moonIllumination: {
+    phaseAngleDeg: number;
+    illuminatedFraction: number;
+    elongationDeg: number;
+    waxing: boolean;
+    distanceKm: number;
+    angularDiameterDeg: number;
+  };
+  nextPhases: { phase: "newMoon" | "firstQuarter" | "fullMoon" | "lastQuarter"; utc: string }[];
+  nextDistanceExtremes: { kind: "perigee" | "apogee"; utc: string; distanceKm: number }[];
+  horizonComplete: boolean;
+}
+
+export const skyEvents = (camera: GroundPoint, date: string, timeZone: string, utc: string) =>
+  invoke<Result<DayEvents>>("sky_events", { request: { camera, date, timeZone, utc, maxDistanceM: null } });
+
 export interface Scene {
   fieldOfView: FieldOfView;
   pointing: { azimuthDeg: number; elevationDeg: number; rollDeg: number };
@@ -141,6 +186,7 @@ export interface Scene {
   horizonComplete: boolean;
   bodies: BodyView[];
   target: { azimuthDeg: number; elevationDeg: number; distanceM: number; image: ImagePoint | null } | null;
+  tracks: { body: "sun" | "moon"; points: TrackImagePoint[] }[];
 }
 
 export function isCoreFailure(e: unknown): e is CoreFailure {

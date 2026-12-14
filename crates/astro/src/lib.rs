@@ -5,15 +5,23 @@
 //! * [`topocentric`]: scheinbare topozentrische Positionen (Azimut/Elevation, RA/Dec des Datums)
 //!   mit Lichtlaufzeit, Aberration, Präzession/Nutation IAU 2006/2000A und Erdrotation.
 //!
+//! * [`events`]: Auf-/Untergang gegen beliebigen Horizont, Kulmination, Mondphasen, Beleuchtung,
+//!   Perigäum/Apogäum und Bahn (AST-001, Referenz T-06).
 //! * [`refraction`]: Näherung der astronomischen Refraktion (Standardatmosphäre) für den Sucher.
 //!
 //! `apparent_topocentric` liefert «airless»-Elevationen; Refraktion wird separat angewendet.
 //! Das vollständige Atmosphärenmodell folgt mit TER-005 (P2).
 
 pub mod ephemeris;
+pub mod events;
 pub mod refraction;
 pub mod topocentric;
 mod vector;
 
 pub use ephemeris::{Body, Ephemeris, SofaEphemeris};
+pub use events::{
+    horizon_crossings, lunar_distance_extremes, lunar_phases, moon_illumination, track, transits, DistanceExtreme,
+    DistanceExtremeKind, HorizonCrossing, Illumination, Limb, LunarPhase, PhaseEvent, RefractionMode, TrackPoint,
+    Transit,
+};
 pub use topocentric::{apparent_topocentric, EarthOrientation, TopocentricPosition};

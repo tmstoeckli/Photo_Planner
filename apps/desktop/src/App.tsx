@@ -19,7 +19,9 @@ import {
   scene as computeScene,
   terrainHeight,
   compare,
+  skyEvents,
   type Comparison,
+  type DayEvents,
   type DemStatus,
   type GroundPoint,
   type LineOfSight,
@@ -29,6 +31,7 @@ import {
 } from "./api.ts";
 import { MapView, MAP_STYLE_URL, type MapPoint, type SightLine } from "./MapView.tsx";
 import { Profile } from "./Profile.tsx";
+import { SkyEvents } from "./SkyEvents.tsx";
 import { Viewfinder } from "./Viewfinder.tsx";
 import {
   activeObserver,
@@ -77,6 +80,8 @@ export function App() {
   const [pickMode, setPickMode] = useState<PickMode>("observer");
   const [restore, setRestore] = useState({ key: 0, view: plan.map });
   const [comparison, setComparison] = useState<Comparison | null>(null);
+  const [events, setEvents] = useState<Result<DayEvents> | null>(null);
+  const [eventsBusy, setEventsBusy] = useState(false);
   const [mapConsent, setMapConsent] = useState(() => localStorage.getItem(MAP_CONSENT_KEY) === "yes");
   const [dem, setDem] = useState<DemStatus | null>(null);
   const [sceneRes, setSceneRes] = useState<Result<Scene> | null>(null);
@@ -154,6 +159,31 @@ export function App() {
     // Absichtlich nur die Felder, die die Rechnung beeinflussen (nicht Kartenausschnitt/Ebenen).
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [plan.observers, plan.targets, plan.activeObserverId, plan.viewTargetId, plan.offset, plan.rig, plan.utc, dem]);
+
+  // Tagesereignisse von Sonne und Mond am aktiven Standort (AST-001).
+  const eventDate = localTime.slice(0, 10);
+  const eventObserver = activeObserver(plan);
+  useEffect(() => {
+    const obs = eventObserver;
+    if (!obs || !dem || dem.tiles.length === 0 || dem.loading || !/^\d{4}-\d{2}-\d{2}$/.test(eventDate)) {
+      setEvents(null);
+      return;
+    }
+    let cancelled = false;
+    const t = setTimeout(() => {
+      setEventsBusy(true);
+      skyEvents(groundPoint(obs, obs.cameraHeightM), eventDate, DISPLAY_TIME_ZONE, plan.utc)
+        .then((e) => !cancelled && setEvents(e))
+        .catch((e: unknown) => !cancelled && (setEvents(null), setError(explain(e))))
+        .finally(() => !cancelled && setEventsBusy(false));
+    }, 400);
+    return () => {
+      cancelled = true;
+      clearTimeout(t);
+    };
+    // Neu rechnen bei anderem Standort, Datum oder Höhenmodell (Uhrzeit ändert nur die Beleuchtung).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [eventObserver?.id, eventObserver?.latitudeDeg, eventObserver?.longitudeDeg, eventObserver?.cameraHeightM, eventDate, dem, plan.utc]);
 
   // Vergleich aller Standorte mit allen Zielen (GEO-002).
   useEffect(() => {
@@ -665,6 +695,24 @@ export function App() {
             )}
           </section>
         </div>
+
+        <section className="panel">
+          <h2>
+            Sonne und Mond am {eventDate.split("-").reverse().join(".")}
+            {obs ? ` · ${obs.label}` : ""} {eventsBusy && <span className="muted">· rechnet …</span>}
+          </h2>
+          {events ? (
+            <SkyEvents
+              events={events.value}
+              onPick={(utc) => {
+                setPlan((cur) => ({ ...cur, utc }));
+                setLocalTime(utcToLocalInput(utc));
+              }}
+            />
+          ) : (
+            <p className="muted">Standort und Höhenkachel setzen.</p>
+          )}
+        </section>
 
         <section className="panel">
           <h2>Vergleich Standorte × Ziele</h2>

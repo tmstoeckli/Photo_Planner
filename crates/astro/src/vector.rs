@@ -48,3 +48,7 @@ pub(crate) fn mul_t(m: &M3, v: V3) -> V3 {
         m[0][2] * v[0] + m[1][2] * v[1] + m[2][2] * v[2],
     ]
 }
+
+pub(crate) fn dot(a: V3, b: V3) -> f64 {
+    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+}

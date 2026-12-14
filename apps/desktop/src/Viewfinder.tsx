@@ -1,6 +1,7 @@
 /**
  * Einfacher 2D-Sucher (VIS-001, ADR-0009). Zeichnet nur, was der Kern berechnet hat:
- * Bildfeld, Geländehorizont, Sonne/Mond massstabsgetreu (vom Gelände verdeckt) und das Ziel.
+ * Bildfeld, Geländehorizont, Sonne/Mond massstabsgetreu (vom Gelände verdeckt), ihre Bahnen ± 3 h
+ * (Punkte alle 10 min, Beschriftung je Stunde) und das Ziel.
  */
 import type { Scene } from "./api.ts";
 
@@ -36,6 +37,33 @@ export function Viewfinder({ scene }: { scene: Scene }) {
       </defs>
       <rect x={0} y={0} width={WIDTH} height={height} className="vf-sky" />
       <g clipPath="url(#frame)">
+        {scene.tracks.map((t) => {
+          // Nur Punkte nahe dem Bildfeld; bei Lücken (hinter der Kamera) neu ansetzen.
+          const near = t.points.filter((p) => Math.abs(p.image.u) < 4 && Math.abs(p.image.v) < 4);
+          if (near.length < 2) return null;
+          const d = near
+            .map((p, i) => {
+              const gap = i > 0 && p.offsetMin - near[i - 1]!.offsetMin > 10;
+              return `${i === 0 || gap ? "M" : "L"} ${toX(p.image.u).toFixed(1)},${toY(p.image.v).toFixed(1)}`;
+            })
+            .join(" ");
+          return (
+            <g key={t.body} className={t.body === "sun" ? "vf-track vf-track-sun" : "vf-track vf-track-moon"}>
+              <path d={d} />
+              {near
+                .filter((p) => p.offsetMin !== 0 && p.offsetMin % 60 === 0)
+                .map((p) => (
+                  <g key={p.offsetMin}>
+                    <circle cx={toX(p.image.u)} cy={toY(p.image.v)} r={2.5} />
+                    <text x={toX(p.image.u) + 5} y={toY(p.image.v) - 5}>
+                      {p.offsetMin > 0 ? "+" : "−"}
+                      {Math.abs(p.offsetMin / 60)} h
+                    </text>
+                  </g>
+                ))}
+            </g>
+          );
+        })}
         {scene.bodies.map((b) =>
           b.image ? (
             <circle

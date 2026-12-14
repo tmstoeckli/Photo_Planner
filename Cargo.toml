@@ -17,3 +17,14 @@ missing_docs = "warn"
 
 [workspace.lints.clippy]
 unwrap_used = "warn"
+
+# Rechenkerne auch im Entwicklungs-Build optimieren: Ereignissuche und Horizontstrahlen wären sonst
+# in der Debug-App und in `cargo test` um den Faktor 30–50 langsamer (P1 Etappe 4).
+[profile.dev.package.pp-astro]
+opt-level = 3
+[profile.dev.package.pp-geo]
+opt-level = 3
+[profile.dev.package.pp-viewfinder]
+opt-level = 3
+[profile.dev.package.sofars]
+opt-level = 3

@@ -17,7 +17,7 @@ use pp_core::time::{AmbiguityPolicy, TimeZoneId, UtcInstant};
 use pp_geo::{line_of_sight as los, measure, ElevationModel, LineOfSight, LineOfSightSettings, Measurement};
 use pp_photo::{camera::field_of_view as fov, CameraRigV1, FieldOfView};
 use pp_storage::{ProjectStore, ProjectSummary};
-use pp_viewfinder::{compose, Scene, SceneInput};
+use pp_viewfinder::{compose, day_events, DayEvents, Scene, SceneInput};
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 use std::sync::{Mutex, RwLock};
@@ -328,6 +328,50 @@ async fn scene(app: tauri::AppHandle, request: SceneRequest) -> CmdResult<Calcul
     .map_err(|e| CommandError::new("E_DEM_STORE", e.to_string()))?
 }
 
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct DayEventsRequest {
+    camera: GroundPoint,
+    /// Lokales Datum `YYYY-MM-DD` in `time_zone`.
+    date: String,
+    time_zone: String,
+    /// Zeitpunkt für die Beleuchtung des Mondes.
+    utc: String,
+    max_distance_m: Option<f64>,
+}
+
+/// Ereignisse von Sonne und Mond für einen lokalen Kalendertag (AST-001).
+#[tauri::command]
+async fn sky_events(app: tauri::AppHandle, request: DayEventsRequest) -> CmdResult<CalculationResult<DayEvents>> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let zone = TimeZoneId::parse(&request.time_zone)?;
+        let day = chrono::NaiveDate::parse_from_str(&request.date, "%Y-%m-%d")
+            .map_err(|_| CommandError::new("E_INVALID_TIMESTAMP", format!("Datum nicht lesbar: {}", request.date)))?;
+        let midnight = |d: chrono::NaiveDate| {
+            d.and_hms_opt(0, 0, 0)
+                .map(|t| local_to_utc(t, zone, AmbiguityPolicy::Earlier))
+        };
+        let from = midnight(day).ok_or_else(|| CommandError::new("E_INVALID_TIMESTAMP", "Datum ungültig"))??;
+        let next = day
+            .succ_opt()
+            .ok_or_else(|| CommandError::new("E_INVALID_TIMESTAMP", "Datum ungültig"))?;
+        let to = midnight(next).ok_or_else(|| CommandError::new("E_INVALID_TIMESTAMP", "Datum ungültig"))??;
+        let state = app.state::<AppState>();
+        let dem = dem_read(&state)?;
+        let set = dem.set();
+        Ok(day_events(
+            &on_ground(set, request.camera)?,
+            set,
+            from,
+            to,
+            UtcInstant::parse_iso8601(&request.utc)?,
+            request.max_distance_m.unwrap_or(60_000.0),
+        )?)
+    })
+    .await
+    .map_err(|e| CommandError::new("E_DEM_STORE", e.to_string()))?
+}
+
 fn main() {
     let result = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
@@ -359,6 +403,7 @@ fn main() {
             terrain_height,
             line_of_sight,
             compare,
+            sky_events,
             scene
         ])
         .run(tauri::generate_context!());

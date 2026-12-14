@@ -312,3 +312,36 @@ label.check input {
   max-height: calc(100% - 3rem);
   overflow: auto;
 }
+
+/* P1 Etappe 4: Bahnen im Sucher, Ereignisse */
+.vf-track path {
+  fill: none;
+  stroke-width: 1.5;
+  stroke-dasharray: 4 3;
+}
+.vf-track circle {
+  stroke: none;
+}
+.vf-track text {
+  font-size: 11px;
+  paint-order: stroke;
+  stroke: rgba(0, 0, 0, 0.5);
+  stroke-width: 2px;
+}
+.vf-track-moon path {
+  stroke: #d6daf5;
+}
+.vf-track-moon circle,
+.vf-track-moon text {
+  fill: #e8ebff;
+}
+.vf-track-sun path {
+  stroke: #ffc24d;
+}
+.vf-track-sun circle,
+.vf-track-sun text {
+  fill: #ffd27a;
+}
+.sky-events h3 {
+  margin: 0.6rem 0 0.2rem;
+}

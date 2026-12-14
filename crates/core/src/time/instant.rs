@@ -55,6 +55,31 @@ impl UtcInstant {
     pub fn unix_parts(&self) -> (i64, u32) {
         (self.0.timestamp(), self.0.timestamp_subsec_nanos())
     }
+
+    /// Unix-Zeit als Gleitkommazahl [s] (für Ereignissuchen; Auflösung ≈ 1 µs um 2030).
+    pub fn unix_seconds(&self) -> f64 {
+        let (s, n) = self.unix_parts();
+        s as f64 + f64::from(n) * 1e-9
+    }
+
+    /// Zeitpunkt aus Unix-Sekunden (Gleitkomma), auf Millisekunden gerundet.
+    pub fn from_unix_seconds(seconds: f64) -> CoreResult<Self> {
+        if !seconds.is_finite() {
+            return Err(CoreError::NonFiniteValue { field: "unixSeconds" });
+        }
+        let ms = (seconds * 1000.0).round() as i64;
+        DateTime::<Utc>::from_timestamp_millis(ms)
+            .map(UtcInstant)
+            .ok_or_else(|| CoreError::InvalidTimestamp {
+                input: format!("{seconds} s"),
+                reason: "ausserhalb des darstellbaren Bereichs".to_owned(),
+            })
+    }
+
+    /// Verschiebt den Zeitpunkt um `seconds` (Unix-Zeit, ohne Schaltsekunden).
+    pub fn plus_seconds(&self, seconds: f64) -> CoreResult<Self> {
+        Self::from_unix_seconds(self.unix_seconds() + seconds)
+    }
 }
 
 impl TryFrom<String> for UtcInstant {

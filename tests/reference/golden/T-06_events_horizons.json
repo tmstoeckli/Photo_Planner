@@ -1,0 +1,1967 @@
+{
+  "testId": "T-06",
+  "requirement": "AST-001",
+  "title": "Sonne/Mond: Auf-/Untergang, Kulmination, Beleuchtung, Mondphasen, Perigäum/Apogäum",
+  "source": {
+    "service": "NASA/JPL Horizons API (https://ssd.jpl.nasa.gov/api/horizons.api)",
+    "ephemerides": [
+      "DE441"
+    ],
+    "retrievedAtUtc": "2026-12-14T20:09:28Z",
+    "settings": "EPHEM_TYPE=OBSERVER, TIME_TYPE=UT, APPARENT=AIRLESS, EXTRA_PREC=YES; Orte COORD_TYPE=GEODETIC (Höhe über WGS84), geozentrisch CENTER=500@399",
+    "derivation": "Ereigniszeiten aus Horizons-Zeitreihen (1 min bzw. 1 h) mit quadratischer Interpolation abgeleitet (dieses Skript). rise/set: Elevation ohne Refraktion (Mitte) bzw. Elevation + halber Winkeldurchmesser (Oberrand) = 0°. transit: Azimut = 180°. Mondphasen: ekliptikale Länge (ObsEcLon, Ekliptik des Datums) Mond − Sonne = 0/90/180/270°. Perigäum/Apogäum: Nullstelle von deldot (geozentrische Entfernungsänderung).",
+    "note": "Zukünftige Zeitpunkte verwenden in Horizons vorhergesagte Erdorientierungsparameter (UT1)."
+  },
+  "sites": {
+    "bern": {
+      "latitudeDeg": 46.948,
+      "longitudeDeg": 7.4474,
+      "ellipsoidalHeightM": 600.0
+    },
+    "kleine-scheidegg": {
+      "latitudeDeg": 46.585,
+      "longitudeDeg": 7.9614,
+      "ellipsoidalHeightM": 2110.0
+    },
+    "tromso": {
+      "latitudeDeg": 69.6492,
+      "longitudeDeg": 18.9553,
+      "ellipsoidalHeightM": 50.0
+    },
+    "lisboa": {
+      "latitudeDeg": 38.7223,
+      "longitudeDeg": -9.1393,
+      "ellipsoidalHeightM": 100.0
+    },
+    "helsinki": {
+      "latitudeDeg": 60.1699,
+      "longitudeDeg": 24.9384,
+      "ellipsoidalHeightM": 30.0
+    }
+  },
+  "days": [
+    {
+      "id": "moon-bern-2027-03-20",
+      "body": "moon",
+      "site": "bern",
+      "dayUtc": "2027-03-20",
+      "events": [
+        {
+          "event": "set",
+          "limb": "center",
+          "utc": "2027-03-20T04:26:26.434Z",
+          "jdUtc": 2461484.685028181
+        },
+        {
+          "event": "set",
+          "limb": "upperLimb",
+          "utc": "2027-03-20T04:28:06.729Z",
+          "jdUtc": 2461484.686188996
+        },
+        {
+          "event": "rise",
+          "limb": "upperLimb",
+          "utc": "2027-03-20T15:37:12.184Z",
+          "jdUtc": 2461485.150835473
+        },
+        {
+          "event": "rise",
+          "limb": "center",
+          "utc": "2027-03-20T15:38:54.534Z",
+          "jdUtc": 2461485.1520200716
+        },
+        {
+          "event": "transit",
+          "limb": "center",
+          "utc": "2027-03-20T22:20:51.919Z",
+          "jdUtc": 2461485.4311564714,
+          "elevationDeg": 48.56516030364962
+        }
+      ]
+    },
+    {
+      "id": "moon-bern-2027-06-21",
+      "body": "moon",
+      "site": "bern",
+      "dayUtc": "2027-06-21",
+      "events": [
+        {
+          "event": "transit",
+          "limb": "center",
+          "utc": "2027-06-21T01:09:08.551Z",
+          "jdUtc": 2461577.5480156476,
+          "elevationDeg": 18.733961756861472
+        },
+        {
+          "event": "set",
+          "limb": "center",
+          "utc": "2027-06-21T05:23:02.381Z",
+          "jdUtc": 2461577.724333114
+        },
+        {
+          "event": "set",
+          "limb": "upperLimb",
+          "utc": "2027-06-21T05:24:53.836Z",
+          "jdUtc": 2461577.725623108
+        },
+        {
+          "event": "rise",
+          "limb": "upperLimb",
+          "utc": "2027-06-21T21:27:18.447Z",
+          "jdUtc": 2461578.393963518
+        },
+        {
+          "event": "rise",
+          "limb": "center",
+          "utc": "2027-06-21T21:29:02.096Z",
+          "jdUtc": 2461578.3951631533
+        }
+      ]
+    },
+    {
+      "id": "moon-bern-2027-09-15",
+      "body": "moon",
+      "site": "bern",
+      "dayUtc": "2027-09-15",
+      "events": [
+        {
+          "event": "set",
+          "limb": "center",
+          "utc": "2027-09-15T04:26:54.237Z",
+          "jdUtc": 2461663.6853499664
+        },
+        {
+          "event": "set",
+          "limb": "upperLimb",
+          "utc": "2027-09-15T04:28:26.074Z",
+          "jdUtc": 2461663.6864128998
+        },
+        {
+          "event": "rise",
+          "limb": "upperLimb",
+          "utc": "2027-09-15T17:18:30.042Z",
+          "jdUtc": 2461664.221181046
+        },
+        {
+          "event": "rise",
+          "limb": "center",
+          "utc": "2027-09-15T17:19:58.588Z",
+          "jdUtc": 2461664.22220589
+        },
+        {
+          "event": "transit",
+          "limb": "center",
+          "utc": "2027-09-15T23:20:20.779Z",
+          "jdUtc": 2461664.4724627202,
+          "elevationDeg": 42.79580781709412
+        }
+      ]
+    },
+    {
+      "id": "moon-bern-2027-12-21",
+      "body": "moon",
+      "site": "bern",
+      "dayUtc": "2027-12-21",
+      "events": [
+        {
+          "event": "rise",
+          "limb": "upperLimb",
+          "utc": "2027-12-21T00:26:01.159Z",
+          "jdUtc": 2461760.5180689804
+        },
+        {
+          "event": "rise",
+          "limb": "center",
+          "utc": "2027-12-21T00:27:41.270Z",
+          "jdUtc": 2461760.5192276626
+        },
+        {
+          "event": "transit",
+          "limb": "center",
+          "utc": "2027-12-21T06:01:53.327Z",
+          "jdUtc": 2461760.751311655,
+          "elevationDeg": 33.76991521100267
+        },
+        {
+          "event": "set",
+          "limb": "center",
+          "utc": "2027-12-21T11:23:50.573Z",
+          "jdUtc": 2461760.974890894
+        },
+        {
+          "event": "set",
+          "limb": "upperLimb",
+          "utc": "2027-12-21T11:25:28.202Z",
+          "jdUtc": 2461760.976020858
+        }
+      ]
+    },
+    {
+      "id": "moon-kleine-scheidegg-2027-03-20",
+      "body": "moon",
+      "site": "kleine-scheidegg",
+      "dayUtc": "2027-03-20",
+      "events": [
+        {
+          "event": "set",
+          "limb": "center",
+          "utc": "2027-03-20T04:23:46.531Z",
+          "jdUtc": 2461484.683177443
+        },
+        {
+          "event": "set",
+          "limb": "upperLimb",
+          "utc": "2027-03-20T04:25:26.140Z",
+          "jdUtc": 2461484.6843303246
+        },
+        {
+          "event": "rise",
+          "limb": "upperLimb",
+          "utc": "2027-03-20T15:35:27.938Z",
+          "jdUtc": 2461485.1496289233
+        },
+        {
+          "event": "rise",
+          "limb": "center",
+          "utc": "2027-03-20T15:37:09.555Z",
+          "jdUtc": 2461485.1508050384
+        },
+        {
+          "event": "transit",
+          "limb": "center",
+          "utc": "2027-03-20T22:18:44.335Z",
+          "jdUtc": 2461485.429679812,
+          "elevationDeg": 48.94254211283356
+        }
+      ]
+    },
+    {
+      "id": "moon-kleine-scheidegg-2027-06-21",
+      "body": "moon",
+      "site": "kleine-scheidegg",
+      "dayUtc": "2027-06-21",
+      "events": [
+        {
+          "event": "transit",
+          "limb": "center",
+          "utc": "2027-06-21T01:07:01.089Z",
+          "jdUtc": 2461577.5465403846,
+          "elevationDeg": 19.094331788369107
+        },
+        {
+          "event": "set",
+          "limb": "center",
+          "utc": "2027-06-21T05:22:29.413Z",
+          "jdUtc": 2461577.7239515497
+        },
+        {
+          "event": "set",
+          "limb": "upperLimb",
+          "utc": "2027-06-21T05:24:19.708Z",
+          "jdUtc": 2461577.725228106
+        },
+        {
+          "event": "rise",
+          "limb": "upperLimb",
+          "utc": "2027-06-21T21:23:52.604Z",
+          "jdUtc": 2461578.3915810715
+        },
+        {
+          "event": "rise",
+          "limb": "center",
+          "utc": "2027-06-21T21:25:35.318Z",
+          "jdUtc": 2461578.392769889
+        }
+      ]
+    },
+    {
+      "id": "moon-kleine-scheidegg-2027-09-15",
+      "body": "moon",
+      "site": "kleine-scheidegg",
+      "dayUtc": "2027-09-15",
+      "events": [
+        {
+          "event": "set",
+          "limb": "center",
+          "utc": "2027-09-15T04:25:00.880Z",
+          "jdUtc": 2461663.6840379713
+        },
+        {
+          "event": "set",
+          "limb": "upperLimb",
+          "utc": "2027-09-15T04:26:32.073Z",
+          "jdUtc": 2461663.685093443
+        },
+        {
+          "event": "rise",
+          "limb": "upperLimb",
+          "utc": "2027-09-15T17:16:20.548Z",
+          "jdUtc": 2461664.2196822716
+        },
+        {
+          "event": "rise",
+          "limb": "center",
+          "utc": "2027-09-15T17:17:48.517Z",
+          "jdUtc": 2461664.2207004316
+        },
+        {
+          "event": "transit",
+          "limb": "center",
+          "utc": "2027-09-15T23:18:13.920Z",
+          "jdUtc": 2461664.470994446,
+          "elevationDeg": 43.15436193075633
+        }
+      ]
+    },
+    {
+      "id": "moon-kleine-scheidegg-2027-12-21",
+      "body": "moon",
+      "site": "kleine-scheidegg",
+      "dayUtc": "2027-12-21",
+      "events": [
+        {
+          "event": "rise",
+          "limb": "upperLimb",
+          "utc": "2027-12-21T00:23:25.000Z",
+          "jdUtc": 2461760.516261576
+        },
+        {
+          "event": "rise",
+          "limb": "center",
+          "utc": "2027-12-21T00:25:04.381Z",
+          "jdUtc": 2461760.5174118173
+        },
+        {
+          "event": "transit",
+          "limb": "center",
+          "utc": "2027-12-21T05:59:45.889Z",
+          "jdUtc": 2461760.749836687,
+          "elevationDeg": 34.144889167954524
+        },
+        {
+          "event": "set",
+          "limb": "center",
+          "utc": "2027-12-21T11:22:20.903Z",
+          "jdUtc": 2461760.9738530484
+        },
+        {
+          "event": "set",
+          "limb": "upperLimb",
+          "utc": "2027-12-21T11:23:57.845Z",
+          "jdUtc": 2461760.9749750635
+        }
+      ]
+    },
+    {
+      "id": "moon-tromso-2027-03-20",
+      "body": "moon",
+      "site": "tromso",
+      "dayUtc": "2027-03-20",
+      "events": [
+        {
+          "event": "set",
+          "limb": "center",
+          "utc": "2027-03-20T04:50:25.038Z",
+          "jdUtc": 2461484.7016786835
+        },
+        {
+          "event": "set",
+          "limb": "upperLimb",
+          "utc": "2027-03-20T04:53:56.817Z",
+          "jdUtc": 2461484.7041298267
+        },
+        {
+          "event": "rise",
+          "limb": "upperLimb",
+          "utc": "2027-03-20T13:52:30.014Z",
+          "jdUtc": 2461485.078125164
+        },
+        {
+          "event": "rise",
+          "limb": "center",
+          "utc": "2027-03-20T13:56:11.309Z",
+          "jdUtc": 2461485.0806864486
+        },
+        {
+          "event": "transit",
+          "limb": "center",
+          "utc": "2027-03-20T21:33:15.338Z",
+          "jdUtc": 2461485.39809419,
+          "elevationDeg": 25.84279694207047
+        }
+      ]
+    },
+    {
+      "id": "moon-tromso-2027-06-21",
+      "body": "moon",
+      "site": "tromso",
+      "dayUtc": "2027-06-21",
+      "events": [
+        {
+          "event": "transit",
+          "limb": "center",
+          "utc": "2027-06-21T00:21:34.647Z",
+          "jdUtc": 2461577.514984342,
+          "elevationDeg": -4.107606860713174
+        }
+      ]
+    },
+    {
+      "id": "moon-tromso-2027-09-15",
+      "body": "moon",
+      "site": "tromso",
+      "dayUtc": "2027-09-15",
+      "events": [
+        {
+          "event": "set",
+          "limb": "center",
+          "utc": "2027-09-15T03:03:46.628Z",
+          "jdUtc": 2461663.627623014
+        },
+        {
+          "event": "set",
+          "limb": "upperLimb",
+          "utc": "2027-09-15T03:06:56.692Z",
+          "jdUtc": 2461663.6298228246
+        },
+        {
+          "event": "rise",
+          "limb": "upperLimb",
+          "utc": "2027-09-15T16:43:08.655Z",
+          "jdUtc": 2461664.1966279596
+        },
+        {
+          "event": "rise",
+          "limb": "center",
+          "utc": "2027-09-15T16:45:58.722Z",
+          "jdUtc": 2461664.19859632
+        },
+        {
+          "event": "transit",
+          "limb": "center",
+          "utc": "2027-09-15T22:33:00.495Z",
+          "jdUtc": 2461664.439589066,
+          "elevationDeg": 19.721399273816985
+        }
+      ]
+    },
+    {
+      "id": "moon-tromso-2027-12-21",
+      "body": "moon",
+      "site": "tromso",
+      "dayUtc": "2027-12-21",
+      "events": [
+        {
+          "event": "rise",
+          "limb": "upperLimb",
+          "utc": "2027-12-21T00:32:54.565Z",
+          "jdUtc": 2461760.522853762
+        },
+        {
+          "event": "rise",
+          "limb": "center",
+          "utc": "2027-12-21T00:36:31.477Z",
+          "jdUtc": 2461760.5253643277
+        },
+        {
+          "event": "transit",
+          "limb": "center",
+          "utc": "2027-12-21T05:14:20.094Z",
+          "jdUtc": 2461760.7182881264,
+          "elevationDeg": 11.116261830921495
+        },
+        {
+          "event": "set",
+          "limb": "center",
+          "utc": "2027-12-21T09:24:51.249Z",
+          "jdUtc": 2461760.8922598297
+        },
+        {
+          "event": "set",
+          "limb": "upperLimb",
+          "utc": "2027-12-21T09:28:18.529Z",
+          "jdUtc": 2461760.894658911
+        }
+      ]
+    },
+    {
+      "id": "moon-lisboa-2027-03-20",
+      "body": "moon",
+      "site": "lisboa",
+      "dayUtc": "2027-03-20",
+      "events": [
+        {
+          "event": "set",
+          "limb": "center",
+          "utc": "2027-03-20T05:22:35.829Z",
+          "jdUtc": 2461484.724025802
+        },
+        {
+          "event": "set",
+          "limb": "upperLimb",
+          "utc": "2027-03-20T05:24:03.196Z",
+          "jdUtc": 2461484.7250369936
+        },
+        {
+          "event": "rise",
+          "limb": "upperLimb",
+          "utc": "2027-03-20T16:55:28.189Z",
+          "jdUtc": 2461485.2051873794
+        },
+        {
+          "event": "rise",
+          "limb": "center",
+          "utc": "2027-03-20T16:56:56.785Z",
+          "jdUtc": 2461485.206212799
+        },
+        {
+          "event": "transit",
+          "limb": "center",
+          "utc": "2027-03-20T23:29:28.915Z",
+          "jdUtc": 2461485.4788068905,
+          "elevationDeg": 56.5900776390013
+        }
+      ]
+    },
+    {
+      "id": "moon-lisboa-2027-06-21",
+      "body": "moon",
+      "site": "lisboa",
+      "dayUtc": "2027-06-21",
+      "events": [
+        {
+          "event": "transit",
+          "limb": "center",
+          "utc": "2027-06-21T02:17:41.602Z",
+          "jdUtc": 2461577.5956203965,
+          "elevationDeg": 27.150008025901336
+        },
+        {
+          "event": "set",
+          "limb": "center",
+          "utc": "2027-06-21T07:02:58.437Z",
+          "jdUtc": 2461577.793731919
+        },
+        {
+          "event": "set",
+          "limb": "upperLimb",
+          "utc": "2027-06-21T07:04:29.746Z",
+          "jdUtc": 2461577.794788738
+        },
+        {
+          "event": "rise",
+          "limb": "upperLimb",
+          "utc": "2027-06-21T22:08:55.548Z",
+          "jdUtc": 2461578.422865146
+        },
+        {
+          "event": "rise",
+          "limb": "center",
+          "utc": "2027-06-21T22:10:22.446Z",
+          "jdUtc": 2461578.423870906
+        }
+      ]
+    },
+    {
+      "id": "moon-lisboa-2027-09-15",
+      "body": "moon",
+      "site": "lisboa",
+      "dayUtc": "2027-09-15",
+      "events": [
+        {
+          "event": "set",
+          "limb": "center",
+          "utc": "2027-09-15T05:41:07.904Z",
+          "jdUtc": 2461663.7368970434
+        },
+        {
+          "event": "set",
+          "limb": "upperLimb",
+          "utc": "2027-09-15T05:42:27.749Z",
+          "jdUtc": 2461663.737821176
+        },
+        {
+          "event": "rise",
+          "limb": "upperLimb",
+          "utc": "2027-09-15T18:24:17.752Z",
+          "jdUtc": 2461664.266872141
+        },
+        {
+          "event": "rise",
+          "limb": "center",
+          "utc": "2027-09-15T18:25:35.548Z",
+          "jdUtc": 2461664.267772549
+        }
+      ]
+    },
+    {
+      "id": "moon-lisboa-2027-12-21",
+      "body": "moon",
+      "site": "lisboa",
+      "dayUtc": "2027-12-21",
+      "events": [
+        {
+          "event": "rise",
+          "limb": "upperLimb",
+          "utc": "2027-12-21T01:26:52.326Z",
+          "jdUtc": 2461760.5603278577
+        },
+        {
+          "event": "rise",
+          "limb": "center",
+          "utc": "2027-12-21T01:28:19.108Z",
+          "jdUtc": 2461760.5613322733
+        },
+        {
+          "event": "transit",
+          "limb": "center",
+          "utc": "2027-12-21T07:10:25.780Z",
+          "jdUtc": 2461760.798909496,
+          "elevationDeg": 41.80130184203054
+        },
+        {
+          "event": "set",
+          "limb": "center",
+          "utc": "2027-12-21T12:43:12.162Z",
+          "jdUtc": 2461761.0300018773
+        },
+        {
+          "event": "set",
+          "limb": "upperLimb",
+          "utc": "2027-12-21T12:44:37.309Z",
+          "jdUtc": 2461761.03098738
+        }
+      ]
+    },
+    {
+      "id": "moon-helsinki-2027-03-20",
+      "body": "moon",
+      "site": "helsinki",
+      "dayUtc": "2027-03-20",
+      "events": [
+        {
+          "event": "set",
+          "limb": "center",
+          "utc": "2027-03-20T03:44:54.247Z",
+          "jdUtc": 2461484.6561834156
+        },
+        {
+          "event": "set",
+          "limb": "upperLimb",
+          "utc": "2027-03-20T03:47:14.834Z",
+          "jdUtc": 2461484.657810583
+        },
+        {
+          "event": "rise",
+          "limb": "upperLimb",
+          "utc": "2027-03-20T14:00:27.455Z",
+          "jdUtc": 2461485.083651107
+        },
+        {
+          "event": "rise",
+          "limb": "center",
+          "utc": "2027-03-20T14:02:52.703Z",
+          "jdUtc": 2461485.085332218
+        },
+        {
+          "event": "transit",
+          "limb": "center",
+          "utc": "2027-03-20T21:08:30.183Z",
+          "jdUtc": 2461485.3809049064,
+          "elevationDeg": 35.519555052165224
+        }
+      ]
+    },
+    {
+      "id": "moon-helsinki-2027-06-21",
+      "body": "moon",
+      "site": "helsinki",
+      "dayUtc": "2027-06-21",
+      "events": [
+        {
+          "event": "set",
+          "limb": "center",
+          "utc": "2027-06-21T02:34:59.797Z",
+          "jdUtc": 2461577.6076365435
+        },
+        {
+          "event": "set",
+          "limb": "upperLimb",
+          "utc": "2027-06-21T02:38:39.191Z",
+          "jdUtc": 2461577.6101758275
+        },
+        {
+          "event": "rise",
+          "limb": "upperLimb",
+          "utc": "2027-06-21T21:29:48.537Z",
+          "jdUtc": 2461578.3957006712
+        },
+        {
+          "event": "rise",
+          "limb": "center",
+          "utc": "2027-06-21T21:32:43.222Z",
+          "jdUtc": 2461578.397722484
+        }
+      ]
+    },
+    {
+      "id": "moon-helsinki-2027-09-15",
+      "body": "moon",
+      "site": "helsinki",
+      "dayUtc": "2027-09-15",
+      "events": [
+        {
+          "event": "set",
+          "limb": "center",
+          "utc": "2027-09-15T02:59:26.769Z",
+          "jdUtc": 2461663.6246153843
+        },
+        {
+          "event": "set",
+          "limb": "upperLimb",
+          "utc": "2027-09-15T03:01:35.267Z",
+          "jdUtc": 2461663.6261026314
+        },
+        {
+          "event": "rise",
+          "limb": "upperLimb",
+          "utc": "2027-09-15T16:12:36.531Z",
+          "jdUtc": 2461664.175422813
+        },
+        {
+          "event": "rise",
+          "limb": "center",
+          "utc": "2027-09-15T16:14:36.924Z",
+          "jdUtc": 2461664.176816252
+        },
+        {
+          "event": "transit",
+          "limb": "center",
+          "utc": "2027-09-15T22:08:23.878Z",
+          "jdUtc": 2461664.4224985936,
+          "elevationDeg": 29.16791713012879
+        }
+      ]
+    },
+    {
+      "id": "moon-helsinki-2027-12-21",
+      "body": "moon",
+      "site": "helsinki",
+      "dayUtc": "2027-12-21",
+      "events": [
+        {
+          "event": "transit",
+          "limb": "center",
+          "utc": "2027-12-21T04:49:36.744Z",
+          "jdUtc": 2461760.7011197284,
+          "elevationDeg": 20.74101617736724
+        },
+        {
+          "event": "set",
+          "limb": "center",
+          "utc": "2027-12-21T09:43:49.824Z",
+          "jdUtc": 2461760.905437783
+        },
+        {
+          "event": "set",
+          "limb": "upperLimb",
+          "utc": "2027-12-21T09:46:06.310Z",
+          "jdUtc": 2461760.9070174843
+        }
+      ]
+    },
+    {
+      "id": "sun-bern-2027-03-20",
+      "body": "sun",
+      "site": "bern",
+      "dayUtc": "2027-03-20",
+      "events": [
+        {
+          "event": "rise",
+          "limb": "upperLimb",
+          "utc": "2027-03-20T05:37:18.554Z",
+          "jdUtc": 2461484.7342425315
+        },
+        {
+          "event": "rise",
+          "limb": "center",
+          "utc": "2027-03-20T05:38:52.509Z",
+          "jdUtc": 2461484.7353299684
+        },
+        {
+          "event": "transit",
+          "limb": "center",
+          "utc": "2027-03-20T11:37:44.782Z",
+          "jdUtc": 2461484.9845460933,
+          "elevationDeg": 42.90558092382228
+        },
+        {
+          "event": "set",
+          "limb": "center",
+          "utc": "2027-03-20T17:37:27.664Z",
+          "jdUtc": 2461485.234347964
+        },
+        {
+          "event": "set",
+          "limb": "upperLimb",
+          "utc": "2027-03-20T17:39:01.825Z",
+          "jdUtc": 2461485.2354377974
+        }
+      ]
+    },
+    {
+      "id": "sun-bern-2027-06-21",
+      "body": "sun",
+      "site": "bern",
+      "dayUtc": "2027-06-21",
+      "events": [
+        {
+          "event": "rise",
+          "limb": "upperLimb",
+          "utc": "2027-06-21T03:39:26.362Z",
+          "jdUtc": 2461577.6523884586
+        },
+        {
+          "event": "rise",
+          "limb": "center",
+          "utc": "2027-06-21T03:41:20.044Z",
+          "jdUtc": 2461577.6537042237
+        },
+        {
+          "event": "transit",
+          "limb": "center",
+          "utc": "2027-06-21T11:31:58.544Z",
+          "jdUtc": 2461577.980538709,
+          "elevationDeg": 66.48822273972127
+        },
+        {
+          "event": "set",
+          "limb": "center",
+          "utc": "2027-06-21T19:22:37.190Z",
+          "jdUtc": 2461578.307374889
+        },
+        {
+          "event": "set",
+          "limb": "upperLimb",
+          "utc": "2027-06-21T19:24:30.869Z",
+          "jdUtc": 2461578.308690615
+        }
+      ]
+    },
+    {
+      "id": "sun-bern-2027-09-15",
+      "body": "sun",
+      "site": "bern",
+      "dayUtc": "2027-09-15",
+      "events": [
+        {
+          "event": "rise",
+          "limb": "upperLimb",
+          "utc": "2027-09-15T05:10:43.047Z",
+          "jdUtc": 2461663.715776013
+        },
+        {
+          "event": "rise",
+          "limb": "center",
+          "utc": "2027-09-15T05:12:16.584Z",
+          "jdUtc": 2461663.716858615
+        },
+        {
+          "event": "transit",
+          "limb": "center",
+          "utc": "2027-09-15T11:25:30.612Z",
+          "jdUtc": 2461663.9760487615,
+          "elevationDeg": 46.06163736207778
+        },
+        {
+          "event": "set",
+          "limb": "center",
+          "utc": "2027-09-15T17:37:53.256Z",
+          "jdUtc": 2461664.2346441736
+        },
+        {
+          "event": "set",
+          "limb": "upperLimb",
+          "utc": "2027-09-15T17:39:26.553Z",
+          "jdUtc": 2461664.235724
+        }
+      ]
+    },
+    {
+      "id": "sun-bern-2027-12-21",
+      "body": "sun",
+      "site": "bern",
+      "dayUtc": "2027-12-21",
+      "events": [
+        {
+          "event": "rise",
+          "limb": "upperLimb",
+          "utc": "2027-12-21T07:16:41.424Z",
+          "jdUtc": 2461760.8032572223
+        },
+        {
+          "event": "rise",
+          "limb": "center",
+          "utc": "2027-12-21T07:18:38.363Z",
+          "jdUtc": 2461760.804610686
+        },
+        {
+          "event": "transit",
+          "limb": "center",
+          "utc": "2027-12-21T11:28:07.893Z",
+          "jdUtc": 2461760.9778691377,
+          "elevationDeg": 19.614171399693404
+        },
+        {
+          "event": "set",
+          "limb": "center",
+          "utc": "2027-12-21T15:37:36.799Z",
+          "jdUtc": 2461761.1511203595
+        },
+        {
+          "event": "set",
+          "limb": "upperLimb",
+          "utc": "2027-12-21T15:39:33.740Z",
+          "jdUtc": 2461761.1524738455
+        }
+      ]
+    },
+    {
+      "id": "sun-kleine-scheidegg-2027-03-20",
+      "body": "sun",
+      "site": "kleine-scheidegg",
+      "dayUtc": "2027-03-20",
+      "events": [
+        {
+          "event": "rise",
+          "limb": "upperLimb",
+          "utc": "2027-03-20T05:35:15.200Z",
+          "jdUtc": 2461484.732814821
+        },
+        {
+          "event": "rise",
+          "limb": "center",
+          "utc": "2027-03-20T05:36:48.525Z",
+          "jdUtc": 2461484.7338949707
+        },
+        {
+          "event": "transit",
+          "limb": "center",
+          "utc": "2027-03-20T11:35:41.448Z",
+          "jdUtc": 2461484.983118614,
+          "elevationDeg": 43.26802703436215
+        },
+        {
+          "event": "set",
+          "limb": "center",
+          "utc": "2027-03-20T17:35:24.341Z",
+          "jdUtc": 2461485.232920617
+        },
+        {
+          "event": "set",
+          "limb": "upperLimb",
+          "utc": "2027-03-20T17:36:57.869Z",
+          "jdUtc": 2461485.2340031145
+        }
+      ]
+    },
+    {
+      "id": "sun-kleine-scheidegg-2027-06-21",
+      "body": "sun",
+      "site": "kleine-scheidegg",
+      "dayUtc": "2027-06-21",
+      "events": [
+        {
+          "event": "rise",
+          "limb": "upperLimb",
+          "utc": "2027-06-21T03:38:54.857Z",
+          "jdUtc": 2461577.6520238128
+        },
+        {
+          "event": "rise",
+          "limb": "center",
+          "utc": "2027-06-21T03:40:47.383Z",
+          "jdUtc": 2461577.6533261966
+        },
+        {
+          "event": "transit",
+          "limb": "center",
+          "utc": "2027-06-21T11:29:55.166Z",
+          "jdUtc": 2461577.979110722,
+          "elevationDeg": 66.85123533019339
+        },
+        {
+          "event": "set",
+          "limb": "center",
+          "utc": "2027-06-21T19:19:03.094Z",
+          "jdUtc": 2461578.304896926
+        },
+        {
+          "event": "set",
+          "limb": "upperLimb",
+          "utc": "2027-06-21T19:20:55.617Z",
+          "jdUtc": 2461578.306199271
+        }
+      ]
+    },
+    {
+      "id": "sun-kleine-scheidegg-2027-09-15",
+      "body": "sun",
+      "site": "kleine-scheidegg",
+      "dayUtc": "2027-09-15",
+      "events": [
+        {
+          "event": "rise",
+          "limb": "upperLimb",
+          "utc": "2027-09-15T05:08:50.324Z",
+          "jdUtc": 2461663.7144713504
+        },
+        {
+          "event": "rise",
+          "limb": "center",
+          "utc": "2027-09-15T05:10:23.227Z",
+          "jdUtc": 2461663.715546617
+        },
+        {
+          "event": "transit",
+          "limb": "center",
+          "utc": "2027-09-15T11:23:27.284Z",
+          "jdUtc": 2461663.9746213453,
+          "elevationDeg": 46.42519689710382
+        },
+        {
+          "event": "set",
+          "limb": "center",
+          "utc": "2027-09-15T17:35:40.627Z",
+          "jdUtc": 2461664.2331091105
+        },
+        {
+          "event": "set",
+          "limb": "upperLimb",
+          "utc": "2027-09-15T17:37:13.295Z",
+          "jdUtc": 2461664.2341816574
+        }
+      ]
+    },
+    {
+      "id": "sun-kleine-scheidegg-2027-12-21",
+      "body": "sun",
+      "site": "kleine-scheidegg",
+      "dayUtc": "2027-12-21",
+      "events": [
+        {
+          "event": "rise",
+          "limb": "upperLimb",
+          "utc": "2027-12-21T07:13:08.449Z",
+          "jdUtc": 2461760.8007922387
+        },
+        {
+          "event": "rise",
+          "limb": "center",
+          "utc": "2027-12-21T07:15:04.212Z",
+          "jdUtc": 2461760.8021320864
+        },
+        {
+          "event": "transit",
+          "limb": "center",
+          "utc": "2027-12-21T11:26:04.491Z",
+          "jdUtc": 2461760.976440873,
+          "elevationDeg": 19.977183294257806
+        },
+        {
+          "event": "set",
+          "limb": "center",
+          "utc": "2027-12-21T15:37:04.150Z",
+          "jdUtc": 2461761.1507424805
+        },
+        {
+          "event": "set",
+          "limb": "upperLimb",
+          "utc": "2027-12-21T15:38:59.915Z",
+          "jdUtc": 2461761.152082352
+        }
+      ]
+    },
+    {
+      "id": "sun-tromso-2027-03-20",
+      "body": "sun",
+      "site": "tromso",
+      "dayUtc": "2027-03-20",
+      "events": [
+        {
+          "event": "rise",
+          "limb": "upperLimb",
+          "utc": "2027-03-20T04:51:30.545Z",
+          "jdUtc": 2461484.7024368644
+        },
+        {
+          "event": "rise",
+          "limb": "center",
+          "utc": "2027-03-20T04:54:34.653Z",
+          "jdUtc": 2461484.70456775
+        },
+        {
+          "event": "transit",
+          "limb": "center",
+          "utc": "2027-03-20T10:51:43.396Z",
+          "jdUtc": 2461484.95258561,
+          "elevationDeg": 20.19124637194995
+        },
+        {
+          "event": "set",
+          "limb": "center",
+          "utc": "2027-03-20T16:50:59.295Z",
+          "jdUtc": 2461485.2020751783
+        },
+        {
+          "event": "set",
+          "limb": "upperLimb",
+          "utc": "2027-03-20T16:54:04.467Z",
+          "jdUtc": 2461485.204218373
+        }
+      ]
+    },
+    {
+      "id": "sun-tromso-2027-06-21",
+      "body": "sun",
+      "site": "tromso",
+      "dayUtc": "2027-06-21",
+      "events": [
+        {
+          "event": "transit",
+          "limb": "center",
+          "utc": "2027-06-21T10:45:56.174Z",
+          "jdUtc": 2461577.94856684,
+          "elevationDeg": 43.78621689076301
+        }
+      ]
+    },
+    {
+      "id": "sun-tromso-2027-09-15",
+      "body": "sun",
+      "site": "tromso",
+      "dayUtc": "2027-09-15",
+      "events": [
+        {
+          "event": "rise",
+          "limb": "upperLimb",
+          "utc": "2027-09-15T04:02:37.288Z",
+          "jdUtc": 2461663.66848713
+        },
+        {
+          "event": "rise",
+          "limb": "center",
+          "utc": "2027-09-15T04:05:43.093Z",
+          "jdUtc": 2461663.670637657
+        },
+        {
+          "event": "transit",
+          "limb": "center",
+          "utc": "2027-09-15T10:39:29.346Z",
+          "jdUtc": 2461663.944089658,
+          "elevationDeg": 23.372180305921773
+        },
+        {
+          "event": "set",
+          "limb": "center",
+          "utc": "2027-09-15T17:10:58.189Z",
+          "jdUtc": 2461664.2159512616
+        },
+        {
+          "event": "set",
+          "limb": "upperLimb",
+          "utc": "2027-09-15T17:14:02.624Z",
+          "jdUtc": 2461664.218085933
+        }
+      ]
+    },
+    {
+      "id": "sun-tromso-2027-12-21",
+      "body": "sun",
+      "site": "tromso",
+      "dayUtc": "2027-12-21",
+      "events": [
+        {
+          "event": "transit",
+          "limb": "center",
+          "utc": "2027-12-21T10:42:04.985Z",
+          "jdUtc": 2461760.9458910404,
+          "elevationDeg": -3.0870054450106728
+        }
+      ]
+    },
+    {
+      "id": "sun-lisboa-2027-03-20",
+      "body": "sun",
+      "site": "lisboa",
+      "dayUtc": "2027-03-20",
+      "events": [
+        {
+          "event": "rise",
+          "limb": "upperLimb",
+          "utc": "2027-03-20T06:43:31.013Z",
+          "jdUtc": 2461484.7802200676
+        },
+        {
+          "event": "rise",
+          "limb": "center",
+          "utc": "2027-03-20T06:44:53.246Z",
+          "jdUtc": 2461484.7811718374
+        },
+        {
+          "event": "transit",
+          "limb": "center",
+          "utc": "2027-03-20T12:44:04.783Z",
+          "jdUtc": 2461485.0306109246,
+          "elevationDeg": 51.149740416320896
+        },
+        {
+          "event": "set",
+          "limb": "center",
+          "utc": "2027-03-20T18:43:54.237Z",
+          "jdUtc": 2461485.2804888543
+        },
+        {
+          "event": "set",
+          "limb": "upperLimb",
+          "utc": "2027-03-20T18:45:16.602Z",
+          "jdUtc": 2461485.28144216
+        }
+      ]
+    },
+    {
+      "id": "sun-lisboa-2027-06-21",
+      "body": "sun",
+      "site": "lisboa",
+      "dayUtc": "2027-06-21",
+      "events": [
+        {
+          "event": "rise",
+          "limb": "upperLimb",
+          "utc": "2027-06-21T05:15:21.541Z",
+          "jdUtc": 2461577.7189993197
+        },
+        {
+          "event": "rise",
+          "limb": "center",
+          "utc": "2027-06-21T05:16:55.431Z",
+          "jdUtc": 2461577.7200860106
+        },
+        {
+          "event": "transit",
+          "limb": "center",
+          "utc": "2027-06-21T12:38:19.961Z",
+          "jdUtc": 2461578.0266199284,
+          "elevationDeg": 74.71427700280208
+        },
+        {
+          "event": "set",
+          "limb": "center",
+          "utc": "2027-06-21T19:59:44.528Z",
+          "jdUtc": 2461578.3331542686
+        },
+        {
+          "event": "set",
+          "limb": "upperLimb",
+          "utc": "2027-06-21T20:01:18.415Z",
+          "jdUtc": 2461578.3342409185
+        }
+      ]
+    },
+    {
+      "id": "sun-lisboa-2027-09-15",
+      "body": "sun",
+      "site": "lisboa",
+      "dayUtc": "2027-09-15",
+      "events": [
+        {
+          "event": "rise",
+          "limb": "upperLimb",
+          "utc": "2027-09-15T06:20:39.121Z",
+          "jdUtc": 2461663.764341679
+        },
+        {
+          "event": "rise",
+          "limb": "center",
+          "utc": "2027-09-15T06:22:00.874Z",
+          "jdUtc": 2461663.765287894
+        },
+        {
+          "event": "transit",
+          "limb": "center",
+          "utc": "2027-09-15T12:31:50.442Z",
+          "jdUtc": 2461664.022111607,
+          "elevationDeg": 54.26989262336117
+        },
+        {
+          "event": "set",
+          "limb": "center",
+          "utc": "2027-09-15T18:41:01.874Z",
+          "jdUtc": 2461664.2784939134
+        },
+        {
+          "event": "set",
+          "limb": "upperLimb",
+          "utc": "2027-09-15T18:42:23.472Z",
+          "jdUtc": 2461664.2794383415
+        }
+      ]
+    },
+    {
+      "id": "sun-lisboa-2027-12-21",
+      "body": "sun",
+      "site": "lisboa",
+      "dayUtc": "2027-12-21",
+      "events": [
+        {
+          "event": "rise",
+          "limb": "upperLimb",
+          "utc": "2027-12-21T07:54:09.322Z",
+          "jdUtc": 2461760.8292745682
+        },
+        {
+          "event": "rise",
+          "limb": "center",
+          "utc": "2027-12-21T07:55:46.076Z",
+          "jdUtc": 2461760.8303944017
+        },
+        {
+          "event": "transit",
+          "limb": "center",
+          "utc": "2027-12-21T12:34:30.087Z",
+          "jdUtc": 2461761.023959351,
+          "elevationDeg": 27.839793240793114
+        },
+        {
+          "event": "set",
+          "limb": "center",
+          "utc": "2027-12-21T17:13:13.629Z",
+          "jdUtc": 2461761.217518863
+        },
+        {
+          "event": "set",
+          "limb": "upperLimb",
+          "utc": "2027-12-21T17:14:50.385Z",
+          "jdUtc": 2461761.2186387214
+        }
+      ]
+    },
+    {
+      "id": "sun-helsinki-2027-03-20",
+      "body": "sun",
+      "site": "helsinki",
+      "dayUtc": "2027-03-20",
+      "events": [
+        {
+          "event": "rise",
+          "limb": "upperLimb",
+          "utc": "2027-03-20T04:27:34.216Z",
+          "jdUtc": 2461484.685812696
+        },
+        {
+          "event": "rise",
+          "limb": "center",
+          "utc": "2027-03-20T04:29:43.065Z",
+          "jdUtc": 2461484.687304001
+        },
+        {
+          "event": "transit",
+          "limb": "center",
+          "utc": "2027-03-20T10:27:47.781Z",
+          "jdUtc": 2461484.9359696964,
+          "elevationDeg": 29.66415166812586
+        },
+        {
+          "event": "set",
+          "limb": "center",
+          "utc": "2027-03-20T16:27:14.864Z",
+          "jdUtc": 2461485.18558871
+        },
+        {
+          "event": "set",
+          "limb": "upperLimb",
+          "utc": "2027-03-20T16:29:24.187Z",
+          "jdUtc": 2461485.187085504
+        }
+      ]
+    },
+    {
+      "id": "sun-helsinki-2027-06-21",
+      "body": "sun",
+      "site": "helsinki",
+      "dayUtc": "2027-06-21",
+      "events": [
+        {
+          "event": "rise",
+          "limb": "upperLimb",
+          "utc": "2027-06-21T01:01:57.483Z",
+          "jdUtc": 2461577.543026427
+        },
+        {
+          "event": "rise",
+          "limb": "center",
+          "utc": "2027-06-21T01:05:30.029Z",
+          "jdUtc": 2461577.5454864483
+        },
+        {
+          "event": "transit",
+          "limb": "center",
+          "utc": "2027-06-21T10:22:00.049Z",
+          "jdUtc": 2461577.9319450143,
+          "elevationDeg": 53.265797063981935
+        },
+        {
+          "event": "set",
+          "limb": "center",
+          "utc": "2027-06-21T19:38:30.710Z",
+          "jdUtc": 2461578.318410998
+        },
+        {
+          "event": "set",
+          "limb": "upperLimb",
+          "utc": "2027-06-21T19:42:03.262Z",
+          "jdUtc": 2461578.320871093
+        }
+      ]
+    },
+    {
+      "id": "sun-helsinki-2027-09-15",
+      "body": "sun",
+      "site": "helsinki",
+      "dayUtc": "2027-09-15",
+      "events": [
+        {
+          "event": "rise",
+          "limb": "upperLimb",
+          "utc": "2027-09-15T03:51:37.624Z",
+          "jdUtc": 2461663.6608521338
+        },
+        {
+          "event": "rise",
+          "limb": "center",
+          "utc": "2027-09-15T03:53:46.489Z",
+          "jdUtc": 2461663.662343629
+        },
+        {
+          "event": "transit",
+          "limb": "center",
+          "utc": "2027-09-15T10:15:33.793Z",
+          "jdUtc": 2461663.9274744615,
+          "elevationDeg": 32.8580574741866
+        },
+        {
+          "event": "set",
+          "limb": "center",
+          "utc": "2027-09-15T16:35:55.327Z",
+          "jdUtc": 2461664.1916125887
+        },
+        {
+          "event": "set",
+          "limb": "upperLimb",
+          "utc": "2027-09-15T16:38:03.625Z",
+          "jdUtc": 2461664.1930975206
+        }
+      ]
+    },
+    {
+      "id": "sun-helsinki-2027-12-21",
+      "body": "sun",
+      "site": "helsinki",
+      "dayUtc": "2027-12-21",
+      "events": [
+        {
+          "event": "rise",
+          "limb": "upperLimb",
+          "utc": "2027-12-21T07:30:57.147Z",
+          "jdUtc": 2461760.813161434
+        },
+        {
+          "event": "rise",
+          "limb": "center",
+          "utc": "2027-12-21T07:34:32.880Z",
+          "jdUtc": 2461760.815658341
+        },
+        {
+          "event": "transit",
+          "limb": "center",
+          "utc": "2027-12-21T10:18:08.580Z",
+          "jdUtc": 2461760.929265978,
+          "elevationDeg": 6.3923945271532565
+        },
+        {
+          "event": "set",
+          "limb": "center",
+          "utc": "2027-12-21T13:01:43.331Z",
+          "jdUtc": 2461761.0428626337
+        },
+        {
+          "event": "set",
+          "limb": "upperLimb",
+          "utc": "2027-12-21T13:05:19.065Z",
+          "jdUtc": 2461761.045359557
+        }
+      ]
+    }
+  ],
+  "illumination": [
+    {
+      "utc": "2027-01-07T12:00:00Z",
+      "site": "bern",
+      "illuminatedFraction": 0.0024349000000000003,
+      "phaseAngleDeg": 174.3392
+    },
+    {
+      "utc": "2027-02-20T18:00:00Z",
+      "site": "bern",
+      "illuminatedFraction": 0.9995268,
+      "phaseAngleDeg": 2.4878
+    },
+    {
+      "utc": "2027-04-06T03:00:00Z",
+      "site": "bern",
+      "illuminatedFraction": 0.0087546,
+      "phaseAngleDeg": 169.257
+    },
+    {
+      "utc": "2027-05-20T22:00:00Z",
+      "site": "bern",
+      "illuminatedFraction": 0.9952084000000001,
+      "phaseAngleDeg": 7.9426
+    },
+    {
+      "utc": "2027-07-18T08:00:00Z",
+      "site": "bern",
+      "illuminatedFraction": 0.998416,
+      "phaseAngleDeg": 4.557
+    },
+    {
+      "utc": "2027-08-17T12:00:00Z",
+      "site": "bern",
+      "illuminatedFraction": 0.9996636999999999,
+      "phaseAngleDeg": 2.1067
+    },
+    {
+      "utc": "2027-10-02T20:00:00Z",
+      "site": "bern",
+      "illuminatedFraction": 0.09412789999999999,
+      "phaseAngleDeg": 144.2713
+    },
+    {
+      "utc": "2027-11-14T06:00:00Z",
+      "site": "bern",
+      "illuminatedFraction": 0.9985908000000001,
+      "phaseAngleDeg": 4.3034
+    }
+  ],
+  "lunarDistanceExtremes": [
+    {
+      "event": "apogee",
+      "utc": "2027-01-07T08:24:56.434Z",
+      "jdUtc": 2461412.850653182,
+      "distanceKm": 406603.1260402566
+    },
+    {
+      "event": "perigee",
+      "utc": "2027-01-21T21:54:34.528Z",
+      "jdUtc": 2461427.4128996404,
+      "distanceKm": 357288.3631085385
+    },
+    {
+      "event": "apogee",
+      "utc": "2027-02-03T13:41:44.997Z",
+      "jdUtc": 2461440.070659691,
+      "distanceKm": 406167.1407106274
+    },
+    {
+      "event": "perigee",
+      "utc": "2027-02-19T07:38:00.153Z",
+      "jdUtc": 2461455.8180573313,
+      "distanceKm": 361030.2972880272
+    },
+    {
+      "event": "apogee",
+      "utc": "2027-03-03T05:45:55.992Z",
+      "jdUtc": 2461467.740231391,
+      "distanceKm": 405182.7987238725
+    },
+    {
+      "event": "perigee",
+      "utc": "2027-03-19T04:36:26.053Z",
+      "jdUtc": 2461483.6919682072,
+      "distanceKm": 366460.63929121284
+    },
+    {
+      "event": "apogee",
+      "utc": "2027-03-31T01:34:46.826Z",
+      "jdUtc": 2461495.5658197487,
+      "distanceKm": 404287.6947911556
+    },
+    {
+      "event": "perigee",
+      "utc": "2027-04-14T00:36:12.626Z",
+      "jdUtc": 2461509.5251461365,
+      "distanceKm": 370040.614291879
+    },
+    {
+      "event": "apogee",
+      "utc": "2027-04-27T21:20:18.111Z",
+      "jdUtc": 2461523.389098515,
+      "distanceKm": 404129.25771468296
+    },
+    {
+      "event": "perigee",
+      "utc": "2027-05-09T20:00:40.716Z",
+      "jdUtc": 2461535.3338045874,
+      "distanceKm": 366656.77792132547
+    },
+    {
+      "event": "apogee",
+      "utc": "2027-05-25T15:08:31.495Z",
+      "jdUtc": 2461551.1309200884,
+      "distanceKm": 404766.4353598863
+    },
+    {
+      "event": "perigee",
+      "utc": "2027-06-06T14:46:31.685Z",
+      "jdUtc": 2461563.1156445136,
+      "distanceKm": 361717.40521849476
+    },
+    {
+      "event": "apogee",
+      "utc": "2027-06-22T04:57:05.719Z",
+      "jdUtc": 2461578.706316197,
+      "distanceKm": 405675.1243409868
+    },
+    {
+      "event": "perigee",
+      "utc": "2027-07-04T20:48:52.189Z",
+      "jdUtc": 2461591.3672707085,
+      "distanceKm": 358289.126557944
+    },
+    {
+      "event": "apogee",
+      "utc": "2027-07-19T11:36:50.526Z",
+      "jdUtc": 2461605.9839181365,
+      "distanceKm": 406209.03312284686
+    },
+    {
+      "event": "perigee",
+      "utc": "2027-08-02T06:18:24.416Z",
+      "jdUtc": 2461619.762782604,
+      "distanceKm": 357359.4041573734
+    },
+    {
+      "event": "apogee",
+      "utc": "2027-08-15T14:08:59.379Z",
+      "jdUtc": 2461633.0895761494,
+      "distanceKm": 406098.28411881014
+    },
+    {
+      "event": "perigee",
+      "utc": "2027-08-30T15:34:49.890Z",
+      "jdUtc": 2461648.149188553,
+      "distanceKm": 359196.2959553777
+    },
+    {
+      "event": "apogee",
+      "utc": "2027-09-11T23:29:22.533Z",
+      "jdUtc": 2461660.4787330246,
+      "distanceKm": 405410.949874281
+    },
+    {
+      "event": "perigee",
+      "utc": "2027-09-27T20:03:09.311Z",
+      "jdUtc": 2461676.3355244417,
+      "distanceKm": 363433.56987635983
+    },
+    {
+      "event": "apogee",
+      "utc": "2027-10-09T15:43:14.037Z",
+      "jdUtc": 2461688.155023585,
+      "distanceKm": 404567.47357956786
+    },
+    {
+      "event": "perigee",
+      "utc": "2027-10-25T05:26:08.504Z",
+      "jdUtc": 2461703.7264873176,
+      "distanceKm": 368620.25044087117
+    },
+    {
+      "event": "apogee",
+      "utc": "2027-11-06T11:37:22.200Z",
+      "jdUtc": 2461715.9842847334,
+      "distanceKm": 404221.5422477597
+    },
+    {
+      "event": "perigee",
+      "utc": "2027-11-19T00:18:42.513Z",
+      "jdUtc": 2461728.5129920584,
+      "distanceKm": 369326.5413268256
+    },
+    {
+      "event": "apogee",
+      "utc": "2027-12-04T08:44:27.932Z",
+      "jdUtc": 2461743.8642121833,
+      "distanceKm": 404697.58821589453
+    },
+    {
+      "event": "perigee",
+      "utc": "2027-12-16T02:33:54.120Z",
+      "jdUtc": 2461755.6068763975,
+      "distanceKm": 364007.1950482832
+    },
+    {
+      "event": "apogee",
+      "utc": "2028-01-01T03:59:18.476Z",
+      "jdUtc": 2461771.6661860757,
+      "distanceKm": 405661.9683563789
+    }
+  ],
+  "lunarPhases": [
+    {
+      "event": "newMoon",
+      "utc": "2027-01-07T20:24:23.226Z",
+      "jdUtc": 2461413.350268827
+    },
+    {
+      "event": "firstQuarter",
+      "utc": "2027-01-15T20:34:30.910Z",
+      "jdUtc": 2461421.3573022033
+    },
+    {
+      "event": "fullMoon",
+      "utc": "2027-01-22T12:17:23.074Z",
+      "jdUtc": 2461428.012072619
+    },
+    {
+      "event": "lastQuarter",
+      "utc": "2027-01-29T10:55:28.002Z",
+      "jdUtc": 2461434.955185209
+    },
+    {
+      "event": "newMoon",
+      "utc": "2027-02-06T15:56:07.251Z",
+      "jdUtc": 2461443.1639728164
+    },
+    {
+      "event": "firstQuarter",
+      "utc": "2027-02-14T07:58:29.428Z",
+      "jdUtc": 2461450.8322850536
+    },
+    {
+      "event": "fullMoon",
+      "utc": "2027-02-20T23:23:39.115Z",
+      "jdUtc": 2461457.474758277
+    },
+    {
+      "event": "lastQuarter",
+      "utc": "2027-02-28T05:16:30.089Z",
+      "jdUtc": 2461464.719792707
+    },
+    {
+      "event": "newMoon",
+      "utc": "2027-03-08T09:29:28.980Z",
+      "jdUtc": 2461472.895474308
+    },
+    {
+      "event": "firstQuarter",
+      "utc": "2027-03-15T16:25:12.308Z",
+      "jdUtc": 2461480.184170237
+    },
+    {
+      "event": "fullMoon",
+      "utc": "2027-03-22T10:43:47.852Z",
+      "jdUtc": 2461486.94708163
+    },
+    {
+      "event": "lastQuarter",
+      "utc": "2027-03-30T00:53:56.661Z",
+      "jdUtc": 2461494.5374613586
+    },
+    {
+      "event": "newMoon",
+      "utc": "2027-04-06T23:51:09.726Z",
+      "jdUtc": 2461502.4938625805
+    },
+    {
+      "event": "firstQuarter",
+      "utc": "2027-04-13T22:56:39.478Z",
+      "jdUtc": 2461509.4560124795
+    },
+    {
+      "event": "fullMoon",
+      "utc": "2027-04-20T22:27:09.588Z",
+      "jdUtc": 2461516.4355276437
+    },
+    {
+      "event": "lastQuarter",
+      "utc": "2027-04-28T20:17:52.323Z",
+      "jdUtc": 2461524.3457444906
+    },
+    {
+      "event": "newMoon",
+      "utc": "2027-05-06T10:58:38.077Z",
+      "jdUtc": 2461531.9573851586
+    },
+    {
+      "event": "firstQuarter",
+      "utc": "2027-05-13T04:43:53.815Z",
+      "jdUtc": 2461538.697150644
+    },
+    {
+      "event": "fullMoon",
+      "utc": "2027-05-20T10:59:01.577Z",
+      "jdUtc": 2461545.957657146
+    },
+    {
+      "event": "lastQuarter",
+      "utc": "2027-05-28T13:57:56.296Z",
+      "jdUtc": 2461554.0819015824
+    },
+    {
+      "event": "newMoon",
+      "utc": "2027-06-04T19:40:21.108Z",
+      "jdUtc": 2461561.3196887504
+    },
+    {
+      "event": "firstQuarter",
+      "utc": "2027-06-11T10:56:08.125Z",
+      "jdUtc": 2461567.9556496055
+    },
+    {
+      "event": "fullMoon",
+      "utc": "2027-06-19T00:44:21.338Z",
+      "jdUtc": 2461575.53080253
+    },
+    {
+      "event": "lastQuarter",
+      "utc": "2027-06-27T04:54:21.443Z",
+      "jdUtc": 2461583.704414859
+    },
+    {
+      "event": "newMoon",
+      "utc": "2027-07-04T03:02:05.288Z",
+      "jdUtc": 2461590.626450097
+    },
+    {
+      "event": "firstQuarter",
+      "utc": "2027-07-10T18:39:01.063Z",
+      "jdUtc": 2461597.277095646
+    },
+    {
+      "event": "fullMoon",
+      "utc": "2027-07-18T15:44:55.636Z",
+      "jdUtc": 2461605.156199502
+    },
+    {
+      "event": "lastQuarter",
+      "utc": "2027-07-26T16:54:55.101Z",
+      "jdUtc": 2461613.204804413
+    },
+    {
+      "event": "newMoon",
+      "utc": "2027-08-02T10:05:14.388Z",
+      "jdUtc": 2461619.9203054206
+    },
+    {
+      "event": "firstQuarter",
+      "utc": "2027-08-09T04:54:10.739Z",
+      "jdUtc": 2461626.704290961
+    },
+    {
+      "event": "fullMoon",
+      "utc": "2027-08-17T07:28:41.719Z",
+      "jdUtc": 2461634.811593979
+    },
+    {
+      "event": "lastQuarter",
+      "utc": "2027-08-25T02:27:21.758Z",
+      "jdUtc": 2461642.6023351634
+    },
+    {
+      "event": "newMoon",
+      "utc": "2027-08-31T17:41:11.257Z",
+      "jdUtc": 2461649.2369358544
+    },
+    {
+      "event": "firstQuarter",
+      "utc": "2027-09-07T18:31:19.138Z",
+      "jdUtc": 2461656.2717492906
+    },
+    {
+      "event": "fullMoon",
+      "utc": "2027-09-15T23:03:31.519Z",
+      "jdUtc": 2461664.4607814765
+    },
+    {
+      "event": "lastQuarter",
+      "utc": "2027-09-23T10:20:28.203Z",
+      "jdUtc": 2461671.9308819873
+    },
+    {
+      "event": "newMoon",
+      "utc": "2027-09-30T02:36:04.988Z",
+      "jdUtc": 2461678.6083910717
+    },
+    {
+      "event": "firstQuarter",
+      "utc": "2027-10-07T11:47:24.197Z",
+      "jdUtc": 2461685.9912522873
+    },
+    {
+      "event": "fullMoon",
+      "utc": "2027-10-15T13:47:00.606Z",
+      "jdUtc": 2461694.0743125766
+    },
+    {
+      "event": "lastQuarter",
+      "utc": "2027-10-22T17:29:09.802Z",
+      "jdUtc": 2461701.228585683
+    },
+    {
+      "event": "newMoon",
+      "utc": "2027-10-29T13:36:34.173Z",
+      "jdUtc": 2461708.0670621917
+    },
+    {
+      "event": "firstQuarter",
+      "utc": "2027-11-06T08:00:01.280Z",
+      "jdUtc": 2461715.833348153
+    },
+    {
+      "event": "fullMoon",
+      "utc": "2027-11-14T03:25:55.946Z",
+      "jdUtc": 2461723.643008643
+    },
+    {
+      "event": "lastQuarter",
+      "utc": "2027-11-21T00:48:12.602Z",
+      "jdUtc": 2461730.53347919
+    },
+    {
+      "event": "newMoon",
+      "utc": "2027-11-28T03:24:26.497Z",
+      "jdUtc": 2461737.641973355
+    },
+    {
+      "event": "firstQuarter",
+      "utc": "2027-12-06T05:22:08.739Z",
+      "jdUtc": 2461745.7237122646
+    },
+    {
+      "event": "fullMoon",
+      "utc": "2027-12-13T16:08:48.002Z",
+      "jdUtc": 2461753.172777808
+    },
+    {
+      "event": "lastQuarter",
+      "utc": "2027-12-20T09:10:54.583Z",
+      "jdUtc": 2461759.8825761927
+    },
+    {
+      "event": "newMoon",
+      "utc": "2027-12-27T20:12:19.829Z",
+      "jdUtc": 2461767.341896175
+    }
+  ]
+}

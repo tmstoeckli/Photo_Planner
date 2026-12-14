@@ -22,6 +22,10 @@ Stand: 2026-12-14 · Branch `main`
   Ansichtszustand im Projekt (Vertrag additiv, K-12), schaltbare Ebenen mit Legende, DEM-Quelle/Rasterweite,
   Datengrenze. Bericht: [docs/p1-etappe3-bericht.md](docs/p1-etappe3-bericht.md). Handtest bestanden, Commit `b25bf7c`;
   AST-001 (Auf-/Untergang, Scheibenkontakte) offen.
+- **P1 Etappe 4 umgesetzt (AST-001, 2026-12-14):** Auf-/Untergang, Kulmination, Scheibenkontakte am
+  Geländehorizont, Mondphase/Beleuchtung, Perigäum/Apogäum, Bahnen im Sucher; Referenz T-06 gegen JPL Horizons.
+  Bericht: [docs/p1-etappe4-bericht.md](docs/p1-etappe4-bericht.md). Commit vom Auftraggeber freigegeben (2026-12-14); Ergebnis des Handtests nicht gemeldet.
+  Danach Etappe 5: AST-002 (Dämmerung, goldene/blaue Stunde, Zeitleiste).
 
 ## Arbeitsweise
 Entwickelt wird **nur auf diesem Rechner** (ADR-0012). Massgebend ist `main` im lokalen Repository;
@@ -30,15 +34,15 @@ GitHub (`origin`) dient nur als Sicherungskopie (`git push origin main`). P1 Eta
 (Commit `2d6dbda`); PR #1 wurde ohne Merge geschlossen.
 
 ## Prüfstand (zuletzt lokal ausgeführt 2026-12-14)
-`npm run verify`: Format, Clippy, `cargo test` (105/105), `npm run check`
+`npm run verify`: Format, Clippy, `cargo test` (118/118), `npm run check`
 (Vitest 30/30 + 8/8, Schema-Drift, Lizenzregister), `npm audit` – alles grün. Desktop-App startet mit Karte, Legende
-und Ebenenschaltern; Bedienung (Etappe 3) manuell noch zu prüfen. Copernicus-Testkacheln liegen lokal in `data/dem/` (git-ignoriert).
+und Ebenenschaltern; Bedienung von Etappe 4 manuell noch zu prüfen. Copernicus-Testkacheln liegen lokal in `data/dem/` (git-ignoriert).
 
 ## Offene Punkte
 1. **Gate A:** Windows-Spike erledigt (ADR-0008); zwei synchronisierte Fenster und Mobile offen.
 2. **Gate D:** Anbieter gewählt (ADR-0010); Lizenzen OSM/OpenFreeMap/Copernicus/swisstopo durch Auftraggeber zu bestätigen (Status `open`).
 3. **Schaltsekundentabelle** nur bis 2026-06-28 bestätigt → aktuelles IERS Bulletin C nachtragen.
-4. Auf-/Untergang und Scheibenkontakte (AST-001) für P1; Refraktion (TER-005), Geoidgitter, Mondphase, Dämmerung → P2.
+4. Dämmerung und Zeitleiste (AST-002) für P1; vollständige Refraktion (TER-005), Geoidgitter → P2.
 5. LV95 gegen amtliche Kontrollpunkte (mm-Niveau) prüfen; bisher nur gegen Näherungsformeln (≈ 1 m).
 6. `npm run verify`: Secret-Scanning und Rust-Abhängigkeitsprüfung (`cargo audit`) fehlen noch.
 7. Datensicherung: FreeFileSync-Job nach `F:\Backup\PhotoPlanner` eingerichtet und am 2026-12-14 erfolgreich gelaufen

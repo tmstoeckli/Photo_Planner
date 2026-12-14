@@ -13,7 +13,7 @@
 //! Sonne (für Sonne/Mond < 0,01″ bzw. vernachlässigbar), Lotabweichung.
 
 use crate::ephemeris::{Body, Ephemeris};
-use crate::vector::{add, cross, mul, mul_t, norm, scale, sub, unit};
+use crate::vector::{add, cross, mul, mul_t, norm, scale, sub, unit, V3};
 use pp_core::coords::ecef::{geodetic_to_ecef, Ecef};
 use pp_core::coords::ellipsoid::WGS84;
 use pp_core::coords::enu::ecef_delta_to_enu;
@@ -74,6 +74,10 @@ pub struct TopocentricPosition {
     pub azimuth: Angle,
     /// Scheinbare Elevation ohne Refraktion [rad].
     pub elevation_airless: Angle,
+    /// Geometrischer Azimut (ohne Lichtlaufzeit und Aberration) [rad].
+    pub azimuth_geometric: Angle,
+    /// Geometrische Elevation (ohne Lichtlaufzeit, Aberration und Refraktion) [rad].
+    pub elevation_geometric: Angle,
     /// Rektaszension bzgl. wahrem Äquinoktium des Datums [rad].
     pub right_ascension_of_date: Angle,
     /// Deklination bzgl. wahrem Äquator des Datums [rad].
@@ -82,6 +86,155 @@ pub struct TopocentricPosition {
     pub distance_m: f64,
     /// Scheinbarer Winkeldurchmesser [rad] aus mittlerem Radius.
     pub angular_diameter: Angle,
+}
+
+/// Beobachtungsrahmen zu einem Zeitpunkt: Zeit, Erdorientierung und Beobachterzustand.
+pub(crate) struct ObserverFrame {
+    pub(crate) tt: (f64, f64),
+    pub(crate) jd_tt: f64,
+    c2t: [[f64; 3]; 3],
+    obs_bary: V3,
+    obs_vel: V3,
+    sun_observer_au: f64,
+    lat: f64,
+    lon: f64,
+}
+
+/// Richtung zu einem Körper im Rahmen (GCRS-Achsen).
+pub(crate) struct Sighting {
+    /// Scheinbare Richtung (Lichtlaufzeit + Aberration), Einheitsvektor.
+    pub(crate) apparent: V3,
+    /// Geometrische Richtung (Positionen zur gleichen Zeit, ohne Aberration), Einheitsvektor.
+    pub(crate) geometric: V3,
+    /// Lichtzeitkorrigierte Entfernung [au].
+    pub(crate) distance_au: f64,
+}
+
+impl ObserverFrame {
+    /// Rahmen für einen Beobachter auf der Erde. Hängt Warnungen zu UT1/Polbewegung/Höhe an.
+    pub(crate) fn topocentric(
+        ephemeris: &impl Ephemeris,
+        observer: &GeodeticPosition,
+        instant: UtcInstant,
+        eop: EarthOrientation,
+        warnings: &mut Vec<Warning>,
+    ) -> CoreResult<Self> {
+        let ts = time_scales(instant, eop.ut1_minus_utc_s)?;
+        warnings.extend(ts.warnings.iter().cloned());
+        let tt = (J2000, ts.value.jd_tt - J2000);
+        let jd_ut1 = match ts.value.jd_ut1 {
+            Some(v) => v,
+            None => {
+                warnings.push(Warning::new(
+                    WarningCode::Ut1Assumed,
+                    format!("UT1−UTC nicht übergeben; UT1 = UTC angenommen (Azimutfehler bis {UT1_UNKNOWN_BOUND_ARCSEC}″·sec(Elevation))."),
+                ));
+                ts.value.jd_utc
+            }
+        };
+        let ut1 = (J2000, jd_ut1 - J2000);
+        let (xp, yp) = match eop.polar_motion_rad {
+            Some(pm) => pm,
+            None => {
+                warnings.push(Warning::new(
+                    WarningCode::PolarMotionIgnored,
+                    "Polbewegung nicht berücksichtigt (Einfluss typischerweise < 1″).",
+                ));
+                (0.0, 0.0)
+            }
+        };
+        let c2t = sofars::pnp::c2t06a(tt.0, tt.1, ut1.0, ut1.1, xp, yp);
+
+        let h = observer_height(observer, warnings)?;
+        let (lat, lon) = (observer.latitude().radians(), observer.longitude().radians());
+        let itrs = geodetic_to_ecef(lat, lon, h, &WGS84);
+        let r_itrs = [itrs.x, itrs.y, itrs.z];
+        let obs_gcrs_au = scale(mul_t(&c2t, r_itrs), 1.0 / AU_M);
+        let v_rot_itrs = cross([0.0, 0.0, EARTH_ROTATION_RAD_PER_S], r_itrs); // m/s
+        let obs_vel_gcrs_au_d = scale(mul_t(&c2t, v_rot_itrs), 86_400.0 / AU_M);
+
+        let earth = ephemeris.earth(tt)?;
+        Ok(ObserverFrame {
+            tt,
+            jd_tt: ts.value.jd_tt,
+            c2t,
+            obs_bary: add(earth.barycentric_position_au, obs_gcrs_au),
+            obs_vel: add(earth.barycentric_velocity_au_per_day, obs_vel_gcrs_au_d),
+            sun_observer_au: norm(add(earth.heliocentric_position_au, obs_gcrs_au)),
+            lat,
+            lon,
+        })
+    }
+
+    /// Rahmen im Geozentrum (für Mondphasen, Perigäum/Apogäum). UT1 wird nicht benötigt.
+    pub(crate) fn geocentric(ephemeris: &impl Ephemeris, instant: UtcInstant) -> CoreResult<Self> {
+        let ts = time_scales(instant, None)?;
+        let tt = (J2000, ts.value.jd_tt - J2000);
+        let earth = ephemeris.earth(tt)?;
+        Ok(ObserverFrame {
+            tt,
+            jd_tt: ts.value.jd_tt,
+            c2t: [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]],
+            obs_bary: earth.barycentric_position_au,
+            obs_vel: earth.barycentric_velocity_au_per_day,
+            sun_observer_au: norm(earth.heliocentric_position_au),
+            lat: 0.0,
+            lon: 0.0,
+        })
+    }
+
+    /// Scheinbare und geometrische Richtung zum Körper.
+    pub(crate) fn sight(&self, ephemeris: &impl Ephemeris, body: Body) -> CoreResult<Sighting> {
+        let geometric = sub(ephemeris.barycentric_position_au(body, self.tt)?, self.obs_bary);
+        let mut tau_days = norm(geometric) / C_AU_PER_DAY;
+        let mut u = geometric;
+        for _ in 0..4 {
+            let target = ephemeris.barycentric_position_au(body, (self.tt.0, self.tt.1 - tau_days))?;
+            u = sub(target, self.obs_bary);
+            tau_days = norm(u) / C_AU_PER_DAY;
+        }
+        let v_c = scale(self.obs_vel, 1.0 / C_AU_PER_DAY);
+        let bm1 = (1.0 - norm(v_c).powi(2)).sqrt();
+        let apparent = sofars::astro::ab(&unit(u), &v_c, self.sun_observer_au, bm1);
+        Ok(Sighting {
+            apparent,
+            geometric: unit(geometric),
+            distance_au: norm(u),
+        })
+    }
+
+    /// Azimut und Elevation einer GCRS-Richtung (nur topozentrischer Rahmen sinnvoll).
+    pub(crate) fn horizontal(&self, direction: V3) -> (Angle, Angle) {
+        let d = mul(&self.c2t, direction);
+        let enu = ecef_delta_to_enu(
+            Ecef {
+                x: d[0],
+                y: d[1],
+                z: d[2],
+            },
+            self.lat,
+            self.lon,
+        );
+        (enu.azimuth(), enu.elevation())
+    }
+
+    /// Rektaszension/Deklination bezüglich wahrem Äquator und Äquinoktium des Datums.
+    pub(crate) fn of_date(&self, direction: V3) -> (Angle, Angle) {
+        let tod = mul(&sofars::pnp::pnm06a(self.tt.0, self.tt.1), direction);
+        (
+            Angle::from_radians(tod[1].atan2(tod[0])).normalized_positive(),
+            Angle::from_radians(tod[2].clamp(-1.0, 1.0).asin()),
+        )
+    }
+
+    /// Ekliptikale Länge/Breite bezüglich mittlerer Ekliptik und Äquinoktium des Datums (IAU 2006).
+    pub(crate) fn ecliptic(&self, direction: V3) -> (Angle, Angle) {
+        let e = mul(&sofars::coords::ecm06(self.tt.0, self.tt.1), direction);
+        (
+            Angle::from_radians(e[1].atan2(e[0])).normalized_positive(),
+            Angle::from_radians(e[2].clamp(-1.0, 1.0).asin()),
+        )
+    }
 }
 
 /// Berechnet die scheinbare topozentrische Position von Sonne oder Mond.
@@ -93,83 +246,13 @@ pub fn apparent_topocentric(
     eop: EarthOrientation,
 ) -> CoreResult<CalculationResult<TopocentricPosition>> {
     let mut warnings = Vec::new();
+    let frame = ObserverFrame::topocentric(ephemeris, observer, instant, eop, &mut warnings)?;
+    let sight = frame.sight(ephemeris, body)?;
+    let (azimuth, elevation_airless) = frame.horizontal(sight.apparent);
+    let (azimuth_geometric, elevation_geometric) = frame.horizontal(sight.geometric);
+    let (ra, dec) = frame.of_date(sight.apparent);
 
-    // 1. Zeit
-    let ts = time_scales(instant, eop.ut1_minus_utc_s)?;
-    warnings.extend(ts.warnings.iter().cloned());
-    let tt = (J2000, ts.value.jd_tt - J2000);
-    let jd_ut1 = match ts.value.jd_ut1 {
-        Some(v) => v,
-        None => {
-            warnings.push(Warning::new(
-                WarningCode::Ut1Assumed,
-                format!("UT1−UTC nicht übergeben; UT1 = UTC angenommen (Azimutfehler bis {UT1_UNKNOWN_BOUND_ARCSEC}″·sec(Elevation))."),
-            ));
-            ts.value.jd_utc
-        }
-    };
-    let ut1 = (J2000, jd_ut1 - J2000);
-
-    // 2. Erdorientierung
-    let (xp, yp) = match eop.polar_motion_rad {
-        Some(pm) => pm,
-        None => {
-            warnings.push(Warning::new(
-                WarningCode::PolarMotionIgnored,
-                "Polbewegung nicht berücksichtigt (Einfluss typischerweise < 1″).",
-            ));
-            (0.0, 0.0)
-        }
-    };
-    let c2t = sofars::pnp::c2t06a(tt.0, tt.1, ut1.0, ut1.1, xp, yp);
-
-    // 3. Beobachter
-    let h = observer_height(observer, &mut warnings)?;
-    let (lat, lon) = (observer.latitude().radians(), observer.longitude().radians());
-    let itrs = geodetic_to_ecef(lat, lon, h, &WGS84);
-    let r_itrs = [itrs.x, itrs.y, itrs.z];
-    let obs_gcrs_au = scale(mul_t(&c2t, r_itrs), 1.0 / AU_M);
-    let v_rot_itrs = cross([0.0, 0.0, EARTH_ROTATION_RAD_PER_S], r_itrs); // m/s
-    let obs_vel_gcrs_au_d = scale(mul_t(&c2t, v_rot_itrs), 86_400.0 / AU_M);
-
-    let earth = ephemeris.earth(tt)?;
-    let obs_bary = add(earth.barycentric_position_au, obs_gcrs_au);
-    let obs_vel = add(earth.barycentric_velocity_au_per_day, obs_vel_gcrs_au_d);
-
-    // 4. Lichtlaufzeit
-    let mut tau_days = 0.0;
-    let mut u = [0.0; 3];
-    for _ in 0..4 {
-        let target = ephemeris.barycentric_position_au(body, (tt.0, tt.1 - tau_days))?;
-        u = sub(target, obs_bary);
-        tau_days = norm(u) / C_AU_PER_DAY;
-    }
-    let distance_au = norm(u);
-
-    // 5. Aberration
-    let v_c = scale(obs_vel, 1.0 / C_AU_PER_DAY);
-    let bm1 = (1.0 - norm(v_c).powi(2)).sqrt();
-    let sun_observer_au = norm(add(earth.heliocentric_position_au, obs_gcrs_au));
-    let apparent = sofars::astro::ab(&unit(u), &v_c, sun_observer_au, bm1);
-
-    // 6. Azimut/Elevation
-    let d_itrs = mul(&c2t, apparent);
-    let enu = ecef_delta_to_enu(
-        Ecef {
-            x: d_itrs[0],
-            y: d_itrs[1],
-            z: d_itrs[2],
-        },
-        lat,
-        lon,
-    );
-
-    // 7. RA/Dec des Datums
-    let tod = mul(&sofars::pnp::pnm06a(tt.0, tt.1), apparent);
-    let ra = Angle::from_radians(tod[1].atan2(tod[0])).normalized_positive();
-    let dec = Angle::from_radians(tod[2].clamp(-1.0, 1.0).asin());
-
-    let distance_m = distance_au * AU_M;
+    let distance_m = sight.distance_au * AU_M;
     warnings.push(Warning::new(
         WarningCode::NoRefraction,
         "Elevation ohne atmosphärische Refraktion («airless»).",
@@ -180,7 +263,7 @@ pub fn apparent_topocentric(
         Body::Sun => DIRECTION_BOUND_ARCSEC_SUN,
     };
     let ut1_known = eop.ut1_minus_utc_s.is_some();
-    let validated = (VALIDATED_JD_TT.0..VALIDATED_JD_TT.1).contains(&ts.value.jd_tt);
+    let validated = (VALIDATED_JD_TT.0..VALIDATED_JD_TT.1).contains(&frame.jd_tt);
     if !validated {
         warnings.push(Warning::new(
             WarningCode::ApproximateModel,
@@ -215,8 +298,10 @@ pub fn apparent_topocentric(
         schema_version: CALCULATION_RESULT_SCHEMA_VERSION,
         value: TopocentricPosition {
             body,
-            azimuth: enu.azimuth(),
-            elevation_airless: enu.elevation(),
+            azimuth,
+            elevation_airless,
+            azimuth_geometric,
+            elevation_geometric,
             right_ascension_of_date: ra,
             declination_of_date: dec,
             distance_m,
@@ -225,6 +310,8 @@ pub fn apparent_topocentric(
         units: units_map(&[
             ("azimuth", "rad"),
             ("elevationAirless", "rad"),
+            ("azimuthGeometric", "rad"),
+            ("elevationGeometric", "rad"),
             ("rightAscensionOfDate", "rad"),
             ("declinationOfDate", "rad"),
             ("distanceM", "m"),

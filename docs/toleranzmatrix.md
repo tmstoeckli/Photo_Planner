@@ -30,6 +30,13 @@
 | Wirkung Geoid: Neigung 1 m über 6,2 km | analytisch | 0,005–0,012 ° | 0,0085 ° | Δh/s | ebd. |
 | Sucher: Azimut/Höhe Eiger, Mönch, Jungfrau | Pinhole + Roll | 1·10⁻⁷ ° | innerhalb (n = 12) | unabhängiges Python-Modell | `t05_landmarks_against_independent_projection` |
 | Sucher: Bildposition der Landmarken | dito | 1·10⁻³ mm | innerhalb | dito | ebd. |
+| Auf-/Untergang Oberrand/Mitte, Horizont 0°, ohne Refraktion | Abtastung + Bisektion, Bahn kubisch interpoliert | 5 s | max. 0,88 s (n = 160, 5 Orte, 4 Tage, Sonne/Mond) | JPL Horizons DE441 | `t06_rise_set_and_transit_against_horizons` |
+| Obere Kulmination Zeit / Höhe | dito | 5 s / 0,01° | 0,50 s / 1,8″ (n = 24) | JPL Horizons DE441 | ebd. |
+| Polartag/-nacht Tromsø: kein Auf-/Untergang | dito | exakt | kein Ereignis | JPL Horizons DE441 | `t06_polar_day_and_night_have_no_sunrise` |
+| Beleuchteter Anteil / Phasenwinkel Mond | Vektorgeometrie | 1·10⁻⁴ / 0,01° | 2,4·10⁻⁵ / 0,0008° (n = 8) | JPL Horizons DE441 | `t06_illumination_against_horizons` |
+| Mondphasen 2027 (Längendifferenz 0/90/180/270°) | geozentrisch, Ekliptik des Datums | 60 s | max. 13,6 s (n = 49) | JPL Horizons DE441 | `t06_lunar_phases_2027_against_horizons` |
+| Perigäum/Apogäum 2027 Zeit / Entfernung | Extremum der geozentrischen Entfernung | 30 min / 10 km | 7,2 min / 6,8 km (n = 27) | JPL Horizons DE441 | `t06_perigee_apogee_2027_against_horizons` |
+| Scheibenkontakte am Geländehorizont (Ringwall) | dito + Höhenmodell | Reihenfolge, Höhe 10,9–11,4° | erfüllt | analytisch atan(1000/5000) | `contacts_follow_limb_order_and_lie_on_the_ring` |
 | Horizontkante = DEM-Gipfel (Copernicus, lokal) | Strahlverfolgung | 0,3 ° / 400 m | max. 0,07 ° / 262 m (Jungfrau) | DEM-Gipfelpunkt | `landmarks_form_the_horizon_from_maennlichen` |
 
 Die Schranken für Sonne/Mond gelten für 2000–2040 (Referenzzeitraum 2001–2035). Ausserhalb wird mit
