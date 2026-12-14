@@ -1,0 +1,24 @@
+{
+  "name": "@photoplanner/contracts",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Versionierte, validierbare Datenverträge von PhotoPlanner Pro (Zod → JSON Schema)",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run",
+    "schemas:generate": "node scripts/generate-schemas.ts",
+    "schemas:check": "node scripts/generate-schemas.ts --check"
+  },
+  "dependencies": {
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}

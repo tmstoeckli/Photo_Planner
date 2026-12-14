@@ -1,0 +1,21 @@
+{
+  "name": "photoplanner-pro",
+  "private": true,
+  "version": "0.1.0",
+  "description": "PhotoPlanner Pro – Monorepo (P0: technische Grundlagen)",
+  "type": "module",
+  "workspaces": [
+    "packages/*"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "typecheck": "npm run typecheck --workspaces",
+    "test": "npm run test --workspaces",
+    "schemas:generate": "npm run schemas:generate -w @photoplanner/contracts",
+    "schemas:check": "npm run schemas:check -w @photoplanner/contracts",
+    "register:check": "node scripts/check-data-register.mjs",
+    "check": "npm run typecheck && npm run test && npm run schemas:check && npm run register:check"
+  }
+}

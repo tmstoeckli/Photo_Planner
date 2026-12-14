@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "id": "7c3d9e1f-2a4b-4c5d-8e6f-1a2b3c4d5e01",
+  "label": "Zielpunkt mit Höhe (SYNTHETISCH)",
+  "geometry": { "type": "Point", "latitudeDeg": 46.5776, "longitudeDeg": 8.0053 },
+  "elevation": { "meters": 3967.0, "reference": "LN02" },
+  "provenance": { "source": "manuell" }
+}

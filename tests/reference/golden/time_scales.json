@@ -1,0 +1,21 @@
+{
+  "title": "Zeitskalen – Referenzwerte",
+  "cases": [
+    {
+      "id": "j2000-utc",
+      "source": "Definition: JD 2451545.0 = 2000-01-01T12:00:00 (hier in UTC); TAI−UTC = 32 s ab 1999-01-01 (IERS)",
+      "utc": "2000-01-01T12:00:00Z",
+      "jdUtc": 2451545.0,
+      "taiMinusUtc": 32,
+      "ttMinusUtc": 64.184
+    },
+    {
+      "id": "after-2017-leap",
+      "source": "IERS Bulletin C 52: TAI−UTC = 37 s ab 2017-01-01",
+      "utc": "2017-01-01T00:00:00Z",
+      "jdUtc": 2457754.5,
+      "taiMinusUtc": 37,
+      "ttMinusUtc": 69.184
+    }
+  ]
+}

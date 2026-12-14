@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "id": "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c01",
+  "label": "Suche ohne gültige Treffer (Datenmodell für T-08)",
+  "state": "DRAFT",
+  "searchArea": [
+    { "latitudeDeg": 46.55, "longitudeDeg": 7.90 },
+    { "latitudeDeg": 46.62, "longitudeDeg": 7.90 },
+    { "latitudeDeg": 46.62, "longitudeDeg": 8.00 }
+  ],
+  "utcRange": { "startUtc": "2027-01-01T00:00:00Z", "endUtc": "2027-12-31T23:59:59Z" },
+  "constraints": [{ "kind": "moon.phase", "parameters": { "minIllumination": 0.98 } }],
+  "weights": { "composition": 0.6, "visibility": 0.4 },
+  "checkpoint": null
+}

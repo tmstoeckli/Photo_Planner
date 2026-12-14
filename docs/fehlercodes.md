@@ -1,0 +1,25 @@
+# Fehlercodes des Domain Core
+
+Stabile Codes aus `CoreError::code()` (`crates/core/src/error.rs`). Die UI soll auf Codes reagieren,
+nicht auf Meldungstexte.
+
+| Code | Bedeutung |
+|---|---|
+| `E_NON_FINITE` | Zahl ist NaN oder unendlich |
+| `E_OUT_OF_RANGE` | Zahl liegt ausserhalb des zulässigen Bereichs |
+| `E_INVALID_LATITUDE` / `E_INVALID_LONGITUDE` | ungültige Koordinate |
+| `E_INVALID_DMS` | ungültige Grad/Minuten/Sekunden-Angabe |
+| `E_OUTSIDE_LV95_DOMAIN` | ausserhalb des LV95-Anwendungsbereichs |
+| `E_HEIGHT_REFERENCE_MISMATCH` | Höhenbezug passt nicht zum Lagebezug |
+| `E_GEOID_UNAVAILABLE` | Höhenumrechnung braucht ein Geoidmodell (reserviert ab P1) |
+| `E_NO_CONVERGENCE` | iteratives Verfahren nicht konvergiert |
+| `E_INVALID_TIMESTAMP` | kein gültiger UTC-Zeitstempel mit `Z` |
+| `E_UNKNOWN_TIMEZONE` | unbekannte IANA-Zeitzone |
+| `E_LOCAL_TIME_NONEXISTENT` | lokale Zeit fällt in die Zeitumstellungslücke |
+| `E_LOCAL_TIME_AMBIGUOUS` | lokale Zeit ist doppelt (Herbstumstellung) |
+| `E_UTC_BEFORE_1972` | Zeitskalen vor 1972 nicht unterstützt |
+| `E_INVALID_CONTRACT` | Datenvertrag ungültig (Syntax, unbekanntes Feld, Wert) |
+| `E_UNSUPPORTED_SCHEMA_VERSION` | Schemaversion nicht unterstützt |
+
+Warnungscodes (`WarningCode`): `HEIGHT_NOT_TRANSFORMED`, `UNKNOWN_HEIGHT_REFERENCE`,
+`LEAP_SECOND_TABLE_EXPIRED`, `APPROXIMATE_MODEL`, `OUTSIDE_PRIMARY_DOMAIN`.

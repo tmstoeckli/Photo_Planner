@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "value": {
+    "east": 2641000.0,
+    "north": 1158000.0,
+    "height": { "meters": 3967.0, "reference": "LN02" }
+  },
+  "units": { "east": "m", "north": "m", "height.meters": "m" },
+  "method": {
+    "id": "lv95.rigorous.swisstopo.v1",
+    "description": "SYNTHETISCHES BEISPIEL",
+    "implementationVersion": "0.1.0"
+  },
+  "sources": [{ "id": "swisstopo-formulas", "version": "swisstopo Formeln und Konstanten, CH1903+/LV95" }],
+  "uncertainty": { "status": "bounded", "magnitude": 1.0, "unit": "m", "note": "Beispiel" },
+  "warnings": [{ "code": "HEIGHT_NOT_TRANSFORMED", "message": "Beispiel" }],
+  "calculatedAt": "2026-12-14T12:00:00Z"
+}

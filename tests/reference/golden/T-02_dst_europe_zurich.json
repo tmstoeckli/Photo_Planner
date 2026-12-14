@@ -1,0 +1,16 @@
+{
+  "testId": "T-02",
+  "goldenCase": "GC-02",
+  "title": "Sommerzeitumstellung Europe/Zurich 2026",
+  "source": "EU-Regel (Richtlinie 2000/84/EG): Umstellung am letzten Sonntag im März bzw. Oktober um 01:00 UTC; 2026: 29. März und 25. Oktober",
+  "zone": "Europe/Zurich",
+  "cases": [
+    { "id": "winter-unique", "local": "2026-01-15T12:00:00", "expect": "unique", "utc": ["2026-01-15T11:00:00Z"] },
+    { "id": "summer-unique", "local": "2026-07-15T12:00:00", "expect": "unique", "utc": ["2026-07-15T10:00:00Z"] },
+    { "id": "spring-gap", "local": "2026-03-29T02:30:00", "expect": "nonExistent", "utc": ["2026-03-29T01:30:00Z"] },
+    { "id": "spring-before-gap", "local": "2026-03-29T01:59:59", "expect": "unique", "utc": ["2026-03-29T00:59:59Z"] },
+    { "id": "spring-after-gap", "local": "2026-03-29T03:00:00", "expect": "unique", "utc": ["2026-03-29T01:00:00Z"] },
+    { "id": "autumn-overlap", "local": "2026-10-25T02:30:00", "expect": "ambiguous", "utc": ["2026-10-25T00:30:00Z", "2026-10-25T01:30:00Z"] },
+    { "id": "autumn-after-overlap", "local": "2026-10-25T03:00:00", "expect": "unique", "utc": ["2026-10-25T02:00:00Z"] }
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "id": "test.synthetic.dem.v1",
+  "label": "Synthetisches Test-DEM (keine echten Daten)",
+  "region": {
+    "name": "Testgebiet",
+    "bbox": { "minLatitudeDeg": 46.5, "minLongitudeDeg": 7.9, "maxLatitudeDeg": 46.7, "maxLongitudeDeg": 8.1 }
+  },
+  "crs": "EPSG:2056",
+  "verticalReference": "LN02",
+  "resolutionM": 2.0,
+  "layers": ["dem"],
+  "licenceRegisterId": "synthetic-test-data",
+  "checksum": { "algorithm": "SHA-256", "value": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855" },
+  "sizeBytes": 0,
+  "dataDate": "2026-12-14T00:00:00Z",
+  "expiresAt": null
+}

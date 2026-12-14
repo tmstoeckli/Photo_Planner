@@ -1,0 +1,87 @@
+{
+  "$id": "https://photoplanner.invalid/schemas/camera-rig.v1.schema.json",
+  "title": "CameraRig",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "schemaVersion": {
+      "type": "number",
+      "const": 1
+    },
+    "id": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+    },
+    "label": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+    },
+    "sensorWidthMm": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "maximum": 100
+    },
+    "sensorHeightMm": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "maximum": 100
+    },
+    "focalLengthMm": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "maximum": 5000
+    },
+    "cropMode": {
+      "type": "string",
+      "enum": [
+        "FULL_SENSOR",
+        "APS_C",
+        "CUSTOM"
+      ]
+    },
+    "customCropFactor": {
+      "type": "number",
+      "minimum": 1,
+      "maximum": 10
+    },
+    "orientation": {
+      "type": "string",
+      "enum": [
+        "LANDSCAPE",
+        "PORTRAIT"
+      ]
+    },
+    "rollDeg": {
+      "type": "number",
+      "minimum": -180,
+      "maximum": 180
+    },
+    "distortionProfileId": {
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "id",
+    "label",
+    "sensorWidthMm",
+    "sensorHeightMm",
+    "focalLengthMm",
+    "cropMode",
+    "orientation",
+    "rollDeg",
+    "distortionProfileId"
+  ],
+  "additionalProperties": false
+}

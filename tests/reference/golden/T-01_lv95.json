@@ -1,0 +1,37 @@
+{
+  "testId": "T-01",
+  "goldenCase": "GC-01",
+  "title": "WGS84 ↔ LV95",
+  "toleranceRationale": "Die strenge Implementierung wird gegen unabhängig publizierte Werte geprüft. Die swisstopo-Näherungsformeln sind laut swisstopo auf etwa 1 m genau; die Toleranz für diese Fälle beträgt daher 1.5 m.",
+  "cases": [
+    {
+      "id": "lv95-bern-origin",
+      "kind": "definition",
+      "source": "swisstopo: Projektionszentrum Bern φ0 = 46°57'08.66\", λ0 = 7°26'22.50\" (Bessel) ↔ E 2600000, N 1200000",
+      "note": "Wird im Unit-Test von lv95.rs direkt auf dem Bessel-Ellipsoid geprüft (Toleranz 1 µm)."
+    },
+    {
+      "id": "lv95-approx-worked-example",
+      "kind": "published-reference",
+      "source": "swisstopo, Näherungslösungen für die direkte Transformation CH1903 ⇔ WGS84, Rechenbeispiel",
+      "wgs84": { "latitudeDms": [46, 2, 38.87], "longitudeDms": [8, 43, 49.79], "ellipsoidalHeightM": 650.60 },
+      "lv95": { "east": 2699999.76, "north": 1099999.97 },
+      "toleranceM": 1.5
+    },
+    {
+      "id": "lv95-approx-bern-inverse",
+      "kind": "published-reference",
+      "source": "swisstopo-Näherungsformel LV95→WGS84 an E 2600000 / N 1200000: φ' = 16.9023892 (×10000\"), λ' = 2.6779094 (×10000\")",
+      "lv95": { "east": 2600000.0, "north": 1200000.0 },
+      "wgs84": { "latitudeDeg": 46.95108, "longitudeDeg": 7.43864 },
+      "toleranceM": 1.5
+    }
+  ],
+  "roundtrip": {
+    "description": "Synthetisches Gitter über die Schweiz (SYNTHETISCHE TESTDATEN)",
+    "latitudeRangeDeg": [45.85, 47.8],
+    "longitudeRangeDeg": [5.95, 10.5],
+    "steps": 12,
+    "toleranceM": 0.001
+  }
+}

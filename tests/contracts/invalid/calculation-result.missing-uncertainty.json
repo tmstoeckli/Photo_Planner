@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "value": 42.0,
+  "units": { "value": "m" },
+  "method": { "id": "x", "description": "Fehlende Unsicherheit", "implementationVersion": "0.1.0" },
+  "sources": [],
+  "warnings": []
+}

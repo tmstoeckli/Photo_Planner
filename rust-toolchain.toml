@@ -1,0 +1,5 @@
+[toolchain]
+# Feste Version für reproduzierbare Builds (NFR-02). Aktualisierung über ADR/PR.
+channel = "1.100.1"
+components = ["clippy", "rustfmt"]
+profile = "minimal"

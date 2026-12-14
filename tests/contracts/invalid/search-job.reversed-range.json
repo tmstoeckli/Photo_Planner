@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c02",
+  "label": "Ende vor Start",
+  "state": "DRAFT",
+  "searchArea": null,
+  "utcRange": { "startUtc": "2027-12-31T00:00:00Z", "endUtc": "2027-01-01T00:00:00Z" },
+  "constraints": [],
+  "weights": {},
+  "checkpoint": null
+}

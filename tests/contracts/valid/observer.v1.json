@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "id": "6f1c2f4e-8a0b-4c8e-9f3d-2b7a1e5c9d01",
+  "label": "Kleine Scheidegg (SYNTHETISCHES BEISPIEL)",
+  "latitudeDeg": 46.5850,
+  "longitudeDeg": 7.9614,
+  "groundHeightM": 2061.0,
+  "verticalReference": "LN02",
+  "cameraHeightAboveGroundM": 1.6
+}
