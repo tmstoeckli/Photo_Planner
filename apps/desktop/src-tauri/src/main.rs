@@ -1,0 +1,279 @@
+//! PhotoPlanner Pro – Desktop-Shell (Tauri 2, ADR-0008).
+//!
+//! Die Commands nehmen und liefern nur versionierte Verträge bzw. Ergebnis-Hüllen (JSON).
+//! Fehler gehen mit stabilem Code an die Oberfläche (`docs/fehlercodes.md`). Gerechnet wird
+//! ausschliesslich in den Kern-Crates.
+
+// Unter Windows im Release kein zusätzliches Konsolenfenster.
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+mod dem_store;
+
+use pp_core::coords::{GeodeticPosition, Height};
+use pp_core::provenance::CalculationResult;
+use pp_core::time::local::local_to_utc;
+use pp_core::time::{AmbiguityPolicy, TimeZoneId, UtcInstant};
+use pp_geo::{line_of_sight as los, ElevationModel, LineOfSight, LineOfSightSettings};
+use pp_photo::{camera::field_of_view as fov, CameraRigV1, FieldOfView};
+use pp_storage::{ProjectStore, ProjectSummary};
+use pp_viewfinder::{compose, Scene, SceneInput};
+use serde::{Deserialize, Serialize};
+use std::path::PathBuf;
+use std::sync::{Mutex, RwLock};
+use tauri::Manager;
+
+/// Fehler an die Oberfläche: stabiler Code + Meldung.
+#[derive(Debug, Serialize)]
+struct CommandError {
+    code: &'static str,
+    message: String,
+}
+
+impl CommandError {
+    fn new(code: &'static str, message: impl Into<String>) -> Self {
+        CommandError {
+            code,
+            message: message.into(),
+        }
+    }
+}
+
+impl From<pp_core::CoreError> for CommandError {
+    fn from(e: pp_core::CoreError) -> Self {
+        CommandError::new(e.code(), e.to_string())
+    }
+}
+
+impl From<pp_storage::StorageError> for CommandError {
+    fn from(e: pp_storage::StorageError) -> Self {
+        CommandError::new(e.code(), e.to_string())
+    }
+}
+
+type CmdResult<T> = Result<T, CommandError>;
+
+struct AppState {
+    store: Mutex<ProjectStore>,
+    database_path: PathBuf,
+    dem: RwLock<dem_store::DemStore>,
+}
+
+fn lock(state: &AppState) -> CmdResult<std::sync::MutexGuard<'_, ProjectStore>> {
+    state.store.lock().map_err(|_| {
+        CommandError::new(
+            "E_STORAGE_DATABASE",
+            "Projektspeicher ist nach einem früheren Fehler gesperrt",
+        )
+    })
+}
+
+fn dem_read(state: &AppState) -> CmdResult<std::sync::RwLockReadGuard<'_, dem_store::DemStore>> {
+    state
+        .dem
+        .read()
+        .map_err(|_| CommandError::new("E_DEM_STORE", "Höhenmodell ist nach einem früheren Fehler gesperrt"))
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct EngineInfo {
+    version: &'static str,
+    database_path: String,
+}
+
+#[tauri::command]
+fn engine_info(state: tauri::State<'_, AppState>) -> EngineInfo {
+    EngineInfo {
+        version: env!("CARGO_PKG_VERSION"),
+        database_path: state.database_path.display().to_string(),
+    }
+}
+
+#[tauri::command]
+fn field_of_view(camera_rig: CameraRigV1) -> CmdResult<CalculationResult<FieldOfView>> {
+    let rig = camera_rig.validate()?;
+    Ok(fov(&rig))
+}
+
+// ---------- Projekte ----------
+
+#[tauri::command]
+fn list_projects(state: tauri::State<'_, AppState>) -> CmdResult<Vec<ProjectSummary>> {
+    Ok(lock(&state)?.list_projects()?)
+}
+
+#[tauri::command]
+fn save_project(state: tauri::State<'_, AppState>, document: String) -> CmdResult<ProjectSummary> {
+    Ok(lock(&state)?.save_project(&document)?)
+}
+
+#[tauri::command]
+fn load_project(state: tauri::State<'_, AppState>, id: String) -> CmdResult<Option<String>> {
+    Ok(lock(&state)?.load_project(&id)?)
+}
+
+#[tauri::command]
+fn delete_project(state: tauri::State<'_, AppState>, id: String) -> CmdResult<bool> {
+    Ok(lock(&state)?.delete_project(&id)?)
+}
+
+// ---------- Zeit ----------
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct UtcConversion {
+    utc: String,
+}
+
+/// Lokale Zeit (`YYYY-MM-DDTHH:MM[:SS]`) in einer IANA-Zone → UTC. Lücken und Doppelungen bei
+/// der Zeitumstellung werden als Fehler gemeldet (die Oberfläche fragt nach).
+#[tauri::command]
+fn local_to_utc_cmd(local: String, time_zone: String, policy: Option<AmbiguityPolicy>) -> CmdResult<UtcConversion> {
+    let zone = TimeZoneId::parse(&time_zone)?;
+    let naive = chrono::NaiveDateTime::parse_from_str(&local, "%Y-%m-%dT%H:%M:%S")
+        .or_else(|_| chrono::NaiveDateTime::parse_from_str(&local, "%Y-%m-%dT%H:%M"))
+        .map_err(|_| CommandError::new("E_INVALID_TIMESTAMP", format!("lokale Zeit nicht lesbar: {local}")))?;
+    let utc = local_to_utc(naive, zone, policy.unwrap_or(AmbiguityPolicy::Reject))?;
+    Ok(UtcConversion { utc: utc.to_iso8601() })
+}
+
+// ---------- Höhenmodell ----------
+
+#[tauri::command]
+fn dem_status(state: tauri::State<'_, AppState>) -> CmdResult<dem_store::DemStatus> {
+    Ok(dem_read(&state)?.status())
+}
+
+#[tauri::command]
+async fn dem_import(app: tauri::AppHandle, path: String) -> CmdResult<dem_store::DemStatus> {
+    let state = app.state::<AppState>();
+    let dir = dem_store::dem_dir(&app).map_err(|e| CommandError::new("E_DEM_STORE", e))?;
+    let src = PathBuf::from(path);
+    let (name, grid) = tauri::async_runtime::spawn_blocking(move || dem_store::import_file(&src, &dir))
+        .await
+        .map_err(|e| CommandError::new("E_DEM_STORE", e.to_string()))??;
+    let mut dem = state
+        .dem
+        .write()
+        .map_err(|_| CommandError::new("E_DEM_STORE", "Höhenmodell ist gesperrt"))?;
+    dem.insert(name, grid)?;
+    Ok(dem.status())
+}
+
+#[tauri::command]
+fn terrain_height(state: tauri::State<'_, AppState>, latitude_deg: f64, longitude_deg: f64) -> CmdResult<Option<f64>> {
+    Ok(dem_read(&state)?.set().elevation_m(latitude_deg, longitude_deg)?)
+}
+
+/// Punkt auf dem Gelände plus Höhe darüber.
+#[derive(Debug, Clone, Copy, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct GroundPoint {
+    latitude_deg: f64,
+    longitude_deg: f64,
+    height_above_ground_m: f64,
+}
+
+fn on_ground(dem: &dyn ElevationModel, p: GroundPoint) -> CmdResult<GeodeticPosition> {
+    if !p.height_above_ground_m.is_finite() || !(0.0..=500.0).contains(&p.height_above_ground_m) {
+        return Err(CommandError::new("E_OUT_OF_RANGE", "Höhe über Grund: 0 m bis 500 m"));
+    }
+    let ground =
+        dem.elevation_m(p.latitude_deg, p.longitude_deg)?
+            .ok_or(pp_core::CoreError::ElevationDataUnavailable {
+                latitude_deg: p.latitude_deg,
+                longitude_deg: p.longitude_deg,
+            })?;
+    Ok(GeodeticPosition::from_degrees(
+        p.latitude_deg,
+        p.longitude_deg,
+        Height::new(ground + p.height_above_ground_m, dem.vertical_reference())?,
+    )?)
+}
+
+#[tauri::command]
+fn line_of_sight(
+    state: tauri::State<'_, AppState>,
+    camera: GroundPoint,
+    target: GroundPoint,
+    refraction_coefficient: Option<f64>,
+) -> CmdResult<CalculationResult<LineOfSight>> {
+    let dem = dem_read(&state)?;
+    let set = dem.set();
+    let mut settings = LineOfSightSettings::default();
+    if let Some(k) = refraction_coefficient {
+        settings.refraction_coefficient = k;
+    }
+    Ok(los(&on_ground(set, camera)?, &on_ground(set, target)?, set, settings)?)
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct SceneRequest {
+    camera: GroundPoint,
+    target: Option<GroundPoint>,
+    camera_rig: CameraRigV1,
+    /// [Azimut °, Elevation °]; `null` = auf das Ziel bzw. den Mond.
+    pointing: Option<(f64, f64)>,
+    utc: String,
+    max_distance_m: Option<f64>,
+}
+
+#[tauri::command]
+async fn scene(app: tauri::AppHandle, request: SceneRequest) -> CmdResult<CalculationResult<Scene>> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<AppState>();
+        let dem = dem_read(&state)?;
+        let set = dem.set();
+        let input = SceneInput {
+            camera: on_ground(set, request.camera)?,
+            target: request.target.map(|t| on_ground(set, t)).transpose()?,
+            rig: request.camera_rig.validate()?,
+            pointing: request.pointing,
+            instant: UtcInstant::parse_iso8601(&request.utc)?,
+            max_distance_m: request.max_distance_m.unwrap_or(60_000.0),
+        };
+        Ok(compose(&input, set)?)
+    })
+    .await
+    .map_err(|e| CommandError::new("E_DEM_STORE", e.to_string()))?
+}
+
+fn main() {
+    let result = tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
+        .setup(|app| {
+            let dir = app.path().app_data_dir()?;
+            std::fs::create_dir_all(&dir)?;
+            let database_path = dir.join("projekte.sqlite");
+            let store = ProjectStore::open(&database_path).map_err(|e| e.to_string())?;
+            app.manage(AppState {
+                store: Mutex::new(store),
+                database_path,
+                dem: RwLock::new(dem_store::DemStore::default()),
+            });
+            // Bereits importierte Kacheln im Hintergrund laden (Start nicht blockieren).
+            let handle = app.handle().clone();
+            std::thread::spawn(move || dem_store::load_existing(&handle));
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            engine_info,
+            field_of_view,
+            list_projects,
+            save_project,
+            load_project,
+            delete_project,
+            local_to_utc_cmd,
+            dem_status,
+            dem_import,
+            terrain_height,
+            line_of_sight,
+            scene
+        ])
+        .run(tauri::generate_context!());
+    if let Err(e) = result {
+        eprintln!("PhotoPlanner Pro konnte nicht gestartet werden: {e}");
+        std::process::exit(1);
+    }
+}

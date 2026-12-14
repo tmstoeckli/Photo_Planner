@@ -1,0 +1,161 @@
+/**
+ * Zugriff auf den Rust-Kern über Tauri-Commands (ADR-0008).
+ * Eingaben werden vorher mit den Zod-Verträgen geprüft; die Oberfläche rechnet nichts Fachliches selbst.
+ */
+import { invoke } from "@tauri-apps/api/core";
+import { CameraRig } from "@photoplanner/contracts";
+
+/** Fehler aus dem Kern mit stabilem Code (docs/fehlercodes.md). */
+export interface CoreFailure {
+  code: string;
+  message: string;
+}
+
+export interface Warning {
+  code: string;
+  message: string;
+}
+
+export interface Result<T> {
+  value: T;
+  method: { id: string; description: string };
+  sources: { id: string; version: string }[];
+  uncertainty: { status: string; magnitude?: number; unit?: string; note: string };
+  warnings: Warning[];
+}
+
+export interface FieldOfView {
+  horizontalDeg: number;
+  verticalDeg: number;
+  diagonalDeg: number;
+  frame: { widthMm: number; heightMm: number; focalLengthMm: number };
+}
+
+export interface ProjectSummary {
+  id: string;
+  title: string;
+  schemaVersion: number;
+  updatedAt: string;
+}
+
+export interface TileInfo {
+  name: string;
+  southDeg: number;
+  westDeg: number;
+  northDeg: number;
+  eastDeg: number;
+}
+
+export interface DemStatus {
+  tiles: TileInfo[];
+  verticalReference: string;
+  sourceId: string;
+  loading: boolean;
+}
+
+export interface GroundPoint {
+  latitudeDeg: number;
+  longitudeDeg: number;
+  heightAboveGroundM: number;
+}
+
+export interface ProfileSample {
+  distanceM: number;
+  latitudeDeg: number;
+  longitudeDeg: number;
+  terrainM: number;
+  rayM: number;
+  clearanceM: number;
+}
+
+export interface LineOfSight {
+  visible: boolean;
+  distanceM: number;
+  azimuthDeg: number;
+  elevationGeometricDeg: number;
+  elevationApparentDeg: number;
+  refractionCoefficient: number;
+  sampleSpacingM: number;
+  targetZoneM: number;
+  minClearanceM: number;
+  minClearanceDistanceM: number;
+  firstObstruction: ProfileSample | null;
+  visibleSegments: [number, number][];
+  profile: ProfileSample[];
+}
+
+export interface ImagePoint {
+  xMm: number;
+  yMm: number;
+  u: number;
+  v: number;
+  inFrame: boolean;
+}
+
+export interface BodyView {
+  body: "sun" | "moon";
+  azimuthDeg: number;
+  elevationAirlessDeg: number;
+  elevationApparentDeg: number;
+  angularDiameterDeg: number;
+  terrainElevationDeg: number;
+  visibility: "VISIBLE" | "PARTLY_HIDDEN" | "HIDDEN";
+  image: ImagePoint | null;
+  radiusMm: number;
+}
+
+export interface Scene {
+  fieldOfView: FieldOfView;
+  pointing: { azimuthDeg: number; elevationDeg: number; rollDeg: number };
+  horizon: { azimuthDeg: number; elevationDeg: number; distanceM: number; image: ImagePoint }[];
+  horizonComplete: boolean;
+  bodies: BodyView[];
+  target: { azimuthDeg: number; elevationDeg: number; distanceM: number; image: ImagePoint | null } | null;
+}
+
+export function isCoreFailure(e: unknown): e is CoreFailure {
+  return typeof e === "object" && e !== null && "code" in e && "message" in e;
+}
+
+export function describeError(e: unknown): string {
+  if (isCoreFailure(e)) return `${e.code}: ${e.message}`;
+  if (e instanceof Error) return e.message;
+  return String(e);
+}
+
+export const engineInfo = () => invoke<{ version: string; databasePath: string }>("engine_info");
+
+export async function fieldOfView(rig: unknown): Promise<Result<FieldOfView>> {
+  return invoke<Result<FieldOfView>>("field_of_view", { cameraRig: CameraRig.parse(rig) });
+}
+
+export const listProjects = () => invoke<ProjectSummary[]>("list_projects");
+export const saveProject = (document: string) => invoke<ProjectSummary>("save_project", { document });
+export const loadProject = (id: string) => invoke<string | null>("load_project", { id });
+export const deleteProject = (id: string) => invoke<boolean>("delete_project", { id });
+
+export const localToUtc = (local: string, timeZone: string, policy?: "reject" | "earlier" | "later") =>
+  invoke<{ utc: string }>("local_to_utc_cmd", { local, timeZone, policy: policy ?? null });
+
+export const demStatus = () => invoke<DemStatus>("dem_status");
+export const demImport = (path: string) => invoke<DemStatus>("dem_import", { path });
+export const terrainHeight = (latitudeDeg: number, longitudeDeg: number) =>
+  invoke<number | null>("terrain_height", { latitudeDeg, longitudeDeg });
+
+export const lineOfSight = (camera: GroundPoint, target: GroundPoint) =>
+  invoke<Result<LineOfSight>>("line_of_sight", { camera, target, refractionCoefficient: null });
+
+export interface SceneRequest {
+  camera: GroundPoint;
+  target: GroundPoint | null;
+  cameraRig: unknown;
+  pointing: [number, number] | null;
+  utc: string;
+  maxDistanceM?: number;
+}
+
+export async function scene(request: SceneRequest): Promise<Result<Scene>> {
+  return invoke<Result<Scene>>("scene", {
+    request: { ...request, cameraRig: CameraRig.parse(request.cameraRig), maxDistanceM: request.maxDistanceM ?? null },
+  });
+}

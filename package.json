@@ -5,7 +5,8 @@
   "description": "PhotoPlanner Pro – Monorepo (P0: technische Grundlagen)",
   "type": "module",
   "workspaces": [
-    "packages/*"
+    "packages/*",
+    "apps/*"
   ],
   "engines": {
     "node": ">=22"

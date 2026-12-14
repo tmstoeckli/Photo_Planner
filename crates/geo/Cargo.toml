@@ -1,0 +1,19 @@
+[package]
+name = "pp-geo"
+description = "PhotoPlanner Pro – Geodäsie und Gelände: Höhenmodell-Port, Rastermodell, Sichtlinie"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+pp-core = { path = "../core" }
+serde = { version = "1", features = ["derive"] }
+# GeoTIFF-Kacheln (Copernicus DEM), reines Rust
+tiff = "0.11"
+
+[dev-dependencies]
+serde_json = "1"
+
+[lints]
+workspace = true

@@ -132,7 +132,8 @@
               "OUTSIDE_PRIMARY_DOMAIN",
               "UT1_ASSUMED",
               "POLAR_MOTION_IGNORED",
-              "NO_REFRACTION"
+              "NO_REFRACTION",
+              "INCOMPLETE_DATA"
             ]
           },
           "message": {

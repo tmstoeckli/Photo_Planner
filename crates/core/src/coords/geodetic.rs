@@ -17,6 +17,9 @@ pub enum VerticalReference {
     Lhn95,
     /// Gebrauchshöhe im Landesnivellement LN02 («Meter über Meer» auf Schweizer Karten).
     Ln02,
+    /// Orthometrische Höhe über dem Geoid EGM2008 (z. B. Copernicus DEM).
+    #[serde(rename = "EGM2008")]
+    Egm2008,
     /// Höhenbezug unbekannt.
     Unknown,
 }
@@ -29,6 +32,7 @@ impl VerticalReference {
             VerticalReference::EllipsoidBessel1841 => "ELLIPSOID_BESSEL_1841",
             VerticalReference::Lhn95 => "LHN95",
             VerticalReference::Ln02 => "LN02",
+            VerticalReference::Egm2008 => "EGM2008",
             VerticalReference::Unknown => "UNKNOWN",
         }
     }

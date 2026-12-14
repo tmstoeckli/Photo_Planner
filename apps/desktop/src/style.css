@@ -1,0 +1,204 @@
+:root {
+  font-family: system-ui, "Segoe UI", sans-serif;
+  font-size: 14px;
+  color: #1d1d1f;
+  background: #f6f6f4;
+}
+body {
+  margin: 0;
+}
+.layout {
+  display: grid;
+  grid-template-columns: 320px 1fr;
+  height: 100vh;
+}
+.sidebar {
+  overflow-y: auto;
+  padding: 1rem;
+  border-right: 1px solid #ddd;
+  background: #fbfbfa;
+}
+.sidebar h1 {
+  font-size: 1.25rem;
+  margin: 0;
+}
+h2 {
+  font-size: 0.95rem;
+  margin: 0 0 0.5rem;
+}
+section {
+  margin-top: 1.1rem;
+}
+.content {
+  overflow-y: auto;
+  padding: 1rem;
+}
+.row {
+  display: flex;
+  gap: 0.6rem;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  margin-bottom: 0.4rem;
+}
+label {
+  display: flex;
+  flex-direction: column;
+  font-size: 0.8rem;
+  gap: 0.2rem;
+  margin-bottom: 0.4rem;
+}
+label.radio {
+  flex-direction: row;
+  align-items: center;
+}
+input,
+select {
+  padding: 0.3rem;
+  min-width: 0;
+  width: 8.5rem;
+  font: inherit;
+}
+input[type="radio"] {
+  width: auto;
+}
+.sidebar label > input:not([type="radio"]):only-of-type {
+  width: 100%;
+  box-sizing: border-box;
+}
+button {
+  padding: 0.35rem 0.8rem;
+  font: inherit;
+  cursor: pointer;
+}
+button.link {
+  background: none;
+  border: none;
+  padding: 0.1rem 0;
+  color: #1f4fbf;
+  text-align: left;
+}
+button.danger {
+  color: #a4161a;
+}
+.projects {
+  list-style: none;
+  padding: 0;
+  margin: 0.5rem 0 0;
+}
+.projects li {
+  display: flex;
+  justify-content: space-between;
+}
+.map-wrap {
+  height: 42vh;
+  min-height: 280px;
+}
+.map {
+  width: 100%;
+  height: 100%;
+  border-radius: 6px;
+  overflow: hidden;
+}
+.map.consent {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.8rem;
+  background: #e9e9e5;
+  text-align: center;
+  padding: 1rem;
+  box-sizing: border-box;
+}
+.map.consent p {
+  max-width: 36rem;
+}
+.panels {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(420px, 1fr));
+  gap: 1rem;
+  margin-top: 1rem;
+}
+.panel {
+  margin: 0;
+  background: #fff;
+  border: 1px solid #e2e2de;
+  border-radius: 6px;
+  padding: 0.8rem;
+}
+.viewfinder,
+.profile {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+.vf-sky {
+  fill: #20263a;
+}
+.vf-terrain {
+  fill: #3b4a3a;
+  stroke: #c9d7b8;
+  stroke-width: 1;
+}
+.vf-moon {
+  fill: #eeeadf;
+}
+.vf-sun {
+  fill: #ffd166;
+}
+.vf-target line {
+  stroke: #ff6b6b;
+  stroke-width: 2;
+}
+.vf-grid line {
+  stroke: rgba(255, 255, 255, 0.18);
+  stroke-width: 1;
+}
+.vf-border {
+  fill: none;
+  stroke: #000;
+}
+.pf-terrain {
+  fill: #b7c4a8;
+}
+.pf-ray {
+  fill: none;
+  stroke: #1f6feb;
+  stroke-width: 1.5;
+}
+.pf-ray.pf-blocked {
+  stroke: #c0392b;
+}
+.pf-obstruction {
+  fill: #c0392b;
+}
+.pf-label {
+  font-size: 11px;
+  fill: #555;
+}
+.bodies {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+}
+.bodies th,
+.bodies td {
+  text-align: left;
+  padding: 0.2rem 0.3rem;
+  border-bottom: 1px solid #eee;
+}
+.muted {
+  color: #6b6b6b;
+  font-size: 0.8rem;
+}
+.ok {
+  color: #1e7b34;
+}
+.error {
+  color: #a4161a;
+}
+.warnings {
+  font-size: 0.8rem;
+  color: #6b5200;
+  padding-left: 1.1rem;
+}

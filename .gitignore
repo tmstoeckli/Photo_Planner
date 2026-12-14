@@ -6,6 +6,9 @@
 # Rust
 /target/
 
+# Tauri (generierte Schemas)
+apps/desktop/src-tauri/gen/
+
 # Node
 node_modules/
 dist/
@@ -18,3 +21,6 @@ coverage/
 .idea/
 Thumbs.db
 .DS_Store
+
+# Lokale Geodaten (nicht ins Repository, Lizenzprüfung offen)
+/data/

@@ -124,6 +124,16 @@ pub enum CoreError {
         reason: &'static str,
     },
 
+    /// Das Höhenmodell hat an dieser Stelle keine Daten (ausserhalb der Abdeckung oder NoData).
+    /// Es wird kein Gelände erfunden (GEO-005).
+    #[error("Keine Höhendaten bei {latitude_deg:.5}°, {longitude_deg:.5}°")]
+    ElevationDataUnavailable {
+        /// Breite [°].
+        latitude_deg: f64,
+        /// Länge [°].
+        longitude_deg: f64,
+    },
+
     /// Ein Datenvertrag ist syntaktisch oder inhaltlich ungültig.
     #[error("Ungültiger Vertrag '{contract}': {reason}")]
     InvalidContract {
@@ -164,6 +174,7 @@ impl CoreError {
             CoreError::UtcBeforeLeapSecondTable => "E_UTC_BEFORE_1972",
             CoreError::ValueOutOfRange { .. } => "E_OUT_OF_RANGE",
             CoreError::EphemerisUnavailable { .. } => "E_EPHEMERIS_UNAVAILABLE",
+            CoreError::ElevationDataUnavailable { .. } => "E_DEM_NO_DATA",
             CoreError::InvalidContract { .. } => "E_INVALID_CONTRACT",
             CoreError::UnsupportedSchemaVersion { .. } => "E_UNSUPPORTED_SCHEMA_VERSION",
         }

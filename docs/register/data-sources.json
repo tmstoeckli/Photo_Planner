@@ -146,7 +146,9 @@
       "status": "cleared",
       "bundledInRelease": false,
       "usedIn": [
-        "tests/"
+        "tests/",
+        "crates/geo/tests/",
+        "crates/storage/tests/"
       ],
       "notes": "Alle Fixtures sind als SYNTHETISCH gekennzeichnet."
     },
@@ -164,23 +166,27 @@
       "status": "open",
       "bundledInRelease": false,
       "usedIn": [],
-      "notes": "Geplant ab P1. Vor Integration Nutzungsbedingungen schriftlich erfassen."
+      "notes": "Später als regional bevorzugte Quelle (ADR-0010, GEO-005). Vor Integration Nutzungsbedingungen schriftlich erfassen."
     },
     {
       "id": "copernicus-dem",
       "name": "Copernicus DEM (Europa)",
       "kind": "dataset",
       "origin": "Copernicus / ESA",
-      "version": "noch nicht festgelegt",
+      "version": "GLO-30 (Version bei Integration festlegen)",
       "licence": "zu prüfen (Gate D / ADR-04)",
-      "attribution": "zu prüfen",
+      "attribution": "Kandidat (zu bestätigen): «produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved»",
       "offlineCaching": "unknown",
       "redistribution": "unknown",
       "commercialUse": "unknown",
       "status": "open",
       "bundledInRelease": false,
-      "usedIn": [],
-      "notes": "Kandidat für Europa ausserhalb der Schweiz."
+      "usedIn": [
+        "crates/geo/src/geotiff.rs",
+        "apps/desktop/src-tauri/src/dem_store.rs",
+        "crates/geo/tests/copernicus_local.rs"
+      ],
+      "notes": "P1 (ADR-0010). Nicht ausgeliefert: Benutzer importiert Kacheln selbst (GeoTIFF, EGM2008). Lokale Testkopien in data/dem/ (git-ignoriert, Quelle AWS Open Data copernicus-dem-30m). Lizenz (Offline, Weitergabe, kommerziell) durch den Auftraggeber zu bestätigen."
     },
     {
       "id": "openstreetmap",
@@ -195,8 +201,29 @@
       "commercialUse": "unknown",
       "status": "open",
       "bundledInRelease": false,
-      "usedIn": [],
-      "notes": "Kartenkandidat für P1. Kachel-Anbieter separat erfassen."
+      "usedIn": [
+        "apps/desktop/src/MapView.tsx"
+      ],
+      "notes": "P1 (ADR-0010): Vektorkacheln über OpenFreeMap (Eintrag openfreemap-tiles), nur online nach Zustimmung, kein Offline-Cache. Namensnennung wird in der Karte angezeigt."
+    },
+    {
+      "id": "openfreemap-tiles",
+      "name": "OpenFreeMap – Vektorkacheln, Stil «liberty», Schriften und Symbole",
+      "kind": "service",
+      "origin": "OpenFreeMap (tiles.openfreemap.org)",
+      "version": "laufend (online)",
+      "licence": "zu prüfen (Dienst kostenlos ohne Schlüssel; Daten OSM/ODbL, Stil OpenMapTiles)",
+      "attribution": "OpenFreeMap © OpenMapTiles Data from OpenStreetMap",
+      "offlineCaching": "unknown",
+      "redistribution": "no",
+      "commercialUse": "unknown",
+      "status": "open",
+      "bundledInRelease": false,
+      "usedIn": [
+        "apps/desktop/src/MapView.tsx",
+        "apps/desktop/src-tauri/tauri.conf.json"
+      ],
+      "notes": "Aufruf nur nach Zustimmung in der Oberfläche (SEC-001): der Anbieter sieht den angezeigten Kartenausschnitt. Nutzungsbedingungen vor einer Veröffentlichung prüfen."
     }
   ],
   "softwareDependencies": [
@@ -274,6 +301,132 @@
       "ecosystem": "npm",
       "name": "@types/node",
       "version": "26.6.12",
+      "licence": "MIT",
+      "scope": "dev"
+    },
+    {
+      "ecosystem": "cargo",
+      "name": "rusqlite",
+      "version": "0.44.0",
+      "licence": "MIT",
+      "scope": "runtime"
+    },
+    {
+      "ecosystem": "cargo",
+      "name": "libsqlite3-sys (SQLite eingebunden)",
+      "version": "0.41.0",
+      "licence": "MIT; SQLite: Public Domain",
+      "scope": "runtime"
+    },
+    {
+      "ecosystem": "cargo",
+      "name": "tauri",
+      "version": "2.13.1",
+      "licence": "Apache-2.0 OR MIT",
+      "scope": "runtime"
+    },
+    {
+      "ecosystem": "cargo",
+      "name": "tauri-build",
+      "version": "2.8.1",
+      "licence": "Apache-2.0 OR MIT",
+      "scope": "build"
+    },
+    {
+      "ecosystem": "cargo",
+      "name": "tempfile",
+      "version": "3.27.0",
+      "licence": "MIT OR Apache-2.0",
+      "scope": "dev"
+    },
+    {
+      "ecosystem": "npm",
+      "name": "react",
+      "version": "19.3.1",
+      "licence": "MIT",
+      "scope": "runtime"
+    },
+    {
+      "ecosystem": "npm",
+      "name": "react-dom",
+      "version": "19.3.1",
+      "licence": "MIT",
+      "scope": "runtime"
+    },
+    {
+      "ecosystem": "npm",
+      "name": "@tauri-apps/api",
+      "version": "2.13.0",
+      "licence": "Apache-2.0 OR MIT",
+      "scope": "runtime"
+    },
+    {
+      "ecosystem": "npm",
+      "name": "@tauri-apps/cli",
+      "version": "2.13.1",
+      "licence": "Apache-2.0 OR MIT",
+      "scope": "dev"
+    },
+    {
+      "ecosystem": "npm",
+      "name": "vite",
+      "version": "8.4.3",
+      "licence": "MIT",
+      "scope": "dev"
+    },
+    {
+      "ecosystem": "npm",
+      "name": "@vitejs/plugin-react",
+      "version": "6.3.1",
+      "licence": "MIT",
+      "scope": "dev"
+    },
+    {
+      "ecosystem": "npm",
+      "name": "@types/react",
+      "version": "19.3.4",
+      "licence": "MIT",
+      "scope": "dev"
+    },
+    {
+      "ecosystem": "npm",
+      "name": "@types/react-dom",
+      "version": "19.3.0",
+      "licence": "MIT",
+      "scope": "dev"
+    },
+    {
+      "ecosystem": "cargo",
+      "name": "tiff",
+      "version": "0.11.3",
+      "licence": "MIT",
+      "scope": "runtime"
+    },
+    {
+      "ecosystem": "cargo",
+      "name": "tauri-plugin-dialog",
+      "version": "2.9.0",
+      "licence": "Apache-2.0 OR MIT",
+      "scope": "runtime"
+    },
+    {
+      "ecosystem": "npm",
+      "name": "maplibre-gl",
+      "version": "6.22.0",
+      "licence": "BSD-3-Clause",
+      "scope": "runtime"
+    },
+    {
+      "ecosystem": "npm",
+      "name": "@tauri-apps/plugin-dialog",
+      "version": "2.9.0",
+      "licence": "MIT OR Apache-2.0",
+      "scope": "runtime"
+    },
+    {
+      "ecosystem": "npm",
+      "name": "@types/geojson",
+      "version": "7946.0.16",
       "licence": "MIT",
       "scope": "dev"
     }

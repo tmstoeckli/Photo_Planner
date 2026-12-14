@@ -9,15 +9,23 @@ Stand: 2026-12-14 · Branch `main`
 - **Gate B Astronomie (Konzept ADR-02): abgeschlossen.** ADR-0007 wählt `sofars` (IAU SOFA).
   `crates/astro` berechnet Sonne/Mond topozentrisch. T-03 gegen JPL Horizons DE441
   (103 Fälle): Mond max. 4,2″, Sonne max. 0,05″.
-- **P1 ist noch nicht gestartet** (Masterprompt: erst nach ausdrücklichem Folgeauftrag).
+- **P1 gestartet (Auftrag 2026-12-14), Etappe 1 umgesetzt:** Bildwinkel (`crates/photo`), Sichtlinie
+  (`crates/geo`), SQLite-Projektspeicher (`crates/storage`), Tauri-2-Spike (`apps/desktop`).
+  Entscheide: ADR-0008 (Tauri 2), ADR-0009 (2D-Sucher), ADR-0010 (OSM + Copernicus DEM), ADR-0011 (SQLite).
+  Bericht: [docs/p1-etappe1-bericht.md](docs/p1-etappe1-bericht.md).
+- **P1 Etappe 2 umgesetzt (Freigabe 2026-12-14):** Europakarte (MapLibre/OpenFreeMap, nur nach Zustimmung),
+  Copernicus-DEM-Import (GeoTIFF, EGM2008), Geländehorizont, Refraktionsnäherung, Sucher-Szene
+  (`crates/viewfinder`), Oberfläche mit Sucher, Sichtlinienprofil und Projekten.
+  Bericht: [docs/p1-etappe2-bericht.md](docs/p1-etappe2-bericht.md). **Manueller Abnahmedurchgang ausstehend.**
 
 ## Prüfstand (zuletzt lokal ausgeführt 2026-12-14)
-`cargo fmt --check`, `cargo clippy -D warnings`, `cargo test` (59/59), `npm run check`
-(Vitest 27/27, Schema-Drift, Lizenzregister) – alles grün. Die CI auf GitHub ist noch nie gelaufen.
+`cargo fmt --check`, `cargo clippy -D warnings`, `cargo test` (98/98), `npm run check`
+(Vitest 27/27 + 5/5, Schema-Drift, Lizenzregister) – alles grün. Desktop-App startet mit Oberfläche und Karte;
+Eingaben in der Oberfläche manuell noch zu prüfen. Copernicus-Testkacheln liegen lokal in `data/dem/` (git-ignoriert). Die CI auf GitHub ist noch nie gelaufen.
 
 ## Offene Punkte
-1. **Gate A / ADR-01:** Tauri-2-Spike unter Windows (Plattform-Spikes, Konflikt K-3).
-2. **Gate D / ADR-04:** Lizenzen swisstopo-, Copernicus- und OSM-Daten klären (Register: Status `open`).
+1. **Gate A:** Windows-Spike erledigt (ADR-0008); zwei synchronisierte Fenster und Mobile offen.
+2. **Gate D:** Anbieter gewählt (ADR-0010); Lizenzen OSM/OpenFreeMap/Copernicus/swisstopo durch Auftraggeber zu bestätigen (Status `open`).
 3. **Schaltsekundentabelle** nur bis 2026-06-28 bestätigt → aktuelles IERS Bulletin C nachtragen.
 4. Refraktion (TER-005), Auf-/Untergang, Mondphase, Dämmerung → P1/P2.
 5. LV95 gegen amtliche Kontrollpunkte (mm-Niveau) prüfen; bisher nur gegen Näherungsformeln (≈ 1 m).
@@ -27,4 +35,5 @@ Stand: 2026-12-14 · Branch `main`
 - Überblick: [README.md](README.md) · Entscheidungen: [docs/adr](docs/adr/README.md)
 - Berichte: [docs/p0-bericht.md](docs/p0-bericht.md), [docs/bericht-adr02-t03.md](docs/bericht-adr02-t03.md)
 - Konflikte zwischen den Anforderungsdokumenten: [docs/konflikte.md](docs/konflikte.md)
-- Voraussetzungen: rustup (Version aus `rust-toolchain.toml`), MSVC Build Tools, Node ≥ 22.
+- Voraussetzungen: rustup (Version aus `rust-toolchain.toml`), MSVC Build Tools, Node ≥ 22, WebView2.
+  Vor dem Rust-Build einmal `npm run build -w @photoplanner/desktop` (Tauri bettet `dist/` ein).

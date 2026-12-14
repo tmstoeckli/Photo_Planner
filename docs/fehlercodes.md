@@ -19,9 +19,17 @@ nicht auf Meldungstexte.
 | `E_LOCAL_TIME_AMBIGUOUS` | lokale Zeit ist doppelt (Herbstumstellung) |
 | `E_UTC_BEFORE_1972` | Zeitskalen vor 1972 nicht unterstützt |
 | `E_EPHEMERIS_UNAVAILABLE` | keine Ephemeride für Körper/Zeitpunkt (SOFA-Adapter: ausserhalb 1900–2100) |
+| `E_DEM_NO_DATA` | Höhenmodell ohne Daten an dieser Stelle; kein erfundenes Gelände (GEO-005) |
 | `E_INVALID_CONTRACT` | Datenvertrag ungültig (Syntax, unbekanntes Feld, Wert) |
 | `E_UNSUPPORTED_SCHEMA_VERSION` | Schemaversion nicht unterstützt |
 
+Speicherschicht (`StorageError::code()`, `crates/storage`):
+
+| Code | Bedeutung |
+|---|---|
+| `E_STORAGE_NEWER_DATABASE` | Datenbank stammt aus einer neueren Programmversion; wird nicht geöffnet |
+| `E_STORAGE_DATABASE` | Fehler von SQLite (Datei, Sperre, Integrität) |
+
 Warnungscodes (`WarningCode`): `HEIGHT_NOT_TRANSFORMED`, `UNKNOWN_HEIGHT_REFERENCE`,
 `LEAP_SECOND_TABLE_EXPIRED`, `APPROXIMATE_MODEL`, `OUTSIDE_PRIMARY_DOMAIN`, `UT1_ASSUMED`,
-`POLAR_MOTION_IGNORED`, `NO_REFRACTION`.
+`POLAR_MOTION_IGNORED`, `NO_REFRACTION`, `INCOMPLETE_DATA`.

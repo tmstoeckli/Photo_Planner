@@ -1,0 +1,17 @@
+[package]
+name = "pp-viewfinder"
+description = "PhotoPlanner Pro – Sucher-Szene: Kamera, Geländehorizont, Sonne/Mond und Ziel im Bildfeld (ADR-0009)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+pp-core = { path = "../core" }
+pp-astro = { path = "../astro" }
+pp-geo = { path = "../geo" }
+pp-photo = { path = "../photo" }
+serde = { version = "1", features = ["derive"] }
+
+[lints]
+workspace = true

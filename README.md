@@ -2,8 +2,9 @@
 
 Planungssoftware für Landschafts-, Astro- und Nachtfotografie (Auftraggeber: Thomas Stöckli).
 
-**Stand: Phase P0 – technische Grundlagen.** Es gibt noch keine Benutzeroberfläche. P1 beginnt erst
-nach ausdrücklichem Folgeauftrag.
+**Stand: Phase P1, Etappe 2** – erster funktionsfähiger Prototyp: Europakarte, Standort/Ziel, Sonne/Mond,
+Copernicus-Höhenmodell, Sichtlinie, Bildwinkel, 2D-Sucher, lokale Projekte. Berichte:
+[Etappe 1](docs/p1-etappe1-bericht.md), [Etappe 2](docs/p1-etappe2-bericht.md).
 
 - Anforderungen: [docs/requirements](docs/requirements) (Pflichtenheft, Entwicklungskonzept, Masterprompt)
 - Architekturentscheidungen: [docs/adr](docs/adr/README.md)
@@ -20,6 +21,11 @@ nach ausdrücklichem Folgeauftrag.
 ```
 crates/core            Rust Domain Core: Einheiten, Zeitbasis, Koordinaten/LV95, Provenienz, Verträge
 crates/astro           Astronomische Engine: Ephemeriden-Port (SOFA-Adapter), Sonne/Mond topozentrisch
+crates/geo             Höhenmodell (GeoTIFF/Copernicus), Sichtlinie, Geländehorizont
+crates/photo           Kameramodell: Bildwinkel, Projektion ins Bildfeld
+crates/storage         Lokale Projektspeicherung (SQLite, Migrationen)
+crates/viewfinder      Sucher-Szene: Horizont, Sonne/Mond, Ziel im Bildfeld
+apps/desktop           Desktop-Oberfläche: React + Vite, Tauri-2-Shell in src-tauri/
 packages/contracts     Versionierte Datenverträge (Zod) + generierte JSON-Schemas
 tests/reference        Golden Cases (T-01, T-02, T-03, Zeitskalen) und Abrufskript für Horizons-Referenzen
 tests/contracts        Gemeinsame Vertrags-Fixtures (von Rust und TypeScript geprüft)
@@ -47,6 +53,25 @@ cargo fmt --all --check; cargo clippy --workspace --all-targets --locked -- -D w
 ```powershell
 npm run check
 ```
+
+Desktop-App im Entwicklungsmodus starten (Windows: WebView2 nötig, in Windows 11 enthalten):
+
+```powershell
+npm run tauri -w @photoplanner/desktop -- dev
+```
+
+Ausführbare Datei mit eingebetteter Oberfläche bauen (`target\debug\photoplanner-desktop.exe`).
+Ein reines `cargo build` lädt die Oberfläche vom Entwicklungsserver und zeigt ohne ihn nichts:
+
+```powershell
+npm run tauri -w @photoplanner/desktop -- build --debug --no-bundle
+```
+
+Höhendaten: Copernicus-DEM-Kacheln (GLO-30, GeoTIFF) selbst herunterladen und in der App über
+«GeoTIFF importieren» laden. Lizenzstatus siehe Register.
+
+Vor `cargo clippy`/`cargo test` muss die Oberfläche einmal gebaut sein (`npm run build -w @photoplanner/desktop`),
+weil Tauri `apps/desktop/dist` beim Kompilieren einbettet.
 
 `npm run check` umfasst Typprüfung, Vitest, die Prüfung auf veraltete JSON-Schemas und das Lizenzregister.
 Nach Änderungen an Verträgen: `npm run schemas:generate`.

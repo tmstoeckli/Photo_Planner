@@ -37,6 +37,7 @@ export const VerticalReference = z.enum([
   "ELLIPSOID_BESSEL_1841",
   "LHN95",
   "LN02",
+  "EGM2008",
   "UNKNOWN",
 ]);
 

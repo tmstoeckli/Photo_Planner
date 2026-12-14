@@ -5,9 +5,13 @@
 //! * [`topocentric`]: scheinbare topozentrische Positionen (Azimut/Elevation, RA/Dec des Datums)
 //!   mit Lichtlaufzeit, Aberration, Präzession/Nutation IAU 2006/2000A und Erdrotation.
 //!
-//! Atmosphärische Refraktion ist **nicht** enthalten (TER-005, P2); Elevationen sind «airless».
+//! * [`refraction`]: Näherung der astronomischen Refraktion (Standardatmosphäre) für den Sucher.
+//!
+//! `apparent_topocentric` liefert «airless»-Elevationen; Refraktion wird separat angewendet.
+//! Das vollständige Atmosphärenmodell folgt mit TER-005 (P2).
 
 pub mod ephemeris;
+pub mod refraction;
 pub mod topocentric;
 mod vector;
 

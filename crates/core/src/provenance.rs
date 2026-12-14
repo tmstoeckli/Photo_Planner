@@ -101,6 +101,8 @@ pub enum WarningCode {
     PolarMotionIgnored,
     /// Keine atmosphärische Refraktion angewendet (Elevation «airless»).
     NoRefraction,
+    /// Eingangsdaten (z. B. Höhenmodell) decken den Rechenbereich nicht vollständig ab.
+    IncompleteData,
 }
 
 /// Warnung zu einem Ergebnis.

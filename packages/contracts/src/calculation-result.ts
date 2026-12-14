@@ -13,6 +13,7 @@ export const WarningCode = z.enum([
   "UT1_ASSUMED",
   "POLAR_MOTION_IGNORED",
   "NO_REFRACTION",
+  "INCOMPLETE_DATA",
 ]);
 
 export const Uncertainty = z
