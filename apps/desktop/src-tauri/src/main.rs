@@ -11,9 +11,10 @@ mod dem_store;
 
 use pp_core::coords::{GeodeticPosition, Height};
 use pp_core::provenance::CalculationResult;
+use pp_core::provenance::DataSourceRef;
 use pp_core::time::local::local_to_utc;
 use pp_core::time::{AmbiguityPolicy, TimeZoneId, UtcInstant};
-use pp_geo::{line_of_sight as los, ElevationModel, LineOfSight, LineOfSightSettings};
+use pp_geo::{line_of_sight as los, measure, ElevationModel, LineOfSight, LineOfSightSettings, Measurement};
 use pp_photo::{camera::field_of_view as fov, CameraRigV1, FieldOfView};
 use pp_storage::{ProjectStore, ProjectSummary};
 use pp_viewfinder::{compose, Scene, SceneInput};
@@ -207,6 +208,94 @@ fn line_of_sight(
     Ok(los(&on_ground(set, camera)?, &on_ground(set, target)?, set, settings)?)
 }
 
+/// Eine Zelle im Vergleich Standort × Ziel (GEO-002). Fehler (z. B. keine Höhendaten) je Zelle.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct CompareCell {
+    observer_index: usize,
+    target_index: usize,
+    measurement: Option<Measurement>,
+    visible: Option<bool>,
+    first_obstruction_distance_m: Option<f64>,
+    min_clearance_m: Option<f64>,
+    error: Option<CommandError>,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct Comparison {
+    cells: Vec<CompareCell>,
+    refraction_coefficient: f64,
+    sources: Vec<DataSourceRef>,
+}
+
+const MAX_COMPARE_POINTS: usize = 50;
+
+/// Vergleicht alle Standorte mit allen Zielen: Geodäte, Höhenunterschied, Schrägdistanz,
+/// Höhenwinkel (GEO-003) und Sichtbarkeit (TER-002). Höhen aus dem Höhenmodell.
+#[tauri::command]
+async fn compare(
+    app: tauri::AppHandle,
+    observers: Vec<GroundPoint>,
+    targets: Vec<GroundPoint>,
+) -> CmdResult<Comparison> {
+    if observers.len() > MAX_COMPARE_POINTS || targets.len() > MAX_COMPARE_POINTS {
+        return Err(CommandError::new(
+            "E_OUT_OF_RANGE",
+            "höchstens 50 Standorte und 50 Ziele",
+        ));
+    }
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<AppState>();
+        let dem = dem_read(&state)?;
+        let set = dem.set();
+        let settings = LineOfSightSettings::default();
+        let k = settings.refraction_coefficient;
+        let mut cells = Vec::with_capacity(observers.len() * targets.len());
+        for (oi, o) in observers.iter().enumerate() {
+            let camera = on_ground(set, *o);
+            for (ti, t) in targets.iter().enumerate() {
+                let result = (|| -> CmdResult<(Measurement, LineOfSight)> {
+                    let camera = camera
+                        .as_ref()
+                        .map_err(|e| CommandError::new(e.code, e.message.clone()))?;
+                    let target = on_ground(set, *t)?;
+                    let m = measure(camera, &target, k)?.value;
+                    let l = los(camera, &target, set, settings)?.value;
+                    Ok((m, l))
+                })();
+                cells.push(match result {
+                    Ok((m, l)) => CompareCell {
+                        observer_index: oi,
+                        target_index: ti,
+                        measurement: Some(m),
+                        visible: Some(l.visible),
+                        first_obstruction_distance_m: l.first_obstruction.map(|f| f.distance_m),
+                        min_clearance_m: Some(l.min_clearance_m),
+                        error: None,
+                    },
+                    Err(e) => CompareCell {
+                        observer_index: oi,
+                        target_index: ti,
+                        measurement: None,
+                        visible: None,
+                        first_obstruction_distance_m: None,
+                        min_clearance_m: None,
+                        error: Some(e),
+                    },
+                });
+            }
+        }
+        Ok(Comparison {
+            cells,
+            refraction_coefficient: k,
+            sources: vec![set.source()],
+        })
+    })
+    .await
+    .map_err(|e| CommandError::new("E_DEM_STORE", e.to_string()))?
+}
+
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct SceneRequest {
@@ -269,6 +358,7 @@ fn main() {
             dem_import,
             terrain_height,
             line_of_sight,
+            compare,
             scene
         ])
         .run(tauri::generate_context!());

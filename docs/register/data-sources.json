@@ -165,8 +165,12 @@
       "commercialUse": "unknown",
       "status": "open",
       "bundledInRelease": false,
-      "usedIn": [],
-      "notes": "Später als regional bevorzugte Quelle (ADR-0010, GEO-005). Vor Integration Nutzungsbedingungen schriftlich erfassen."
+      "usedIn": [
+        "crates/geo/tests/copernicus_local.rs",
+        "tests/reference/golden/T-05_viewfinder_landmarks.json",
+        "tests/reference/tools/make_landmarks_t05.py"
+      ],
+      "notes": "Später als regional bevorzugte Quelle (ADR-0010, GEO-005). Vor Integration Nutzungsbedingungen schriftlich erfassen. P1 Etappe 3: nur gerundete Gipfelkoordinaten und -höhen (Eiger, Mönch, Jungfrau) als Referenzlandmarken in Tests; keine Geodaten-Dateien."
     },
     {
       "id": "copernicus-dem",
@@ -182,8 +186,9 @@
       "status": "open",
       "bundledInRelease": false,
       "usedIn": [
-        "crates/geo/src/geotiff.rs",
         "apps/desktop/src-tauri/src/dem_store.rs",
+        "apps/desktop/src-tauri/src/main.rs",
+        "crates/geo/src/geotiff.rs",
         "crates/geo/tests/copernicus_local.rs"
       ],
       "notes": "P1 (ADR-0010). Nicht ausgeliefert: Benutzer importiert Kacheln selbst (GeoTIFF, EGM2008). Lokale Testkopien in data/dem/ (git-ignoriert, Quelle AWS Open Data copernicus-dem-30m). Lizenz (Offline, Weitergabe, kommerziell) durch den Auftraggeber zu bestätigen."
@@ -224,6 +229,25 @@
         "apps/desktop/src-tauri/tauri.conf.json"
       ],
       "notes": "Aufruf nur nach Zustimmung in der Oberfläche (SEC-001): der Anbieter sieht den angezeigten Kartenausschnitt. Nutzungsbedingungen vor einer Veröffentlichung prüfen."
+    },
+    {
+      "id": "geographiclib-reference",
+      "name": "GeographicLib (C. F. F. Karney), Python-Paket 2.1 – unabhängige Geodäten-Referenz für Tests",
+      "kind": "software",
+      "origin": "https://geographiclib.sourceforge.io/ (PyPI: geographiclib)",
+      "version": "2.1, installiert 2026-12-14 (pip --user)",
+      "licence": "MIT (laut Projektangabe; Prüfung durch den Auftraggeber offen)",
+      "attribution": "Karney, C. F. F. (2013): Algorithms for geodesics, J. Geodesy 87",
+      "offlineCaching": "yes",
+      "redistribution": "unknown",
+      "commercialUse": "unknown",
+      "status": "open",
+      "bundledInRelease": false,
+      "usedIn": [
+        "tests/reference/tools/make_geodesic_t04.py",
+        "tests/reference/golden/T-04_geodesic.json"
+      ],
+      "notes": "Nur Entwicklungswerkzeug zum Erzeugen der Referenzwerte T-04; wird weder gelinkt noch ausgeliefert. Status bleibt offen, bis der Auftraggeber die Lizenz bestätigt."
     }
   ],
   "softwareDependencies": [

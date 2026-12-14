@@ -92,6 +92,11 @@ impl GridDem {
         f64::from(self.heights[row * self.cols + col])
     }
 
+    /// Gitterabstand (Breite, Länge) in Grad.
+    pub fn steps_deg(&self) -> (f64, f64) {
+        (self.step_lat_deg, self.step_lon_deg)
+    }
+
     /// Ausdehnung der Gitterpunkte: (Süd, West, Nord, Ost) in Grad.
     pub fn bounds(&self) -> (f64, f64, f64, f64) {
         (

@@ -1,23 +1,85 @@
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { fromProjectJson, newPlan, toProjectJson, utcToLocalInput } from "./project.ts";
+import { defaultLayers, fromProjectJson, newPlan, toProjectJson, utcToLocalInput, type PlanState } from "./project.ts";
+
+const fixture = (name: string) =>
+  readFileSync(join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "tests", "contracts", "valid", name), "utf8");
+
+function samplePlan(): PlanState {
+  const obs = (label: string, lat: number, lon: number, ground: number) => ({
+    id: crypto.randomUUID(),
+    label,
+    latitudeDeg: lat,
+    longitudeDeg: lon,
+    cameraHeightM: 1.6,
+    groundM: ground,
+  });
+  const tgt = (label: string, lat: number, lon: number, ground: number | null) => ({
+    id: crypto.randomUUID(),
+    label,
+    latitudeDeg: lat,
+    longitudeDeg: lon,
+    groundM: ground,
+  });
+  const observers = [obs("Männlichen", 46.6122, 7.9416, 2230.1), obs("Kleine Scheidegg", 46.585, 7.9614, 2061)];
+  const targets = [tgt("Eiger", 46.5775, 8.0053, 3953.4), tgt("Mönch", 46.5589, 7.9972, 4095.6), tgt("Jungfrau", 46.5364, 7.9625, null)];
+  return {
+    ...newPlan(),
+    title: "Drei Gipfel",
+    observers,
+    targets,
+    activeObserverId: observers[1]!.id,
+    viewTargetId: targets[1]!.id,
+    offset: { az: -1.25, el: 0.4 },
+    utc: "2027-06-23T23:52:00Z",
+    demVersion: "GLO-30 (2 Kacheln)",
+    map: { centerLatitudeDeg: 46.59, centerLongitudeDeg: 7.97, zoom: 11.5, bearingDeg: -12 },
+    layers: { ...defaultLayers(), roads: false },
+  };
+}
 
 describe("Projekt ↔ Arbeitszustand", () => {
-  it("Roundtrip mit Standort, Ziel, Kamera und Zeit", () => {
-    const plan = {
-      ...newPlan(),
-      title: "Mond hinter Eiger",
-      observer: { id: crypto.randomUUID(), latitudeDeg: 46.6122, longitudeDeg: 7.9416, cameraHeightM: 1.6, groundM: 2340.5 },
-      target: { id: crypto.randomUUID(), label: "Eiger", latitudeDeg: 46.5776, longitudeDeg: 8.0053, groundM: 3953.2 },
-      utc: "2027-01-22T16:30:00Z",
-      demVersion: "GLO-30 (Kachel)",
-    };
+  it("Roundtrip: zwei Standorte, drei Ziele, Sucher, Karte und Ebenen (GEO-002, FR-001)", () => {
+    const plan = samplePlan();
     const back = fromProjectJson(toProjectJson(plan));
     expect(back.title).toBe(plan.title);
-    expect(back.observer).toEqual(plan.observer);
-    expect(back.target).toEqual(plan.target);
+    expect(back.observers).toEqual(plan.observers);
+    expect(back.targets).toEqual(plan.targets);
+    expect(back.activeObserverId).toBe(plan.activeObserverId);
+    expect(back.viewTargetId).toBe(plan.viewTargetId);
+    expect(back.offset).toEqual(plan.offset);
     expect(back.rig).toEqual(plan.rig);
     expect(back.utc).toBe(plan.utc);
     expect(back.demVersion).toBe(plan.demVersion);
+    expect(back.map).toEqual(plan.map);
+    expect(back.layers).toEqual(plan.layers);
+  });
+
+  it("zweites Speichern ändert ausser updatedAt nichts (verlustfrei)", () => {
+    const first = toProjectJson(samplePlan());
+    const second = toProjectJson(fromProjectJson(first));
+    const strip = (s: string) => ({ ...JSON.parse(s), updatedAt: "x" });
+    expect(strip(second)).toEqual(strip(first));
+  });
+
+  it("Felder ausserhalb der Oberfläche bleiben erhalten (Beschreibung, Tags, Varianten)", () => {
+    const original = JSON.parse(fixture("project.with-view.v1.json"));
+    const extra = { ...original.scenarios[0], id: "0d2b6a0e-5a7c-4f1e-8b3a-9c4d2e1f0b09", label: "Winter" };
+    original.scenarios.push(extra);
+    const back = JSON.parse(toProjectJson(fromProjectJson(JSON.stringify(original))));
+    expect(back.description).toBe(original.description);
+    expect(back.tags).toEqual(original.tags);
+    expect(back.scenarios.map((s: { label: string }) => s.label)).toEqual(["Herbst 2027", "Winter"]);
+    expect(back.scenarios[0].composition).toEqual(original.scenarios[0].composition);
+    expect(back.view.map).toEqual(original.view.map);
+    expect(back.view.layers).toMatchObject(original.view.layers);
+  });
+
+  it("Sucher auf den Mond (kein Ziel) wird gespeichert", () => {
+    const plan = { ...samplePlan(), viewTargetId: null };
+    expect(fromProjectJson(toProjectJson(plan)).viewTargetId).toBeNull();
   });
 
   it("Projekt ohne Standort ist gültig", () => {

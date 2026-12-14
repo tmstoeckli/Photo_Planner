@@ -29,6 +29,17 @@ export const Scenario = z.strictObject({
       notes: z.string().max(5000).optional(),
     })
     .optional(),
+  /**
+   * Zustand des Suchers (FR-001, seit P1 Etappe 3, optional): worauf die Kamera ausgerichtet ist und
+   * um wie viel der Benutzer davon weggeschwenkt hat. `targetId: null` = Ausrichtung auf den Mond.
+   */
+  viewfinder: z
+    .strictObject({
+      targetId: Uuid.nullable(),
+      azimuthOffsetDeg: z.number().min(-180).max(180),
+      elevationOffsetDeg: z.number().min(-90).max(90),
+    })
+    .optional(),
   /** Datenquelle → Version, mit der die Variante berechnet wurde (Reproduzierbarkeit, NFR-02). */
   sourceVersions: z.record(z.string().min(1), z.string().min(1)),
 });

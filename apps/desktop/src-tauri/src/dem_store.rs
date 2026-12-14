@@ -6,7 +6,10 @@
 use crate::{AppState, CommandError};
 use pp_core::coords::VerticalReference;
 use pp_core::provenance::DataSourceRef;
-use pp_geo::{read_geotiff, DemSet, GridDem};
+use pp_geo::{read_geotiff, DemSet, ElevationModel, GridDem};
+
+/// Mittlerer Erdradius für die Anzeige der Rasterweite [m].
+const MEAN_EARTH_RADIUS_M: f64 = 6_371_008.8;
 use serde::Serialize;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -29,6 +32,12 @@ pub struct TileInfo {
     west_deg: f64,
     north_deg: f64,
     east_deg: f64,
+    /// Version der Quelle (Provenienz, TER-001).
+    source_version: String,
+    /// Rasterweite Nord-Süd [m].
+    spacing_north_m: f64,
+    /// Rasterweite Ost-West in Kachelmitte [m].
+    spacing_east_m: f64,
 }
 
 /// Zustand des Höhenmodells für die Oberfläche.
@@ -66,12 +75,17 @@ impl DemStore {
                 .iter()
                 .map(|(name, g)| {
                     let (s, w, n, e) = g.bounds();
+                    let (step_lat, step_lon) = g.steps_deg();
+                    let mid = ((s + n) / 2.0).to_radians();
                     TileInfo {
                         name: name.clone(),
                         south_deg: s,
                         west_deg: w,
                         north_deg: n,
                         east_deg: e,
+                        source_version: g.source().version,
+                        spacing_north_m: step_lat.to_radians() * MEAN_EARTH_RADIUS_M,
+                        spacing_east_m: step_lon.to_radians() * MEAN_EARTH_RADIUS_M * mid.cos(),
                     }
                 })
                 .collect(),

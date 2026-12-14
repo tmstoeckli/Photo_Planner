@@ -105,3 +105,64 @@ fn eiger_summit_height_and_view_from_maennlichen() {
     assert!((edge.elevation_deg - los.value.elevation_apparent_deg).abs() < 0.3);
     assert!((edge.distance_m - los.value.distance_m).abs() < 300.0);
 }
+
+/// VIS-001, Referenzlandmarken: Eiger, Mönch und Jungfrau bilden vom Männlichen aus die
+/// Geländekante in ihrer Richtung. Gipfel nach Landeskarte (swisstopo), Höhen ü. M.
+/// Geprüft wird, dass die Kante im Horizont auf den DEM-Gipfel fällt (Richtung und Distanz).
+#[test]
+fn landmarks_form_the_horizon_from_maennlichen() {
+    let Some(dem) = load() else { return };
+    let ground = |lat: f64, lon: f64| dem.elevation_m(lat, lon).expect("ok").expect("Daten");
+    let camera = GeodeticPosition::from_degrees(
+        46.6122,
+        7.9416,
+        Height::new(ground(46.6122, 7.9416) + 1.6, VerticalReference::Egm2008).expect("Höhe"),
+    )
+    .expect("Position");
+    for (name, lat, lon, official_m) in [
+        ("Eiger", 46.5775, 8.0053, 3967.0),
+        ("Mönch", 46.5589, 7.9972, 4107.0),
+        ("Jungfrau", 46.5364, 7.9625, 4158.0),
+    ] {
+        // Höchster DEM-Wert im Umkreis von ≈ 150 m: Lage und Höhe des Gipfels im Modell.
+        let mut best = (f64::MIN, lat, lon);
+        for dy in -5..=5 {
+            for dx in -5..=5 {
+                let (la, lo) = (lat + f64::from(dy) * 0.000_15, lon + f64::from(dx) * 0.000_2);
+                if let Some(h) = dem.elevation_m(la, lo).expect("ok") {
+                    if h > best.0 {
+                        best = (h, la, lo);
+                    }
+                }
+            }
+        }
+        // Copernicus (Radar-Oberflächenmodell) unterschätzt steile Gipfel: gemessen Eiger −14 m,
+        // Mönch −11 m, Jungfrau −66 m (GLO-30, geprüft 2026-12-14). Toleranz daher −80 m / +15 m.
+        assert!(
+            (official_m - 80.0..=official_m + 15.0).contains(&best.0),
+            "{name}: DEM {:.1} m",
+            best.0
+        );
+        let summit = GeodeticPosition::from_degrees(
+            best.1,
+            best.2,
+            Height::new(best.0, VerticalReference::Egm2008).expect("Höhe"),
+        )
+        .expect("Position");
+        let m = pp_geo::measure(&camera, &summit, 0.13).expect("Messung").value;
+        let hz = horizon_profile(&camera, &dem, m.azimuth_deg, m.azimuth_deg, 1.0, 40_000.0, 0.13).expect("Horizont");
+        let edge = hz.value.points[0];
+        println!(
+            "{name}: DEM {:.1} m (amtlich {official_m} m), Azimut {:.2}°, Gipfel {:.3}°, Horizont {:.3}° in {:.0} m (Gipfel in {:.0} m)",
+            best.0, m.azimuth_deg, m.elevation_apparent_deg, edge.elevation_deg, edge.distance_m, m.geodesic_distance_m
+        );
+        assert!(
+            (edge.elevation_deg - m.elevation_apparent_deg).abs() < 0.3,
+            "{name}: Horizont weicht ab"
+        );
+        assert!(
+            (edge.distance_m - m.geodesic_distance_m).abs() < 400.0,
+            "{name}: Kante liegt nicht am Gipfel"
+        );
+    }
+}

@@ -1,6 +1,7 @@
 /**
- * PhotoPlanner Pro – P1 Etappe 2: Karte, Standort/Ziel, Sonne/Mond, Höhenmodell, Sichtlinie,
- * Bildwinkel, einfacher Sucher und lokale Projektspeicherung.
+ * PhotoPlanner Pro – P1: Karte mit schaltbaren Ebenen, mehrere Standorte und Ziele mit Vergleich,
+ * Sonne/Mond, Höhenmodell, Sichtlinie, Bildwinkel, Sucher und lokale Projektspeicherung
+ * (inkl. Ansichtszustand, FR-001).
  */
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
@@ -17,31 +18,69 @@ import {
   saveProject,
   scene as computeScene,
   terrainHeight,
+  compare,
+  type Comparison,
   type DemStatus,
+  type GroundPoint,
   type LineOfSight,
   type ProjectSummary,
   type Result,
   type Scene,
 } from "./api.ts";
-import { MapView, MAP_STYLE_URL, type MapPoint } from "./MapView.tsx";
+import { MapView, MAP_STYLE_URL, type MapPoint, type SightLine } from "./MapView.tsx";
 import { Profile } from "./Profile.tsx";
 import { Viewfinder } from "./Viewfinder.tsx";
-import { DISPLAY_TIME_ZONE, fromProjectJson, newPlan, toProjectJson, utcToLocalInput, type PlanState } from "./project.ts";
+import {
+  activeObserver,
+  DISPLAY_TIME_ZONE,
+  fromProjectJson,
+  newPlan,
+  toProjectJson,
+  utcToLocalInput,
+  viewTarget,
+  type ObserverState,
+  type PlanState,
+  type TargetState,
+} from "./project.ts";
 
 const MAP_CONSENT_KEY = "photoplanner.onlineMapConsent";
 const fmt = (v: number, d = 2) => v.toLocaleString("de-CH", { minimumFractionDigits: d, maximumFractionDigits: d });
 
-type PickMode = "observer" | "target";
+type PickMode = "observer" | "target" | "none";
+
+/** Kachel, die einen Punkt abdeckt (nur Anzeige; gerechnet wird im Kern). */
+function tileAt(dem: DemStatus | null, p: MapPoint | null) {
+  if (!dem || !p) return null;
+  return (
+    dem.tiles.find((t) => p.latitudeDeg >= t.southDeg && p.latitudeDeg <= t.northDeg && p.longitudeDeg >= t.westDeg && p.longitudeDeg <= t.eastDeg) ??
+    null
+  );
+}
+
+const groundPoint = (p: MapPoint, heightAboveGroundM: number): GroundPoint => ({
+  latitudeDeg: p.latitudeDeg,
+  longitudeDeg: p.longitudeDeg,
+  heightAboveGroundM,
+});
+
+/** Verständliche Meldung für Fehler an der Datengrenze (GEO-005). */
+function explain(e: unknown): string {
+  const text = describeError(e);
+  return text.startsWith("E_DEM_NO_DATA")
+    ? `${text} – Punkt liegt ausserhalb der importierten Höhendaten; ohne Daten wird kein Gelände angenommen.`
+    : text;
+}
 
 export function App() {
   const [plan, setPlan] = useState<PlanState>(newPlan);
   const [localTime, setLocalTime] = useState(() => utcToLocalInput(plan.utc));
   const [pickMode, setPickMode] = useState<PickMode>("observer");
+  const [restore, setRestore] = useState({ key: 0, view: plan.map });
+  const [comparison, setComparison] = useState<Comparison | null>(null);
   const [mapConsent, setMapConsent] = useState(() => localStorage.getItem(MAP_CONSENT_KEY) === "yes");
   const [dem, setDem] = useState<DemStatus | null>(null);
   const [sceneRes, setSceneRes] = useState<Result<Scene> | null>(null);
   const [los, setLos] = useState<Result<LineOfSight> | null>(null);
-  const [offset, setOffset] = useState({ az: 0, el: 0 });
   const [projects, setProjects] = useState<ProjectSummary[]>([]);
   const [status, setStatus] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -70,16 +109,16 @@ export function App() {
 
   // Szene und Sichtlinie neu berechnen, wenn sich die Planung ändert.
   useEffect(() => {
-    const obs = plan.observer;
+    const obs = activeObserver(plan);
     if (!obs || !dem || dem.tiles.length === 0) {
       setSceneRes(null);
       setLos(null);
       return;
     }
     const camera = { latitudeDeg: obs.latitudeDeg, longitudeDeg: obs.longitudeDeg, heightAboveGroundM: obs.cameraHeightM };
-    const target = plan.target
-      ? { latitudeDeg: plan.target.latitudeDeg, longitudeDeg: plan.target.longitudeDeg, heightAboveGroundM: 0 }
-      : null;
+    const tgt = viewTarget(plan);
+    const target = tgt ? groundPoint(tgt, 0) : null;
+    const offset = plan.offset;
     let cancelled = false;
     const t = setTimeout(() => {
       setBusy(true);
@@ -100,48 +139,71 @@ export function App() {
             setError(null);
           }
         })
-        .catch((e: unknown) => !cancelled && (setSceneRes(null), setError(describeError(e))))
+        .catch((e: unknown) => !cancelled && (setSceneRes(null), setError(explain(e))))
         .finally(() => !cancelled && setBusy(false));
       if (target) {
         lineOfSight(camera, target)
           .then((l) => !cancelled && setLos(l))
-          .catch((e: unknown) => !cancelled && (setLos(null), setError(describeError(e))));
+          .catch((e: unknown) => !cancelled && (setLos(null), setError(explain(e))));
       } else setLos(null);
     }, 250);
     return () => {
       cancelled = true;
       clearTimeout(t);
     };
-  }, [plan.observer, plan.target, plan.rig, plan.utc, dem, offset]);
+    // Absichtlich nur die Felder, die die Rechnung beeinflussen (nicht Kartenausschnitt/Ebenen).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [plan.observers, plan.targets, plan.activeObserverId, plan.viewTargetId, plan.offset, plan.rig, plan.utc, dem]);
+
+  // Vergleich aller Standorte mit allen Zielen (GEO-002).
+  useEffect(() => {
+    if (!dem || dem.tiles.length === 0 || plan.observers.length === 0 || plan.targets.length === 0) {
+      setComparison(null);
+      return;
+    }
+    let cancelled = false;
+    const t = setTimeout(() => {
+      compare(
+        plan.observers.map((o) => groundPoint(o, o.cameraHeightM)),
+        plan.targets.map((x) => groundPoint(x, 0)),
+      )
+        .then((c) => !cancelled && setComparison(c))
+        .catch((e: unknown) => !cancelled && (setComparison(null), setError(explain(e))));
+    }, 300);
+    return () => {
+      cancelled = true;
+      clearTimeout(t);
+    };
+  }, [plan.observers, plan.targets, dem]);
 
   async function pick(p: MapPoint) {
+    if (pickMode === "none") return;
     const ground = await terrainHeight(p.latitudeDeg, p.longitudeDeg).catch(() => null);
-    setPlan((cur) =>
-      pickMode === "observer"
-        ? {
-            ...cur,
-            observer: {
-              id: cur.observer?.id ?? crypto.randomUUID(),
-              latitudeDeg: p.latitudeDeg,
-              longitudeDeg: p.longitudeDeg,
-              cameraHeightM: cur.observer?.cameraHeightM ?? 1.6,
-              groundM: ground,
-            },
-          }
-        : {
-            ...cur,
-            target: {
-              id: cur.target?.id ?? crypto.randomUUID(),
-              label: cur.target?.label ?? "Ziel",
-              latitudeDeg: p.latitudeDeg,
-              longitudeDeg: p.longitudeDeg,
-              groundM: ground,
-            },
-          },
-    );
-    if (pickMode === "observer") setPickMode("target");
-    setOffset({ az: 0, el: 0 });
+    const id = crypto.randomUUID();
+    if (pickMode === "observer") {
+      setPlan((cur) => ({
+        ...cur,
+        observers: [
+          ...cur.observers,
+          { id, label: `Standort ${cur.observers.length + 1}`, latitudeDeg: p.latitudeDeg, longitudeDeg: p.longitudeDeg, cameraHeightM: 1.6, groundM: ground },
+        ],
+        activeObserverId: id,
+        offset: { az: 0, el: 0 },
+      }));
+      setPickMode("target");
+    } else {
+      setPlan((cur) => ({
+        ...cur,
+        targets: [...cur.targets, { id, label: `Ziel ${cur.targets.length + 1}`, latitudeDeg: p.latitudeDeg, longitudeDeg: p.longitudeDeg, groundM: ground }],
+        viewTargetId: cur.viewTargetId ?? id,
+      }));
+    }
   }
+
+  const updateObserver = (id: string, patch: Partial<ObserverState>) =>
+    setPlan((cur) => ({ ...cur, observers: cur.observers.map((o) => (o.id === id ? { ...o, ...patch } : o)) }));
+  const updateTarget = (id: string, patch: Partial<TargetState>) =>
+    setPlan((cur) => ({ ...cur, targets: cur.targets.map((t) => (t.id === id ? { ...t, ...patch } : t)) }));
 
   async function applyLocalTime(value: string) {
     setLocalTime(value);
@@ -172,6 +234,9 @@ export function App() {
     try {
       const doc = toProjectJson({ ...plan, demVersion });
       await saveProject(doc);
+      // Gespeicherter Stand wird Basis für Felder ausserhalb der Oberfläche (verlustfrei).
+      const saved = fromProjectJson(doc);
+      setPlan((cur) => ({ ...cur, base: saved.base }));
       setProjects(await listProjects());
       setStatus(`Gespeichert: ${plan.title}`);
       setError(null);
@@ -187,7 +252,7 @@ export function App() {
       const p = fromProjectJson(doc);
       setPlan(p);
       setLocalTime(utcToLocalInput(p.utc));
-      setOffset({ az: 0, el: 0 });
+      setRestore((r) => ({ key: r.key + 1, view: p.map }));
       setStatus(`Geöffnet: ${p.title}`);
     } catch (e) {
       setError(describeError(e));
@@ -204,6 +269,20 @@ export function App() {
   }
 
   const s = sceneRes?.value;
+  const obs = activeObserver(plan);
+  const vt = viewTarget(plan);
+  const obsTile = tileAt(dem, obs);
+  const outside =
+    dem && dem.tiles.length > 0 && !dem.loading
+      ? [...plan.observers, ...plan.targets].filter((p) => !tileAt(dem, p)).map((p) => p.label)
+      : [];
+  const sightLines: SightLine[] = obs
+    ? plan.targets.map((t, ti) => {
+        const oi = plan.observers.findIndex((o) => o.id === obs.id);
+        const cell = comparison?.cells.find((c) => c.observerIndex === oi && c.targetIndex === ti);
+        return { from: obs, to: t, visible: cell?.visible ?? null };
+      })
+    : [];
   const bodies = s?.bodies ?? [];
   const warnings = useMemo(
     () => [...(sceneRes?.warnings ?? []), ...(los?.warnings ?? [])].filter((w, i, a) => a.findIndex((x) => x.code === w.code) === i),
@@ -230,7 +309,7 @@ export function App() {
               type="button"
               onClick={() => {
                 const p = newPlan();
-                setPlan(p);
+                setPlan({ ...p, map: plan.map, layers: plan.layers });
                 setLocalTime(utcToLocalInput(p.utc));
               }}
             >
@@ -252,45 +331,132 @@ export function App() {
         </section>
 
         <section>
-          <h2>Standort und Ziel</h2>
-          <div className="row" role="radiogroup" aria-label="Kartenklick setzt">
-            {(["observer", "target"] as const).map((m) => (
+          <h2>Standorte und Ziele</h2>
+          <div className="row" role="radiogroup" aria-label="Kartenklick">
+            {(
+              [
+                ["observer", "+ Standort"],
+                ["target", "+ Ziel"],
+                ["none", "nur ansehen"],
+              ] as const
+            ).map(([m, text]) => (
               <label key={m} className="radio">
                 <input type="radio" checked={pickMode === m} onChange={() => setPickMode(m)} />
-                {m === "observer" ? "Standort setzen" : "Ziel setzen"}
+                {text}
               </label>
             ))}
           </div>
-          <PointFields
-            label="Standort"
-            point={plan.observer}
-            onChange={(p) =>
+          <p className="muted">Kartenklick fügt einen Punkt hinzu; Koordinaten lassen sich auch von Hand eingeben.</p>
+          <h3>Standorte</h3>
+          <ul className="points">
+            {plan.observers.map((o) => (
+              <li key={o.id} className={o.id === obs?.id ? "active" : ""}>
+                <div className="head">
+                  <input
+                    type="radio"
+                    name="active-observer"
+                    aria-label={`${o.label} aktiv`}
+                    title="aktiver Standort (Sucher, Sichtlinie)"
+                    checked={o.id === obs?.id}
+                    onChange={() => setPlan({ ...plan, activeObserverId: o.id })}
+                  />
+                  <input type="text" aria-label="Name" value={o.label} onChange={(e) => updateObserver(o.id, { label: e.target.value })} />
+                  <button
+                    type="button"
+                    className="link danger"
+                    aria-label={`${o.label} entfernen`}
+                    onClick={() => setPlan({ ...plan, observers: plan.observers.filter((x) => x.id !== o.id) })}
+                  >
+                    ×
+                  </button>
+                </div>
+                <PointFields point={o} onChange={(p) => updateObserver(o.id, { ...p, groundM: null })} />
+                <label>
+                  Kamerahöhe über Grund [m]
+                  <input
+                    type="number"
+                    min={0}
+                    max={500}
+                    step={0.1}
+                    value={o.cameraHeightM}
+                    onChange={(e) => updateObserver(o.id, { cameraHeightM: Number(e.target.value) })}
+                  />
+                </label>
+              </li>
+            ))}
+          </ul>
+          <button
+            type="button"
+            onClick={() => {
+              const id = crypto.randomUUID();
+              const ref = obs ?? { latitudeDeg: 46.6122, longitudeDeg: 7.9416 };
               setPlan({
                 ...plan,
-                observer: { id: plan.observer?.id ?? crypto.randomUUID(), cameraHeightM: plan.observer?.cameraHeightM ?? 1.6, groundM: null, ...p },
-              })
-            }
-          />
-          {plan.observer && (
-            <label>
-              Kamerahöhe über Grund [m]
-              <input
-                type="number"
-                min={0}
-                max={500}
-                step={0.1}
-                value={plan.observer.cameraHeightM}
-                onChange={(e) => plan.observer && setPlan({ ...plan, observer: { ...plan.observer, cameraHeightM: Number(e.target.value) } })}
-              />
-            </label>
-          )}
-          <PointFields
-            label="Ziel"
-            point={plan.target}
-            onChange={(p) =>
-              setPlan({ ...plan, target: { id: plan.target?.id ?? crypto.randomUUID(), label: plan.target?.label ?? "Ziel", groundM: null, ...p } })
-            }
-          />
+                observers: [
+                  ...plan.observers,
+                  { id, label: `Standort ${plan.observers.length + 1}`, latitudeDeg: ref.latitudeDeg, longitudeDeg: ref.longitudeDeg, cameraHeightM: 1.6, groundM: null },
+                ],
+                activeObserverId: id,
+              });
+            }}
+          >
+            Standort von Hand
+          </button>
+          <h3>Ziele</h3>
+          <ul className="points">
+            <li className={vt === null ? "active" : ""}>
+              <label className="check">
+                <input type="radio" name="view-target" checked={vt === null} onChange={() => setPlan({ ...plan, viewTargetId: null, offset: { az: 0, el: 0 } })} />
+                Sucher auf den Mond ausrichten
+              </label>
+            </li>
+            {plan.targets.map((t) => (
+              <li key={t.id} className={t.id === vt?.id ? "active" : ""}>
+                <div className="head">
+                  <input
+                    type="radio"
+                    name="view-target"
+                    aria-label={`${t.label} im Sucher`}
+                    title="Ziel im Sucher"
+                    checked={t.id === vt?.id}
+                    onChange={() => setPlan({ ...plan, viewTargetId: t.id, offset: { az: 0, el: 0 } })}
+                  />
+                  <input type="text" aria-label="Name" value={t.label} onChange={(e) => updateTarget(t.id, { label: e.target.value })} />
+                  <button
+                    type="button"
+                    className="link danger"
+                    aria-label={`${t.label} entfernen`}
+                    onClick={() =>
+                      setPlan({
+                        ...plan,
+                        targets: plan.targets.filter((x) => x.id !== t.id),
+                        viewTargetId: plan.viewTargetId === t.id ? null : plan.viewTargetId,
+                      })
+                    }
+                  >
+                    ×
+                  </button>
+                </div>
+                <PointFields point={t} onChange={(p) => updateTarget(t.id, { ...p, groundM: null })} />
+              </li>
+            ))}
+          </ul>
+          <button
+            type="button"
+            onClick={() => {
+              const id = crypto.randomUUID();
+              const ref = obs ?? { latitudeDeg: 46.5775, longitudeDeg: 8.0053 };
+              setPlan({
+                ...plan,
+                targets: [
+                  ...plan.targets,
+                  { id, label: `Ziel ${plan.targets.length + 1}`, latitudeDeg: ref.latitudeDeg, longitudeDeg: ref.longitudeDeg, groundM: null },
+                ],
+              });
+            }}
+          >
+            Ziel von Hand
+          </button>
         </section>
 
         <section>
@@ -355,6 +521,17 @@ export function App() {
             Copernicus DEM GLO-30, {dem?.tiles.length ?? 0} Kachel(n){dem?.loading ? ", wird geladen …" : ""}. Kacheln von Hand
             herunterladen und hier importieren; Lizenz siehe Register.
           </p>
+          {dem && dem.tiles.length > 0 && (
+            <ul className="muted">
+              {dem.tiles.map((t) => (
+                <li key={t.name}>
+                  {t.sourceVersion}: {fmt(t.southDeg, 0)}–{fmt(t.northDeg, 0)}° N, {fmt(t.westDeg, 0)}–{fmt(t.eastDeg, 0)}° O · Raster{" "}
+                  {fmt(t.spacingNorthM, 1)} m × {fmt(t.spacingEastM, 1)} m
+                </li>
+              ))}
+            </ul>
+          )}
+          <p className="muted">Höhenbezug {dem?.verticalReference ?? "EGM2008"} (Geoid), Quelle {dem?.sourceId ?? "copernicus-dem"}.</p>
           <button type="button" onClick={() => void importDem()}>
             GeoTIFF importieren …
           </button>
@@ -364,7 +541,20 @@ export function App() {
       <main className="content">
         <div className="map-wrap">
           {mapConsent ? (
-            <MapView observer={plan.observer} target={plan.target} bodies={bodies} tiles={dem?.tiles ?? []} onPick={(p) => void pick(p)} />
+            <MapView
+              observers={plan.observers}
+              targets={plan.targets}
+              activeObserverId={obs?.id ?? null}
+              viewTargetId={vt?.id ?? null}
+              sightLines={plan.layers.sightLines ? sightLines : []}
+              bodies={bodies}
+              tiles={dem?.tiles ?? []}
+              layers={plan.layers}
+              onLayersChange={(layers) => setPlan((cur) => ({ ...cur, layers }))}
+              restore={restore}
+              onViewChange={(map) => setPlan((cur) => ({ ...cur, map }))}
+              onPick={(p) => void pick(p)}
+            />
           ) : (
             <div className="map consent">
               <p>
@@ -390,6 +580,12 @@ export function App() {
               Sucher {busy && <span className="muted">· rechnet …</span>}
             </h2>
             {!dem?.tiles.length && <p className="muted">Für Horizont und Sichtlinie zuerst eine Höhenkachel importieren.</p>}
+            {obs && dem && dem.tiles.length > 0 && !dem.loading && !obsTile && (
+              <p className="notice">
+                {obs.label} liegt ausserhalb der importierten Höhendaten. Horizont und Sichtlinie werden dort nicht berechnet; es wird
+                kein Gelände angenommen. Passende Kachel importieren oder Standort verschieben.
+              </p>
+            )}
             {s && (
               <>
                 <Viewfinder scene={s} />
@@ -399,11 +595,21 @@ export function App() {
                 <div className="row">
                   <label>
                     Schwenk Azimut [°]
-                    <input type="number" step={0.1} value={offset.az} onChange={(e) => setOffset({ ...offset, az: Number(e.target.value) })} />
+                    <input
+                      type="number"
+                      step={0.1}
+                      value={plan.offset.az}
+                      onChange={(e) => setPlan({ ...plan, offset: { ...plan.offset, az: Number(e.target.value) } })}
+                    />
                   </label>
                   <label>
                     Neigung [°]
-                    <input type="number" step={0.1} value={offset.el} onChange={(e) => setOffset({ ...offset, el: Number(e.target.value) })} />
+                    <input
+                      type="number"
+                      step={0.1}
+                      value={plan.offset.el}
+                      onChange={(e) => setPlan({ ...plan, offset: { ...plan.offset, el: Number(e.target.value) } })}
+                    />
                   </label>
                 </div>
                 <table className="bodies">
@@ -433,7 +639,9 @@ export function App() {
           </section>
 
           <section className="panel">
-            <h2>Sichtlinie</h2>
+            <h2>
+              Sichtlinie{obs && vt ? ` ${obs.label} → ${vt.label}` : ""}
+            </h2>
             {los ? (
               <>
                 <p className={los.value.visible ? "ok" : "error"}>
@@ -446,12 +654,80 @@ export function App() {
                   {los.value.firstObstruction && ` · erste Abschattung bei ${fmt(los.value.firstObstruction.distanceM / 1000)} km`} · Refraktion
                   k = {los.value.refractionCoefficient}
                 </p>
+                <p className="muted">
+                  Höhenmodell: {los.sources.map((x) => `${x.id} ${x.version}`).join(", ")}
+                  {obsTile && ` · Raster ${fmt(obsTile.spacingNorthM, 1)} m × ${fmt(obsTile.spacingEastM, 1)} m`} · Abtastung{" "}
+                  {fmt(los.value.sampleSpacingM, 1)} m
+                </p>
               </>
             ) : (
-              <p className="muted">Standort und Ziel setzen.</p>
+              <p className="muted">Standort und Ziel (im Sucher) setzen.</p>
             )}
           </section>
         </div>
+
+        <section className="panel">
+          <h2>Vergleich Standorte × Ziele</h2>
+          {outside.length > 0 && (
+            <p className="notice">
+              Ausserhalb der importierten Höhendaten: {outside.join(", ")}. Für diese Punkte gibt es keine Höhen-, Winkel- oder
+              Sichtangaben; es wird kein Gelände angenommen.
+            </p>
+          )}
+          {comparison ? (
+            <>
+              <table className="compare">
+                <thead>
+                  <tr>
+                    <th>Standort</th>
+                    <th>Ziel</th>
+                    <th>Distanz</th>
+                    <th>Azimut</th>
+                    <th>Höhenunterschied</th>
+                    <th>Höhenwinkel</th>
+                    <th>Sicht</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {comparison.cells.map((c) => {
+                    const o = plan.observers[c.observerIndex];
+                    const t = plan.targets[c.targetIndex];
+                    if (!o || !t) return null;
+                    const m = c.measurement;
+                    return (
+                      <tr key={`${o.id}-${t.id}`} className={o.id === obs?.id && t.id === vt?.id ? "current" : ""}>
+                        <td>{o.label}</td>
+                        <td>{t.label}</td>
+                        {m ? (
+                          <>
+                            <td>{fmt(m.geodesicDistanceM / 1000, 3)} km</td>
+                            <td>{fmt(m.azimuthDeg, 2)}°</td>
+                            <td>{fmt(m.heightDifferenceM, 1)} m</td>
+                            <td>{fmt(m.elevationApparentDeg, 2)}°</td>
+                            <td className={c.visible ? "ok" : "error"}>
+                              {c.visible ? "frei" : `verdeckt${c.firstObstructionDistanceM !== null ? ` ab ${fmt(c.firstObstructionDistanceM / 1000, 1)} km` : ""}`}
+                            </td>
+                          </>
+                        ) : (
+                          <td colSpan={5} className="muted">
+                            {c.error?.code === "E_DEM_NO_DATA" ? "keine Höhendaten – keine Aussage" : c.error ? explain(c.error) : "–"}
+                          </td>
+                        )}
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+              <p className="muted">
+                Distanz und Azimut auf dem WGS84-Ellipsoid (Geodäte), Höhenwinkel scheinbar mit Refraktion k = {comparison.refractionCoefficient},
+                Ziel auf Geländehöhe, Kamera über Grund. Höhen aus {comparison.sources.map((x) => `${x.id} ${x.version}`).join(", ")} (EGM2008;
+                Geoidneigung nicht berücksichtigt).
+              </p>
+            </>
+          ) : (
+            <p className="muted">Mindestens einen Standort, ein Ziel und eine Höhenkachel setzen.</p>
+          )}
+        </section>
 
         {warnings.length > 0 && (
           <ul className="warnings">
@@ -473,11 +749,9 @@ export function App() {
 }
 
 function PointFields({
-  label,
   point,
   onChange,
 }: {
-  label: string;
   point: MapPoint | null;
   onChange: (p: MapPoint) => void;
 }) {
@@ -496,7 +770,7 @@ function PointFields({
   return (
     <div className="row">
       <label>
-        {label} Breite [°]
+        Breite [°]
         <input value={lat} inputMode="decimal" onChange={(e) => setLat(e.target.value)} onBlur={commit} />
       </label>
       <label>

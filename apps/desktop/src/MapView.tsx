@@ -4,8 +4,11 @@
  * Die Karte lädt Kacheln aus dem Netz. Sie wird erst nach ausdrücklicher Zustimmung aktiviert
  * (SEC-001): Der Kartenanbieter erfährt dabei, welcher Kartenausschnitt angezeigt wird.
  * Ohne Zustimmung bleibt die Anwendung offline nutzbar (Koordinaten von Hand eingeben).
+ *
+ * Ebenen (GEO-001) sind einzeln schaltbar; die Legende erklärt die eigenen Ebenen, die
+ * Quellenangabe (© OpenStreetMap, OpenFreeMap, OpenMapTiles) liefert der Kartenstil.
  */
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Map as MapLibreMap, NavigationControl, ScaleControl, setWorkerUrl, type GeoJSONSource, type MapMouseEvent } from "maplibre-gl";
 import type { Feature as GeoFeature, FeatureCollection, Geometry } from "geojson";
 import "maplibre-gl/dist/maplibre-gl.css";
@@ -13,6 +16,7 @@ import "maplibre-gl/dist/maplibre-gl.css";
 // sonst bleiben Vektorkacheln und eigene Ebenen leer (nur Rasterschummerung sichtbar).
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
 import type { BodyView, TileInfo } from "./api.ts";
+import { LAYERS, type LayerId, type MapViewState } from "./project.ts";
 
 setWorkerUrl(workerUrl);
 
@@ -24,11 +28,31 @@ export interface MapPoint {
   longitudeDeg: number;
 }
 
+export interface MapMarker extends MapPoint {
+  id: string;
+  label: string;
+}
+
+export interface SightLine {
+  from: MapPoint;
+  to: MapPoint;
+  /** `null` = nicht berechnet (z. B. ausserhalb der Höhendaten). */
+  visible: boolean | null;
+}
+
 interface Props {
-  observer: MapPoint | null;
-  target: MapPoint | null;
+  observers: MapMarker[];
+  targets: MapMarker[];
+  activeObserverId: string | null;
+  viewTargetId: string | null;
+  sightLines: SightLine[];
   bodies: BodyView[];
   tiles: TileInfo[];
+  layers: Record<LayerId, boolean>;
+  onLayersChange: (layers: Record<LayerId, boolean>) => void;
+  /** Ansicht, auf die gesprungen wird, wenn sich `restore.key` ändert (Projekt geöffnet). */
+  restore: { key: number; view: MapViewState | null };
+  onViewChange: (view: MapViewState) => void;
   onPick: (p: MapPoint) => void;
 }
 
@@ -45,6 +69,8 @@ function destination(p: MapPoint, azimuthDeg: number, distanceM: number): [numbe
   const lon2 = lon1 + Math.atan2(Math.sin(az) * Math.sin(d) * Math.cos(lat1), Math.cos(d) - Math.sin(lat1) * Math.sin(lat2));
   return [(lon2 * 180) / Math.PI, (lat2 * 180) / Math.PI];
 }
+
+const pt = (p: MapPoint): [number, number] => [p.longitudeDeg, p.latitudeDeg];
 
 function overlay(props: Props): FeatureCollection {
   const features: Feature[] = [];
@@ -66,84 +92,130 @@ function overlay(props: Props): FeatureCollection {
       },
     });
   }
-  const { observer, target } = props;
-  if (observer && target) {
+  for (const l of props.sightLines) {
     features.push({
       type: "Feature",
-      properties: { kind: "sight" },
-      geometry: {
-        type: "LineString",
-        coordinates: [
-          [observer.longitudeDeg, observer.latitudeDeg],
-          [target.longitudeDeg, target.latitudeDeg],
-        ],
-      },
+      properties: { kind: "sight", state: l.visible === null ? "unknown" : l.visible ? "visible" : "hidden" },
+      geometry: { type: "LineString", coordinates: [pt(l.from), pt(l.to)] },
     });
   }
+  const observer = props.observers.find((o) => o.id === props.activeObserverId) ?? props.observers[0];
   if (observer) {
     for (const b of props.bodies) {
       features.push({
         type: "Feature",
         properties: { kind: b.body },
-        geometry: {
-          type: "LineString",
-          coordinates: [[observer.longitudeDeg, observer.latitudeDeg], destination(observer, b.azimuthDeg, 25_000)],
-        },
+        geometry: { type: "LineString", coordinates: [pt(observer), destination(observer, b.azimuthDeg, 25_000)] },
       });
     }
+  }
+  for (const o of props.observers) {
     features.push({
       type: "Feature",
-      properties: { kind: "observer" },
-      geometry: { type: "Point", coordinates: [observer.longitudeDeg, observer.latitudeDeg] },
+      properties: { kind: "observer", label: o.label, active: o.id === observer?.id },
+      geometry: { type: "Point", coordinates: pt(o) },
     });
   }
-  if (target) {
+  for (const t of props.targets) {
     features.push({
       type: "Feature",
-      properties: { kind: "target" },
-      geometry: { type: "Point", coordinates: [target.longitudeDeg, target.latitudeDeg] },
+      properties: { kind: "target", label: t.label, active: t.id === props.viewTargetId },
+      geometry: { type: "Point", coordinates: pt(t) },
     });
   }
   return { type: "FeatureCollection", features };
 }
 
+/** Eigene Ebenen je Schalter. */
+const OWN_LAYERS: Partial<Record<LayerId, string[]>> = {
+  demTiles: ["tiles"],
+  sightLines: ["sight"],
+  bodies: ["bodies"],
+};
+
+/** Ordnet die Ebenen des Grundkartenstils einem Schalter zu (über `source-layer` und Typ). */
+function baseGroup(layer: { type: string; "source-layer"?: string }): LayerId | null {
+  const src = layer["source-layer"] ?? "";
+  if (layer.type === "symbol" && src !== "transportation") return "labels";
+  if (src === "transportation" || src === "transportation_name") return "roads";
+  if (src === "water" || src === "waterway") return "water";
+  return null;
+}
+
+function applyLayers(m: MapLibreMap, layers: Record<LayerId, boolean>) {
+  for (const l of m.getStyle().layers) {
+    if (l.id.startsWith("pp-")) continue;
+    const g = baseGroup(l as { type: string; "source-layer"?: string });
+    if (g) m.setLayoutProperty(l.id, "visibility", layers[g] ? "visible" : "none");
+  }
+  for (const [id, own] of Object.entries(OWN_LAYERS) as [LayerId, string[]][])
+    for (const l of own) if (m.getLayer(`pp-${l}`)) m.setLayoutProperty(`pp-${l}`, "visibility", layers[id] ? "visible" : "none");
+}
+
+/** Legende der eigenen Ebenen (Farben wie in den Ebenen unten). */
+const LEGEND: { swatch: string; dashed?: boolean; dot?: boolean; text: string }[] = [
+  { swatch: "#1f6feb", dot: true, text: "Standort (gross = aktiv)" },
+  { swatch: "#c0392b", dot: true, text: "Ziel (gross = im Sucher)" },
+  { swatch: "#2e7d32", text: "Sichtlinie frei" },
+  { swatch: "#c0392b", text: "Sichtlinie verdeckt" },
+  { swatch: "#8a8a8a", text: "Sichtlinie ohne Höhendaten" },
+  { swatch: "#d98e04", dashed: true, text: "Richtung Sonne" },
+  { swatch: "#7a7fb8", dashed: true, text: "Richtung Mond" },
+  { swatch: "#6b6b6b", dashed: true, text: "Höhenmodell-Kachel" },
+];
+
 export function MapView(props: Props) {
   const container = useRef<HTMLDivElement>(null);
   const map = useRef<MapLibreMap | null>(null);
-  const ready = useRef(false);
-  const onPick = useRef(props.onPick);
-  onPick.current = props.onPick;
+  const [ready, setReady] = useState(false);
+  const latest = useRef(props);
+  latest.current = props;
 
   useEffect(() => {
     if (!container.current) return;
+    const v = props.restore.view;
+    const first = props.observers[0];
     const m = new MapLibreMap({
       container: container.current,
       style: MAP_STYLE_URL,
-      center: props.observer ? [props.observer.longitudeDeg, props.observer.latitudeDeg] : EUROPE_CENTER,
-      zoom: props.observer ? 11 : 5,
+      center: v ? [v.centerLongitudeDeg, v.centerLatitudeDeg] : first ? pt(first) : EUROPE_CENTER,
+      zoom: v ? v.zoom : first ? 11 : 5,
+      bearing: v?.bearingDeg ?? 0,
       attributionControl: { compact: false },
     });
     m.addControl(new NavigationControl({ visualizePitch: false }), "top-right");
     m.addControl(new ScaleControl({ unit: "metric" }), "bottom-left");
-    m.on("click", (e: MapMouseEvent) => onPick.current({ latitudeDeg: e.lngLat.lat, longitudeDeg: e.lngLat.lng }));
+    m.on("click", (e: MapMouseEvent) => latest.current.onPick({ latitudeDeg: e.lngLat.lat, longitudeDeg: e.lngLat.lng }));
+    m.on("moveend", () => {
+      const c = m.getCenter();
+      latest.current.onViewChange({
+        centerLatitudeDeg: Math.round(c.lat * 1e6) / 1e6,
+        centerLongitudeDeg: Math.round(c.wrap().lng * 1e6) / 1e6,
+        zoom: Math.round(m.getZoom() * 100) / 100,
+        bearingDeg: Math.round(m.getBearing() * 10) / 10,
+      });
+    });
     m.on("load", () => {
-      m.addSource("plan", { type: "geojson", data: overlay(props) });
+      m.addSource("plan", { type: "geojson", data: overlay(latest.current) });
       m.addLayer({
-        id: "tiles",
+        id: "pp-tiles",
         type: "line",
         source: "plan",
         filter: ["==", ["get", "kind"], "tile"],
         paint: { "line-color": "#6b6b6b", "line-dasharray": [2, 2], "line-width": 1 },
       });
       m.addLayer({
-        id: "sight",
+        id: "pp-sight",
         type: "line",
         source: "plan",
         filter: ["==", ["get", "kind"], "sight"],
-        paint: { "line-color": "#1f2a44", "line-width": 2 },
+        paint: {
+          "line-color": ["match", ["get", "state"], "visible", "#2e7d32", "hidden", "#c0392b", "#8a8a8a"],
+          "line-width": 2,
+        },
       });
       m.addLayer({
-        id: "bodies",
+        id: "pp-bodies",
         type: "line",
         source: "plan",
         filter: ["in", ["get", "kind"], ["literal", ["sun", "moon"]]],
@@ -154,34 +226,89 @@ export function MapView(props: Props) {
         },
       });
       m.addLayer({
-        id: "points",
+        id: "pp-points",
         type: "circle",
         source: "plan",
         filter: ["in", ["get", "kind"], ["literal", ["observer", "target"]]],
         paint: {
-          "circle-radius": 7,
+          "circle-radius": ["case", ["get", "active"], 8, 5],
           "circle-color": ["match", ["get", "kind"], "observer", "#1f6feb", "#c0392b"],
           "circle-stroke-color": "#ffffff",
           "circle-stroke-width": 2,
         },
       });
-      ready.current = true;
+      m.addLayer({
+        id: "pp-point-labels",
+        type: "symbol",
+        source: "plan",
+        filter: ["in", ["get", "kind"], ["literal", ["observer", "target"]]],
+        layout: {
+          "text-field": ["get", "label"],
+          "text-font": ["Noto Sans Regular"],
+          "text-size": 12,
+          "text-offset": [0, 1.1],
+          "text-anchor": "top",
+        },
+        paint: { "text-color": "#1f2a44", "text-halo-color": "#ffffff", "text-halo-width": 1.5 },
+      });
+      applyLayers(m, latest.current.layers);
+      setReady(true);
     });
     map.current = m;
     return () => {
-      ready.current = false;
+      setReady(false);
       m.remove();
       map.current = null;
     };
-    // Karte nur einmal anlegen; Daten werden im nächsten Effekt nachgeführt.
+    // Karte nur einmal anlegen; Daten werden in den nächsten Effekten nachgeführt.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
     const m = map.current;
-    if (!m || !ready.current) return;
+    if (!m || !ready) return;
     (m.getSource("plan") as GeoJSONSource | undefined)?.setData(overlay(props));
   });
 
-  return <div ref={container} className="map" />;
+  useEffect(() => {
+    if (map.current && ready) applyLayers(map.current, props.layers);
+  }, [props.layers, ready]);
+
+  useEffect(() => {
+    const v = props.restore.view;
+    if (map.current && v) map.current.jumpTo({ center: [v.centerLongitudeDeg, v.centerLatitudeDeg], zoom: v.zoom, bearing: v.bearingDeg });
+    // Nur beim Öffnen eines Projekts springen, nicht bei jeder eigenen Bewegung.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [props.restore.key]);
+
+  return (
+    <div className="map-box">
+      <div ref={container} className="map" />
+      <details className="legend">
+        <summary>Ebenen und Legende</summary>
+        {(Object.keys(LAYERS) as LayerId[]).map((id) => (
+          <label key={id} className="check">
+            <input
+              type="checkbox"
+              checked={props.layers[id]}
+              onChange={(e) => props.onLayersChange({ ...props.layers, [id]: e.target.checked })}
+            />
+            {LAYERS[id].label}
+          </label>
+        ))}
+        <ul>
+          {LEGEND.map((l) => (
+            <li key={l.text}>
+              <span
+                className={l.dot ? "swatch dot" : "swatch"}
+                style={l.dot ? { background: l.swatch } : { borderTop: `3px ${l.dashed ? "dashed" : "solid"} ${l.swatch}` }}
+              />
+              {l.text}
+            </li>
+          ))}
+        </ul>
+        <p className="muted">Grundkarte: OpenStreetMap über OpenFreeMap (Quellenangabe unten rechts).</p>
+      </details>
+    </div>
+  );
 }

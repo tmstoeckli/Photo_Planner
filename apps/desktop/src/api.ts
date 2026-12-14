@@ -44,6 +44,9 @@ export interface TileInfo {
   westDeg: number;
   northDeg: number;
   eastDeg: number;
+  sourceVersion: string;
+  spacingNorthM: number;
+  spacingEastM: number;
 }
 
 export interface DemStatus {
@@ -82,6 +85,33 @@ export interface LineOfSight {
   firstObstruction: ProfileSample | null;
   visibleSegments: [number, number][];
   profile: ProfileSample[];
+}
+
+export interface Measurement {
+  geodesicDistanceM: number;
+  azimuthDeg: number;
+  reverseAzimuthDeg: number;
+  heightDifferenceM: number;
+  slantDistanceM: number;
+  elevationGeometricDeg: number;
+  elevationApparentDeg: number;
+  refractionCoefficient: number;
+}
+
+export interface CompareCell {
+  observerIndex: number;
+  targetIndex: number;
+  measurement: Measurement | null;
+  visible: boolean | null;
+  firstObstructionDistanceM: number | null;
+  minClearanceM: number | null;
+  error: CoreFailure | null;
+}
+
+export interface Comparison {
+  cells: CompareCell[];
+  refractionCoefficient: number;
+  sources: { id: string; version: string }[];
 }
 
 export interface ImagePoint {
@@ -144,6 +174,9 @@ export const terrainHeight = (latitudeDeg: number, longitudeDeg: number) =>
 
 export const lineOfSight = (camera: GroundPoint, target: GroundPoint) =>
   invoke<Result<LineOfSight>>("line_of_sight", { camera, target, refractionCoefficient: null });
+
+export const compare = (observers: GroundPoint[], targets: GroundPoint[]) =>
+  invoke<Comparison>("compare", { observers, targets });
 
 export interface SceneRequest {
   camera: GroundPoint;

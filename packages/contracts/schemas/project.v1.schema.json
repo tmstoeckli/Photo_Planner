@@ -409,6 +409,39 @@
             },
             "additionalProperties": false
           },
+          "viewfinder": {
+            "type": "object",
+            "properties": {
+              "targetId": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "azimuthOffsetDeg": {
+                "type": "number",
+                "minimum": -180,
+                "maximum": 180
+              },
+              "elevationOffsetDeg": {
+                "type": "number",
+                "minimum": -90,
+                "maximum": 90
+              }
+            },
+            "required": [
+              "targetId",
+              "azimuthOffsetDeg",
+              "elevationOffsetDeg"
+            ],
+            "additionalProperties": false
+          },
           "sourceVersions": {
             "type": "object",
             "propertyNames": {
@@ -597,6 +630,66 @@
         ],
         "additionalProperties": false
       }
+    },
+    "view": {
+      "type": "object",
+      "properties": {
+        "map": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "centerLatitudeDeg": {
+                  "type": "number",
+                  "minimum": -90,
+                  "maximum": 90
+                },
+                "centerLongitudeDeg": {
+                  "type": "number",
+                  "minimum": -180,
+                  "maximum": 180
+                },
+                "zoom": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 24
+                },
+                "bearingDeg": {
+                  "type": "number",
+                  "minimum": -180,
+                  "maximum": 180
+                }
+              },
+              "required": [
+                "centerLatitudeDeg",
+                "centerLongitudeDeg",
+                "zoom",
+                "bearingDeg"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "layers": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "additionalProperties": {
+            "type": "boolean"
+          }
+        }
+      },
+      "required": [
+        "map",
+        "layers"
+      ],
+      "additionalProperties": false
     }
   },
   "required": [

@@ -2333,6 +2333,7 @@ dependencies = [
  "pp-geo",
  "pp-photo",
  "serde",
+ "serde_json",
 ]
 
 [[package]]

@@ -17,6 +17,11 @@ Stand: 2026-12-14 · Branch `main`
   Copernicus-DEM-Import (GeoTIFF, EGM2008), Geländehorizont, Refraktionsnäherung, Sucher-Szene
   (`crates/viewfinder`), Oberfläche mit Sucher, Sichtlinienprofil und Projekten.
   Bericht: [docs/p1-etappe2-bericht.md](docs/p1-etappe2-bericht.md). **Manueller Abnahmedurchgang ausstehend.**
+- **P1 Etappe 3 umgesetzt (Auftrag «P1 abschliessen», 2026-12-14):** Geodäten-Messung mit Referenz T-04
+  (GeographicLib), Sucher-Landmarken T-05 und Copernicus-Gipfeltest, mehrere Standorte/Ziele mit Vergleich,
+  Ansichtszustand im Projekt (Vertrag additiv, K-12), schaltbare Ebenen mit Legende, DEM-Quelle/Rasterweite,
+  Datengrenze. Bericht: [docs/p1-etappe3-bericht.md](docs/p1-etappe3-bericht.md). **Handtest und Commit ausstehend;**
+  AST-001 (Auf-/Untergang, Scheibenkontakte) offen.
 
 ## Arbeitsweise
 Entwickelt wird **nur auf diesem Rechner** (ADR-0012). Massgebend ist `main` im lokalen Repository;
@@ -25,15 +30,15 @@ GitHub (`origin`) dient nur als Sicherungskopie (`git push origin main`). P1 Eta
 (Commit `2d6dbda`); PR #1 wurde ohne Merge geschlossen.
 
 ## Prüfstand (zuletzt lokal ausgeführt 2026-12-14)
-`npm run verify`: Format, Clippy, `cargo test` (98/98), `npm run check`
-(Vitest 27/27 + 5/5, Schema-Drift, Lizenzregister), `npm audit` – alles grün. Desktop-App startet mit Oberfläche und Karte;
-Eingaben in der Oberfläche manuell noch zu prüfen. Copernicus-Testkacheln liegen lokal in `data/dem/` (git-ignoriert).
+`npm run verify`: Format, Clippy, `cargo test` (105/105), `npm run check`
+(Vitest 30/30 + 8/8, Schema-Drift, Lizenzregister), `npm audit` – alles grün. Desktop-App startet mit Karte, Legende
+und Ebenenschaltern; Bedienung (Etappe 3) manuell noch zu prüfen. Copernicus-Testkacheln liegen lokal in `data/dem/` (git-ignoriert).
 
 ## Offene Punkte
 1. **Gate A:** Windows-Spike erledigt (ADR-0008); zwei synchronisierte Fenster und Mobile offen.
 2. **Gate D:** Anbieter gewählt (ADR-0010); Lizenzen OSM/OpenFreeMap/Copernicus/swisstopo durch Auftraggeber zu bestätigen (Status `open`).
 3. **Schaltsekundentabelle** nur bis 2026-06-28 bestätigt → aktuelles IERS Bulletin C nachtragen.
-4. Refraktion (TER-005), Auf-/Untergang, Mondphase, Dämmerung → P1/P2.
+4. Auf-/Untergang und Scheibenkontakte (AST-001) für P1; Refraktion (TER-005), Geoidgitter, Mondphase, Dämmerung → P2.
 5. LV95 gegen amtliche Kontrollpunkte (mm-Niveau) prüfen; bisher nur gegen Näherungsformeln (≈ 1 m).
 6. `npm run verify`: Secret-Scanning und Rust-Abhängigkeitsprüfung (`cargo audit`) fehlen noch.
 7. Datensicherung: FreeFileSync-Job nach `F:\Backup\PhotoPlanner` eingerichtet und am 2026-12-14 erfolgreich gelaufen

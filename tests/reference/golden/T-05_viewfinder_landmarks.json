@@ -1,0 +1,211 @@
+{
+  "testId": "T-05",
+  "title": "Referenzlandmarken im Sucher: Eiger, Mönch, Jungfrau vom Männlichen (VIS-001)",
+  "source": "Unabhängige Python-Rechnung (dieses Skript); Gipfelkoordinaten gerundet nach Landeskarte swisstopo",
+  "refractionCoefficient": 0.13,
+  "sensorMm": {
+    "width": 36.0,
+    "height": 24.0
+  },
+  "camera": {
+    "name": "Männlichen",
+    "latitudeDeg": 46.6122,
+    "longitudeDeg": 7.9416,
+    "heightM": 2231.6
+  },
+  "landmarks": [
+    {
+      "name": "Eiger",
+      "latitudeDeg": 46.5775,
+      "longitudeDeg": 8.0053,
+      "heightM": 3967.0
+    },
+    {
+      "name": "Mönch",
+      "latitudeDeg": 46.5589,
+      "longitudeDeg": 7.9972,
+      "heightM": 4107.0
+    },
+    {
+      "name": "Jungfrau",
+      "latitudeDeg": 46.5364,
+      "longitudeDeg": 7.9625,
+      "heightM": 4158.0
+    }
+  ],
+  "pointing": {
+    "target": "Mönch",
+    "azimuthDeg": 144.25579088032708,
+    "elevationDeg": 14.37591900192092
+  },
+  "cases": [
+    {
+      "landmark": "Eiger",
+      "focalLengthMm": 24.0,
+      "rollDeg": 0.0,
+      "expected": {
+        "azimuthDeg": 128.29397665224406,
+        "elevationApparentDeg": 15.554417283825096,
+        "xMm": -6.596957791809304,
+        "yMm": 0.7417855379460665,
+        "u": -0.3664976551005169,
+        "v": 0.06181546149550554,
+        "inFrame": true
+      }
+    },
+    {
+      "landmark": "Mönch",
+      "focalLengthMm": 24.0,
+      "rollDeg": 0.0,
+      "expected": {
+        "azimuthDeg": 144.25579088032708,
+        "elevationApparentDeg": 14.37591900192092,
+        "xMm": -1.332267629550188e-15,
+        "yMm": 0.0,
+        "u": -7.401486830834378e-17,
+        "v": 0.0,
+        "inFrame": true
+      }
+    },
+    {
+      "landmark": "Jungfrau",
+      "focalLengthMm": 24.0,
+      "rollDeg": 0.0,
+      "expected": {
+        "azimuthDeg": 169.226663670721,
+        "elevationApparentDeg": 12.618775767069701,
+        "xMm": 10.850978632608676,
+        "yMm": -0.21111090035258243,
+        "u": 0.6028321462560375,
+        "v": -0.017592575029381868,
+        "inFrame": true
+      }
+    },
+    {
+      "landmark": "Eiger",
+      "focalLengthMm": 35.0,
+      "rollDeg": 0.0,
+      "expected": {
+        "azimuthDeg": 128.29397665224406,
+        "elevationApparentDeg": 15.554417283825096,
+        "xMm": -9.62056344638857,
+        "yMm": 1.081770576171347,
+        "u": -0.5344757470215872,
+        "v": 0.09014754801427892,
+        "inFrame": true
+      }
+    },
+    {
+      "landmark": "Mönch",
+      "focalLengthMm": 35.0,
+      "rollDeg": 0.0,
+      "expected": {
+        "azimuthDeg": 144.25579088032708,
+        "elevationApparentDeg": 14.37591900192092,
+        "xMm": -1.9428902930940243e-15,
+        "yMm": 0.0,
+        "u": -1.0793834961633469e-16,
+        "v": 0.0,
+        "inFrame": true
+      }
+    },
+    {
+      "landmark": "Jungfrau",
+      "focalLengthMm": 35.0,
+      "rollDeg": 0.0,
+      "expected": {
+        "azimuthDeg": 169.226663670721,
+        "elevationApparentDeg": 12.618775767069701,
+        "xMm": 15.824343839220987,
+        "yMm": -0.3078700630141827,
+        "u": 0.8791302132900548,
+        "v": -0.025655838584515225,
+        "inFrame": true
+      }
+    },
+    {
+      "landmark": "Eiger",
+      "focalLengthMm": 24.0,
+      "rollDeg": 5.0,
+      "expected": {
+        "azimuthDeg": 128.29397665224406,
+        "elevationApparentDeg": 15.554417283825096,
+        "xMm": -6.636505245254617,
+        "yMm": 0.16400006380291385,
+        "u": -0.36869473584747875,
+        "v": 0.013666671983576155,
+        "inFrame": true
+      }
+    },
+    {
+      "landmark": "Mönch",
+      "focalLengthMm": 24.0,
+      "rollDeg": 5.0,
+      "expected": {
+        "azimuthDeg": 144.25579088032708,
+        "elevationApparentDeg": 14.37591900192092,
+        "xMm": 1.9151347174783954e-15,
+        "yMm": 0.0,
+        "u": 1.0639637319324418e-16,
+        "v": 0.0,
+        "inFrame": true
+      }
+    },
+    {
+      "landmark": "Jungfrau",
+      "focalLengthMm": 24.0,
+      "rollDeg": 5.0,
+      "expected": {
+        "azimuthDeg": 169.226663670721,
+        "elevationApparentDeg": 12.618775767069701,
+        "xMm": 10.828086910233939,
+        "yMm": 0.7354175426233606,
+        "u": 0.6015603839018855,
+        "v": 0.06128479521861338,
+        "inFrame": true
+      }
+    },
+    {
+      "landmark": "Eiger",
+      "focalLengthMm": 200.0,
+      "rollDeg": 0.0,
+      "expected": {
+        "azimuthDeg": 128.29397665224406,
+        "elevationApparentDeg": 15.554417283825096,
+        "xMm": -54.97464826507753,
+        "yMm": 6.181546149550554,
+        "u": -3.0541471258376407,
+        "v": 0.5151288457958795,
+        "inFrame": false
+      }
+    },
+    {
+      "landmark": "Mönch",
+      "focalLengthMm": 200.0,
+      "rollDeg": 0.0,
+      "expected": {
+        "azimuthDeg": 144.25579088032708,
+        "elevationApparentDeg": 14.37591900192092,
+        "xMm": -1.1102230246251567e-14,
+        "yMm": 0.0,
+        "u": -6.167905692361982e-16,
+        "v": 0.0,
+        "inFrame": true
+      }
+    },
+    {
+      "landmark": "Jungfrau",
+      "focalLengthMm": 200.0,
+      "rollDeg": 0.0,
+      "expected": {
+        "azimuthDeg": 169.226663670721,
+        "elevationApparentDeg": 12.618775767069701,
+        "xMm": 90.42482193840563,
+        "yMm": -1.7592575029381867,
+        "u": 5.023601218800312,
+        "v": -0.14660479191151557,
+        "inFrame": false
+      }
+    }
+  ]
+}

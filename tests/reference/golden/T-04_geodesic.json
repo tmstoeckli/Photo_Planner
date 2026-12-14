@@ -1,0 +1,309 @@
+{
+  "testId": "T-04",
+  "title": "Geodätische Messungen auf dem WGS84-Ellipsoid (GEO-003)",
+  "source": "GeographicLib 2.1 (Python), Geodesic.WGS84.Inverse; ECEF/ENU nach geschlossenen Formeln",
+  "conventions": {
+    "geodesicDistanceM": "Länge der Geodäte auf dem Ellipsoid (Höhen ignoriert), m",
+    "azimuthDeg": "Azimut der Geodäte am Startpunkt, ab Nord im Uhrzeigersinn, 0…360°",
+    "reverseAzimuthDeg": "Azimut der Geodäte am Endpunkt (Vorwärtsrichtung), 0…360°",
+    "heightDifferenceM": "Höhe Ziel − Höhe Start (ellipsoidisch), m",
+    "slantDistanceM": "Gerade Verbindung im Raum (ECEF), m",
+    "elevationGeometricDeg": "Höhenwinkel im lokalen Horizontsystem des Startpunkts, ohne Refraktion, °"
+  },
+  "cases": [
+    {
+      "name": "identisch",
+      "from": {
+        "latitudeDeg": 46.6122,
+        "longitudeDeg": 7.9416,
+        "heightM": 2230.0
+      },
+      "to": {
+        "latitudeDeg": 46.6122,
+        "longitudeDeg": 7.9416,
+        "heightM": 2230.0
+      },
+      "expected": {
+        "geodesicDistanceM": 0.0,
+        "azimuthDeg": 180.0,
+        "reverseAzimuthDeg": 180.0,
+        "heightDifferenceM": 0.0,
+        "slantDistanceM": 0.0,
+        "elevationGeometricDeg": 0.0
+      }
+    },
+    {
+      "name": "10 m nach Norden",
+      "from": {
+        "latitudeDeg": 46.6122,
+        "longitudeDeg": 7.9416,
+        "heightM": 2230.0
+      },
+      "to": {
+        "latitudeDeg": 46.61229,
+        "longitudeDeg": 7.9416,
+        "heightM": 2231.0
+      },
+      "expected": {
+        "geodesicDistanceM": 10.004694753069412,
+        "azimuthDeg": 0.0,
+        "reverseAzimuthDeg": 0.0,
+        "heightDifferenceM": 1.0,
+        "slantDistanceM": 10.058033381729766,
+        "elevationGeometricDeg": 5.705901071007983
+      }
+    },
+    {
+      "name": "Männlichen → Eiger",
+      "from": {
+        "latitudeDeg": 46.6122,
+        "longitudeDeg": 7.9416,
+        "heightM": 2230.0
+      },
+      "to": {
+        "latitudeDeg": 46.5776,
+        "longitudeDeg": 8.0053,
+        "heightM": 3967.0
+      },
+      "expected": {
+        "geodesicDistanceM": 6214.520721872735,
+        "azimuthDeg": 128.21353589754523,
+        "reverseAzimuthDeg": 128.25981481245347,
+        "heightDifferenceM": 1737.0,
+        "slantDistanceM": 6455.613442496658,
+        "elevationGeometricDeg": 15.580924721468586
+      }
+    },
+    {
+      "name": "Männlichen → Mönch",
+      "from": {
+        "latitudeDeg": 46.6122,
+        "longitudeDeg": 7.9416,
+        "heightM": 2230.0
+      },
+      "to": {
+        "latitudeDeg": 46.5585,
+        "longitudeDeg": 7.9974,
+        "heightM": 4107.0
+      },
+      "expected": {
+        "geodesicDistanceM": 7343.28947624909,
+        "azimuthDeg": 144.3610374307377,
+        "reverseAzimuthDeg": 144.4015704989802,
+        "heightDifferenceM": 1877.0,
+        "slantDistanceM": 7582.9169482897505,
+        "elevationGeometricDeg": 14.298406460084252
+      }
+    },
+    {
+      "name": "Männlichen → Jungfrau",
+      "from": {
+        "latitudeDeg": 46.6122,
+        "longitudeDeg": 7.9416,
+        "heightM": 2230.0
+      },
+      "to": {
+        "latitudeDeg": 46.5367,
+        "longitudeDeg": 7.9625,
+        "heightM": 4158.0
+      },
+      "expected": {
+        "geodesicDistanceM": 8544.32489819609,
+        "azimuthDeg": 169.18489895998908,
+        "reverseAzimuthDeg": 169.20007796884846,
+        "heightDifferenceM": 1928.0,
+        "slantDistanceM": 8763.326491005182,
+        "elevationGeometricDeg": 12.671059700205962
+      }
+    },
+    {
+      "name": "Bern → Säntis",
+      "from": {
+        "latitudeDeg": 46.948,
+        "longitudeDeg": 7.4474,
+        "heightM": 540.0
+      },
+      "to": {
+        "latitudeDeg": 47.2493,
+        "longitudeDeg": 9.3433,
+        "heightM": 2502.0
+      },
+      "expected": {
+        "geodesicDistanceM": 147771.17256989767,
+        "azimuthDeg": 76.20559161727377,
+        "reverseAzimuthDeg": 77.59445300753319,
+        "heightDifferenceM": 1962.0,
+        "slantDistanceM": 147816.07874299615,
+        "elevationGeometricDeg": 0.09782827067264498
+      }
+    },
+    {
+      "name": "Zürich → Genf",
+      "from": {
+        "latitudeDeg": 47.3769,
+        "longitudeDeg": 8.5417,
+        "heightM": 408.0
+      },
+      "to": {
+        "latitudeDeg": 46.2044,
+        "longitudeDeg": 6.1432,
+        "heightM": 375.0
+      },
+      "expected": {
+        "geodesicDistanceM": 224763.7288869352,
+        "azimuthDeg": 235.43743188183208,
+        "reverseAzimuthDeg": 233.68905683565868,
+        "heightDifferenceM": -33.0,
+        "slantDistanceM": 224765.90390631484,
+        "elevationGeometricDeg": -1.0171937589389315
+      }
+    },
+    {
+      "name": "Ost-West auf 46.5° N",
+      "from": {
+        "latitudeDeg": 46.5,
+        "longitudeDeg": 6.0,
+        "heightM": 0.0
+      },
+      "to": {
+        "latitudeDeg": 46.5,
+        "longitudeDeg": 10.0,
+        "heightM": 0.0
+      },
+      "expected": {
+        "geodesicDistanceM": 307017.55681685143,
+        "azimuthDeg": 88.54897114131126,
+        "reverseAzimuthDeg": 91.45102885868874,
+        "heightDifferenceM": 0.0,
+        "slantDistanceM": 306988.0212459624,
+        "elevationGeometricDeg": -1.3765620162288563
+      }
+    },
+    {
+      "name": "Nord-Süd auf 8° O",
+      "from": {
+        "latitudeDeg": 45.0,
+        "longitudeDeg": 8.0,
+        "heightM": 0.0
+      },
+      "to": {
+        "latitudeDeg": 48.0,
+        "longitudeDeg": 8.0,
+        "heightM": 0.0
+      },
+      "expected": {
+        "geodesicDistanceM": 333483.2175119477,
+        "azimuthDeg": 0.0,
+        "reverseAzimuthDeg": 0.0,
+        "heightDifferenceM": 0.0,
+        "slantDistanceM": 333445.1245223898,
+        "elevationGeometricDeg": -1.5001316975751702
+      }
+    },
+    {
+      "name": "Lissabon → Helsinki",
+      "from": {
+        "latitudeDeg": 38.7223,
+        "longitudeDeg": -9.1393,
+        "heightM": 100.0
+      },
+      "to": {
+        "latitudeDeg": 60.1699,
+        "longitudeDeg": 24.9384,
+        "heightM": 30.0
+      },
+      "expected": {
+        "geodesicDistanceM": 3365529.207157242,
+        "azimuthDeg": 33.70212266077277,
+        "reverseAzimuthDeg": 60.36938086120965,
+        "heightDifferenceM": -70.0,
+        "slantDistanceM": 3326693.4130759593,
+        "elevationGeometricDeg": -15.119963831133346
+      }
+    },
+    {
+      "name": "über den Nullmeridian",
+      "from": {
+        "latitudeDeg": 51.5072,
+        "longitudeDeg": -0.1276,
+        "heightM": 20.0
+      },
+      "to": {
+        "latitudeDeg": 48.8566,
+        "longitudeDeg": 2.3522,
+        "heightM": 35.0
+      },
+      "expected": {
+        "geodesicDistanceM": 343896.8912667699,
+        "azimuthDeg": 148.0460854772808,
+        "reverseAzimuthDeg": 149.9514061980973,
+        "heightDifferenceM": 15.0,
+        "slantDistanceM": 343856.71476111625,
+        "elevationGeometricDeg": -1.5421014147880536
+      }
+    },
+    {
+      "name": "Tromsø → Heraklion",
+      "from": {
+        "latitudeDeg": 69.6492,
+        "longitudeDeg": 18.9553,
+        "heightM": 50.0
+      },
+      "to": {
+        "latitudeDeg": 35.3387,
+        "longitudeDeg": 25.1442,
+        "heightM": 50.0
+      },
+      "expected": {
+        "geodesicDistanceM": 3836425.997784206,
+        "azimuthDeg": 171.05024418548967,
+        "reverseAzimuthDeg": 176.1902944738451,
+        "heightDifferenceM": 0.0,
+        "slantDistanceM": 3778836.5870599714,
+        "elevationGeometricDeg": -17.22283266313942
+      }
+    },
+    {
+      "name": "Spitzbergen, hohe Breite",
+      "from": {
+        "latitudeDeg": 78.2232,
+        "longitudeDeg": 15.6267,
+        "heightM": 10.0
+      },
+      "to": {
+        "latitudeDeg": 79.0,
+        "longitudeDeg": 30.0,
+        "heightM": 0.0
+      },
+      "expected": {
+        "geodesicDistanceM": 327667.6655439254,
+        "azimuthDeg": 67.72676615674675,
+        "reverseAzimuthDeg": 81.82026719945253,
+        "heightDifferenceM": -10.0,
+        "slantDistanceM": 327632.1203184473,
+        "elevationGeometricDeg": -1.4687909922970503
+      }
+    },
+    {
+      "name": "Südwärts über 180 km",
+      "from": {
+        "latitudeDeg": 47.0,
+        "longitudeDeg": 8.0,
+        "heightM": 500.0
+      },
+      "to": {
+        "latitudeDeg": 45.4,
+        "longitudeDeg": 8.3,
+        "heightM": 500.0
+      },
+      "expected": {
+        "geodesicDistanceM": 179348.95604169788,
+        "azimuthDeg": 172.47353162262183,
+        "reverseAzimuthDeg": 172.69008108239464,
+        "heightDifferenceM": 0.0,
+        "slantDistanceM": 179357.10970538296,
+        "elevationGeometricDeg": -0.8066689605682231
+      }
+    }
+  ]
+}

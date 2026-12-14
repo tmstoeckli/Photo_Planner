@@ -23,6 +23,15 @@
 | Mond horizontnah (|El| < 6°), airless | dito | 5″ + 13,6″ | max. 4,57″ (n = 7) | JPL Horizons DE441 | ebd. |
 | Mond-Winkeldurchmesser | R = 1737,4 km | (informativ) | max. 0,025″ | JPL Horizons | ebd. |
 
+| Geodätische Distanz WGS84 (Vincenty) | iterativ, 1e-12 | 1 mm | 2·10⁻⁶ m (n = 14, bis 3 000 km) | GeographicLib 2.1 (Karney) | `t04_geodesic_against_geographiclib` |
+| Azimut / Gegenazimut | dito | 1·10⁻⁶ ° | 7,9·10⁻¹¹ ° | GeographicLib 2.1 | ebd. |
+| Schrägdistanz, geometrischer Höhenwinkel (ECEF/ENU) | geschlossen | 1 mm / 1·10⁻⁸ ° | innerhalb | unabhängige ECEF/ENU-Formeln im Generator | ebd. |
+| Wirkung Geoid: gemeinsame Verschiebung 50 m auf 6 km | analytisch | < 2·10⁻⁴ ° | 1,2·10⁻⁴ ° | sin·cos·Δh/R | `t04b_geoid_effect_is_quantified` |
+| Wirkung Geoid: Neigung 1 m über 6,2 km | analytisch | 0,005–0,012 ° | 0,0085 ° | Δh/s | ebd. |
+| Sucher: Azimut/Höhe Eiger, Mönch, Jungfrau | Pinhole + Roll | 1·10⁻⁷ ° | innerhalb (n = 12) | unabhängiges Python-Modell | `t05_landmarks_against_independent_projection` |
+| Sucher: Bildposition der Landmarken | dito | 1·10⁻³ mm | innerhalb | dito | ebd. |
+| Horizontkante = DEM-Gipfel (Copernicus, lokal) | Strahlverfolgung | 0,3 ° / 400 m | max. 0,07 ° / 262 m (Jungfrau) | DEM-Gipfelpunkt | `landmarks_form_the_horizon_from_maennlichen` |
+
 Die Schranken für Sonne/Mond gelten für 2000–2040 (Referenzzeitraum 2001–2035). Ausserhalb wird mit
 Status «geschätzt» und Warnung gerechnet. Refraktion ist nicht enthalten.
 

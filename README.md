@@ -2,9 +2,10 @@
 
 Planungssoftware für Landschafts-, Astro- und Nachtfotografie (Auftraggeber: Thomas Stöckli).
 
-**Stand: Phase P1, Etappe 2** – erster funktionsfähiger Prototyp: Europakarte, Standort/Ziel, Sonne/Mond,
-Copernicus-Höhenmodell, Sichtlinie, Bildwinkel, 2D-Sucher, lokale Projekte. Berichte:
-[Etappe 1](docs/p1-etappe1-bericht.md), [Etappe 2](docs/p1-etappe2-bericht.md).
+**Stand: Phase P1, Etappe 3** – Prototyp: Europakarte mit schaltbaren Ebenen, mehrere Standorte und Ziele
+mit Vergleich, Sonne/Mond, Copernicus-Höhenmodell, Sichtlinie, Bildwinkel, 2D-Sucher, lokale Projekte inkl.
+Ansicht. Berichte: [Etappe 1](docs/p1-etappe1-bericht.md), [Etappe 2](docs/p1-etappe2-bericht.md),
+[Etappe 3](docs/p1-etappe3-bericht.md).
 
 - Anforderungen: [docs/requirements](docs/requirements) (Pflichtenheft, Entwicklungskonzept, Masterprompt)
 - Architekturentscheidungen: [docs/adr](docs/adr/README.md)

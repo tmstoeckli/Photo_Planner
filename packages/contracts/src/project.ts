@@ -4,13 +4,32 @@
  */
 import { z } from "zod";
 import { CameraRig } from "./camera-rig.ts";
-import { Label, UtcTimestamp, Uuid } from "./common.ts";
+import { Label, LatitudeDeg, LongitudeDeg, UtcTimestamp, Uuid } from "./common.ts";
 import { Observer } from "./observer.ts";
 import { Scenario } from "./scenario.ts";
 import { SearchJob } from "./search-job.ts";
 import { Target } from "./target.ts";
 
 export const PROJECT_SCHEMA_VERSION = 1 as const;
+
+/**
+ * Ansichtszustand eines Projekts (FR-001 «alle Felder und Ansichten», seit P1 Etappe 3, optional).
+ * Ändert keine Rechenergebnisse; dient nur dazu, die Arbeitsansicht verlustfrei wiederherzustellen.
+ */
+export const ProjectView = z.strictObject({
+  /** Kartenausschnitt; `null`, solange die Online-Karte nicht aktiviert ist. */
+  map: z
+    .strictObject({
+      centerLatitudeDeg: LatitudeDeg,
+      centerLongitudeDeg: LongitudeDeg,
+      zoom: z.number().min(0).max(24),
+      bearingDeg: z.number().min(-180).max(180),
+    })
+    .nullable(),
+  /** Sichtbarkeit einzelner Kartenebenen (GEO-001), Schlüssel = Ebenen-ID der Oberfläche. */
+  layers: z.record(z.string().min(1).max(64), z.boolean()),
+});
+export type ProjectView = z.infer<typeof ProjectView>;
 
 export const Project = z
   .strictObject({
@@ -27,6 +46,7 @@ export const Project = z
     cameraRigs: z.array(CameraRig),
     scenarios: z.array(Scenario),
     searchJobs: z.array(SearchJob),
+    view: ProjectView.optional(),
   })
   .superRefine((p, ctx) => {
     const ids = new Set<string>();
@@ -45,6 +65,13 @@ export const Project = z
         if (!targetIds.has(t))
           ctx.addIssue({ code: "custom", path: ["scenarios", i, "targetIds", j], message: "Unbekanntes Target" });
       });
+      const vfTarget = s.viewfinder?.targetId;
+      if (vfTarget != null && !s.targetIds.includes(vfTarget))
+        ctx.addIssue({
+          code: "custom",
+          path: ["scenarios", i, "viewfinder", "targetId"],
+          message: "Sucherziel gehört nicht zur Variante",
+        });
       if (s.cameraRigId !== null && !rigIds.has(s.cameraRigId))
         ctx.addIssue({ code: "custom", path: ["scenarios", i, "cameraRigId"], message: "Unbekanntes CameraRig" });
     });
