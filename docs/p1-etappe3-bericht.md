@@ -84,5 +84,5 @@ der Auftraggeber gleichzeitig am Rechner arbeitete. Handtest siehe unten.
 
 ## Nächster Schritt
 
-Handtest durch den Auftraggeber, danach Commit «P1 Etappe 3». Vorschlag für die nächste Etappe:
+Handtest vom Auftraggeber am 2026-12-14 bestanden; committet als `b25bf7c`. Vorschlag für die nächste Etappe:
 AST-001 (Auf-/Untergang und Scheibenkontakte am Geländehorizont), damit P1 vollständig abnahmefähig ist.

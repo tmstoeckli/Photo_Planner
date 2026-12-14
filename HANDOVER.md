@@ -20,7 +20,7 @@ Stand: 2026-12-14 · Branch `main`
 - **P1 Etappe 3 umgesetzt (Auftrag «P1 abschliessen», 2026-12-14):** Geodäten-Messung mit Referenz T-04
   (GeographicLib), Sucher-Landmarken T-05 und Copernicus-Gipfeltest, mehrere Standorte/Ziele mit Vergleich,
   Ansichtszustand im Projekt (Vertrag additiv, K-12), schaltbare Ebenen mit Legende, DEM-Quelle/Rasterweite,
-  Datengrenze. Bericht: [docs/p1-etappe3-bericht.md](docs/p1-etappe3-bericht.md). **Handtest und Commit ausstehend;**
+  Datengrenze. Bericht: [docs/p1-etappe3-bericht.md](docs/p1-etappe3-bericht.md). Handtest bestanden, Commit `b25bf7c`;
   AST-001 (Auf-/Untergang, Scheibenkontakte) offen.
 
 ## Arbeitsweise
