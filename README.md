@@ -12,6 +12,7 @@ nach ausdrücklichem Folgeauftrag.
 - Dokumentkonflikte: [docs/konflikte.md](docs/konflikte.md)
 - P0-Bericht: [docs/p0-bericht.md](docs/p0-bericht.md)
 - Bericht ADR-02/T-03: [docs/bericht-adr02-t03.md](docs/bericht-adr02-t03.md)
+- Übergabe/aktueller Stand: [HANDOVER.md](HANDOVER.md)
 - Drittanbieter-Hinweise: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)
 
 ## Struktur

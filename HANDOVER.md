@@ -1,0 +1,30 @@
+# Übergabe – PhotoPlanner Pro
+
+Stand: 2026-12-14 · Branch `main`
+
+## Wo das Projekt steht
+- **P0 (technische Grundlagen): abgeschlossen.** Rust-Kern (`crates/core`) mit Einheiten,
+  Zeitbasis (UTC, Sommerzeit, TAI/TT/TDB), Koordinaten (WGS84, ECEF/ENU, LV95) und Provenienz;
+  versionierte Datenverträge (`packages/contracts`, Zod → JSON Schema); CI; ADR- und Lizenzregister.
+- **Gate B Astronomie (Konzept ADR-02): abgeschlossen.** ADR-0007 wählt `sofars` (IAU SOFA).
+  `crates/astro` berechnet Sonne/Mond topozentrisch. T-03 gegen JPL Horizons DE441
+  (103 Fälle): Mond max. 4,2″, Sonne max. 0,05″.
+- **P1 ist noch nicht gestartet** (Masterprompt: erst nach ausdrücklichem Folgeauftrag).
+
+## Prüfstand (zuletzt lokal ausgeführt 2026-12-14)
+`cargo fmt --check`, `cargo clippy -D warnings`, `cargo test` (59/59), `npm run check`
+(Vitest 27/27, Schema-Drift, Lizenzregister) – alles grün. Die CI auf GitHub ist noch nie gelaufen.
+
+## Offene Punkte
+1. **Gate A / ADR-01:** Tauri-2-Spike unter Windows (Plattform-Spikes, Konflikt K-3).
+2. **Gate D / ADR-04:** Lizenzen swisstopo-, Copernicus- und OSM-Daten klären (Register: Status `open`).
+3. **Schaltsekundentabelle** nur bis 2026-06-28 bestätigt → aktuelles IERS Bulletin C nachtragen.
+4. Refraktion (TER-005), Auf-/Untergang, Mondphase, Dämmerung → P1/P2.
+5. LV95 gegen amtliche Kontrollpunkte (mm-Niveau) prüfen; bisher nur gegen Näherungsformeln (≈ 1 m).
+6. CI: Secret-Scanning und Rust-Abhängigkeitsprüfung fehlen (ADR-0006).
+
+## Einstieg
+- Überblick: [README.md](README.md) · Entscheidungen: [docs/adr](docs/adr/README.md)
+- Berichte: [docs/p0-bericht.md](docs/p0-bericht.md), [docs/bericht-adr02-t03.md](docs/bericht-adr02-t03.md)
+- Konflikte zwischen den Anforderungsdokumenten: [docs/konflikte.md](docs/konflikte.md)
+- Voraussetzungen: rustup (Version aus `rust-toolchain.toml`), MSVC Build Tools, Node ≥ 22.
