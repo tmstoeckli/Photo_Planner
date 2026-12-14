@@ -36,7 +36,8 @@ Eingaben in der Oberfläche manuell noch zu prüfen. Copernicus-Testkacheln lieg
 4. Refraktion (TER-005), Auf-/Untergang, Mondphase, Dämmerung → P1/P2.
 5. LV95 gegen amtliche Kontrollpunkte (mm-Niveau) prüfen; bisher nur gegen Näherungsformeln (≈ 1 m).
 6. `npm run verify`: Secret-Scanning und Rust-Abhängigkeitsprüfung (`cargo audit`) fehlen noch.
-7. Datensicherung des Rechners einrichten (Repository inkl. `data/dem/`, `%APPDATA%\ch.photoplanner.pro`).
+7. Datensicherung: FreeFileSync-Job nach `F:\Backup\PhotoPlanner` eingerichtet und am 2026-12-14 erfolgreich gelaufen
+   (siehe README, Abschnitt Datensicherung). Startet bisher nur von Hand; kein Zeitplan.
 
 ## Einstieg
 - Überblick: [README.md](README.md) · Entscheidungen: [docs/adr](docs/adr/README.md)

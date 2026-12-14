@@ -91,5 +91,12 @@ Es gibt nur diesen einen Entwicklungsrechner. Regelmässig zu sichern sind das R
 (inkl. `.git` und der git-ignorierten Höhenkacheln in `data/dem/`) und der App-Datenordner
 `%APPDATA%\ch.photoplanner.pro` (Projektdatenbank, importierte Höhenkacheln).
 
+Eingerichtet ist ein FreeFileSync-Batch-Job (liegt ausserhalb des Repositorys):
+`C:\Users\mtsto\Documents\PhotoPlanner-Backup.ffs_batch`. Er spiegelt beide Ordner nach
+`F:\Backup\PhotoPlanner` (eigene Festplatte); gelöschte oder überschriebene Dateien landen mit
+Zeitstempel in `F:\Backup\PhotoPlanner-Versionen`. Ausgenommen sind `target`, `node_modules`,
+`apps\desktop\dist` und `src-tauri\gen` (jederzeit neu erzeugbar). PhotoPlanner vor dem Start schliessen.
+Zusätzlich dient `git push origin main` als Kopie ausser Haus.
+
 `npm run check` umfasst Typprüfung, Vitest, die Prüfung auf veraltete JSON-Schemas und das Lizenzregister.
 Nach Änderungen an Verträgen: `npm run schemas:generate`.
