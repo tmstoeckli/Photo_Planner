@@ -92,7 +92,7 @@ Rasterrand); korrigiert wurden die Tests bzw. die Randtoleranz, die Sollwerte st
 6. **Leistung:** Szene im Debug-Build einige Sekunden; Release deutlich schneller (nicht gemessen).
 7. **Karte** nur online; keine Offline-Kartenpakete (P2).
 8. **Projekt:** ein Standort, ein Ziel, eine Variante in der Oberfläche; Kartenausschnitt/Sucherschwenk nicht gespeichert.
-9. **CI** weiterhin nie auf GitHub gelaufen.
+9. **CI:** ersetzt durch die lokale Prüfung `npm run verify` (ADR-0012).
 
 ## 6. Nächster sinnvoller Schritt
 1. Manueller Abnahmedurchgang «Mond hinter Eiger» in der App und Rückmeldung.

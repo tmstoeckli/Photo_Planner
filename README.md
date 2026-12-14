@@ -29,9 +29,10 @@ apps/desktop           Desktop-Oberfläche: React + Vite, Tauri-2-Shell in src-t
 packages/contracts     Versionierte Datenverträge (Zod) + generierte JSON-Schemas
 tests/reference        Golden Cases (T-01, T-02, T-03, Zeitskalen) und Abrufskript für Horizons-Referenzen
 tests/contracts        Gemeinsame Vertrags-Fixtures (von Rust und TypeScript geprüft)
-scripts/               Prüfskripte (Lizenzregister)
+scripts/               Prüfskripte (Lizenzregister, Gesamtprüfung)
 docs/                  ADRs, Register, Toleranzmatrix, Berichte
-.github/workflows      CI
+scripts/verify.mjs     Lokale Gesamtprüfung (`npm run verify`, ersetzt die CI – ADR-0012)
+.github/workflows      Frühere GitHub-CI (ruht, ADR-0012)
 ```
 
 ## Voraussetzungen
@@ -46,12 +47,23 @@ docs/                  ADRs, Register, Toleranzmatrix, Berichte
 npm ci
 ```
 
-```powershell
-cargo fmt --all --check; cargo clippy --workspace --all-targets --locked -- -D warnings; cargo test --workspace --locked
-```
+Alle Prüfungen am Stück (Oberfläche bauen, Format, Clippy, Rust-Tests, `npm run check`, `npm audit`).
+Entwickelt wird nur lokal; diese Prüfung ersetzt die GitHub-CI und muss vor jedem Commit grün sein (ADR-0012):
 
 ```powershell
-npm run check
+npm run verify
+```
+
+Schneller Zwischencheck ohne Clippy und Oberflächen-Build:
+
+```powershell
+npm run verify:quick
+```
+
+GitHub dient nur noch als Sicherungskopie, ohne Pull Requests:
+
+```powershell
+git push origin main
 ```
 
 Desktop-App im Entwicklungsmodus starten (Windows: WebView2 nötig, in Windows 11 enthalten):
@@ -70,8 +82,15 @@ npm run tauri -w @photoplanner/desktop -- build --debug --no-bundle
 Höhendaten: Copernicus-DEM-Kacheln (GLO-30, GeoTIFF) selbst herunterladen und in der App über
 «GeoTIFF importieren» laden. Lizenzstatus siehe Register.
 
-Vor `cargo clippy`/`cargo test` muss die Oberfläche einmal gebaut sein (`npm run build -w @photoplanner/desktop`),
-weil Tauri `apps/desktop/dist` beim Kompilieren einbettet.
+Wer `cargo clippy`/`cargo test` einzeln ausführt, muss die Oberfläche vorher einmal bauen
+(`npm run build -w @photoplanner/desktop`), weil Tauri `apps/desktop/dist` beim Kompilieren einbettet.
+`npm run verify` erledigt das selbst.
+
+## Datensicherung
+
+Es gibt nur diesen einen Entwicklungsrechner. Regelmässig zu sichern sind das Repository
+(inkl. `.git` und der git-ignorierten Höhenkacheln in `data/dem/`) und der App-Datenordner
+`%APPDATA%\ch.photoplanner.pro` (Projektdatenbank, importierte Höhenkacheln).
 
 `npm run check` umfasst Typprüfung, Vitest, die Prüfung auf veraltete JSON-Schemas und das Lizenzregister.
 Nach Änderungen an Verträgen: `npm run schemas:generate`.

@@ -3,6 +3,9 @@
 - Status: Akzeptiert (P0)
 - Bezug: Masterprompt §13/§16, NFR-02, NFR-07
 
+> **Hinweis (2026-12-14):** Der CI-Teil ist durch [ADR-0012](0012-lokale-entwicklung.md) ersetzt –
+> Prüfungen laufen lokal mit `npm run verify`. Das Toolchain-Pinning gilt weiter.
+
 ## Entscheidung
 - Rust-Version fest in `rust-toolchain.toml` (1.100.1), `Cargo.lock` und `package-lock.json` werden versioniert.
 - CI (GitHub Actions, `.github/workflows/ci.yml`): Rust auf Windows, macOS und Linux

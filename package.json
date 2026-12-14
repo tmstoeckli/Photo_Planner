@@ -17,6 +17,8 @@
     "schemas:generate": "npm run schemas:generate -w @photoplanner/contracts",
     "schemas:check": "npm run schemas:check -w @photoplanner/contracts",
     "register:check": "node scripts/check-data-register.mjs",
-    "check": "npm run typecheck && npm run test && npm run schemas:check && npm run register:check"
+    "check": "npm run typecheck && npm run test && npm run schemas:check && npm run register:check",
+    "verify": "node scripts/verify.mjs",
+    "verify:quick": "node scripts/verify.mjs --quick"
   }
 }

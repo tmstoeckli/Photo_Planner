@@ -5,7 +5,7 @@ Stand: 2026-12-14 · Branch `main`
 ## Wo das Projekt steht
 - **P0 (technische Grundlagen): abgeschlossen.** Rust-Kern (`crates/core`) mit Einheiten,
   Zeitbasis (UTC, Sommerzeit, TAI/TT/TDB), Koordinaten (WGS84, ECEF/ENU, LV95) und Provenienz;
-  versionierte Datenverträge (`packages/contracts`, Zod → JSON Schema); CI; ADR- und Lizenzregister.
+  versionierte Datenverträge (`packages/contracts`, Zod → JSON Schema); Prüfskripte; ADR- und Lizenzregister.
 - **Gate B Astronomie (Konzept ADR-02): abgeschlossen.** ADR-0007 wählt `sofars` (IAU SOFA).
   `crates/astro` berechnet Sonne/Mond topozentrisch. T-03 gegen JPL Horizons DE441
   (103 Fälle): Mond max. 4,2″, Sonne max. 0,05″.
@@ -18,10 +18,16 @@ Stand: 2026-12-14 · Branch `main`
   (`crates/viewfinder`), Oberfläche mit Sucher, Sichtlinienprofil und Projekten.
   Bericht: [docs/p1-etappe2-bericht.md](docs/p1-etappe2-bericht.md). **Manueller Abnahmedurchgang ausstehend.**
 
+## Arbeitsweise
+Entwickelt wird **nur auf diesem Rechner** (ADR-0012). Massgebend ist `main` im lokalen Repository;
+keine Pull Requests, keine GitHub-CI. Vor jedem Commit `npm run verify` (alle Prüfungen am Stück).
+GitHub (`origin`) dient nur als Sicherungskopie (`git push origin main`). P1 Etappe 1+2 liegen auf `main`
+(Commit `2d6dbda`); PR #1 wurde ohne Merge geschlossen.
+
 ## Prüfstand (zuletzt lokal ausgeführt 2026-12-14)
-`cargo fmt --check`, `cargo clippy -D warnings`, `cargo test` (98/98), `npm run check`
-(Vitest 27/27 + 5/5, Schema-Drift, Lizenzregister) – alles grün. Desktop-App startet mit Oberfläche und Karte;
-Eingaben in der Oberfläche manuell noch zu prüfen. Copernicus-Testkacheln liegen lokal in `data/dem/` (git-ignoriert). Die CI auf GitHub ist noch nie gelaufen.
+`npm run verify`: Format, Clippy, `cargo test` (98/98), `npm run check`
+(Vitest 27/27 + 5/5, Schema-Drift, Lizenzregister), `npm audit` – alles grün. Desktop-App startet mit Oberfläche und Karte;
+Eingaben in der Oberfläche manuell noch zu prüfen. Copernicus-Testkacheln liegen lokal in `data/dem/` (git-ignoriert).
 
 ## Offene Punkte
 1. **Gate A:** Windows-Spike erledigt (ADR-0008); zwei synchronisierte Fenster und Mobile offen.
@@ -29,7 +35,8 @@ Eingaben in der Oberfläche manuell noch zu prüfen. Copernicus-Testkacheln lieg
 3. **Schaltsekundentabelle** nur bis 2026-06-28 bestätigt → aktuelles IERS Bulletin C nachtragen.
 4. Refraktion (TER-005), Auf-/Untergang, Mondphase, Dämmerung → P1/P2.
 5. LV95 gegen amtliche Kontrollpunkte (mm-Niveau) prüfen; bisher nur gegen Näherungsformeln (≈ 1 m).
-6. CI: Secret-Scanning und Rust-Abhängigkeitsprüfung fehlen (ADR-0006).
+6. `npm run verify`: Secret-Scanning und Rust-Abhängigkeitsprüfung (`cargo audit`) fehlen noch.
+7. Datensicherung des Rechners einrichten (Repository inkl. `data/dem/`, `%APPDATA%\ch.photoplanner.pro`).
 
 ## Einstieg
 - Überblick: [README.md](README.md) · Entscheidungen: [docs/adr](docs/adr/README.md)
