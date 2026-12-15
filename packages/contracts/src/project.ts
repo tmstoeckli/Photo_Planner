@@ -4,6 +4,7 @@
  */
 import { z } from "zod";
 import { CameraRig } from "./camera-rig.ts";
+import { EquipmentProfile } from "./equipment.ts";
 import { Label, LatitudeDeg, LongitudeDeg, UtcTimestamp, Uuid } from "./common.ts";
 import { Observer } from "./observer.ts";
 import { Scenario } from "./scenario.ts";
@@ -47,10 +48,13 @@ export const Project = z
     scenarios: z.array(Scenario),
     searchJobs: z.array(SearchJob),
     view: ProjectView.optional(),
+    /** Kopien der verwendeten Kamera-/Objektivprofile (CAM-001, seit P2 Etappe 2, optional). */
+    equipment: z.array(EquipmentProfile).max(1000).optional(),
   })
   .superRefine((p, ctx) => {
     const ids = new Set<string>();
-    const all = [...p.observers, ...p.targets, ...p.cameraRigs, ...p.scenarios, ...p.searchJobs];
+    const equipment = p.equipment ?? [];
+    const all = [...p.observers, ...p.targets, ...p.cameraRigs, ...p.scenarios, ...p.searchJobs, ...equipment];
     for (const item of all) {
       if (ids.has(item.id)) ctx.addIssue({ code: "custom", message: `Doppelte ID ${item.id}` });
       ids.add(item.id);
@@ -58,6 +62,21 @@ export const Project = z
     const observerIds = new Set(p.observers.map((o) => o.id));
     const targetIds = new Set(p.targets.map((t) => t.id));
     const rigIds = new Set(p.cameraRigs.map((c) => c.id));
+    const kindOf = new Map(equipment.map((e) => [e.id, e.kind]));
+    p.cameraRigs.forEach((r, i) => {
+      const refs: [string | undefined, string, string][] = [
+        [r.cameraBodyId, "cameraBodyId", "CAMERA_BODY"],
+        [r.lensId, "lensId", "LENS"],
+        [r.teleconverterId, "teleconverterId", "TELECONVERTER"],
+      ];
+      for (const [id, field, kind] of refs)
+        if (id !== undefined && kindOf.get(id) !== kind)
+          ctx.addIssue({
+            code: "custom",
+            path: ["cameraRigs", i, field],
+            message: `Profil fehlt in equipment oder hat nicht die Art ${kind}`,
+          });
+    });
     p.scenarios.forEach((s, i) => {
       if (!observerIds.has(s.observerId))
         ctx.addIssue({ code: "custom", path: ["scenarios", i, "observerId"], message: "Unbekannter Observer" });

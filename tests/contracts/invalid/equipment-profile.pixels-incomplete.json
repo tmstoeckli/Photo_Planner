@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "kind": "CAMERA_BODY",
+  "id": "6b1f2c3d-0000-4000-8000-0000000000a1",
+  "label": "Meine Kamera (Beispiel)",
+  "manufacturer": "Beispiel",
+  "sensorWidthMm": 35.9,
+  "sensorHeightMm": 23.9,
+  "pixelsWide": 6000,
+  "cropModeFactor": 1.5,
+  "aspectRatios": [
+    "NATIVE",
+    "16:9",
+    "1:1"
+  ],
+  "source": {
+    "kind": "USER",
+    "note": "Eigene Messung, Beispiel",
+    "verified": true
+  }
+}

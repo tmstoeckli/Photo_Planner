@@ -1,0 +1,183 @@
+{
+  "schemaVersion": 1,
+  "format": "PHOTOPLANNER_EQUIPMENT",
+  "exportedAt": "2026-12-15T00:00:00Z",
+  "profiles": [
+    {
+      "kind": "CAMERA_BODY",
+      "schemaVersion": 1,
+      "id": "5a0e1c00-0000-4000-8000-000000000001",
+      "label": "Vollformat generisch (36 × 24 mm)",
+      "sensorWidthMm": 36.0,
+      "sensorHeightMm": 24.0,
+      "cropModeFactor": 1.5,
+      "aspectRatios": [
+        "NATIVE",
+        "4:3",
+        "16:9",
+        "1:1"
+      ],
+      "source": {
+        "kind": "BUILTIN",
+        "note": "Nennformat der Sensorklasse; reale Sensoren weichen um einige Zehntelmillimeter ab.",
+        "verified": false
+      }
+    },
+    {
+      "kind": "CAMERA_BODY",
+      "schemaVersion": 1,
+      "id": "5a0e1c00-0000-4000-8000-000000000002",
+      "label": "APS-C generisch, Faktor 1,5 (23,5 × 15,6 mm)",
+      "sensorWidthMm": 23.5,
+      "sensorHeightMm": 15.6,
+      "aspectRatios": [
+        "NATIVE",
+        "4:3",
+        "16:9",
+        "1:1"
+      ],
+      "source": {
+        "kind": "BUILTIN",
+        "note": "Nennformat der Sensorklasse; reale Sensoren weichen um einige Zehntelmillimeter ab.",
+        "verified": false
+      }
+    },
+    {
+      "kind": "CAMERA_BODY",
+      "schemaVersion": 1,
+      "id": "5a0e1c00-0000-4000-8000-000000000003",
+      "label": "APS-C generisch, Faktor 1,6 (22,3 × 14,9 mm)",
+      "sensorWidthMm": 22.3,
+      "sensorHeightMm": 14.9,
+      "aspectRatios": [
+        "NATIVE",
+        "4:3",
+        "16:9",
+        "1:1"
+      ],
+      "source": {
+        "kind": "BUILTIN",
+        "note": "Nennformat der Sensorklasse; reale Sensoren weichen um einige Zehntelmillimeter ab.",
+        "verified": false
+      }
+    },
+    {
+      "kind": "CAMERA_BODY",
+      "schemaVersion": 1,
+      "id": "5a0e1c00-0000-4000-8000-000000000004",
+      "label": "Micro Four Thirds generisch (17,3 × 13,0 mm)",
+      "sensorWidthMm": 17.3,
+      "sensorHeightMm": 13.0,
+      "aspectRatios": [
+        "NATIVE",
+        "3:2",
+        "16:9",
+        "1:1"
+      ],
+      "source": {
+        "kind": "BUILTIN",
+        "note": "Nennformat der Sensorklasse; reale Sensoren weichen um einige Zehntelmillimeter ab.",
+        "verified": false
+      }
+    },
+    {
+      "kind": "CAMERA_BODY",
+      "schemaVersion": 1,
+      "id": "5a0e1c00-0000-4000-8000-000000000005",
+      "label": "1-Zoll-Sensor generisch (13,2 × 8,8 mm)",
+      "sensorWidthMm": 13.2,
+      "sensorHeightMm": 8.8,
+      "aspectRatios": [
+        "NATIVE",
+        "4:3",
+        "16:9",
+        "1:1"
+      ],
+      "source": {
+        "kind": "BUILTIN",
+        "note": "Nennformat der Sensorklasse; reale Sensoren weichen um einige Zehntelmillimeter ab.",
+        "verified": false
+      }
+    },
+    {
+      "kind": "CAMERA_BODY",
+      "schemaVersion": 1,
+      "id": "5a0e1c00-0000-4000-8000-000000000010",
+      "label": "Sony α7R V (ILCE-7RM5)",
+      "manufacturer": "Sony",
+      "sensorWidthMm": 35.7,
+      "sensorHeightMm": 23.8,
+      "pixelsWide": 9504,
+      "pixelsHigh": 6336,
+      "cropModeFactor": 1.5,
+      "aspectRatios": [
+        "NATIVE",
+        "4:3",
+        "16:9",
+        "1:1"
+      ],
+      "source": {
+        "kind": "BUILTIN",
+        "note": "Herstellerangabe (Sony-Datenblatt), ungeprüft.",
+        "verified": false
+      }
+    },
+    {
+      "kind": "LENS",
+      "schemaVersion": 1,
+      "id": "5a0e1c00-0000-4000-8000-000000000020",
+      "label": "Objektiv generisch (1–5000 mm)",
+      "focalLengthMinMm": 1.0,
+      "focalLengthMaxMm": 5000.0,
+      "teleconverterCompatible": true,
+      "source": {
+        "kind": "BUILTIN",
+        "note": "Platzhalter für eine beliebige Brennweite; Breathing unbekannt.",
+        "verified": false
+      }
+    },
+    {
+      "kind": "LENS",
+      "schemaVersion": 1,
+      "id": "5a0e1c00-0000-4000-8000-000000000021",
+      "label": "Sony FE 200–600 mm F5.6–6.3 G OSS (SEL200600G)",
+      "manufacturer": "Sony",
+      "focalLengthMinMm": 200.0,
+      "focalLengthMaxMm": 600.0,
+      "maxApertureF": 5.6,
+      "minFocusDistanceM": 2.4,
+      "teleconverterCompatible": true,
+      "source": {
+        "kind": "BUILTIN",
+        "note": "Herstellerangabe (Sony-Datenblatt), ungeprüft. Fokus-Breathing nicht veröffentlicht: Bildwinkel gilt für Fokus auf Unendlich.",
+        "verified": false
+      }
+    },
+    {
+      "kind": "TELECONVERTER",
+      "schemaVersion": 1,
+      "id": "5a0e1c00-0000-4000-8000-000000000030",
+      "label": "Sony Telekonverter 1,4× (SEL14TC)",
+      "manufacturer": "Sony",
+      "factor": 1.4,
+      "source": {
+        "kind": "BUILTIN",
+        "note": "Herstellerangabe (Sony-Datenblatt), ungeprüft.",
+        "verified": false
+      }
+    },
+    {
+      "kind": "TELECONVERTER",
+      "schemaVersion": 1,
+      "id": "5a0e1c00-0000-4000-8000-000000000031",
+      "label": "Sony Telekonverter 2,0× (SEL20TC)",
+      "manufacturer": "Sony",
+      "factor": 2.0,
+      "source": {
+        "kind": "BUILTIN",
+        "note": "Herstellerangabe (Sony-Datenblatt), ungeprüft.",
+        "verified": false
+      }
+    }
+  ]
+}

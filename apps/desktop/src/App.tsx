@@ -11,6 +11,10 @@ import {
   demStatus,
   deleteProject,
   describeError,
+  fieldOfView,
+  listEquipment,
+  type EquipmentList,
+  type FieldOfView,
   engineInfo,
   lineOfSight,
   listProjects,
@@ -38,6 +42,9 @@ import {
 } from "./api.ts";
 import { MapView, MAP_STYLE_URL, type MapPoint, type SightLine } from "./MapView.tsx";
 import { HorizonPanorama, type PanoramaTarget } from "./HorizonPanorama.tsx";
+import { CameraPanel } from "./CameraPanel.tsx";
+import { EquipmentManager } from "./EquipmentManager.tsx";
+import { lookupIn } from "./equipment.ts";
 import { Profile } from "./Profile.tsx";
 import { ResultDetails } from "./ResultDetails.tsx";
 import { SkyEvents } from "./SkyEvents.tsx";
@@ -120,6 +127,36 @@ export function App() {
   const [status, setStatus] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [equipment, setEquipment] = useState<EquipmentList>({ builtin: [], library: [] });
+  const [manageEquipment, setManageEquipment] = useState(false);
+  const [fovRes, setFovRes] = useState<Result<FieldOfView> | null>(null);
+
+  const refreshEquipment = useCallback(
+    () => listEquipment().then(setEquipment).catch((e: unknown) => setError(describeError(e))),
+    [],
+  );
+  // Bibliothek vor Projekt vor Mitgeliefertem (gleiche ID: Bibliothek gewinnt).
+  const findProfile = useMemo(
+    () => lookupIn(equipment.library, plan.equipment, equipment.builtin),
+    [equipment, plan.equipment],
+  );
+  const knownIds = useMemo(
+    () => new Set([...equipment.library, ...equipment.builtin].map((p) => p.id.toLowerCase())),
+    [equipment],
+  );
+  const projectOnly = plan.equipment.filter((p) => !knownIds.has(p.id.toLowerCase()));
+  const allProfiles = [...equipment.library, ...projectOnly, ...equipment.builtin];
+
+  // Bildwinkel unabhängig von Standort und Ziel (CAM-001).
+  useEffect(() => {
+    let cancelled = false;
+    fieldOfView(plan.rig)
+      .then((r) => !cancelled && setFovRes(r))
+      .catch((e: unknown) => !cancelled && setError(describeError(e)));
+    return () => {
+      cancelled = true;
+    };
+  }, [plan.rig]);
 
   const refreshDem = useCallback(() => demStatus().then(setDem).catch((e: unknown) => setError(describeError(e))), []);
 
@@ -131,7 +168,8 @@ export function App() {
       .then(setProjects)
       .catch((e: unknown) => setError(describeError(e)));
     void refreshDem();
-  }, [refreshDem]);
+    void refreshEquipment();
+  }, [refreshDem, refreshEquipment]);
 
   // Während des Ladens der Kacheln beim Start den Status nachführen.
   useEffect(() => {
@@ -633,55 +671,21 @@ export function App() {
 
         <RefractionSettings value={plan.refraction} onChange={(refraction) => setPlan((cur) => ({ ...cur, refraction }))} />
 
-        <section>
-          <h2>Kamera</h2>
-          <div className="row">
-            <label>
-              Sensor B [mm]
-              <input
-                type="number"
-                step={0.1}
-                value={plan.rig.sensorWidthMm}
-                onChange={(e) => setPlan({ ...plan, rig: { ...plan.rig, sensorWidthMm: Number(e.target.value) } })}
-              />
-            </label>
-            <label>
-              Sensor H [mm]
-              <input
-                type="number"
-                step={0.1}
-                value={plan.rig.sensorHeightMm}
-                onChange={(e) => setPlan({ ...plan, rig: { ...plan.rig, sensorHeightMm: Number(e.target.value) } })}
-              />
-            </label>
-          </div>
-          <div className="row">
-            <label>
-              Brennweite [mm]
-              <input
-                type="number"
-                min={1}
-                value={plan.rig.focalLengthMm}
-                onChange={(e) => setPlan({ ...plan, rig: { ...plan.rig, focalLengthMm: Number(e.target.value) } })}
-              />
-            </label>
-            <label>
-              Format
-              <select
-                value={plan.rig.orientation}
-                onChange={(e) => setPlan({ ...plan, rig: { ...plan.rig, orientation: e.target.value as "LANDSCAPE" | "PORTRAIT" } })}
-              >
-                <option value="LANDSCAPE">Quer</option>
-                <option value="PORTRAIT">Hoch</option>
-              </select>
-            </label>
-          </div>
-          {s && (
-            <p className="muted">
-              Bildwinkel {fmt(s.fieldOfView.horizontalDeg, 3)}° × {fmt(s.fieldOfView.verticalDeg, 3)}°
-            </p>
-          )}
-        </section>
+        <CameraPanel
+          rig={plan.rig}
+          profiles={allProfiles}
+          find={findProfile}
+          fov={fovRes}
+          onManage={() => setManageEquipment(true)}
+          onChange={(rig, used) =>
+            setPlan((cur) => ({
+              ...cur,
+              rig,
+              // Kopien der verwendeten Profile ins Projekt (bestehende Kopien gleicher ID werden ersetzt).
+              equipment: [...cur.equipment.filter((e) => !used.some((u) => u.id === e.id)), ...used],
+            }))
+          }
+        />
 
         <section>
           <h2>Höhenmodell</h2>
@@ -1004,6 +1008,14 @@ export function App() {
           </p>
         )}
       </main>
+      {manageEquipment && (
+        <EquipmentManager
+          list={equipment}
+          projectOnly={projectOnly}
+          onChanged={refreshEquipment}
+          onClose={() => setManageEquipment(false)}
+        />
+      )}
     </div>
   );
 }

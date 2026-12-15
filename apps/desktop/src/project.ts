@@ -8,6 +8,7 @@
 import {
   Project,
   type CameraRig,
+  type EquipmentProfile,
   type Observer,
   type ProjectView,
   type RefractionModel,
@@ -62,6 +63,8 @@ export interface PlanState {
   viewTargetId: string | null;
   offset: { az: number; el: number };
   rig: CameraRig;
+  /** Kopien der Profile, die im Projekt verwendet werden (CAM-001); ergänzt die Bibliothek. */
+  equipment: EquipmentProfile[];
   scenarioId: string;
   utc: string;
   demVersion: string | null;
@@ -106,6 +109,7 @@ export function newPlan(): PlanState {
     viewTargetId: null,
     offset: { az: 0, el: 0 },
     rig: defaultRig(),
+    equipment: [],
     scenarioId: crypto.randomUUID(),
     utc: now,
     demVersion: null,
@@ -198,6 +202,12 @@ export function toProjectJson(plan: PlanState): string {
       return { ...s, targetIds: ids, ...(vf ? { viewfinder: vf } : {}) };
     });
   const rigs = [plan.rig, ...(base?.cameraRigs ?? []).filter((r) => r.id !== plan.rig.id)];
+  // Kopien genau der Profile, auf die ein Rig verweist (CAM-001).
+  const referenced = new Set(
+    rigs.flatMap((r) => [r.cameraBodyId, r.lensId, r.teleconverterId]).filter((id): id is string => id !== undefined),
+  );
+  const equipmentById = new Map([...(base?.equipment ?? []), ...plan.equipment].map((e) => [e.id, e]));
+  const equipment = [...referenced].map((id) => equipmentById.get(id)).filter((e): e is EquipmentProfile => e !== undefined);
   // Unbekannte Ebenen aus dem Dokument bleiben erhalten; fehlende ergänzt die Oberfläche mit Standardwerten.
   const view: ProjectView = { map: plan.map, layers: { ...(base?.view?.layers ?? {}), ...plan.layers } };
 
@@ -216,6 +226,7 @@ export function toProjectJson(plan: PlanState): string {
     scenarios: activeScenario ? [activeScenario, ...others] : others,
     searchJobs: base?.searchJobs ?? [],
     view,
+    ...(equipment.length > 0 ? { equipment } : {}),
   });
   return JSON.stringify(project, null, 2);
 }
@@ -253,6 +264,7 @@ export function fromProjectJson(json: string): PlanState {
       el: scenario?.viewfinder?.elevationOffsetDeg ?? 0,
     },
     rig,
+    equipment: p.equipment ?? [],
     scenarioId: scenario?.id ?? crypto.randomUUID(),
     utc: scenario?.timeWindow.startUtc ?? nowUtc(),
     demVersion: scenario?.sourceVersions["copernicus-dem"] ?? null,

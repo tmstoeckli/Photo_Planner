@@ -8,6 +8,7 @@ publish.workspace = true
 
 [dependencies]
 pp-core = { path = "../core" }
+pp-photo = { path = "../photo" }
 # SQLite wird aus dem Quelltext mitkompiliert (ADR-0011); keine System-SQLite nötig.
 rusqlite = { version = "0.44", features = ["bundled"] }
 serde = { version = "1", features = ["derive"] }

@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "kind": "TELECONVERTER",
+  "id": "6b1f2c3d-0000-4000-8000-0000000000a3",
+  "label": "Konverter 1,4× (Beispiel)",
+  "factor": 0.7,
+  "source": {
+    "kind": "IMPORTED",
+    "note": "",
+    "verified": false
+  }
+}

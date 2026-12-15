@@ -36,6 +36,96 @@ pub enum Orientation {
     Portrait,
 }
 
+/// Bildformat (Seitenverhältnis des Aufnahmefensters, CAM-001). `NATIVE` = Sensorformat.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+pub enum AspectRatio {
+    /// Seitenverhältnis des Sensors.
+    #[default]
+    #[serde(rename = "NATIVE")]
+    Native,
+    /// 3:2.
+    #[serde(rename = "3:2")]
+    R3x2,
+    /// 4:3.
+    #[serde(rename = "4:3")]
+    R4x3,
+    /// 16:9.
+    #[serde(rename = "16:9")]
+    R16x9,
+    /// 1:1.
+    #[serde(rename = "1:1")]
+    R1x1,
+}
+
+impl AspectRatio {
+    /// Verhältnis lange / kurze Seite; `None` = Sensorformat.
+    pub fn ratio(self) -> Option<f64> {
+        match self {
+            AspectRatio::Native => None,
+            AspectRatio::R3x2 => Some(1.5),
+            AspectRatio::R4x3 => Some(4.0 / 3.0),
+            AspectRatio::R16x9 => Some(16.0 / 9.0),
+            AspectRatio::R1x1 => Some(1.0),
+        }
+    }
+}
+
+/// Fokus-Breathing (CAM-001): Änderung des Abbildungsmassstabs beim Fokussieren.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "SCREAMING_SNAKE_CASE", deny_unknown_fields)]
+pub enum FocusBreathing {
+    /// Dünne Linse mit Auszug (Einstellfokus): wirksame Brennweite f·u/(u − f).
+    ThinLens,
+    /// Gemessen: Abbildungsmassstab bei Naheinstellgrenze relativ zu Unendlich (> 1 = engerer Bildwinkel),
+    /// dazwischen linear in 1/Distanz.
+    #[serde(rename_all = "camelCase")]
+    Measured {
+        /// Massstabsverhältnis bei der Naheinstellgrenze, 0,5 … 2.
+        scale_at_min_focus: f64,
+        /// Naheinstellgrenze [m].
+        min_focus_distance_m: f64,
+    },
+}
+
+impl FocusBreathing {
+    /// Prüft die Werte.
+    pub fn validate(self) -> CoreResult<Self> {
+        if let FocusBreathing::Measured {
+            scale_at_min_focus,
+            min_focus_distance_m,
+        } = self
+        {
+            if !scale_at_min_focus.is_finite() || !(0.5..=2.0).contains(&scale_at_min_focus) {
+                return Err(CoreError::ValueOutOfRange {
+                    field: "focusBreathing.scaleAtMinFocus",
+                    reason: "zulässig: 0,5 bis 2",
+                });
+            }
+            if !min_focus_distance_m.is_finite() || !(0.01..=100.0).contains(&min_focus_distance_m) {
+                return Err(CoreError::ValueOutOfRange {
+                    field: "focusBreathing.minFocusDistanceM",
+                    reason: "zulässig: 0,01 m bis 100 m",
+                });
+            }
+        }
+        Ok(self)
+    }
+
+    /// Faktor auf die Brennweite bei Fokusdistanz `u_m` (Brennweite `f_mm`).
+    pub fn scale(self, f_mm: f64, u_m: f64) -> f64 {
+        match self {
+            FocusBreathing::ThinLens => {
+                let u = u_m * 1000.0;
+                u / (u - f_mm)
+            }
+            FocusBreathing::Measured {
+                scale_at_min_focus,
+                min_focus_distance_m,
+            } => 1.0 + (scale_at_min_focus - 1.0) * (min_focus_distance_m / u_m).min(1.0),
+        }
+    }
+}
+
 /// Vertrag `CameraRig` v1 (führend: `packages/contracts/src/camera-rig.ts`).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -63,6 +153,24 @@ pub struct CameraRigV1 {
     pub roll_deg: f64,
     /// Verzeichnungsprofil (noch nicht ausgewertet).
     pub distortion_profile_id: Option<Uuid>,
+    /// Kameraprofil, aus dem Sensor und Format stammen (CAM-001, seit P2 Etappe 2, optional).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub camera_body_id: Option<Uuid>,
+    /// Objektivprofil (optional).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lens_id: Option<Uuid>,
+    /// Telekonverter (optional); `focalLengthMm` enthält den Konverter bereits.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub teleconverter_id: Option<Uuid>,
+    /// Bildformat (optional, Standard Sensorformat).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub aspect_ratio: Option<AspectRatio>,
+    /// Fokusdistanz [m]; fehlt = Unendlich.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub focus_distance_m: Option<f64>,
+    /// Fokus-Breathing des Objektivs (Kopie aus dem Profil); fehlt = unbekannt, Bildwinkel für Unendlich.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub focus_breathing: Option<FocusBreathing>,
 }
 
 /// Validierte Kamera-Objektiv-Kombination.
@@ -84,6 +192,12 @@ pub struct CameraRig {
     pub orientation: Orientation,
     /// Roll [°].
     pub roll_deg: f64,
+    /// Bildformat.
+    pub aspect_ratio: AspectRatio,
+    /// Fokusdistanz [m] (`None` = Unendlich).
+    pub focus_distance_m: Option<f64>,
+    /// Fokus-Breathing (`None` = unbekannt).
+    pub focus_breathing: Option<FocusBreathing>,
 }
 
 fn invalid(reason: impl Into<String>) -> CoreError {
@@ -155,6 +269,23 @@ impl CameraRigV1 {
                 ))
             }
         };
+        if let Some(u) = self.focus_distance_m {
+            if !u.is_finite() {
+                return Err(CoreError::NonFiniteValue {
+                    field: "focusDistanceM",
+                });
+            }
+            if u * 1000.0 <= 1.05 * self.focal_length_mm || u > 1.0e6 {
+                return Err(CoreError::ValueOutOfRange {
+                    field: "focusDistanceM",
+                    reason: "muss grösser als die Brennweite sein (höchstens 1000 km)",
+                });
+            }
+        }
+        if self.teleconverter_id.is_some() && self.lens_id.is_none() {
+            return Err(invalid("teleconverterId nur zusammen mit lensId"));
+        }
+        let focus_breathing = self.focus_breathing.map(FocusBreathing::validate).transpose()?;
         Ok(CameraRig {
             id: self.id,
             label: self.label,
@@ -164,6 +295,9 @@ impl CameraRigV1 {
             crop_factor,
             orientation: self.orientation,
             roll_deg: self.roll_deg,
+            aspect_ratio: self.aspect_ratio.unwrap_or_default(),
+            focus_distance_m: self.focus_distance_m,
+            focus_breathing,
         })
     }
 }
@@ -181,12 +315,28 @@ pub struct ActiveFrame {
 }
 
 impl CameraRig {
-    /// Aktives Aufnahmefenster: Sensor geteilt durch den Crop-Faktor; im Hochformat
-    /// sind Breite und Höhe vertauscht.
+    /// Wirksame Brennweite [mm] nach Fokus-Breathing (Unendlich oder Breathing unbekannt: Nennbrennweite).
+    pub fn effective_focal_length_mm(&self) -> f64 {
+        match (self.focus_distance_m, self.focus_breathing) {
+            (Some(u), Some(b)) => self.focal_length_mm * b.scale(self.focal_length_mm, u),
+            _ => self.focal_length_mm,
+        }
+    }
+
+    /// Aktives Aufnahmefenster: Sensor geteilt durch den Crop-Faktor, auf das Bildformat beschnitten
+    /// (lange Seite bleibt, wenn das Format breiter ist als der Sensor, sonst die kurze); im Hochformat
+    /// sind Breite und Höhe vertauscht. Brennweite = wirksame Brennweite.
     pub fn active_frame(&self) -> ActiveFrame {
         let w = self.sensor_width_mm / self.crop_factor;
         let h = self.sensor_height_mm / self.crop_factor;
-        let (long, short) = if w >= h { (w, h) } else { (h, w) };
+        let (mut long, mut short) = if w >= h { (w, h) } else { (h, w) };
+        if let Some(a) = self.aspect_ratio.ratio() {
+            if a > long / short {
+                short = long / a;
+            } else {
+                long = short * a;
+            }
+        }
         let (width_mm, height_mm) = match self.orientation {
             Orientation::Landscape => (long, short),
             Orientation::Portrait => (short, long),
@@ -194,7 +344,7 @@ impl CameraRig {
         ActiveFrame {
             width_mm,
             height_mm,
-            focal_length_mm: self.focal_length_mm,
+            focal_length_mm: self.effective_focal_length_mm(),
         }
     }
 }
@@ -241,7 +391,7 @@ pub fn field_of_view(rig: &CameraRig) -> CalculationResult<FieldOfView> {
         ]),
         method: MethodInfo {
             id: "photo.fov.pinhole".into(),
-            description: "Lochkameramodell: 2·atan(Sensormass / (2·Brennweite)), Fokus auf Unendlich".into(),
+            description: "Lochkameramodell: 2·atan(Sensormass / (2·wirksame Brennweite)); Bildformat-Beschnitt, Fokus-Breathing falls bekannt".into(),
             implementation_version: crate::IMPLEMENTATION_VERSION.into(),
         },
         sources: Vec::new(),
@@ -250,10 +400,16 @@ pub fn field_of_view(rig: &CameraRig) -> CalculationResult<FieldOfView> {
             magnitude: Some(3.0),
             unit: Some("%".into()),
             note: "Rechnung exakt; reale Brennweite weicht von der Nennbrennweite typisch um wenige Prozent ab. \
-                   Verzeichnung und Fokus-Breathing nicht modelliert."
+                   Verzeichnung nicht modelliert; Fokus-Breathing nur, wenn im Objektivprofil angegeben."
                 .into(),
         },
-        warnings: Vec::new(),
+        warnings: match (rig.focus_distance_m, rig.focus_breathing) {
+            (Some(_), None) => vec![pp_core::provenance::Warning::new(
+                pp_core::provenance::WarningCode::ApproximateModel,
+                "Fokus-Breathing des Objektivs unbekannt: Bildwinkel für Fokus auf Unendlich gerechnet.",
+            )],
+            _ => Vec::new(),
+        },
         calculated_at: None,
     }
 }

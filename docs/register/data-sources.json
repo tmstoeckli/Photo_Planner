@@ -252,6 +252,25 @@
         "tests/reference/golden/T-04_geodesic.json"
       ],
       "notes": "Lizenz vom Auftraggeber am 2026-12-15 bestätigt (Gate D, P1-Abschluss). Nur Entwicklungswerkzeug zum Erzeugen der Referenzwerte T-04; wird weder gelinkt noch ausgeliefert."
+    },
+    {
+      "id": "sony-equipment-specs",
+      "name": "Technische Daten Sony α7R V, FE 200–600 mm G OSS, SEL14TC/SEL20TC (mitgelieferte Profile)",
+      "kind": "constants",
+      "origin": "Sony, öffentliche Produktdatenblätter (Sensormasse, Pixelzahl, Brennweite, Lichtstärke, Naheinstellgrenze, Konverterfaktor)",
+      "version": "Stand 2026-12-15, aus dem Gedächtnis übernommen, nicht gegen das Datenblatt geprüft",
+      "licence": "Faktenwerte (technische Daten); Produktnamen sind Marken von Sony und werden nur beschreibend verwendet – Freigabe durch Auftraggeber offen",
+      "attribution": "Herstellerangabe Sony",
+      "offlineCaching": "yes",
+      "redistribution": "yes",
+      "commercialUse": "yes",
+      "status": "open",
+      "bundledInRelease": false,
+      "usedIn": [
+        "crates/photo/src/equipment.rs",
+        "tests/contracts/valid/equipment-library.builtin.v1.json"
+      ],
+      "notes": "CAM-001, P2 Etappe 2 (Entscheid 2026-12-15: generisch + Sony-Beispiel). In Entwicklungs-Builds mitkompiliert; vor einem Release: Werte gegen das Datenblatt prüfen und Freigabe des Auftraggebers, dann status=cleared und bundledInRelease=true – sonst Sony-Profile aus builtin_profiles entfernen. Generische Sensorklassen sind Nennformate ohne Quelle."
     }
   ],
   "softwareDependencies": [

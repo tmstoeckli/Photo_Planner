@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "id": "9e4f0a2b-3c5d-4e6f-8a7b-2c3d4e5f6a01",
+  "label": "Beispiel 100–400 bei 400 mm × 1,4",
+  "sensorWidthMm": 35.9,
+  "sensorHeightMm": 24.0,
+  "focalLengthMm": 560,
+  "cropMode": "APS_C",
+  "orientation": "PORTRAIT",
+  "rollDeg": -2.5,
+  "distortionProfileId": null,
+  "cameraBodyId": "6b1f2c3d-0000-4000-8000-0000000000a1",
+  "lensId": "6b1f2c3d-0000-4000-8000-0000000000a2",
+  "teleconverterId": "6b1f2c3d-0000-4000-8000-0000000000a3",
+  "aspectRatio": "16:9",
+  "focusDistanceM": 30,
+  "focusBreathing": {
+    "kind": "MEASURED",
+    "scaleAtMinFocus": 0.85,
+    "minFocusDistanceM": 0.98
+  }
+}

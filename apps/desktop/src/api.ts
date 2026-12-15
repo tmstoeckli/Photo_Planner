@@ -3,7 +3,7 @@
  * Eingaben werden vorher mit den Zod-Verträgen geprüft; die Oberfläche rechnet nichts Fachliches selbst.
  */
 import { invoke } from "@tauri-apps/api/core";
-import { CameraRig, RefractionModel } from "@photoplanner/contracts";
+import { CameraRig, EquipmentProfile, RefractionModel } from "@photoplanner/contracts";
 
 export { RefractionModel };
 /** Standardatmosphäre (k = 0,13; 1010 hPa; 10 °C) – wie P1. */
@@ -297,6 +297,28 @@ export const engineInfo = () => invoke<{ version: string; databasePath: string }
 export async function fieldOfView(rig: unknown): Promise<Result<FieldOfView>> {
   return invoke<Result<FieldOfView>>("field_of_view", { cameraRig: CameraRig.parse(rig) });
 }
+
+// ---------- Kamera- und Objektivprofile (CAM-001) ----------
+
+export interface EquipmentList {
+  /** Mitgelieferte Profile (schreibgeschützt). */
+  builtin: EquipmentProfile[];
+  /** Eigene und importierte Profile der lokalen Bibliothek. */
+  library: EquipmentProfile[];
+}
+
+export interface ImportReport {
+  added: number;
+  replaced: number;
+  skippedBuiltin: string[];
+}
+
+export const listEquipment = () => invoke<EquipmentList>("list_equipment");
+export const saveEquipment = (profile: EquipmentProfile) =>
+  invoke<EquipmentProfile>("save_equipment", { profile: EquipmentProfile.parse(profile) });
+export const deleteEquipment = (id: string) => invoke<boolean>("delete_equipment", { id });
+export const importEquipment = (path: string) => invoke<ImportReport>("import_equipment", { path });
+export const exportEquipment = (path: string, ids: string[]) => invoke<number>("export_equipment", { path, ids });
 
 export const listProjects = () => invoke<ProjectSummary[]>("list_projects");
 export const saveProject = (document: string) => invoke<ProjectSummary>("save_project", { document });

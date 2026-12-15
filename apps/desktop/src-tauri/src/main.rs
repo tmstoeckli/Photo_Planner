@@ -20,8 +20,9 @@ use pp_geo::{
     horizon_mask as mask, line_of_sight as los, measure, refraction_variants, ElevationModel, HorizonMask, LineOfSight,
     LineOfSightSettings, Measurement, RefractionVariant,
 };
-use pp_photo::{camera::field_of_view as fov, CameraRigV1, FieldOfView};
-use pp_storage::{ProjectStore, ProjectSummary};
+use pp_photo::equipment::{builtin_profiles, EQUIPMENT_FORMAT, EQUIPMENT_SCHEMA_VERSION};
+use pp_photo::{camera::field_of_view as fov, CameraRigV1, EquipmentLibrary, EquipmentProfile, FieldOfView};
+use pp_storage::{ImportReport, ProjectStore, ProjectSummary};
 use pp_viewfinder::{compose, day_events, DayEvents, Scene, SceneInput};
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
@@ -131,6 +132,83 @@ fn load_project(state: tauri::State<'_, AppState>, id: String) -> CmdResult<Opti
 #[tauri::command]
 fn delete_project(state: tauri::State<'_, AppState>, id: String) -> CmdResult<bool> {
     Ok(lock(&state)?.delete_project(&id)?)
+}
+
+// ---------- Kamera- und Objektivprofile (CAM-001) ----------
+
+/// Grösste Austauschdatei, die gelesen wird.
+const MAX_EQUIPMENT_FILE_BYTES: u64 = 10 * 1024 * 1024;
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct EquipmentList {
+    /// Mitgelieferte Profile (schreibgeschützt).
+    builtin: Vec<EquipmentProfile>,
+    /// Eigene und importierte Profile.
+    library: Vec<EquipmentProfile>,
+}
+
+#[tauri::command]
+fn list_equipment(state: tauri::State<'_, AppState>) -> CmdResult<EquipmentList> {
+    Ok(EquipmentList {
+        builtin: builtin_profiles(),
+        library: lock(&state)?.list_equipment()?,
+    })
+}
+
+#[tauri::command]
+fn save_equipment(state: tauri::State<'_, AppState>, profile: EquipmentProfile) -> CmdResult<EquipmentProfile> {
+    Ok(lock(&state)?.save_equipment(profile)?)
+}
+
+#[tauri::command]
+fn delete_equipment(state: tauri::State<'_, AppState>, id: String) -> CmdResult<bool> {
+    Ok(lock(&state)?.delete_equipment(&id)?)
+}
+
+#[tauri::command]
+fn import_equipment(state: tauri::State<'_, AppState>, path: String) -> CmdResult<ImportReport> {
+    let io = |e: std::io::Error| CommandError::new("E_EQUIPMENT_FILE", format!("{path}: {e}"));
+    let len = std::fs::metadata(&path).map_err(io)?.len();
+    if len > MAX_EQUIPMENT_FILE_BYTES {
+        return Err(CommandError::new(
+            "E_EQUIPMENT_FILE",
+            format!("{path}: Datei grösser als 10 MB, keine Profil-Austauschdatei"),
+        ));
+    }
+    let json = std::fs::read_to_string(&path).map_err(io)?;
+    Ok(lock(&state)?.import_equipment(&json)?)
+}
+
+/// Schreibt die gewählten Profile (mitgelieferte und eigene) als Austauschdatei.
+#[tauri::command]
+fn export_equipment(state: tauri::State<'_, AppState>, path: String, ids: Vec<String>) -> CmdResult<usize> {
+    let mut all = builtin_profiles();
+    all.extend(lock(&state)?.list_equipment()?);
+    let profiles: Vec<EquipmentProfile> = all
+        .into_iter()
+        .filter(|p| ids.iter().any(|id| id.eq_ignore_ascii_case(&p.id().to_string())))
+        .collect();
+    if profiles.is_empty() {
+        return Err(CommandError::new(
+            "E_EQUIPMENT_FILE",
+            "Keine Profile zum Exportieren gewählt",
+        ));
+    }
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    let exported_at = UtcInstant::from_unix_seconds(now as f64)?.to_iso8601();
+    let lib = EquipmentLibrary {
+        schema_version: EQUIPMENT_SCHEMA_VERSION,
+        format: EQUIPMENT_FORMAT.into(),
+        exported_at,
+        profiles,
+    };
+    let text = serde_json::to_string_pretty(&lib).map_err(|e| CommandError::new("E_EQUIPMENT_FILE", e.to_string()))?;
+    std::fs::write(&path, text + "\n").map_err(|e| CommandError::new("E_EQUIPMENT_FILE", format!("{path}: {e}")))?;
+    Ok(lib.profiles.len())
 }
 
 // ---------- Zeit ----------
@@ -500,6 +578,11 @@ fn main() {
             engine_info,
             moon_now,
             field_of_view,
+            list_equipment,
+            save_equipment,
+            delete_equipment,
+            import_equipment,
+            export_equipment,
             list_projects,
             save_project,
             load_project,

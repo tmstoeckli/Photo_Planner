@@ -1,0 +1,120 @@
+{
+  "schemaVersion": 1,
+  "id": "0d2b6a0e-5a7c-4f1e-8b3a-9c4d2e1f0a01",
+  "title": "Vollmond hinter Eiger (SYNTHETISCHES BEISPIEL)",
+  "description": "Beispielprojekt für Vertragstests. Koordinaten gerundet, keine geprüften Planungsdaten.",
+  "tags": [
+    "mond",
+    "eiger"
+  ],
+  "createdAt": "2026-12-14T10:00:00Z",
+  "updatedAt": "2026-12-14T10:05:00Z",
+  "activeScenarioId": "0d2b6a0e-5a7c-4f1e-8b3a-9c4d2e1f0a05",
+  "observers": [
+    {
+      "schemaVersion": 1,
+      "id": "0d2b6a0e-5a7c-4f1e-8b3a-9c4d2e1f0a02",
+      "label": "Standort A",
+      "latitudeDeg": 46.585,
+      "longitudeDeg": 7.9614,
+      "groundHeightM": 2061.0,
+      "verticalReference": "LN02",
+      "cameraHeightAboveGroundM": 1.6
+    }
+  ],
+  "targets": [
+    {
+      "schemaVersion": 1,
+      "id": "0d2b6a0e-5a7c-4f1e-8b3a-9c4d2e1f0a03",
+      "label": "Eiger Gipfel",
+      "geometry": {
+        "type": "Point",
+        "latitudeDeg": 46.5776,
+        "longitudeDeg": 8.0053
+      },
+      "elevation": null,
+      "provenance": {
+        "source": "manuell",
+        "note": "gerundet, ungeprüft"
+      }
+    }
+  ],
+  "cameraRigs": [
+    {
+      "schemaVersion": 1,
+      "id": "0d2b6a0e-5a7c-4f1e-8b3a-9c4d2e1f0a04",
+      "label": "Beispiel 100–400 bei 400 mm × 1,4",
+      "sensorWidthMm": 36,
+      "sensorHeightMm": 24,
+      "focalLengthMm": 560,
+      "cropMode": "FULL_SENSOR",
+      "orientation": "LANDSCAPE",
+      "rollDeg": 0,
+      "distortionProfileId": null,
+      "cameraBodyId": "6b1f2c3d-0000-4000-8000-0000000000a1",
+      "lensId": "6b1f2c3d-0000-4000-8000-0000000000a2",
+      "teleconverterId": "6b1f2c3d-0000-4000-8000-0000000000a3"
+    }
+  ],
+  "scenarios": [
+    {
+      "schemaVersion": 1,
+      "id": "0d2b6a0e-5a7c-4f1e-8b3a-9c4d2e1f0a05",
+      "label": "Herbst 2027",
+      "observerId": "0d2b6a0e-5a7c-4f1e-8b3a-9c4d2e1f0a02",
+      "targetIds": [
+        "0d2b6a0e-5a7c-4f1e-8b3a-9c4d2e1f0a03"
+      ],
+      "cameraRigId": "0d2b6a0e-5a7c-4f1e-8b3a-9c4d2e1f0a04",
+      "timeWindow": {
+        "startUtc": "2027-09-01T00:00:00Z",
+        "endUtc": "2027-11-30T23:59:59Z",
+        "displayTimeZone": "Europe/Zurich"
+      },
+      "composition": {
+        "targetImagePosition": {
+          "x": 0.5,
+          "y": 0.4
+        }
+      },
+      "sourceVersions": {}
+    }
+  ],
+  "searchJobs": [],
+  "equipment": [
+    {
+      "schemaVersion": 1,
+      "kind": "CAMERA_BODY",
+      "id": "6b1f2c3d-0000-4000-8000-0000000000a1",
+      "label": "Meine Kamera (Beispiel)",
+      "manufacturer": "Beispiel",
+      "sensorWidthMm": 35.9,
+      "sensorHeightMm": 23.9,
+      "pixelsWide": 6000,
+      "pixelsHigh": 4000,
+      "cropModeFactor": 1.5,
+      "aspectRatios": [
+        "NATIVE",
+        "16:9",
+        "1:1"
+      ],
+      "source": {
+        "kind": "USER",
+        "note": "Eigene Messung, Beispiel",
+        "verified": true
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "kind": "TELECONVERTER",
+      "id": "6b1f2c3d-0000-4000-8000-0000000000a3",
+      "label": "Konverter 1,4× (Beispiel)",
+      "factor": 1.4,
+      "source": {
+        "kind": "IMPORTED",
+        "note": "",
+        "verified": false
+      }
+    }
+  ]
+}

@@ -3,5 +3,5 @@
   "identifier": "default",
   "description": "Hauptfenster: Kern-Ereignisse, eigene Commands und der Dialog zum Öffnen von Höhenkacheln; kein Dateisystemzugriff aus der Oberfläche.",
   "windows": ["main"],
-  "permissions": ["core:default", "dialog:allow-open"]
+  "permissions": ["core:default", "dialog:allow-open", "dialog:allow-save"]
 }

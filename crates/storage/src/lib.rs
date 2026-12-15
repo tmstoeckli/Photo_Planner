@@ -3,7 +3,12 @@
 //! Projekte werden als unveränderter JSON-Text (Vertrag `Project`) in einer SQLite-Datei gespeichert.
 //! Lesen liefert exakt den gespeicherten Text zurück. Die vollständige Vertragsprüfung macht Zod
 //! (ADR-0005); hier wird nur die Hülle geprüft (Objekt, Schemaversion, UUID, Titel, `updatedAt`).
+//!
+//! Seit P2 Etappe 2 (Datenbankversion 2) liegt hier auch die Profilbibliothek (CAM-001): eigene und
+//! importierte Kamera-, Objektiv- und Konverterprofile, vollständig geprüft (`pp_photo::equipment`).
+//! Mitgelieferte Profile stehen im Programm, nicht in der Datenbank.
 
+use pp_photo::equipment::{is_builtin, EquipmentLibrary, EquipmentProfile, SourceKind};
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use std::path::Path;
@@ -15,14 +20,23 @@ pub const PROJECT_SCHEMA_VERSION: u64 = 1;
 
 /// Datenbank-Migrationen. Index + 1 = `PRAGMA user_version` nach der Migration.
 /// Bestehende Einträge werden nie geändert, nur neue angehängt.
-const MIGRATIONS: &[&str] = &["CREATE TABLE projects (
+const MIGRATIONS: &[&str] = &[
+    "CREATE TABLE projects (
         id             TEXT PRIMARY KEY NOT NULL,
         schema_version INTEGER NOT NULL,
         title          TEXT NOT NULL,
         updated_at     TEXT NOT NULL,
         document       TEXT NOT NULL
     ) STRICT;
-    CREATE INDEX projects_updated_at ON projects(updated_at);"];
+    CREATE INDEX projects_updated_at ON projects(updated_at);",
+    // 2: Profilbibliothek (CAM-001, P2 Etappe 2).
+    "CREATE TABLE equipment (
+        id       TEXT PRIMARY KEY NOT NULL,
+        kind     TEXT NOT NULL,
+        label    TEXT NOT NULL,
+        document TEXT NOT NULL
+    ) STRICT;",
+];
 
 /// Aktuelle Datenbankversion.
 pub const DATABASE_VERSION: u32 = MIGRATIONS.len() as u32;
@@ -41,6 +55,9 @@ pub enum StorageError {
         /// Unterstützte Version.
         supported: u32,
     },
+    /// Mitgelieferte Profile sind schreibgeschützt.
+    #[error("Mitgeliefertes Profil {0} kann nicht geändert oder gelöscht werden; bitte duplizieren")]
+    BuiltinProfile(String),
     /// Fehler von SQLite.
     #[error("Datenbankfehler: {0}")]
     Database(#[from] rusqlite::Error),
@@ -52,6 +69,7 @@ impl StorageError {
         match self {
             StorageError::Core(e) => e.code(),
             StorageError::NewerDatabase { .. } => "E_STORAGE_NEWER_DATABASE",
+            StorageError::BuiltinProfile(_) => "E_STORAGE_BUILTIN_PROFILE",
             StorageError::Database(_) => "E_STORAGE_DATABASE",
         }
     }
@@ -212,6 +230,93 @@ impl ProjectStore {
         let id = normalize_id(id)?;
         Ok(self.conn.execute("DELETE FROM projects WHERE id = ?1", [id])? > 0)
     }
+}
+
+/// Ergebnis eines Profil-Imports.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct ImportReport {
+    /// Neu angelegt.
+    pub added: u32,
+    /// Bestehende eigene Profile mit derselben ID ersetzt.
+    pub replaced: u32,
+    /// Übersprungen (IDs mitgelieferter Profile), mit Namen.
+    pub skipped_builtin: Vec<String>,
+}
+
+impl ProjectStore {
+    /// Speichert ein eigenes oder importiertes Profil (neu oder Überschreiben derselben ID).
+    pub fn save_equipment(&mut self, profile: EquipmentProfile) -> StorageResult<EquipmentProfile> {
+        let profile = profile.validate()?;
+        if is_builtin(profile.id()) || profile.source().kind == SourceKind::Builtin {
+            return Err(StorageError::BuiltinProfile(profile.label().to_owned()));
+        }
+        upsert_equipment(&self.conn, &profile)?;
+        Ok(profile)
+    }
+
+    /// Alle Profile der Bibliothek (ohne mitgelieferte), nach Art und Name.
+    pub fn list_equipment(&self) -> StorageResult<Vec<EquipmentProfile>> {
+        let mut stmt = self
+            .conn
+            .prepare("SELECT document FROM equipment ORDER BY kind, label COLLATE NOCASE, id")?;
+        let docs = stmt
+            .query_map([], |r| r.get::<_, String>(0))?
+            .collect::<Result<Vec<_>, _>>()?;
+        docs.iter()
+            .map(|d| EquipmentProfile::from_json(d).map_err(StorageError::from))
+            .collect()
+    }
+
+    /// Löscht ein Profil. `true`, wenn es existierte.
+    pub fn delete_equipment(&mut self, id: &str) -> StorageResult<bool> {
+        let uuid = Uuid::parse_str(id).map_err(|_| invalid("id ist keine UUID"))?;
+        if is_builtin(uuid) {
+            return Err(StorageError::BuiltinProfile(id.to_owned()));
+        }
+        Ok(self
+            .conn
+            .execute("DELETE FROM equipment WHERE id = ?1", [uuid.hyphenated().to_string()])?
+            > 0)
+    }
+
+    /// Übernimmt eine Austauschdatei (alles oder nichts). Profile mit IDs mitgelieferter Profile
+    /// werden übersprungen; alle übernommenen erhalten die Herkunft `IMPORTED`.
+    pub fn import_equipment(&mut self, json: &str) -> StorageResult<ImportReport> {
+        let lib = EquipmentLibrary::from_json(json)?;
+        let tx = self.conn.transaction()?;
+        let mut report = ImportReport::default();
+        for mut p in lib.profiles {
+            if is_builtin(p.id()) {
+                report.skipped_builtin.push(p.label().to_owned());
+                continue;
+            }
+            p.source_mut().kind = SourceKind::Imported;
+            let exists: bool = tx.query_row(
+                "SELECT EXISTS(SELECT 1 FROM equipment WHERE id = ?1)",
+                [p.id().hyphenated().to_string()],
+                |r| r.get(0),
+            )?;
+            upsert_equipment(&tx, &p)?;
+            if exists {
+                report.replaced += 1;
+            } else {
+                report.added += 1;
+            }
+        }
+        tx.commit()?;
+        Ok(report)
+    }
+}
+
+fn upsert_equipment(conn: &Connection, p: &EquipmentProfile) -> StorageResult<()> {
+    let doc = serde_json::to_string(p).map_err(|e| invalid(e.to_string()))?;
+    conn.execute(
+        "INSERT INTO equipment (id, kind, label, document) VALUES (?1, ?2, ?3, ?4)
+         ON CONFLICT(id) DO UPDATE SET kind = excluded.kind, label = excluded.label, document = excluded.document",
+        params![p.id().hyphenated().to_string(), p.kind(), p.label(), doc],
+    )?;
+    Ok(())
 }
 
 fn normalize_id(id: &str) -> StorageResult<String> {

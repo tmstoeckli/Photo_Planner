@@ -93,3 +93,90 @@ fn newer_database_is_not_opened() {
 fn rusqlite_conn(path: &std::path::Path) -> rusqlite::Connection {
     rusqlite::Connection::open(path).expect("SQLite öffnen")
 }
+
+fn library_fixture() -> String {
+    std::fs::read_to_string(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../tests/contracts/valid/equipment-library.v1.json"
+    ))
+    .expect("Fixture lesbar")
+}
+
+/// CAM-001: Eine Datenbank der Version 1 (P1) wird migriert; Projekte bleiben unverändert.
+#[test]
+fn version_1_database_is_migrated_without_loss() {
+    let dir = tempfile::tempdir().expect("Temp-Ordner");
+    let path = dir.path().join("p1.sqlite");
+    let original = fixture();
+    {
+        let conn = rusqlite_conn(&path);
+        conn.execute_batch(
+            "CREATE TABLE projects (id TEXT PRIMARY KEY NOT NULL, schema_version INTEGER NOT NULL,
+                 title TEXT NOT NULL, updated_at TEXT NOT NULL, document TEXT NOT NULL) STRICT;
+             CREATE INDEX projects_updated_at ON projects(updated_at);
+             PRAGMA user_version = 1;",
+        )
+        .expect("P1-Schema");
+        conn.execute(
+            "INSERT INTO projects VALUES (?1, 1, 'x', '2026-12-14T10:05:00Z', ?2)",
+            [FIXTURE_ID, original.as_str()],
+        )
+        .expect("einfügen");
+    }
+    let store = ProjectStore::open(&path).expect("öffnen");
+    assert_eq!(store.database_version().expect("Version"), 2);
+    assert_eq!(
+        store.load_project(FIXTURE_ID).expect("laden").as_deref(),
+        Some(original.as_str())
+    );
+    assert!(store.list_equipment().expect("Liste").is_empty());
+}
+
+#[test]
+fn equipment_import_save_delete() {
+    use pp_photo::equipment::{builtin_profiles, SourceKind};
+    let dir = tempfile::tempdir().expect("Temp-Ordner");
+    let path = dir.path().join("profile.sqlite");
+    {
+        let mut store = ProjectStore::open(&path).expect("öffnen");
+        let report = store.import_equipment(&library_fixture()).expect("Import");
+        assert_eq!((report.added, report.replaced), (3, 0));
+        let again = store.import_equipment(&library_fixture()).expect("Import");
+        assert_eq!((again.added, again.replaced), (0, 3));
+    }
+    let mut store = ProjectStore::open(&path).expect("erneut öffnen");
+    let list = store.list_equipment().expect("Liste");
+    assert_eq!(list.len(), 3);
+    assert!(list.iter().all(|p| p.source().kind == SourceKind::Imported));
+
+    // Mitgelieferte Profile: nicht speicher-, lösch- oder importierbar.
+    let builtin = builtin_profiles().remove(0);
+    assert_eq!(
+        store.save_equipment(builtin.clone()).expect_err("Fehler").code(),
+        "E_STORAGE_BUILTIN_PROFILE"
+    );
+    let id = builtin.id().to_string();
+    assert_eq!(
+        store.delete_equipment(&id).expect_err("Fehler").code(),
+        "E_STORAGE_BUILTIN_PROFILE"
+    );
+    let lib = format!(
+        r#"{{"schemaVersion":1,"format":"PHOTOPLANNER_EQUIPMENT","exportedAt":"2026-12-15T12:00:00Z","profiles":[{}]}}"#,
+        serde_json::to_string(&builtin).expect("JSON")
+    );
+    let report = store.import_equipment(&lib).expect("Import");
+    assert_eq!(report.skipped_builtin.len(), 1);
+    assert_eq!(report.added, 0);
+
+    // Ungültige Datei: nichts übernommen.
+    assert!(store.import_equipment("{\"schemaVersion\":1}").is_err());
+    assert_eq!(store.list_equipment().expect("Liste").len(), 3);
+
+    let mut edited = list[0].clone();
+    edited.source_mut().kind = SourceKind::User;
+    store.save_equipment(edited.clone()).expect("speichern");
+    assert!(store.list_equipment().expect("Liste").contains(&edited));
+    assert!(store.delete_equipment(&edited.id().to_string()).expect("löschen"));
+    assert!(!store.delete_equipment(&edited.id().to_string()).expect("löschen"));
+    assert_eq!(store.list_equipment().expect("Liste").len(), 2);
+}

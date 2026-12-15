@@ -38,7 +38,11 @@ Stand: 2026-12-15 · Branch `main`
 - **P2 Etappe 1 umgesetzt (Gelände und Refraktion):** TER-003 360°-Horizontmaske mit Referenzgipfel- und Kontakttests,
   TER-005 wählbares Refraktionsmodell (geometrisch/Standard/eigene Werte) mit Unsicherheitsband ([ADR-0013](docs/adr/0013-refraktionsmodell.md),
   Bandbreite freigegeben), eigene Sonnenhöhen und Refraktion im Projekt (`Scenario`, additiv).
-  Bericht: [docs/p2-etappe1-bericht.md](docs/p2-etappe1-bericht.md). Handtest bestanden (2026-12-15), Commit freigegeben. **Nächste Etappe nur auf Auftrag** (Vorschlag: Etappe 2 Objektivprofile).
+  Bericht: [docs/p2-etappe1-bericht.md](docs/p2-etappe1-bericht.md). Handtest bestanden (2026-12-15), committet.
+- **P2 Etappe 2 umgesetzt (Kamera- und Objektivprofile, CAM-001):** Profile für Kamera/Objektiv/Konverter, lokale Bibliothek
+  (Datenbank v2), Kopie im Projekt, Import/Export (JSON), Fokus-Breathing und Bildformat im Bildwinkel, 10 mitgelieferte
+  Profile (Sony-Werte ungeprüft, Register `open`) – [ADR-0014](docs/adr/0014-kamera-objektivprofile.md),
+  Bericht: [docs/p2-etappe2-bericht.md](docs/p2-etappe2-bericht.md). Handtest bestanden (2026-12-15), committet. Offen: Sony-Werte prüfen/freigeben. **Nächste Etappe nur auf Auftrag** (Vorschlag: Etappe 3 Rückwärtssuche).
 
 ## Arbeitsweise
 Entwickelt wird **nur auf diesem Rechner** (ADR-0012). Massgebend ist `main` im lokalen Repository;
@@ -47,9 +51,9 @@ GitHub (`origin`) dient nur als Sicherungskopie (`git push origin main`). P1 Eta
 (Commit `2d6dbda`); PR #1 wurde ohne Merge geschlossen.
 
 ## Prüfstand (zuletzt lokal ausgeführt 2026-12-15)
-`npm run verify`: Format, Clippy, `cargo test` (140/140), `npm run check`
-(Vitest 33/33 + 21/21, Schema-Drift, Lizenzregister), `npm audit` – alles grün. P2 Etappe 1 vom Auftraggeber von Hand geprüft
-(App `target/p2/debug/photoplanner-desktop.exe`). Copernicus-Testkacheln liegen lokal in `data/dem/` (git-ignoriert).
+`npm run verify`: Format, Clippy, `cargo test` (154/154), `npm run check`
+(Vitest 47/47 + 30/30, Schema-Drift, Lizenzregister), `npm audit` – alles grün. P2 Etappe 1 vom Auftraggeber von Hand geprüft;
+Etappe 2 ebenfalls (App `target/p2/debug/photoplanner-desktop.exe`). Copernicus-Testkacheln liegen lokal in `data/dem/` (git-ignoriert).
 
 ## Offene Punkte
 1. **Gate A:** Windows-Spike erledigt (ADR-0008); zwei synchronisierte Fenster und Mobile offen.

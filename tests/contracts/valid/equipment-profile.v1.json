@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "kind": "LENS",
+  "id": "6b1f2c3d-0000-4000-8000-0000000000a2",
+  "label": "Tele 100–400 (Beispiel)",
+  "focalLengthMinMm": 100,
+  "focalLengthMaxMm": 400,
+  "maxApertureF": 4.5,
+  "minFocusDistanceM": 0.98,
+  "focusBreathing": {
+    "kind": "MEASURED",
+    "scaleAtMinFocus": 0.85,
+    "minFocusDistanceM": 0.98
+  },
+  "distortion": [
+    {
+      "focalLengthMm": 100,
+      "k1": 0.01,
+      "k2": -0.002,
+      "k3": 0
+    },
+    {
+      "focalLengthMm": 400,
+      "k1": 0.004,
+      "k2": 0,
+      "k3": 0
+    }
+  ],
+  "teleconverterCompatible": true,
+  "source": {
+    "kind": "USER",
+    "note": "Eigene Messung, Beispiel",
+    "verified": true
+  }
+}

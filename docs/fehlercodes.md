@@ -29,6 +29,13 @@ Speicherschicht (`StorageError::code()`, `crates/storage`):
 |---|---|
 | `E_STORAGE_NEWER_DATABASE` | Datenbank stammt aus einer neueren Programmversion; wird nicht geöffnet |
 | `E_STORAGE_DATABASE` | Fehler von SQLite (Datei, Sperre, Integrität) |
+| `E_STORAGE_BUILTIN_PROFILE` | mitgeliefertes Kamera-/Objektivprofil kann nicht geändert, gelöscht oder importiert werden (CAM-001) |
+
+Desktop-Shell (`apps/desktop/src-tauri`):
+
+| Code | Bedeutung |
+|---|---|
+| `E_EQUIPMENT_FILE` | Profil-Austauschdatei nicht lesbar/schreibbar, grösser als 10 MB oder keine Profile gewählt (CAM-001) |
 
 Warnungscodes (`WarningCode`): `HEIGHT_NOT_TRANSFORMED`, `UNKNOWN_HEIGHT_REFERENCE`,
 `LEAP_SECOND_TABLE_EXPIRED`, `APPROXIMATE_MODEL`, `OUTSIDE_PRIMARY_DOMAIN`, `UT1_ASSUMED`,

@@ -72,6 +72,41 @@ describe("Projekt ↔ Arbeitszustand", () => {
     expect(back.sunLevels).toEqual(plan.sunLevels);
   });
 
+  it("verwendete Profile werden als Kopie im Projekt gespeichert (CAM-001)", () => {
+    const lib = JSON.parse(fixture("equipment-library.v1.json"));
+    const [cam, lens, tc] = lib.profiles;
+    const plan: PlanState = {
+      ...samplePlan(),
+      rig: {
+        ...samplePlan().rig,
+        focalLengthMm: 560,
+        cameraBodyId: cam.id,
+        lensId: lens.id,
+        teleconverterId: tc.id,
+        aspectRatio: "16:9",
+        focusDistanceM: 30,
+        focusBreathing: lens.focusBreathing,
+      },
+      // Ein nicht verwendetes Profil wird nicht mitgespeichert.
+      equipment: [cam, lens, tc, { ...tc, id: crypto.randomUUID(), label: "unbenutzt" }],
+    };
+    const json = toProjectJson(plan);
+    const doc = JSON.parse(json);
+    expect(doc.equipment.map((e: { id: string }) => e.id).sort()).toEqual([cam.id, lens.id, tc.id].sort());
+    const back = fromProjectJson(json);
+    expect(back.rig).toEqual(plan.rig);
+    expect(back.equipment).toHaveLength(3);
+    // Fehlt die Kopie, ist das Projekt ungültig.
+    expect(() => toProjectJson({ ...plan, equipment: [cam, tc] })).toThrow();
+  });
+
+  it("P1-Projekt ohne Profile öffnet unverändert", () => {
+    const back = fromProjectJson(fixture("project.v1.json"));
+    expect(back.equipment).toEqual([]);
+    expect(back.rig.cameraBodyId).toBeUndefined();
+    expect(JSON.parse(toProjectJson(back)).equipment).toBeUndefined();
+  });
+
   it("älteres Projekt ohne Refraktion öffnet mit Standardatmosphäre", () => {
     const old = JSON.parse(toProjectJson(samplePlan()));
     delete old.scenarios[0].refraction;

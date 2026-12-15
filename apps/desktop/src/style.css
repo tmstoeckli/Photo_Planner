@@ -579,3 +579,60 @@ td.warn {
   color: #8a5a00;
   font-weight: 600;
 }
+
+/* Profilverwaltung (CAM-001) */
+.modal {
+  position: fixed;
+  inset: 0;
+  background: rgb(0 0 0 / 45%);
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 4vh 1rem;
+  z-index: 50;
+}
+.modal-box {
+  background: Canvas;
+  color: CanvasText;
+  border-radius: 8px;
+  padding: 1rem 1.25rem;
+  width: min(760px, 100%);
+  max-height: 92vh;
+  overflow: auto;
+  box-shadow: 0 8px 32px rgb(0 0 0 / 35%);
+}
+.modal-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+}
+.row.wrap {
+  flex-wrap: wrap;
+}
+table.equipment {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+table.equipment td {
+  border-top: 1px solid rgb(128 128 128 / 25%);
+  padding: 0.3rem 0.25rem;
+  vertical-align: top;
+}
+table.equipment td.actions {
+  white-space: nowrap;
+  text-align: right;
+}
+table.equipment td.actions button {
+  margin-left: 0.25rem;
+}
+.profile-form fieldset {
+  border: 1px solid rgb(128 128 128 / 35%);
+  border-radius: 4px;
+  margin: 0.5rem 0;
+}
+.profile-form textarea {
+  width: 100%;
+  font-family: ui-monospace, monospace;
+}

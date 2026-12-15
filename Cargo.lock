@@ -2317,6 +2317,7 @@ name = "pp-storage"
 version = "0.1.0"
 dependencies = [
  "pp-core",
+ "pp-photo",
  "rusqlite",
  "serde",
  "serde_json",
