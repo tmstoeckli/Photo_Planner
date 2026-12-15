@@ -76,4 +76,4 @@ Horizontmaske, Refraktion und Objektivprofile). Etappen 4–5 hängen von Lizenz
 | 2026-12-15 | Etappe 5: Umfang | **Nachtmodus/Rotlicht + Layouts** (UX-001/002) und Ortssuche; Sichtkegel/Rotation, zweite Karte, Favoriten/Notizen nicht |
 | 2026-12-15 | Etappe 5: GPS | **später** (mit Mobile) |
 | 2026-12-15 | Etappe 5: zweite Karte | falls später: **zweites Fenster** (nur vorgemerkt) |
-| 2026-12-15 | Etappe 5: Abnahme | Handtest bestanden, Commit freigegeben; Freigabe ADR-0017 offen |
+| 2026-12-15 | Etappe 5: Abnahme | Handtest bestanden, ADR-0017 freigegeben, committet und gepusht |

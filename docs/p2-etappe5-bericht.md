@@ -14,7 +14,7 @@ Entscheide des Auftraggebers vom 2026-12-15:
 
 Keine Downloads und keine neuen Anbieter in dieser Etappe. Getestet wurde mit dem Testauszug aus Etappe 4.
 
-**Stand: abgeschlossen.** Handtest vom Auftraggeber am 2026-12-15 bestanden; Commit freigegeben. Methode in [ADR-0017](adr/0017-ortssuche-offline-und-ansicht.md) (Freigabe noch offen).
+**Stand: abgeschlossen.** Handtest vom Auftraggeber am 2026-12-15 bestanden; Commit freigegeben. Methode in [ADR-0017](adr/0017-ortssuche-offline-und-ansicht.md) (akzeptiert, Freigabe 2026-12-15).
 
 ## Anforderungen und Nachweise
 
@@ -85,4 +85,4 @@ aus Etappe 4 sollten installiert sein (Panel «Offline-Pakete»).
 - **Nicht in dieser Etappe:**
   - Sichtkegel und Rotation, die zweite Karte, Favoriten und Notizen, GPS;
   - Tastaturkürzel und Mehrsprachigkeit (i18n) aus UX-002.
-- **Freigaben:** ADR-0017 noch nicht ausdrücklich freigegeben. Commit freigegeben (2026-12-15); `git push origin main` nur auf ausdrückliche Anweisung.
+- **Freigaben:** ADR-0017 freigegeben, Commit und Push freigegeben (2026-12-15).

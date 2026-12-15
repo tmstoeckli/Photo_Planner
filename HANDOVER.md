@@ -62,7 +62,7 @@ Stand: 2026-12-15 · Branch `main`
   `place_search`, Suchfeld unter «Standorte und Ziele»; Ansicht System/Hell/Dunkel/Rotlicht (SVG-Farbfilter am
   Wurzelelement), eigener Bestätigungsdialog statt `window.confirm`, einklappbare Seitenleiste und Abschnitte
   (`localStorage`), einspaltig unter 760 px. Bericht: [docs/p2-etappe5-bericht.md](docs/p2-etappe5-bericht.md),
-  [ADR-0017](docs/adr/0017-ortssuche-offline-und-ansicht.md) (vorgeschlagen, Freigabe offen). Handtest bestanden (2026-12-15), committet. GPS später.
+  [ADR-0017](docs/adr/0017-ortssuche-offline-und-ansicht.md) (akzeptiert). Handtest bestanden (2026-12-15), committet und gepusht. GPS später.
 
 ## Arbeitsweise
 Entwickelt wird **nur auf diesem Rechner** (ADR-0012). Massgebend ist `main` im lokalen Repository;

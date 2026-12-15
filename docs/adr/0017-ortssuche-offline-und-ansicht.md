@@ -1,6 +1,6 @@
 # ADR-0017: Ortssuche offline aus den Kartenpaketen; Ansicht hell/dunkel/Rotlicht
 
-Status: **vorgeschlagen** (P2 Etappe 5, 2026-12-15)
+Status: **Akzeptiert** (P2 Etappe 5, Freigabe durch den Auftraggeber 2026-12-15)
 
 ## Kontext
 
