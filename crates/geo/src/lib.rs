@@ -6,7 +6,7 @@
 //!   Refraktionskoeffizient; Profil, erste Abschattung, minimale Freiheit, freie Abschnitte.
 //!
 //! * [`geodesic`]: geodätische Distanz/Azimut (Vincenty), Schrägdistanz, Höhenwinkel (GEO-003).
-//! * [`horizon`]: Geländehorizont je Azimut für den Sucher.
+//! * [`horizon`]: Geländehorizont je Azimut für den Sucher und 360°-Horizontmaske mit Refraktionsband (TER-003, TER-005).
 //! * [`geotiff`] / [`dem_set`]: Copernicus-Kacheln einlesen und zu einem Modell zusammensetzen.
 //!
 //! Fehlen Höhendaten, wird ein Fehler (`E_DEM_NO_DATA`) geliefert – nie erfundenes Gelände (GEO-005).
@@ -22,8 +22,11 @@ pub use dem::{ElevationModel, GridDem};
 pub use dem_set::DemSet;
 pub use geodesic::{geodesic_inverse, measure, Geodesic, Measurement};
 pub use geotiff::read_geotiff;
-pub use horizon::{horizon_profile, HorizonPoint, HorizonProfile};
-pub use line_of_sight::{line_of_sight, LineOfSight, LineOfSightSettings, ProfileSample, SightEndpoint};
+pub use horizon::{horizon_mask, horizon_profile, HorizonMask, HorizonMaskPoint, HorizonPoint, HorizonProfile};
+pub use line_of_sight::{
+    line_of_sight, refraction_variants, LineOfSight, LineOfSightSettings, ProfileSample, RefractionVariant,
+    SightEndpoint,
+};
 
 /// Version dieses Crates für die Provenienz.
 pub const IMPLEMENTATION_VERSION: &str = env!("CARGO_PKG_VERSION");

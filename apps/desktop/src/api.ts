@@ -3,7 +3,11 @@
  * Eingaben werden vorher mit den Zod-Verträgen geprüft; die Oberfläche rechnet nichts Fachliches selbst.
  */
 import { invoke } from "@tauri-apps/api/core";
-import { CameraRig } from "@photoplanner/contracts";
+import { CameraRig, RefractionModel } from "@photoplanner/contracts";
+
+export { RefractionModel };
+/** Standardatmosphäre (k = 0,13; 1010 hPa; 10 °C) – wie P1. */
+export const STANDARD_REFRACTION: RefractionModel = { kind: "STANDARD" };
 
 /** Fehler aus dem Kern mit stabilem Code (docs/fehlercodes.md). */
 export interface CoreFailure {
@@ -89,6 +93,39 @@ export interface LineOfSight {
   profile: ProfileSample[];
 }
 
+/** Sichtlinie mit einem anderen Refraktionskoeffizienten (TER-005). */
+export interface RefractionVariant {
+  id: "geometric" | "model" | "bandMin" | "bandMax";
+  terrainK: number;
+  visible: boolean;
+  minClearanceM: number;
+  firstObstructionDistanceM: number | null;
+  elevationApparentDeg: number;
+}
+
+/** Sichtlinie im gewählten Modell plus Vergleich. */
+export interface LineOfSightReport extends LineOfSight {
+  refraction: RefractionModel;
+  variants: RefractionVariant[];
+}
+
+export interface HorizonMaskPoint {
+  azimuthDeg: number;
+  elevationDeg: number;
+  distanceM: number;
+  coverageM: number;
+  /** [tiefster, höchster] Höhenwinkel im Refraktionsband; `null` beim geometrischen Modell. */
+  elevationBandDeg: [number, number] | null;
+}
+
+export interface HorizonMask {
+  points: HorizonMaskPoint[];
+  stepDeg: number;
+  maxDistanceM: number;
+  complete: boolean;
+  refraction: RefractionModel;
+}
+
 export interface Measurement {
   geodesicDistanceM: number;
   azimuthDeg: number;
@@ -124,6 +161,8 @@ export interface ImagePoint {
   inFrame: boolean;
 }
 
+export type Visibility = "VISIBLE" | "PARTLY_HIDDEN" | "HIDDEN";
+
 export interface BodyView {
   body: "sun" | "moon";
   azimuthDeg: number;
@@ -131,7 +170,9 @@ export interface BodyView {
   elevationApparentDeg: number;
   angularDiameterDeg: number;
   terrainElevationDeg: number;
-  visibility: "VISIBLE" | "PARTLY_HIDDEN" | "HIDDEN";
+  visibility: Visibility;
+  /** Sichtbarkeit in den Grenzfällen des Refraktionsbands [Körper tief, Körper hoch]. */
+  visibilityBand: [Visibility, Visibility] | null;
   image: ImagePoint | null;
   radiusMm: number;
 }
@@ -154,11 +195,18 @@ export interface HorizonCrossing {
   horizonElevationDeg: number;
 }
 
+/** Kontakt am Geländehorizont mit Zeitspanne aus dem Refraktionsband. */
+export interface TerrainContact extends HorizonCrossing {
+  earliestUtc: string | null;
+  latestUtc: string | null;
+  grazing: boolean;
+}
+
 export interface BodyEvents {
   body: "sun" | "moon";
   astronomical: HorizonCrossing[];
   transits: { utc: string; azimuthDeg: number; elevationAirlessDeg: number }[];
-  terrainContacts: HorizonCrossing[];
+  terrainContacts: TerrainContact[];
 }
 
 export interface DayEvents {
@@ -175,6 +223,7 @@ export interface DayEvents {
   sunElevationCrossings: { levelDeg: number; utc: string; rising: boolean; azimuthDeg: number }[];
   /** Bahnkurven für die Zeitleiste (alle 10 min). */
   timeline: { body: "sun" | "moon"; points: TrackPoint[] }[];
+  refraction: RefractionModel;
 }
 
 export interface Illumination {
@@ -210,8 +259,17 @@ export interface TrackPoint {
   angularDiameterDeg: number;
 }
 
-export const skyEvents = (camera: GroundPoint, date: string, timeZone: string, utc: string, sunElevationsDeg: number[] = []) =>
-  invoke<Result<DayEvents>>("sky_events", { request: { camera, date, timeZone, utc, maxDistanceM: null, sunElevationsDeg } });
+export const skyEvents = (
+  camera: GroundPoint,
+  date: string,
+  timeZone: string,
+  utc: string,
+  sunElevationsDeg: number[] = [],
+  refraction: RefractionModel = STANDARD_REFRACTION,
+) =>
+  invoke<Result<DayEvents>>("sky_events", {
+    request: { camera, date, timeZone, utc, maxDistanceM: null, sunElevationsDeg, refraction: RefractionModel.parse(refraction) },
+  });
 
 export interface Scene {
   fieldOfView: FieldOfView;
@@ -221,6 +279,7 @@ export interface Scene {
   bodies: BodyView[];
   target: { azimuthDeg: number; elevationDeg: number; distanceM: number; image: ImagePoint | null } | null;
   tracks: { body: "sun" | "moon"; points: TrackImagePoint[] }[];
+  refraction: RefractionModel;
 }
 
 export function isCoreFailure(e: unknown): e is CoreFailure {
@@ -252,11 +311,17 @@ export const demImport = (path: string) => invoke<DemStatus>("dem_import", { pat
 export const terrainHeight = (latitudeDeg: number, longitudeDeg: number) =>
   invoke<number | null>("terrain_height", { latitudeDeg, longitudeDeg });
 
-export const lineOfSight = (camera: GroundPoint, target: GroundPoint) =>
-  invoke<Result<LineOfSight>>("line_of_sight", { camera, target, refractionCoefficient: null });
+export const lineOfSight = (camera: GroundPoint, target: GroundPoint, refraction: RefractionModel = STANDARD_REFRACTION) =>
+  invoke<Result<LineOfSightReport>>("line_of_sight", { camera, target, refraction: RefractionModel.parse(refraction) });
 
-export const compare = (observers: GroundPoint[], targets: GroundPoint[]) =>
-  invoke<Comparison>("compare", { observers, targets });
+export const compare = (observers: GroundPoint[], targets: GroundPoint[], refraction: RefractionModel = STANDARD_REFRACTION) =>
+  invoke<Comparison>("compare", { observers, targets, refraction: RefractionModel.parse(refraction) });
+
+/** 360°-Horizontmaske (TER-003) im gewählten Refraktionsmodell. */
+export const horizonMask = (camera: GroundPoint, refraction: RefractionModel = STANDARD_REFRACTION, stepDeg = 0.25) =>
+  invoke<Result<HorizonMask>>("horizon_mask", {
+    request: { camera, stepDeg, maxDistanceM: null, refraction: RefractionModel.parse(refraction) },
+  });
 
 export interface SceneRequest {
   camera: GroundPoint;
@@ -265,10 +330,16 @@ export interface SceneRequest {
   pointing: [number, number] | null;
   utc: string;
   maxDistanceM?: number;
+  refraction?: RefractionModel;
 }
 
 export async function scene(request: SceneRequest): Promise<Result<Scene>> {
   return invoke<Result<Scene>>("scene", {
-    request: { ...request, cameraRig: CameraRig.parse(request.cameraRig), maxDistanceM: request.maxDistanceM ?? null },
+    request: {
+      ...request,
+      cameraRig: CameraRig.parse(request.cameraRig),
+      maxDistanceM: request.maxDistanceM ?? null,
+      refraction: RefractionModel.parse(request.refraction ?? STANDARD_REFRACTION),
+    },
   });
 }

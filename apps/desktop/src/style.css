@@ -480,3 +480,102 @@ label.check input {
   margin: 0;
   padding-left: 1.1rem;
 }
+
+/* P2 Etappe 1: 360°-Horizont (TER-003) und Refraktionsband (TER-005) */
+.panorama svg {
+  display: block;
+  width: 100%;
+  height: 230px;
+  cursor: crosshair;
+  touch-action: none;
+  border-radius: 4px;
+  user-select: none;
+}
+.pn-sky {
+  fill: #dfeaf6;
+}
+.pn-terrain {
+  fill: #7d8f6a;
+  stroke: #3f4d33;
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+.pn-band {
+  fill: #f6e7a6;
+  stroke: #c9a227;
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+.pn-zero {
+  stroke: #8a8f99;
+  stroke-dasharray: 4 3;
+  vector-effect: non-scaling-stroke;
+}
+.pn-gap {
+  fill: #b3261e;
+}
+.pn-view {
+  fill: rgba(255, 255, 255, 0.35);
+  stroke: #222;
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+.pn-track {
+  fill: none;
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+.pn-track-sun {
+  stroke: #e08a00;
+}
+.pn-track-moon {
+  stroke: #5b64a8;
+}
+.pn-track.pn-hidden {
+  stroke-dasharray: 4 4;
+  opacity: 0.55;
+}
+.pn-hour text {
+  font-size: 10px;
+}
+.pn-hour-sun circle,
+.pn-hour-sun text {
+  fill: #a86300;
+}
+.pn-hour-moon circle,
+.pn-hour-moon text {
+  fill: #3d4690;
+}
+.pn-target line {
+  stroke: #b3261e;
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+.pn-target text {
+  font-size: 11px;
+  fill: #b3261e;
+}
+.pn-dot-sun {
+  fill: #ffb300;
+  stroke: #7a4a00;
+}
+.pn-dot-moon {
+  fill: #eef0ff;
+  stroke: #3d4690;
+}
+.pn-compass {
+  font-size: 12px;
+  fill: #333;
+}
+.pn-cursor {
+  stroke: #222;
+  stroke-dasharray: 2 2;
+  vector-effect: non-scaling-stroke;
+}
+.pn-readout {
+  min-height: 1.4em;
+}
+td.warn {
+  color: #8a5a00;
+  font-weight: 600;
+}

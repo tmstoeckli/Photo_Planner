@@ -3,31 +3,23 @@
 //! Sæmundsson (1986), Sky & Telescope 72, 70: R [′] = 1,02 / tan(h + 10,3 / (h + 5,11)),
 //! h = wahre (airless) Höhe in Grad, skaliert mit (P / 1010 hPa) · (283 K / T).
 //! Genauigkeit in Horizontnähe typisch ±0,1° bei normaler Schichtung; anomale Refraktion
-//! (Inversion, Föhn) kann deutlich mehr ausmachen. Das vollständige Modell folgt mit TER-005 (P2).
+//! (Inversion, Föhn) kann deutlich mehr ausmachen. Seit P2 Etappe 1 liegt die Formel in
+//! `pp_core::atmosphere` (wählbares Modell, TER-005); diese Funktionen bleiben für die Standardatmosphäre.
 
+use pp_core::atmosphere::{saemundsson_standard_deg, Atmosphere};
 use pp_core::units::Angle;
 
-/// Druck der Standardatmosphäre [hPa].
-pub const STANDARD_PRESSURE_HPA: f64 = 1010.0;
-/// Temperatur der Standardatmosphäre [°C].
-pub const STANDARD_TEMPERATURE_C: f64 = 10.0;
+pub use pp_core::atmosphere::{STANDARD_PRESSURE_HPA, STANDARD_TEMPERATURE_C};
 
 /// Refraktion für die wahre Höhe `true_elevation`; 0 unterhalb von −2° (Körper weit unter dem Horizont).
 pub fn refraction(true_elevation: Angle, pressure_hpa: f64, temperature_c: f64) -> Angle {
-    let h = true_elevation.degrees();
-    if !h.is_finite() || h < -2.0 {
-        return Angle::from_radians(0.0);
-    }
-    let arcmin = 1.02 / (h + 10.3 / (h + 5.11)).to_radians().tan();
     let scale = (pressure_hpa / STANDARD_PRESSURE_HPA) * (283.0 / (273.0 + temperature_c));
-    Angle::from_degrees((arcmin * scale / 60.0).max(0.0))
+    Angle::from_degrees(saemundsson_standard_deg(true_elevation.degrees()) * scale)
 }
 
 /// Scheinbare Höhe bei Standardatmosphäre.
 pub fn apparent_elevation(true_elevation: Angle) -> Angle {
-    Angle::from_radians(
-        true_elevation.radians() + refraction(true_elevation, STANDARD_PRESSURE_HPA, STANDARD_TEMPERATURE_C).radians(),
-    )
+    Angle::from_degrees(Atmosphere::standard().apparent_elevation_deg(true_elevation.degrees()))
 }
 
 #[cfg(test)]

@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "5b1e7c2a-3d4f-4a6b-8c9d-0e1f2a3b4c13",
+  "label": "Sonnenhöhen doppelt",
+  "observerId": "5b1e7c2a-3d4f-4a6b-8c9d-0e1f2a3b4c02",
+  "targetIds": [],
+  "cameraRigId": null,
+  "timeWindow": { "startUtc": "2027-01-15T22:00:00Z", "endUtc": "2027-01-15T22:00:00Z", "displayTimeZone": "Europe/Zurich" },
+  "sunElevationsDeg": [10, 3, 3],
+  "sourceVersions": {}
+}

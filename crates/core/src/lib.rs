@@ -8,11 +8,13 @@
 //! * [`coords`]: Ellipsoide, geodätische und kartesische Koordinaten (ECEF/ENU),
 //!   Schweizer Landeskoordinaten LV95, Höhenbezüge.
 //! * [`provenance`]: Ergebnis-Hülle mit Methode, Quelle, Version, Unsicherheit und Warnungen.
+//! * [`atmosphere`]: Refraktionsmodell (geometrisch, Standardatmosphäre, manuell) mit Unsicherheitsband.
 //! * [`contracts`]: versionierte JSON-Datenverträge, die die Engine konsumiert/liefert.
 //!
 //! Der Crate hat keine Netzwerk-, Dateisystem- oder UI-Abhängigkeiten und liest keine Uhr:
 //! gleiche Eingaben ergeben gleiche Ausgaben (NFR-02).
 
+pub mod atmosphere;
 pub mod contracts;
 pub mod coords;
 pub mod error;

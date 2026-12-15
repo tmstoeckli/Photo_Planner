@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "5b1e7c2a-3d4f-4a6b-8c9d-0e1f2a3b4c11",
+  "label": "Kalte Nacht mit eigenen Werten",
+  "observerId": "5b1e7c2a-3d4f-4a6b-8c9d-0e1f2a3b4c02",
+  "targetIds": [],
+  "cameraRigId": null,
+  "timeWindow": { "startUtc": "2027-01-15T22:00:00Z", "endUtc": "2027-01-15T22:00:00Z", "displayTimeZone": "Europe/Zurich" },
+  "refraction": { "kind": "MANUAL", "pressureHpa": 780, "temperatureC": -12.5, "terrainK": 0.2 },
+  "sunElevationsDeg": [-2.5, 3, 10],
+  "sourceVersions": { "sofa-ephemerides": "sofars 0.6.3" }
+}

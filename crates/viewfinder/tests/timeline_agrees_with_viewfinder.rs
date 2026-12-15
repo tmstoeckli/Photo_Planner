@@ -6,6 +6,7 @@
 //! enthalten. Synthetisches, flaches Gelände (gekennzeichnet als `synthetic-test-data`).
 #![allow(missing_docs)]
 
+use pp_core::atmosphere::RefractionModel;
 use pp_core::coords::{GeodeticPosition, Height, VerticalReference};
 use pp_core::provenance::DataSourceRef;
 use pp_core::time::UtcInstant;
@@ -36,6 +37,21 @@ impl ElevationModel for Flat {
 
 #[test]
 fn timeline_and_viewfinder_show_the_same_position_at_the_same_utc() {
+    // Seit P2 Etappe 1 (TER-005) für jedes Refraktionsmodell.
+    for model in [
+        RefractionModel::Standard,
+        RefractionModel::Geometric,
+        RefractionModel::Manual {
+            pressure_hpa: 850.0,
+            temperature_c: -15.0,
+            terrain_k: 0.2,
+        },
+    ] {
+        same_position(model);
+    }
+}
+
+fn same_position(model: RefractionModel) {
     let camera = GeodeticPosition::from_degrees(46.6, 7.9, Height::new(501.6, VerticalReference::Egm2008).expect("h"))
         .expect("p");
     let rig = CameraRigV1::from_json(
@@ -46,7 +62,7 @@ fn timeline_and_viewfinder_show_the_same_position_at_the_same_utc() {
     .expect("Rig");
     let from = UtcInstant::parse_iso8601("2027-03-19T23:00:00Z").expect("utc");
     let to = from.plus_seconds(86_400.0).expect("Ende");
-    let day = day_events(&camera, &Flat, from, to, from, 5_000.0, &[10.0])
+    let day = day_events(&camera, &Flat, from, to, from, 5_000.0, &[10.0], model)
         .expect("Tag")
         .value;
     assert_eq!(day.timeline.len(), 2);
@@ -63,6 +79,7 @@ fn timeline_and_viewfinder_show_the_same_position_at_the_same_utc() {
                 pointing: Some((90.0, 0.0)),
                 instant,
                 max_distance_m: 5_000.0,
+                refraction: model,
             },
             &Flat,
         )

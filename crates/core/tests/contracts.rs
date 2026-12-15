@@ -41,3 +41,23 @@ fn calculation_result_fixtures() {
     ));
     assert!(bad.is_err());
 }
+
+/// TER-005: `Scenario.refraction` (Zod) und `RefractionModel` (Rust) lesen dieselben Fixtures gleich.
+#[test]
+fn refraction_model_fixtures() {
+    use pp_core::atmosphere::RefractionModel;
+    let read = |p: &str| -> serde_json::Value { serde_json::from_str(&common::read(p)).expect("JSON") };
+    let ok = read("tests/contracts/valid/scenario.with-refraction.v1.json");
+    let m: RefractionModel = serde_json::from_value(ok["refraction"].clone()).expect("gültig");
+    assert_eq!(
+        m.validate().expect("im Bereich"),
+        RefractionModel::Manual {
+            pressure_hpa: 780.0,
+            temperature_c: -12.5,
+            terrain_k: 0.2
+        }
+    );
+    let bad = read("tests/contracts/invalid/scenario.refraction-pressure-out-of-range.json");
+    let m: RefractionModel = serde_json::from_value(bad["refraction"].clone()).expect("lesbar");
+    assert_eq!(m.validate().expect_err("ausserhalb").code(), "E_OUT_OF_RANGE");
+}

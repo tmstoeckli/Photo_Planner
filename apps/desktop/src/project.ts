@@ -5,7 +5,15 @@
  * Verlustfrei (FR-001): Felder, die die Oberfläche nicht bearbeitet (Beschreibung, Tags, weitere
  * Varianten, Kameras, Suchaufträge), werden aus dem geladenen Dokument (`base`) übernommen.
  */
-import { Project, type CameraRig, type Observer, type ProjectView, type Scenario, type Target } from "@photoplanner/contracts";
+import {
+  Project,
+  type CameraRig,
+  type Observer,
+  type ProjectView,
+  type RefractionModel,
+  type Scenario,
+  type Target,
+} from "@photoplanner/contracts";
 
 export const DISPLAY_TIME_ZONE = "Europe/Zurich";
 
@@ -59,6 +67,10 @@ export interface PlanState {
   demVersion: string | null;
   map: MapViewState | null;
   layers: Record<LayerId, boolean>;
+  /** Refraktionsmodell (TER-005) der aktiven Variante. */
+  refraction: RefractionModel;
+  /** Eigene Sonnenhöhen [°] (AST-002), aufsteigend. */
+  sunLevels: number[];
   /** Zuletzt geladenes Dokument, für Felder ausserhalb der Oberfläche. */
   base: Project | null;
 }
@@ -99,6 +111,8 @@ export function newPlan(): PlanState {
     demVersion: null,
     map: null,
     layers: defaultLayers(),
+    refraction: { kind: "STANDARD" },
+    sunLevels: [],
     base: null,
   };
 }
@@ -170,6 +184,8 @@ export function toProjectJson(plan: PlanState): string {
           azimuthOffsetDeg: round(plan.offset.az, 6),
           elevationOffsetDeg: round(plan.offset.el, 6),
         },
+        refraction: plan.refraction,
+        ...(plan.sunLevels.length > 0 ? { sunElevationsDeg: plan.sunLevels } : {}),
         sourceVersions,
       }
     : null;
@@ -242,6 +258,8 @@ export function fromProjectJson(json: string): PlanState {
     demVersion: scenario?.sourceVersions["copernicus-dem"] ?? null,
     map: p.view?.map ?? null,
     layers,
+    refraction: scenario?.refraction ?? { kind: "STANDARD" },
+    sunLevels: scenario?.sunElevationsDeg ?? [],
     base: p,
   };
 }

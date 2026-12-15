@@ -284,3 +284,45 @@ fn terrain_next_to_target_is_ignored_within_target_zone() {
         .value;
     assert!(!los.visible);
 }
+
+/// TER-005: Modellwechsel ändert die Sichtbarkeit reproduzierbar; der Vergleich ist dieselbe Rechnung
+/// wie eine vollständige Neuberechnung mit dem anderen k.
+#[test]
+fn variants_equal_full_recomputation() {
+    use pp_core::atmosphere::RefractionModel;
+    use pp_geo::refraction_variants;
+    // Wie `earth_curvature_hides_low_target`: 10,5 km bei 2 m Höhe ist nur mit Refraktion sichtbar.
+    let terrain = flat_with(vec![]);
+    let (cam, tgt) = (point(0.0, 2.0), point(10_500.0, 2.0));
+    let base = line_of_sight(&cam, &tgt, &terrain, settings(0.13))
+        .expect("Rechnung")
+        .value;
+    let variants = refraction_variants(&base, RefractionModel::Standard);
+    let ids: Vec<&str> = variants.iter().map(|v| v.id.as_str()).collect();
+    assert_eq!(ids, ["geometric", "model", "bandMin", "bandMax"]);
+    for v in &variants {
+        let full = line_of_sight(&cam, &tgt, &terrain, settings(v.terrain_k))
+            .expect("Rechnung")
+            .value;
+        assert_eq!(v.visible, full.visible, "{}", v.id);
+        assert!((v.min_clearance_m - full.min_clearance_m).abs() < 1e-6, "{}", v.id);
+        assert!(
+            (v.elevation_apparent_deg - full.elevation_apparent_deg).abs() < 1e-12,
+            "{}",
+            v.id
+        );
+        assert_eq!(
+            v.first_obstruction_distance_m,
+            full.first_obstruction.map(|p| p.distance_m),
+            "{}",
+            v.id
+        );
+    }
+    // geometrisch verdeckt, Standard frei, Band: k = 0,03 verdeckt, k = 0,23 frei
+    let vis: Vec<bool> = variants.iter().map(|v| v.visible).collect();
+    assert_eq!(vis, [false, true, false, true]);
+    // gleiche Eingaben → gleiche Ausgaben
+    assert_eq!(variants, refraction_variants(&base, RefractionModel::Standard));
+    // geometrisches Modell: kein Band
+    assert_eq!(refraction_variants(&base, RefractionModel::Geometric).len(), 2);
+}

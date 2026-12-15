@@ -15,6 +15,7 @@
 
 use crate::dem::ElevationModel;
 use crate::IMPLEMENTATION_VERSION;
+use pp_core::atmosphere::RefractionModel;
 use pp_core::coords::ecef::{ecef_to_geodetic, geodetic_to_ecef};
 use pp_core::coords::ellipsoid::WGS84;
 use pp_core::coords::enu::ecef_delta_to_enu;
@@ -307,4 +308,68 @@ pub fn line_of_sight(
         warnings,
         calculated_at: None,
     })
+}
+
+/// Sichtbarkeit derselben Sichtlinie mit einem anderen Refraktionskoeffizienten (TER-005 «vergleichbar»).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RefractionVariant {
+    /// `geometric` (k = 0), `model` (gewähltes Modell), `bandMin` / `bandMax` (Grenzen des Unsicherheitsbands).
+    pub id: String,
+    /// Refraktionskoeffizient k.
+    pub terrain_k: f64,
+    /// `true`, wenn kein innerer Punkt den Strahl schneidet.
+    pub visible: bool,
+    /// Kleinste Freiheit [m].
+    pub min_clearance_m: f64,
+    /// Erste Abschattung ab Kamera [m].
+    pub first_obstruction_distance_m: Option<f64>,
+    /// Scheinbarer Höhenwinkel zum Ziel [°].
+    pub elevation_apparent_deg: f64,
+}
+
+/// Wertet eine berechnete Sichtlinie für weitere Koeffizienten aus. Das Geländeprofil hängt nicht von k ab;
+/// der Strahl liegt bei Abstand s um (k − k₀)·s·(D − s)/(2R) höher oder tiefer. Damit entspricht der
+/// Vergleich der Rechnung von [`line_of_sight`] mit dem anderen k (Test `variants_equal_full_recomputation`).
+pub fn refraction_variants(los: &LineOfSight, model: RefractionModel) -> Vec<RefractionVariant> {
+    let mut ks: Vec<(&str, f64)> = vec![("geometric", 0.0), ("model", model.atmosphere().terrain_k)];
+    if let Some(b) = model.band() {
+        ks.push(("bandMin", b.high.terrain_k));
+        ks.push(("bandMax", b.low.terrain_k));
+    }
+    let r = los
+        .profile
+        .first()
+        .map_or(6_371_000.0, |p| gaussian_radius(p.latitude_deg.to_radians()));
+    let d = los.distance_m;
+    let n = los.profile.len().saturating_sub(1);
+    let checked_until = d - los.target_zone_m;
+    ks.into_iter()
+        .map(|(id, k)| {
+            let lift = |s: f64| (k - los.refraction_coefficient) * s * (d - s) / (2.0 * r);
+            let mut min: Option<(f64, f64)> = None;
+            let mut first = None;
+            for p in los.profile.get(1..n).unwrap_or(&[]) {
+                if p.distance_m >= checked_until {
+                    continue;
+                }
+                let c = p.clearance_m + lift(p.distance_m);
+                if min.is_none_or(|(m, _)| c < m) {
+                    min = Some((c, p.distance_m));
+                }
+                if c < 0.0 && first.is_none() {
+                    first = Some(p.distance_m);
+                }
+            }
+            let fallback = los.profile.first().map_or(0.0, |p| p.clearance_m);
+            RefractionVariant {
+                id: id.into(),
+                terrain_k: k,
+                visible: first.is_none(),
+                min_clearance_m: min.map_or(fallback, |(m, _)| m),
+                first_obstruction_distance_m: first,
+                elevation_apparent_deg: los.elevation_geometric_deg + (k * d / (2.0 * r)).to_degrees(),
+            }
+        })
+        .collect()
 }

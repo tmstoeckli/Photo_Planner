@@ -20,6 +20,7 @@ fachlichen und technischen Freigabe durch den Auftraggeber (Masterprompt §3, Ra
 | [0010](0010-geodaten-osm-copernicus.md) | Karten OSM, Höhenmodell Copernicus DEM | Akzeptiert (P1), Lizenzen bestätigt 2026-12-15 | Gate D erledigt (swisstopo offen) |
 | [0011](0011-projektspeicherung-sqlite.md) | Lokale Projektspeicherung in SQLite | Akzeptiert (P1) | – |
 | [0012](0012-lokale-entwicklung.md) | Entwicklung nur lokal, Prüfungen lokal statt GitHub-CI | Akzeptiert | – |
+| [0013](0013-refraktionsmodell.md) | Refraktionsmodell und Unsicherheitsband (TER-005) | Akzeptiert (P2 E1), Bandbreite freigegeben 2026-12-15 | – |
 | ADR-01 (Konzept) | Desktop-/Mobile-Shell (Tauri 2 oder Alternative) | **Entschieden → [ADR-0008](0008-desktop-shell-tauri.md)** (Mobile offen) | Gate A |
 | ADR-02 (Konzept) | Astronomiebibliothek, Ephemeriden, Zeitskalen-Präzision | **Entschieden → [ADR-0007](0007-astronomiebibliothek.md)** | Gate B |
 | ADR-03 (Konzept) | CesiumJS vs. Three.js, Offline-Terrain | **P1: 2D → [ADR-0009](0009-sucher-2d.md)**; 3D offen | vor P5 |

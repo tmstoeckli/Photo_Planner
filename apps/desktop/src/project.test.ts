@@ -57,6 +57,34 @@ describe("Projekt ↔ Arbeitszustand", () => {
     expect(back.layers).toEqual(plan.layers);
   });
 
+  it("Refraktionsmodell und eigene Sonnenhöhen werden gespeichert (TER-005, AST-002)", () => {
+    const plan: PlanState = {
+      ...samplePlan(),
+      refraction: { kind: "MANUAL", pressureHpa: 780, temperatureC: -12.5, terrainK: 0.2 },
+      sunLevels: [-2.5, 3, 10],
+    };
+    const json = toProjectJson(plan);
+    const scenario = JSON.parse(json).scenarios[0];
+    expect(scenario.refraction).toEqual(plan.refraction);
+    expect(scenario.sunElevationsDeg).toEqual([-2.5, 3, 10]);
+    const back = fromProjectJson(json);
+    expect(back.refraction).toEqual(plan.refraction);
+    expect(back.sunLevels).toEqual(plan.sunLevels);
+  });
+
+  it("älteres Projekt ohne Refraktion öffnet mit Standardatmosphäre", () => {
+    const old = JSON.parse(toProjectJson(samplePlan()));
+    delete old.scenarios[0].refraction;
+    const back = fromProjectJson(JSON.stringify(old));
+    expect(back.refraction).toEqual({ kind: "STANDARD" });
+    expect(back.sunLevels).toEqual([]);
+  });
+
+  it("ungültige Refraktionswerte werden vor dem Speichern abgewiesen", () => {
+    const plan: PlanState = { ...samplePlan(), refraction: { kind: "MANUAL", pressureHpa: 2000, temperatureC: 10, terrainK: 0.13 } };
+    expect(() => toProjectJson(plan)).toThrow();
+  });
+
   it("zweites Speichern ändert ausser updatedAt nichts (verlustfrei)", () => {
     const first = toProjectJson(samplePlan());
     const second = toProjectJson(fromProjectJson(first));

@@ -12,6 +12,7 @@ use crate::ephemeris::{Body, Ephemeris};
 use crate::refraction;
 use crate::topocentric::{apparent_topocentric, EarthOrientation, ObserverFrame, AU_M};
 use crate::vector::{dot, norm, scale, sub};
+use pp_core::atmosphere::Atmosphere;
 use pp_core::coords::GeodeticPosition;
 use pp_core::time::UtcInstant;
 use pp_core::units::Angle;
@@ -48,7 +49,7 @@ impl Limb {
 }
 
 /// Behandlung der astronomischen Refraktion.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum RefractionMode {
     /// Keine Refraktion (geometrisch/«airless»), wie T-06.
@@ -57,6 +58,8 @@ pub enum RefractionMode {
     Almanac,
     /// Standardatmosphäre nach Sæmundsson (wie im Sucher), abhängig von der Höhe.
     Standard,
+    /// Gewähltes Modell bzw. Grenzfall des Unsicherheitsbands (TER-005).
+    Model(Atmosphere),
 }
 
 /// Scheinbare Höhe eines Scheibenpunkts [°] aus der Höhe des Mittelpunkts ohne Refraktion.
@@ -71,6 +74,7 @@ pub fn observed_limb_elevation_deg(
         RefractionMode::None => h,
         RefractionMode::Almanac => h + ALMANAC_HORIZON_REFRACTION_DEG,
         RefractionMode::Standard => refraction::apparent_elevation(Angle::from_degrees(h)).degrees(),
+        RefractionMode::Model(a) => a.apparent_elevation_deg(h),
     }
 }
 

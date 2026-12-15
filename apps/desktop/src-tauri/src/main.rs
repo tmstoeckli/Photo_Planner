@@ -10,12 +10,16 @@
 mod dem_store;
 
 use pp_astro::{moon_illumination, Illumination, SofaEphemeris};
+use pp_core::atmosphere::RefractionModel;
 use pp_core::coords::{GeodeticPosition, Height};
 use pp_core::provenance::CalculationResult;
 use pp_core::provenance::DataSourceRef;
 use pp_core::time::local::local_to_utc;
 use pp_core::time::{AmbiguityPolicy, TimeZoneId, UtcInstant};
-use pp_geo::{line_of_sight as los, measure, ElevationModel, LineOfSight, LineOfSightSettings, Measurement};
+use pp_geo::{
+    horizon_mask as mask, line_of_sight as los, measure, refraction_variants, ElevationModel, HorizonMask, LineOfSight,
+    LineOfSightSettings, Measurement, RefractionVariant,
+};
 use pp_photo::{camera::field_of_view as fov, CameraRigV1, FieldOfView};
 use pp_storage::{ProjectStore, ProjectSummary};
 use pp_viewfinder::{compose, day_events, DayEvents, Scene, SceneInput};
@@ -203,25 +207,76 @@ fn on_ground(dem: &dyn ElevationModel, p: GroundPoint) -> CmdResult<GeodeticPosi
     )?)
 }
 
+/// Sichtlinie im gewählten Modell plus Vergleich geometrisch / Band (TER-002, TER-005).
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct LineOfSightReport {
+    #[serde(flatten)]
+    line: LineOfSight,
+    refraction: RefractionModel,
+    variants: Vec<RefractionVariant>,
+}
+
 #[tauri::command]
 fn line_of_sight(
     state: tauri::State<'_, AppState>,
     camera: GroundPoint,
     target: GroundPoint,
-    refraction_coefficient: Option<f64>,
-) -> CmdResult<CalculationResult<LineOfSight>> {
+    refraction: Option<RefractionModel>,
+) -> CmdResult<CalculationResult<LineOfSightReport>> {
+    let model = refraction.unwrap_or_default().validate()?;
     let dem = dem_read(&state)?;
     let set = dem.set();
-    let mut settings = LineOfSightSettings::default();
-    if let Some(k) = refraction_coefficient {
-        settings.refraction_coefficient = k;
-    }
-    Ok(stamp(los(
-        &on_ground(set, camera)?,
-        &on_ground(set, target)?,
-        set,
-        settings,
-    )?))
+    let settings = LineOfSightSettings {
+        refraction_coefficient: model.atmosphere().terrain_k,
+        ..LineOfSightSettings::default()
+    };
+    let r = los(&on_ground(set, camera)?, &on_ground(set, target)?, set, settings)?;
+    let variants = refraction_variants(&r.value, model);
+    let mut result = CalculationResult {
+        schema_version: r.schema_version,
+        value: LineOfSightReport {
+            line: r.value,
+            refraction: model,
+            variants,
+        },
+        units: r.units,
+        method: r.method,
+        sources: r.sources,
+        uncertainty: r.uncertainty,
+        warnings: r.warnings,
+        calculated_at: None,
+    };
+    result.method.description = format!("{}; Modell {}", result.method.description, model.describe());
+    Ok(stamp(result))
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct HorizonMaskRequest {
+    camera: GroundPoint,
+    step_deg: Option<f64>,
+    max_distance_m: Option<f64>,
+    refraction: Option<RefractionModel>,
+}
+
+/// 360°-Horizontmaske am Standort (TER-003) mit Refraktionsband (TER-005).
+#[tauri::command]
+async fn horizon_mask(app: tauri::AppHandle, request: HorizonMaskRequest) -> CmdResult<CalculationResult<HorizonMask>> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<AppState>();
+        let dem = dem_read(&state)?;
+        let set = dem.set();
+        Ok(stamp(mask(
+            &on_ground(set, request.camera)?,
+            set,
+            request.step_deg.unwrap_or(0.25),
+            request.max_distance_m.unwrap_or(60_000.0),
+            request.refraction.unwrap_or_default(),
+        )?))
+    })
+    .await
+    .map_err(|e| CommandError::new("E_DEM_STORE", e.to_string()))?
 }
 
 /// Eine Zelle im Vergleich Standort × Ziel (GEO-002). Fehler (z. B. keine Höhendaten) je Zelle.
@@ -254,7 +309,9 @@ async fn compare(
     app: tauri::AppHandle,
     observers: Vec<GroundPoint>,
     targets: Vec<GroundPoint>,
+    refraction: Option<RefractionModel>,
 ) -> CmdResult<Comparison> {
+    let model = refraction.unwrap_or_default().validate()?;
     if observers.len() > MAX_COMPARE_POINTS || targets.len() > MAX_COMPARE_POINTS {
         return Err(CommandError::new(
             "E_OUT_OF_RANGE",
@@ -265,7 +322,10 @@ async fn compare(
         let state = app.state::<AppState>();
         let dem = dem_read(&state)?;
         let set = dem.set();
-        let settings = LineOfSightSettings::default();
+        let settings = LineOfSightSettings {
+            refraction_coefficient: model.atmosphere().terrain_k,
+            ..LineOfSightSettings::default()
+        };
         let k = settings.refraction_coefficient;
         let mut cells = Vec::with_capacity(observers.len() * targets.len());
         for (oi, o) in observers.iter().enumerate() {
@@ -322,6 +382,8 @@ struct SceneRequest {
     pointing: Option<(f64, f64)>,
     utc: String,
     max_distance_m: Option<f64>,
+    #[serde(default)]
+    refraction: RefractionModel,
 }
 
 #[tauri::command]
@@ -337,6 +399,7 @@ async fn scene(app: tauri::AppHandle, request: SceneRequest) -> CmdResult<Calcul
             pointing: request.pointing,
             instant: UtcInstant::parse_iso8601(&request.utc)?,
             max_distance_m: request.max_distance_m.unwrap_or(60_000.0),
+            refraction: request.refraction,
         };
         Ok(stamp(compose(&input, set)?))
     })
@@ -357,6 +420,9 @@ struct DayEventsRequest {
     /// Frei gewählte Sonnenhöhen [°] (Mittelpunkt, ohne Refraktion), AST-002.
     #[serde(default)]
     sun_elevations_deg: Vec<f64>,
+    /// Refraktionsmodell (TER-005); fehlt es, gilt die Standardatmosphäre.
+    #[serde(default)]
+    refraction: RefractionModel,
 }
 
 /// Ereignisse von Sonne und Mond für einen lokalen Kalendertag (AST-001), mit Dämmerung und Zeitleiste (AST-002).
@@ -386,6 +452,7 @@ async fn sky_events(app: tauri::AppHandle, request: DayEventsRequest) -> CmdResu
             UtcInstant::parse_iso8601(&request.utc)?,
             request.max_distance_m.unwrap_or(60_000.0),
             &request.sun_elevations_deg,
+            request.refraction,
         )?))
     })
     .await
@@ -442,6 +509,7 @@ fn main() {
             dem_import,
             terrain_height,
             line_of_sight,
+            horizon_mask,
             compare,
             sky_events,
             scene

@@ -442,6 +442,76 @@
             ],
             "additionalProperties": false
           },
+          "refraction": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "GEOMETRIC"
+                  }
+                },
+                "required": [
+                  "kind"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "STANDARD"
+                  }
+                },
+                "required": [
+                  "kind"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "MANUAL"
+                  },
+                  "pressureHpa": {
+                    "type": "number",
+                    "minimum": 500,
+                    "maximum": 1100
+                  },
+                  "temperatureC": {
+                    "type": "number",
+                    "minimum": -50,
+                    "maximum": 50
+                  },
+                  "terrainK": {
+                    "type": "number",
+                    "minimum": -0.5,
+                    "maximum": 1
+                  }
+                },
+                "required": [
+                  "kind",
+                  "pressureHpa",
+                  "temperatureC",
+                  "terrainK"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          },
+          "sunElevationsDeg": {
+            "maxItems": 16,
+            "type": "array",
+            "items": {
+              "type": "number",
+              "minimum": -90,
+              "maximum": 90
+            }
+          },
           "sourceVersions": {
             "type": "object",
             "propertyNames": {

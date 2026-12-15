@@ -4,14 +4,17 @@
 //! zeichnet: Bildfeld der Kamera, Geländehorizont im Bild, Sonne und Mond massstabsgetreu mit
 //! Verdeckung durch das Gelände, Zielpunkt.
 //!
-//! Konventionen: Gelände-Höhenwinkel mit terrestrischer Refraktion (k = 0,13), Sonne/Mond mit
-//! astronomischer Refraktion der Standardatmosphäre (`pp_astro::refraction`).
+//! Konventionen: Gelände-Höhenwinkel mit terrestrischer Refraktion k, Sonne/Mond mit astronomischer
+//! Refraktion nach Sæmundsson – beides aus dem gewählten Refraktionsmodell (`pp_core::atmosphere`,
+//! TER-005; Standard wie P1: k = 0,13, 1010 hPa, 10 °C). Mit Unsicherheitsband wird zusätzlich die
+//! Sichtbarkeit in den beiden Grenzfällen angegeben.
 
 pub mod events;
 
-pub use events::{day_events, BodyEvents, DayEvents};
+pub use events::{day_events, BodyEvents, DayEvents, TerrainContact};
 
-use pp_astro::{apparent_topocentric, refraction, track, Body, EarthOrientation, SofaEphemeris};
+use pp_astro::{apparent_topocentric, track, Body, EarthOrientation, SofaEphemeris};
+use pp_core::atmosphere::RefractionModel;
 use pp_core::coords::ecef::geodetic_to_ecef;
 use pp_core::coords::ellipsoid::WGS84;
 use pp_core::coords::enu::ecef_delta_to_enu;
@@ -29,8 +32,8 @@ use pp_photo::projection::image_size_mm;
 use pp_photo::{CameraPointing, CameraRig, ImagePoint};
 use serde::{Deserialize, Serialize};
 
-/// Terrestrischer Refraktionskoeffizient für Gelände und Ziel.
-pub const TERRAIN_REFRACTION_K: f64 = 0.13;
+/// Terrestrischer Refraktionskoeffizient der Standardatmosphäre (P1-Wert, Standard des Modells).
+pub const TERRAIN_REFRACTION_K: f64 = pp_core::atmosphere::STANDARD_TERRAIN_K;
 /// Anzahl Horizont-Abtastungen über die Bildbreite.
 const HORIZON_SAMPLES_ACROSS_FRAME: f64 = 400.0;
 
@@ -49,6 +52,8 @@ pub struct SceneInput {
     pub instant: UtcInstant,
     /// Suchdistanz des Horizonts [m].
     pub max_distance_m: f64,
+    /// Refraktionsmodell (TER-005).
+    pub refraction: RefractionModel,
 }
 
 /// Blickrichtung der Kamera.
@@ -99,7 +104,7 @@ pub struct BodyView {
     pub azimuth_deg: f64,
     /// Höhe ohne Refraktion [°].
     pub elevation_airless_deg: f64,
-    /// Scheinbare Höhe mit Refraktion (Standardatmosphäre) [°].
+    /// Beobachtete Höhe mit Refraktion des gewählten Modells [°].
     pub elevation_apparent_deg: f64,
     /// Scheinbarer Durchmesser [°].
     pub angular_diameter_deg: f64,
@@ -107,6 +112,9 @@ pub struct BodyView {
     pub terrain_elevation_deg: f64,
     /// Sichtbarkeit gegenüber dem Gelände.
     pub visibility: BodyVisibility,
+    /// Sichtbarkeit in den Grenzfällen des Unsicherheitsbands [Körper tief/Gelände hoch, Körper hoch/Gelände tief];
+    /// `None` beim geometrischen Modell.
+    pub visibility_band: Option<[BodyVisibility; 2]>,
     /// Lage des Mittelpunkts im Bild (`None`, wenn hinter der Kamera).
     pub image: Option<ImagePoint>,
     /// Radius der Scheibe auf dem Sensor [mm].
@@ -137,7 +145,7 @@ pub struct TrackImagePoint {
     pub offset_min: f64,
     /// Azimut [°].
     pub azimuth_deg: f64,
-    /// Beobachtete Höhe (Standardatmosphäre) [°].
+    /// Beobachtete Höhe (gewähltes Refraktionsmodell) [°].
     pub elevation_deg: f64,
     /// Lage im Bild.
     pub image: ImagePoint,
@@ -176,6 +184,8 @@ pub struct Scene {
     pub target: Option<TargetView>,
     /// Bahnen von Sonne und Mond ± 3 h (Punkte alle 10 min).
     pub tracks: Vec<BodyTrack>,
+    /// Verwendetes Refraktionsmodell.
+    pub refraction: RefractionModel,
 }
 
 fn gaussian_radius(lat_rad: f64) -> f64 {
@@ -218,8 +228,58 @@ fn push_source(sources: &mut Vec<DataSourceRef>, new: &[DataSourceRef]) {
     }
 }
 
+fn visibility(apparent_deg: f64, radius_deg: f64, terrain_deg: f64) -> BodyVisibility {
+    if apparent_deg - radius_deg >= terrain_deg {
+        BodyVisibility::Visible
+    } else if apparent_deg + radius_deg <= terrain_deg {
+        BodyVisibility::Hidden
+    } else {
+        BodyVisibility::PartlyHidden
+    }
+}
+
+/// Höhenwinkel der Geländekante in Richtung `az` für den Koeffizienten `k`.
+fn edge(input: &SceneInput, dem: &dyn ElevationModel, az: f64, k: f64) -> CoreResult<CalculationResult<f64>> {
+    let r = horizon_profile(&input.camera, dem, az, az, 1.0, input.max_distance_m, k)?;
+    Ok(CalculationResult {
+        schema_version: r.schema_version,
+        value: r.value.points.first().map_or(-90.0, |p| p.elevation_deg),
+        units: r.units,
+        method: r.method,
+        sources: r.sources,
+        uncertainty: r.uncertainty,
+        warnings: r.warnings,
+        calculated_at: None,
+    })
+}
+
+/// Text der Refraktionswarnung zum Modell.
+pub fn refraction_warning(model: RefractionModel) -> Warning {
+    match model {
+        RefractionModel::Geometric => Warning::new(
+            WarningCode::NoRefraction,
+            "Geometrisches Modell: Gelände und Himmelskörper ohne Refraktion; in Horizontnähe liegen \
+             die beobachteten Höhen typisch ≈ 0,5° höher. Nur als Vergleichsfall gedacht.",
+        ),
+        m => Warning::new(
+            WarningCode::ApproximateModel,
+            format!(
+                "Refraktion: {}; Gelände k·s/(2R), Himmelskörper nach Sæmundsson. Unsicherheitsband k ± {} und \
+                 astronomisch ± {} %; aussergewöhnliche Refraktion (Inversion, Föhn) kann darüber hinausgehen.",
+                m.describe(),
+                pp_core::atmosphere::BAND_TERRAIN_K_DELTA,
+                pp_core::atmosphere::BAND_ASTRONOMICAL_RELATIVE * 100.0
+            ),
+        ),
+    }
+}
+
 /// Setzt die Szene zusammen.
 pub fn compose(input: &SceneInput, dem: &dyn ElevationModel) -> CoreResult<CalculationResult<Scene>> {
+    let model = input.refraction.validate()?;
+    let atm = model.atmosphere();
+    let k = atm.terrain_k;
+    let band = model.band();
     let mut warnings: Vec<Warning> = Vec::new();
     let mut sources: Vec<DataSourceRef> = Vec::new();
     let fov_result = field_of_view(&input.rig);
@@ -242,10 +302,7 @@ pub fn compose(input: &SceneInput, dem: &dyn ElevationModel) -> CoreResult<Calcu
     }
     warnings.retain(|w| w.code != WarningCode::NoRefraction);
 
-    let target_dir = input
-        .target
-        .as_ref()
-        .map(|t| direction_to(&input.camera, t, TERRAIN_REFRACTION_K));
+    let target_dir = input.target.as_ref().map(|t| direction_to(&input.camera, t, k));
 
     let (az0, el0) = match (input.pointing, target_dir) {
         (Some(p), _) => p,
@@ -254,7 +311,7 @@ pub fn compose(input: &SceneInput, dem: &dyn ElevationModel) -> CoreResult<Calcu
             let moon = &astro[1].1;
             (
                 moon.azimuth.degrees(),
-                refraction::apparent_elevation(moon.elevation_airless).degrees(),
+                atm.apparent_elevation_deg(moon.elevation_airless.degrees()),
             )
         }
     };
@@ -285,7 +342,7 @@ pub fn compose(input: &SceneInput, dem: &dyn ElevationModel) -> CoreResult<Calcu
         az0 + half_span,
         step,
         input.max_distance_m,
-        TERRAIN_REFRACTION_K,
+        k,
     )?;
     push_unique(&mut warnings, &horizon.warnings);
     push_source(&mut sources, &horizon.sources);
@@ -314,44 +371,42 @@ pub fn compose(input: &SceneInput, dem: &dyn ElevationModel) -> CoreResult<Calcu
     let mut bodies = Vec::new();
     for (body, pos) in &astro {
         let az = pos.azimuth.degrees();
-        let apparent = refraction::apparent_elevation(pos.elevation_airless);
-        let edge = horizon_profile(
-            &input.camera,
-            dem,
-            az,
-            az,
-            1.0,
-            input.max_distance_m,
-            TERRAIN_REFRACTION_K,
-        )?;
-        push_unique(&mut warnings, &edge.warnings);
-        let terrain = edge.value.points.first().map_or(-90.0, |p| p.elevation_deg);
+        let airless = pos.elevation_airless.degrees();
+        let e = atm.apparent_elevation_deg(airless);
+        let edge_now = edge(input, dem, az, k)?;
+        push_unique(&mut warnings, &edge_now.warnings);
+        let terrain = edge_now.value;
         let radius_deg = pos.angular_diameter.degrees() / 2.0;
-        let e = apparent.degrees();
-        let visibility = if e - radius_deg >= terrain {
-            BodyVisibility::Visible
-        } else if e + radius_deg <= terrain {
-            BodyVisibility::Hidden
-        } else {
-            BodyVisibility::PartlyHidden
+        let visibility_band = match band {
+            Some(b) => {
+                let low = visibility(
+                    b.low.apparent_elevation_deg(airless),
+                    radius_deg,
+                    edge(input, dem, az, b.low.terrain_k)?.value,
+                );
+                let high = visibility(
+                    b.high.apparent_elevation_deg(airless),
+                    radius_deg,
+                    edge(input, dem, az, b.high.terrain_k)?.value,
+                );
+                Some([low, high])
+            }
+            None => None,
         };
         bodies.push(BodyView {
             body: body.as_str().to_owned(),
             azimuth_deg: az,
-            elevation_airless_deg: pos.elevation_airless.degrees(),
+            elevation_airless_deg: airless,
             elevation_apparent_deg: e,
             angular_diameter_deg: pos.angular_diameter.degrees(),
             terrain_elevation_deg: terrain,
-            visibility,
-            image: pointing.project(&frame, pos.azimuth, apparent),
+            visibility: visibility(e, radius_deg, terrain),
+            visibility_band,
+            image: pointing.project(&frame, pos.azimuth, Angle::from_degrees(e)),
             radius_mm: image_size_mm(&frame, pos.angular_diameter) / 2.0,
         });
     }
-    warnings.push(Warning::new(
-        WarningCode::ApproximateModel,
-        "Refraktion: Gelände mit k = 0,13, Sonne/Mond mit Standardatmosphäre (10 °C, 1010 hPa); \
-         in Horizontnähe sind Abweichungen von mehreren Bogenminuten möglich.",
-    ));
+    warnings.push(refraction_warning(model));
 
     let mut tracks = Vec::new();
     let t0 = input.instant.unix_seconds();
@@ -367,17 +422,18 @@ pub fn compose(input: &SceneInput, dem: &dyn ElevationModel) -> CoreResult<Calcu
         let points = pts
             .into_iter()
             .filter_map(|p| {
+                let observed = atm.apparent_elevation_deg(p.elevation_airless_deg);
                 pointing
                     .project(
                         &frame,
                         Angle::from_degrees(p.azimuth_deg),
-                        Angle::from_degrees(p.elevation_observed_deg),
+                        Angle::from_degrees(observed),
                     )
                     .map(|image| TrackImagePoint {
                         offset_min: ((p.utc.unix_seconds() - t0) / 60.0).round(),
                         utc: p.utc,
                         azimuth_deg: p.azimuth_deg,
-                        elevation_deg: p.elevation_observed_deg,
+                        elevation_deg: observed,
                         image,
                     })
             })
@@ -409,6 +465,7 @@ pub fn compose(input: &SceneInput, dem: &dyn ElevationModel) -> CoreResult<Calcu
             bodies,
             target,
             tracks,
+            refraction: model,
         },
         units: units_map(&[
             ("pointing.azimuthDeg", "deg"),
@@ -424,7 +481,7 @@ pub fn compose(input: &SceneInput, dem: &dyn ElevationModel) -> CoreResult<Calcu
         },
         sources,
         uncertainty: Uncertainty::unknown(
-            "Gelände: Rasterweite/Genauigkeit des Höhenmodells; Himmelskörper: Refraktionsnäherung in Horizontnähe",
+            "Gelände: Rasterweite/Genauigkeit des Höhenmodells; Refraktion als Band (visibilityBand)",
         ),
         warnings,
         calculated_at: None,
@@ -479,6 +536,7 @@ mod tests {
             pointing: None,
             instant: UtcInstant::parse_iso8601("2026-01-03T17:00:00Z").expect("Zeit"),
             max_distance_m: 20_000.0,
+            refraction: RefractionModel::Standard,
         };
         let scene = compose(&input, &Flat).expect("Szene").value;
         let t = scene.target.expect("Ziel");
@@ -509,6 +567,7 @@ mod tests {
             pointing: Some((0.0, 5.0)),
             instant: UtcInstant::parse_iso8601("2026-06-21T23:00:00Z").expect("Zeit"),
             max_distance_m: 5_000.0,
+            refraction: RefractionModel::Standard,
         };
         let scene = compose(&input, &Flat).expect("Szene").value;
         assert_eq!(scene.pointing.azimuth_deg, 0.0);
@@ -516,5 +575,61 @@ mod tests {
         let sun = scene.bodies.iter().find(|b| b.body == "sun").expect("Sonne");
         assert!(sun.elevation_apparent_deg < -10.0);
         assert_eq!(sun.visibility, BodyVisibility::Hidden);
+    }
+
+    /// TER-005: Modellwechsel ändert die Körperhöhen reproduzierbar; geometrisch = ohne Refraktion.
+    #[test]
+    fn refraction_model_switch_in_scene() {
+        let mk = |m: RefractionModel| SceneInput {
+            camera: pos(46.6, 7.9, 501.6),
+            target: Some(pos(46.58, 8.0, 3_967.0)),
+            rig: rig(),
+            pointing: None,
+            instant: UtcInstant::parse_iso8601("2026-01-03T17:00:00Z").expect("Zeit"),
+            max_distance_m: 20_000.0,
+            refraction: m,
+        };
+        let geo = compose(&mk(RefractionModel::Geometric), &Flat).expect("Szene");
+        let std = compose(&mk(RefractionModel::Standard), &Flat).expect("Szene");
+        let cold = compose(
+            &mk(RefractionModel::Manual {
+                pressure_hpa: 1030.0,
+                temperature_c: -10.0,
+                terrain_k: 0.13,
+            }),
+            &Flat,
+        )
+        .expect("Szene");
+        for i in 0..2 {
+            let (g, s, c) = (&geo.value.bodies[i], &std.value.bodies[i], &cold.value.bodies[i]);
+            assert_eq!(g.elevation_apparent_deg, g.elevation_airless_deg);
+            assert!(g.visibility_band.is_none() && s.visibility_band.is_some());
+            if s.elevation_airless_deg > -1.0 {
+                assert!(c.elevation_apparent_deg > s.elevation_apparent_deg);
+                assert!(s.elevation_apparent_deg > g.elevation_apparent_deg);
+            }
+        }
+        // Ziel: geometrisch tiefer als mit k = 0,13
+        let (tg, ts) = (
+            geo.value.target.clone().expect("Ziel"),
+            std.value.target.clone().expect("Ziel"),
+        );
+        assert!(tg.elevation_deg < ts.elevation_deg);
+        assert!(geo.warnings.iter().any(|w| w.code == WarningCode::NoRefraction));
+        // Reproduzierbar
+        assert_eq!(
+            std.value,
+            compose(&mk(RefractionModel::Standard), &Flat).expect("Szene").value
+        );
+        // Ungültige manuelle Werte werden abgewiesen
+        assert!(compose(
+            &mk(RefractionModel::Manual {
+                pressure_hpa: 2000.0,
+                temperature_c: 10.0,
+                terrain_k: 0.13
+            }),
+            &Flat
+        )
+        .is_err());
     }
 }

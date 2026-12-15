@@ -33,7 +33,12 @@ Stand: 2026-12-15 · Branch `main`
   Toleranzmatrix mit Referenzhardware. Bericht: [docs/p1-abschlussbericht.md](docs/p1-abschlussbericht.md).
   Auftraggeber: Handtest Mond hinter Eiger i. O., Abweichungen → P2-Backlog, K-13 belassen.
   Lizenzen OSM/OpenFreeMap/Copernicus/GeographicLib bestätigt (Gate D), Toleranzmatrix freigegeben (ADR-05).
-  **Nächste Phase P2 nur auf ausdrücklichen Auftrag.**
+- **P2 begonnen (Auftrag 2026-12-15).** Übersicht, Backlog, Etappenplan und Entscheide: [docs/p2-uebersicht.md](docs/p2-uebersicht.md)
+  (Geoid-Download, Geocoding und weitere Kartenanbieter: «später entscheiden»).
+- **P2 Etappe 1 umgesetzt (Gelände und Refraktion):** TER-003 360°-Horizontmaske mit Referenzgipfel- und Kontakttests,
+  TER-005 wählbares Refraktionsmodell (geometrisch/Standard/eigene Werte) mit Unsicherheitsband ([ADR-0013](docs/adr/0013-refraktionsmodell.md),
+  Bandbreite freigegeben), eigene Sonnenhöhen und Refraktion im Projekt (`Scenario`, additiv).
+  Bericht: [docs/p2-etappe1-bericht.md](docs/p2-etappe1-bericht.md). Handtest bestanden (2026-12-15), Commit freigegeben. **Nächste Etappe nur auf Auftrag** (Vorschlag: Etappe 2 Objektivprofile).
 
 ## Arbeitsweise
 Entwickelt wird **nur auf diesem Rechner** (ADR-0012). Massgebend ist `main` im lokalen Repository;
@@ -41,16 +46,16 @@ keine Pull Requests, keine GitHub-CI. Vor jedem Commit `npm run verify` (alle Pr
 GitHub (`origin`) dient nur als Sicherungskopie (`git push origin main`). P1 Etappe 1+2 liegen auf `main`
 (Commit `2d6dbda`); PR #1 wurde ohne Merge geschlossen.
 
-## Prüfstand (zuletzt lokal ausgeführt 2026-12-14)
-`npm run verify`: Format, Clippy, `cargo test` (126/126), `npm run check`
-(Vitest 30/30 + 14/14, Schema-Drift, Lizenzregister), `npm audit` – alles grün. Desktop-App startet mit Karte, Legende
-und Ebenenschaltern; Etappe 5 (Zeitleiste) vom Auftraggeber von Hand geprüft; Ergebnis des Handtests von Etappe 4 nicht gemeldet. Copernicus-Testkacheln liegen lokal in `data/dem/` (git-ignoriert).
+## Prüfstand (zuletzt lokal ausgeführt 2026-12-15)
+`npm run verify`: Format, Clippy, `cargo test` (140/140), `npm run check`
+(Vitest 33/33 + 21/21, Schema-Drift, Lizenzregister), `npm audit` – alles grün. P2 Etappe 1 vom Auftraggeber von Hand geprüft
+(App `target/p2/debug/photoplanner-desktop.exe`). Copernicus-Testkacheln liegen lokal in `data/dem/` (git-ignoriert).
 
 ## Offene Punkte
 1. **Gate A:** Windows-Spike erledigt (ADR-0008); zwei synchronisierte Fenster und Mobile offen.
 2. **Gate D:** Lizenzen OSM/OpenFreeMap/Copernicus am 2026-12-15 bestätigt; swisstopo vor Integration zu prüfen (Status `open`).
 3. **Schaltsekundentabelle** nur bis 2026-06-28 bestätigt → aktuelles IERS Bulletin C nachtragen.
-4. Vollständige Refraktion (TER-005), Geoidgitter → P2. Eigene Sonnenhöhen im Projekt speichern (Vertrag) offen.
+4. Refraktion (TER-005) und eigene Sonnenhöhen im Projekt: P2 Etappe 1 umgesetzt. Geoidgitter: Entscheid «später» (mit Etappe 4).
 5. LV95 gegen amtliche Kontrollpunkte (mm-Niveau) prüfen; bisher nur gegen Näherungsformeln (≈ 1 m).
 6. `npm run verify`: Secret-Scanning und Rust-Abhängigkeitsprüfung (`cargo audit`) fehlen noch.
 7. Datensicherung: FreeFileSync-Job nach `F:\Backup\PhotoPlanner` eingerichtet und am 2026-12-14 erfolgreich gelaufen

@@ -4,7 +4,7 @@
  * blaue und goldene Stunde sowie frei gewählte Sonnenhöhen (AST-002).
  * Ein Klick auf eine Zeit stellt Sucher, Karte und Zeitleiste auf diesen Zeitpunkt.
  */
-import type { BandInterval, DayEvents, HorizonCrossing, Illumination, SunBand } from "./api.ts";
+import type { BandInterval, DayEvents, HorizonCrossing, Illumination, SunBand, TerrainContact } from "./api.ts";
 import { DISPLAY_TIME_ZONE } from "./project.ts";
 
 const fmt = (v: number, d = 1) => v.toLocaleString("de-CH", { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -25,6 +25,19 @@ const PHASE = { newMoon: "Neumond", firstQuarter: "Erstes Viertel", fullMoon: "V
 function contactLabel(c: HorizonCrossing): string {
   if (c.rising) return { upper: "Oberrand erscheint", center: "Mitte erscheint", lower: "Scheibe ganz frei" }[c.limb];
   return { lower: "Unterrand berührt", center: "Mitte verdeckt", upper: "Scheibe verschwunden" }[c.limb];
+}
+
+/** Zeitspanne eines Kontakts im Refraktionsband (TER-005), z. B. «−1 min 10 s / +55 s». */
+export function contactSpread(c: TerrainContact): string {
+  if (c.grazing) return "streifend – Band kann ihn > 30 min verschieben oder aufheben";
+  if (!c.earliestUtc || !c.latestUtc) return "–";
+  const t = Date.parse(c.utc);
+  const part = (ms: number) => {
+    const s = Math.round(Math.abs(ms) / 1000);
+    const text = s >= 60 ? `${Math.floor(s / 60)} min${s % 60 ? ` ${s % 60} s` : ""}` : `${s} s`;
+    return `${ms < 0 ? "−" : "+"}${text}`;
+  };
+  return `${part(Date.parse(c.earliestUtc) - t)} / ${part(Date.parse(c.latestUtc) - t)}`;
 }
 
 function phaseName(fraction: number, waxing: boolean): string {
@@ -80,6 +93,7 @@ export function SkyEvents({ events, moon, onPick }: { events: DayEvents; moon: I
                   <th>Zeit</th>
                   <th>Azimut</th>
                   <th>Horizont</th>
+                  <th title="früheste / späteste Zeit im Refraktionsband">Refraktionsband</th>
                 </tr>
               </thead>
               <tbody>
@@ -91,6 +105,7 @@ export function SkyEvents({ events, moon, onPick }: { events: DayEvents; moon: I
                     </td>
                     <td>{fmt(c.azimuthDeg, 2)}°</td>
                     <td>{fmt(c.horizonElevationDeg, 2)}°</td>
+                    <td className={c.grazing ? "warn" : ""}>{contactSpread(c)}</td>
                   </tr>
                 ))}
               </tbody>

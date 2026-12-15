@@ -1,7 +1,8 @@
 /**
  * PhotoPlanner Pro – P1: Karte mit schaltbaren Ebenen, mehrere Standorte und Ziele mit Vergleich,
  * Sonne/Mond, Höhenmodell, Sichtlinie, Bildwinkel, Sucher und lokale Projektspeicherung
- * (inkl. Ansichtszustand, FR-001).
+ * (inkl. Ansichtszustand, FR-001). P2 Etappe 1: wählbares Refraktionsmodell mit Unsicherheitsband
+ * (TER-005), 360°-Horizont (TER-003), eigene Sonnenhöhen im Projekt.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
@@ -21,17 +22,22 @@ import {
   compare,
   skyEvents,
   moonNow,
+  horizonMask,
   type Comparison,
+  type HorizonMask,
+  type LineOfSightReport,
+  type RefractionModel,
+  type Visibility,
   type DayEvents,
   type Illumination,
   type DemStatus,
   type GroundPoint,
-  type LineOfSight,
   type ProjectSummary,
   type Result,
   type Scene,
 } from "./api.ts";
 import { MapView, MAP_STYLE_URL, type MapPoint, type SightLine } from "./MapView.tsx";
+import { HorizonPanorama, type PanoramaTarget } from "./HorizonPanorama.tsx";
 import { Profile } from "./Profile.tsx";
 import { ResultDetails } from "./ResultDetails.tsx";
 import { SkyEvents } from "./SkyEvents.tsx";
@@ -78,12 +84,27 @@ function explain(e: unknown): string {
     : text;
 }
 
+const levelsText = (levels: number[]) => levels.map((v) => v.toLocaleString("de-CH")).join("; ");
+
+const VIS_TEXT: Record<Visibility, string> = { VISIBLE: "frei", PARTLY_HIDDEN: "teilweise verdeckt", HIDDEN: "verdeckt" };
+
+/** Sichtbarkeit im Band: «sicher», sonst die Spanne der Grenzfälle. */
+function bandText(nominal: Visibility, band: [Visibility, Visibility] | null): string {
+  if (!band) return "–";
+  if (band[0] === nominal && band[1] === nominal) return "sicher";
+  return `unsicher: ${VIS_TEXT[band[0]]} … ${VIS_TEXT[band[1]]}`;
+}
+
+const VARIANT_TEXT = { geometric: "geometrisch (ohne Refraktion)", model: "gewähltes Modell", bandMin: "Band: k klein", bandMax: "Band: k gross" } as const;
+
 export function App() {
   const [plan, setPlan] = useState<PlanState>(newPlan);
   const [localTime, setLocalTime] = useState(() => utcToLocalSeconds(plan.utc));
   const [sunLevelsText, setSunLevelsText] = useState("");
   const sunLevels = useMemo(() => parseLevels(sunLevelsText), [sunLevelsText]);
-  const sunLevelsKey = sunLevels.levels.join(" ");
+  const sunLevelsKey = plan.sunLevels.join(" ");
+  const [mask, setMask] = useState<Result<HorizonMask> | null>(null);
+  const [maskBusy, setMaskBusy] = useState(false);
   const [moon, setMoon] = useState<Illumination | null>(null);
   const [sceneUtc, setSceneUtc] = useState<string | null>(null);
   const [pickMode, setPickMode] = useState<PickMode>("observer");
@@ -94,7 +115,7 @@ export function App() {
   const [mapConsent, setMapConsent] = useState(() => localStorage.getItem(MAP_CONSENT_KEY) === "yes");
   const [dem, setDem] = useState<DemStatus | null>(null);
   const [sceneRes, setSceneRes] = useState<Result<Scene> | null>(null);
-  const [los, setLos] = useState<Result<LineOfSight> | null>(null);
+  const [los, setLos] = useState<Result<LineOfSightReport> | null>(null);
   const [projects, setProjects] = useState<ProjectSummary[]>([]);
   const [status, setStatus] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -134,10 +155,11 @@ export function App() {
     const target = tgt ? groundPoint(tgt, 0) : null;
     const offset = plan.offset;
     const utc = plan.utc;
+    const refraction = plan.refraction;
     let cancelled = false;
     const t = setTimeout(() => {
       setBusy(true);
-      computeScene({ camera, target, cameraRig: plan.rig, pointing: null, utc: plan.utc })
+      computeScene({ camera, target, cameraRig: plan.rig, pointing: null, utc: plan.utc, refraction })
         .then(async (s) => {
           let res = s;
           if (offset.az !== 0 || offset.el !== 0) {
@@ -147,6 +169,7 @@ export function App() {
               cameraRig: plan.rig,
               pointing: [s.value.pointing.azimuthDeg + offset.az, s.value.pointing.elevationDeg + offset.el],
               utc: plan.utc,
+              refraction,
             });
           }
           if (!cancelled) {
@@ -158,7 +181,7 @@ export function App() {
         .catch((e: unknown) => !cancelled && (setSceneRes(null), setError(explain(e))))
         .finally(() => !cancelled && setBusy(false));
       if (target) {
-        lineOfSight(camera, target)
+        lineOfSight(camera, target, refraction)
           .then((l) => !cancelled && setLos(l))
           .catch((e: unknown) => !cancelled && (setLos(null), setError(explain(e))));
       } else setLos(null);
@@ -169,7 +192,7 @@ export function App() {
     };
     // Absichtlich nur die Felder, die die Rechnung beeinflussen (nicht Kartenausschnitt/Ebenen).
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [plan.observers, plan.targets, plan.activeObserverId, plan.viewTargetId, plan.offset, plan.rig, plan.utc, dem]);
+  }, [plan.observers, plan.targets, plan.activeObserverId, plan.viewTargetId, plan.offset, plan.rig, plan.utc, plan.refraction, dem]);
 
   // Tagesereignisse von Sonne und Mond am aktiven Standort (AST-001).
   const eventDate = localTime.slice(0, 10);
@@ -183,7 +206,7 @@ export function App() {
     let cancelled = false;
     const t = setTimeout(() => {
       setEventsBusy(true);
-      skyEvents(groundPoint(obs, obs.cameraHeightM), eventDate, DISPLAY_TIME_ZONE, plan.utc, sunLevelsKey ? sunLevelsKey.split(" ").map(Number) : [])
+      skyEvents(groundPoint(obs, obs.cameraHeightM), eventDate, DISPLAY_TIME_ZONE, plan.utc, plan.sunLevels, plan.refraction)
         .then((e) => !cancelled && setEvents(e))
         .catch((e: unknown) => !cancelled && (setEvents(null), setError(explain(e))))
         .finally(() => !cancelled && setEventsBusy(false));
@@ -195,7 +218,29 @@ export function App() {
     // Neu rechnen nur bei anderem Standort, Datum, Höhenmodell oder anderen Sonnenhöhen; die Uhrzeit
     // ändert nur die Beleuchtung des Mondes (eigene, leichte Abfrage unten), damit die Wiedergabe flüssig bleibt.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [eventObserver?.id, eventObserver?.latitudeDeg, eventObserver?.longitudeDeg, eventObserver?.cameraHeightM, eventDate, dem, sunLevelsKey]);
+  }, [eventObserver?.id, eventObserver?.latitudeDeg, eventObserver?.longitudeDeg, eventObserver?.cameraHeightM, eventDate, dem, sunLevelsKey, plan.refraction]);
+
+  // 360°-Horizontmaske am aktiven Standort (TER-003) im gewählten Refraktionsmodell.
+  useEffect(() => {
+    const obs = eventObserver;
+    if (!obs || !dem || dem.tiles.length === 0 || dem.loading) {
+      setMask(null);
+      return;
+    }
+    let cancelled = false;
+    const t = setTimeout(() => {
+      setMaskBusy(true);
+      horizonMask(groundPoint(obs, obs.cameraHeightM), plan.refraction)
+        .then((m) => !cancelled && setMask(m))
+        .catch((e: unknown) => !cancelled && (setMask(null), setError(explain(e))))
+        .finally(() => !cancelled && setMaskBusy(false));
+    }, 400);
+    return () => {
+      cancelled = true;
+      clearTimeout(t);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [eventObserver?.id, eventObserver?.latitudeDeg, eventObserver?.longitudeDeg, eventObserver?.cameraHeightM, dem, plan.refraction]);
 
   // Beleuchtung des Mondes zum gewählten Zeitpunkt.
   useEffect(() => {
@@ -225,6 +270,7 @@ export function App() {
       compare(
         plan.observers.map((o) => groundPoint(o, o.cameraHeightM)),
         plan.targets.map((x) => groundPoint(x, 0)),
+        plan.refraction,
       )
         .then((c) => !cancelled && setComparison(c))
         .catch((e: unknown) => !cancelled && (setComparison(null), setError(explain(e))));
@@ -233,7 +279,7 @@ export function App() {
       cancelled = true;
       clearTimeout(t);
     };
-  }, [plan.observers, plan.targets, dem]);
+  }, [plan.observers, plan.targets, plan.refraction, dem]);
 
   async function pick(p: MapPoint) {
     if (pickMode === "none") return;
@@ -337,6 +383,7 @@ export function App() {
       if (!doc) return;
       const p = fromProjectJson(doc);
       setPlan(p);
+      setSunLevelsText(levelsText(p.sunLevels));
       setLocalTime(utcToLocalSeconds(p.utc));
       setRestore((r) => ({ key: r.key + 1, view: p.map }));
       setStatus(`Geöffnet: ${p.title}`);
@@ -370,6 +417,20 @@ export function App() {
       })
     : [];
   const bodies = s?.bodies ?? [];
+  const panoramaTargets: PanoramaTarget[] = obs
+    ? plan.targets.flatMap((t, ti) => {
+        const oi = plan.observers.findIndex((o) => o.id === obs.id);
+        const m = comparison?.cells.find((c) => c.observerIndex === oi && c.targetIndex === ti)?.measurement;
+        return m ? [{ label: t.label, azimuthDeg: m.azimuthDeg, elevationDeg: m.elevationApparentDeg }] : [];
+      })
+    : [];
+  /** Richtet den Sucher auf einen Azimut aus (Schwenk relativ zur Ausrichtung auf Ziel bzw. Mond). */
+  const aim = (azimuthDeg: number) => {
+    if (!s) return;
+    const base = s.pointing.azimuthDeg - plan.offset.az;
+    const az = ((((azimuthDeg - base) % 360) + 540) % 360) - 180;
+    setPlan((cur) => ({ ...cur, offset: { ...cur.offset, az: Math.round(az * 10) / 10 } }));
+  };
   const warnings = useMemo(
     () => [...(sceneRes?.warnings ?? []), ...(los?.warnings ?? [])].filter((w, i, a) => a.findIndex((x) => x.code === w.code) === i),
     [sceneRes, los],
@@ -379,7 +440,7 @@ export function App() {
     <div className="layout">
       <aside className="sidebar">
         <h1>PhotoPlanner Pro</h1>
-        <p className="muted">P1 · {status}</p>
+        <p className="muted">P2 · {status}</p>
 
         <section>
           <h2>Projekt</h2>
@@ -396,6 +457,7 @@ export function App() {
               onClick={() => {
                 const p = newPlan();
                 setPlan({ ...p, map: plan.map, layers: plan.layers });
+                setSunLevelsText("");
                 setLocalTime(utcToLocalSeconds(p.utc));
               }}
             >
@@ -551,14 +613,25 @@ export function App() {
           <p className="muted">UTC: {plan.utc}</p>
           <label>
             Eigene Sonnenhöhen [°]
-            <input type="text" placeholder="z. B. 3; 10; -2,5" value={sunLevelsText} onChange={(e) => setSunLevelsText(e.target.value)} />
+            <input
+              type="text"
+              placeholder="z. B. 3; 10; -2,5"
+              value={sunLevelsText}
+              onChange={(e) => {
+                setSunLevelsText(e.target.value);
+                const parsed = parseLevels(e.target.value);
+                if (!parsed.error) setPlan((cur) => ({ ...cur, sunLevels: parsed.levels }));
+              }}
+            />
           </label>
           {sunLevels.error ? (
             <p className="error">{sunLevels.error}</p>
           ) : (
-            <p className="muted">Mittelpunkt der Sonne, ohne Refraktion; erscheinen in Zeitleiste und Tagesereignissen.</p>
+            <p className="muted">Mittelpunkt der Sonne, ohne Refraktion; erscheinen in Zeitleiste und Tagesereignissen und werden im Projekt gespeichert.</p>
           )}
         </section>
+
+        <RefractionSettings value={plan.refraction} onChange={(refraction) => setPlan((cur) => ({ ...cur, refraction }))} />
 
         <section>
           <h2>Kamera</h2>
@@ -686,6 +759,36 @@ export function App() {
           )}
         </section>
 
+        <section className="panel">
+          <h2>
+            Horizont 360°{obs ? ` · ${obs.label}` : ""} {maskBusy && <span className="muted">· rechnet …</span>}
+          </h2>
+          {mask ? (
+            <>
+              <HorizonPanorama
+                mask={mask.value}
+                events={events?.value ?? null}
+                bodies={s && sceneUtc === plan.utc ? s.bodies : null}
+                targets={panoramaTargets}
+                view={
+                  s
+                    ? {
+                        azimuthDeg: s.pointing.azimuthDeg,
+                        elevationDeg: s.pointing.elevationDeg,
+                        horizontalDeg: s.fieldOfView.horizontalDeg,
+                        verticalDeg: s.fieldOfView.verticalDeg,
+                      }
+                    : null
+                }
+                onAim={aim}
+              />
+              <ResultDetails result={mask} />
+            </>
+          ) : (
+            <p className="muted">Standort und Höhenkachel setzen.</p>
+          )}
+        </section>
+
         <div className="panels">
           <section className="panel">
             <h2>
@@ -733,6 +836,7 @@ export function App() {
                       <th>Höhe (scheinbar)</th>
                       <th>Gelände</th>
                       <th>Sicht</th>
+                      <th>Refraktionsband</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -742,7 +846,10 @@ export function App() {
                         <td>{fmt(b.azimuthDeg)}°</td>
                         <td>{fmt(b.elevationApparentDeg)}°</td>
                         <td>{fmt(b.terrainElevationDeg)}°</td>
-                        <td>{{ VISIBLE: "frei", PARTLY_HIDDEN: "teilweise verdeckt", HIDDEN: "verdeckt" }[b.visibility]}</td>
+                        <td>{VIS_TEXT[b.visibility]}</td>
+                        <td className={bandText(b.visibility, b.visibilityBand).startsWith("unsicher") ? "warn" : ""}>
+                          {bandText(b.visibility, b.visibilityBand)}
+                        </td>
                       </tr>
                     ))}
                   </tbody>
@@ -765,8 +872,32 @@ export function App() {
                 <p className="muted">
                   Kleinste Freiheit {fmt(los.value.minClearanceM, 1)} m bei {fmt(los.value.minClearanceDistanceM / 1000)} km
                   {los.value.firstObstruction && ` · erste Abschattung bei ${fmt(los.value.firstObstruction.distanceM / 1000)} km`} · Refraktion
-                  k = {los.value.refractionCoefficient}
+                  k = {fmt(los.value.refractionCoefficient)}
                 </p>
+                <table className="compare">
+                  <thead>
+                    <tr>
+                      <th>Refraktion</th>
+                      <th>k</th>
+                      <th>Höhenwinkel</th>
+                      <th>Kleinste Freiheit</th>
+                      <th>Sicht</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {los.value.variants.map((v) => (
+                      <tr key={v.id} className={v.id === "model" ? "current" : ""}>
+                        <td>{VARIANT_TEXT[v.id]}</td>
+                        <td>{fmt(v.terrainK)}</td>
+                        <td>{fmt(v.elevationApparentDeg, 3)}°</td>
+                        <td>{fmt(v.minClearanceM, 1)} m</td>
+                        <td className={v.visible ? "ok" : "error"}>
+                          {v.visible ? "frei" : `verdeckt ab ${fmt((v.firstObstructionDistanceM ?? 0) / 1000)} km`}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
                 <p className="muted">
                   Höhenmodell: {los.sources.map((x) => `${x.id} ${x.version}`).join(", ")}
                   {obsTile && ` · Raster ${fmt(obsTile.spacingNorthM, 1)} m × ${fmt(obsTile.spacingEastM, 1)} m`} · Abtastung{" "}
@@ -848,7 +979,7 @@ export function App() {
                 </tbody>
               </table>
               <p className="muted">
-                Distanz und Azimut auf dem WGS84-Ellipsoid (Geodäte), Höhenwinkel scheinbar mit Refraktion k = {comparison.refractionCoefficient},
+                Distanz und Azimut auf dem WGS84-Ellipsoid (Geodäte), Höhenwinkel scheinbar mit Refraktion k = {fmt(comparison.refractionCoefficient)},
                 Ziel auf Geländehöhe, Kamera über Grund. Höhen aus {comparison.sources.map((x) => `${x.id} ${x.version}`).join(", ")} (EGM2008;
                 Geoidneigung nicht berücksichtigt).
               </p>
@@ -907,5 +1038,83 @@ function PointFields({
         <input value={lon} inputMode="decimal" onChange={(e) => setLon(e.target.value)} onBlur={commit} />
       </label>
     </div>
+  );
+}
+
+const STANDARD_MANUAL = { pressureHpa: 1010, temperatureC: 10, terrainK: 0.13 };
+
+/** Auswahl des Refraktionsmodells (TER-005); Werte werden im Kern geprüft und im Projekt gespeichert. */
+function RefractionSettings({ value, onChange }: { value: RefractionModel; onChange: (m: RefractionModel) => void }) {
+  const manual = value.kind === "MANUAL" ? value : null;
+  const [draft, setDraft] = useState(() => {
+    const m = manual ?? STANDARD_MANUAL;
+    return { pressureHpa: String(m.pressureHpa), temperatureC: String(m.temperatureC), terrainK: String(m.terrainK) };
+  });
+  useEffect(() => {
+    if (manual)
+      setDraft({ pressureHpa: String(manual.pressureHpa), temperatureC: String(manual.temperatureC), terrainK: String(manual.terrainK) });
+  }, [manual?.pressureHpa, manual?.temperatureC, manual?.terrainK]);
+  const num = (t: string) => Number(t.replace(",", ".").replace("−", "-"));
+  const limits = { pressureHpa: [500, 1100], temperatureC: [-50, 50], terrainK: [-0.5, 1] } as const;
+  const invalid = (Object.keys(limits) as (keyof typeof limits)[]).filter((k) => {
+    const v = num(draft[k]);
+    return draft[k].trim() === "" || !Number.isFinite(v) || v < limits[k][0] || v > limits[k][1];
+  });
+  const commit = (d: typeof draft) => {
+    const p = num(d.pressureHpa);
+    const t = num(d.temperatureC);
+    const k = num(d.terrainK);
+    if ([p, t, k].every(Number.isFinite) && p >= 500 && p <= 1100 && t >= -50 && t <= 50 && k >= -0.5 && k <= 1)
+      onChange({ kind: "MANUAL", pressureHpa: p, temperatureC: t, terrainK: k });
+  };
+  const field = (key: keyof typeof draft, label: string, step: number) => (
+    <label>
+      {label}
+      <input
+        inputMode="decimal"
+        step={step}
+        value={draft[key]}
+        aria-invalid={invalid.includes(key)}
+        onChange={(e) => setDraft({ ...draft, [key]: e.target.value })}
+        onBlur={() => commit(draft)}
+      />
+    </label>
+  );
+  return (
+    <section>
+      <h2>Refraktion</h2>
+      <select
+        aria-label="Refraktionsmodell"
+        value={value.kind}
+        onChange={(e) => {
+          const kind = e.target.value as RefractionModel["kind"];
+          if (kind === "MANUAL") commit(draft);
+          else onChange({ kind });
+        }}
+      >
+        <option value="STANDARD">Standardatmosphäre (k = 0,13; 1010 hPa; 10 °C)</option>
+        <option value="MANUAL">Eigene Werte</option>
+        <option value="GEOMETRIC">Geometrisch (ohne Refraktion)</option>
+      </select>
+      {value.kind === "MANUAL" && (
+        <>
+          <div className="row">
+            {field("pressureHpa", "Druck [hPa]", 1)}
+            {field("temperatureC", "Temperatur [°C]", 0.5)}
+          </div>
+          {field("terrainK", "Gelände-Koeffizient k", 0.01)}
+          {invalid.length > 0 ? (
+            <p className="error">Bereich: Druck 500–1100 hPa, Temperatur −50 bis 50 °C, k −0,5 bis 1.</p>
+          ) : (
+            <p className="muted">Druck und Temperatur wirken auf Sonne/Mond; k (vom Temperaturgradienten am Boden abhängig) auf Gelände und Ziele.</p>
+          )}
+        </>
+      )}
+      <p className="muted">
+        {value.kind === "GEOMETRIC"
+          ? "Vergleichsfall ohne Atmosphäre: kein Unsicherheitsband."
+          : "Unsicherheitsband für aussergewöhnliche Refraktion: k ± 0,1 und astronomisch ± 20 % (Annahme, ADR-0013)."}
+      </p>
+    </section>
   );
 }

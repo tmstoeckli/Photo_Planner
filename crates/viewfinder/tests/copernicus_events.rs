@@ -63,6 +63,7 @@ fn moon_rises_over_the_eiger_from_maennlichen() {
         utc("2027-06-23T23:52:00Z"),
         40_000.0,
         &[],
+        pp_core::atmosphere::RefractionModel::Standard,
     )
     .expect("Rechnung")
     .value;
