@@ -22,6 +22,21 @@ Die Karte verwendet **MapLibre GL JS** (BSD-3-Clause) und Vektorkacheln von **Op
 Höhenkacheln von **Copernicus DEM** importiert der Benutzer selbst; sie werden nicht mitgeliefert.
 GeoTIFF-Dateien liest die Bibliothek `tiff` (MIT).
 
+## Offline-Pakete (P2 Etappe 4)
+
+Die Offline-Grundkarte ist ein Gebietsauszug aus den **Protomaps-Basemap**-Builds
+(Daten © OpenStreetMap-Mitwirkende, ODbL 1.0; Teile Natural Earth, gemeinfrei; Kachelschema
+BSD-3-Clause). Die Beschriftung nutzt **Noto Sans** (© Google, SIL Open Font License 1.1).
+Höhenkacheln **Copernicus DEM GLO-30** lädt der Download-Manager auf Wunsch aus dem öffentlichen
+AWS-Open-Data-Bucket (© DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided
+under COPERNICUS by the European Union and ESA). Keine dieser Daten wird mit der Anwendung ausgeliefert;
+die Pakete entstehen erst auf dem Rechner des Benutzers.
+
+Bibliotheken für Download und Pakete: `ureq`, `sha2`, `md-5`, `flate2`, `png` (je MIT OR Apache-2.0).
+Darunter für HTTPS: `rustls` (Apache-2.0 OR ISC OR MIT), `ring` (Apache-2.0 AND ISC), `untrusted` und
+`rustls-webpki` (ISC), `subtle` (BSD-3-Clause), `webpki-roots` (CDLA-Permissive-2.0, Liste der
+Stammzertifikate), `zlib-rs` (Zlib) sowie ICU4X-Komponenten (Unicode-3.0).
+
 ## Referenzdaten
 
 Die Testreferenzen in `tests/reference/golden/T-03_sun_moon_horizons.json` stammen aus

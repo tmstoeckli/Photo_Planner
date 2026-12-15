@@ -48,6 +48,8 @@ import {
 } from "./api.ts";
 import { MapView, MAP_STYLE_URL, type MapPoint, type SightLine } from "./MapView.tsx";
 import { SearchPanel } from "./SearchPanel.tsx";
+import { OfflinePanel } from "./OfflinePanel.tsx";
+import { BASEMAP_MODE_KEY, loadBasemapMode, offlineStyle, tileBase, type BasemapMode, type BBox, type OfflineStatus } from "./offline.ts";
 import { buildQuery, defaultForm, formFromQuery, toSearchJob, type SearchForm } from "./search.ts";
 import { HorizonPanorama, type PanoramaTarget } from "./HorizonPanorama.tsx";
 import { CameraPanel } from "./CameraPanel.tsx";
@@ -129,6 +131,9 @@ export function App() {
   const [eventsBusy, setEventsBusy] = useState(false);
   const [mapConsent, setMapConsent] = useState(() => localStorage.getItem(MAP_CONSENT_KEY) === "yes");
   const [dem, setDem] = useState<DemStatus | null>(null);
+  const [basemapMode, setBasemapMode] = useState<BasemapMode>(loadBasemapMode);
+  const [offStatus, setOffStatus] = useState<OfflineStatus | null>(null);
+  const [mapBounds, setMapBounds] = useState<BBox | null>(null);
   const [sceneRes, setSceneRes] = useState<Result<Scene> | null>(null);
   const [los, setLos] = useState<Result<LineOfSightReport> | null>(null);
   const [projects, setProjects] = useState<ProjectSummary[]>([]);
@@ -830,8 +835,25 @@ export function App() {
 
       <main className="content">
         <div className="map-wrap">
-          {mapConsent ? (
+          {mapConsent || basemapMode === "offline" ? (
             <MapView
+              key={
+                basemapMode === "online"
+                  ? "online"
+                  : `offline-${JSON.stringify([offStatus?.basemapBounds ?? [], offStatus?.basemapMaxZoom ?? null, offStatus?.glyphs ?? false])}`
+              }
+              mapStyle={
+                basemapMode === "online"
+                  ? MAP_STYLE_URL
+                  : offlineStyle(offStatus ?? { basemapBounds: [], basemapMaxZoom: null, glyphs: false })
+              }
+              basemapNote={
+                basemapMode === "online"
+                  ? "Grundkarte: OpenStreetMap über OpenFreeMap, online (Quellenangabe unten rechts)."
+                  : "Grundkarte: Offline-Paket (OpenStreetMap über Protomaps), ohne Netz. Ausserhalb der Pakete bleibt sie leer."
+              }
+              localTiles={tileBase()}
+              onBounds={setMapBounds}
               search={{
                 area: searchForm.mode === "LOCATIONS" ? searchForm.area : [],
                 exclusions: searchForm.mode === "LOCATIONS" ? searchForm.exclusions : [],
@@ -850,7 +872,7 @@ export function App() {
               tiles={dem?.tiles ?? []}
               layers={plan.layers}
               onLayersChange={(layers) => setPlan((cur) => ({ ...cur, layers }))}
-              restore={restore}
+              restore={{ key: restore.key, view: plan.map ?? restore.view }}
               onViewChange={(map) => setPlan((cur) => ({ ...cur, map }))}
               onPick={(p) => void pick(p)}
             />
@@ -858,7 +880,8 @@ export function App() {
             <div className="map consent">
               <p>
                 Die Karte lädt Kartenkacheln von <strong>OpenFreeMap</strong> ({new URL(MAP_STYLE_URL).host}). Der Anbieter sieht
-                dabei, welchen Kartenausschnitt du anschaust. Ohne Karte kannst du Koordinaten links von Hand eingeben.
+                dabei, welchen Kartenausschnitt du anschaust. Ohne Karte kannst du Koordinaten links von Hand eingeben oder
+                unter «Offline-Pakete» die Grundkarte «Offline aus Paketen» wählen (kein Netz).
               </p>
               <button
                 type="button"
@@ -889,6 +912,20 @@ export function App() {
           onCancel={() => void cancelSearch()}
           onSelect={(c) => setSelectedRank(c.rank)}
           onApply={applyCandidate}
+        />
+
+        <OfflinePanel
+          mode={basemapMode}
+          onModeChange={(m) => {
+            localStorage.setItem(BASEMAP_MODE_KEY, m);
+            setBasemapMode(m);
+          }}
+          mapBounds={mapBounds}
+          center={obs ? { latitudeDeg: obs.latitudeDeg, longitudeDeg: obs.longitudeDeg } : null}
+          onChanged={(s) => {
+            setOffStatus(s);
+            void refreshDem();
+          }}
         />
 
         <section className="panel">

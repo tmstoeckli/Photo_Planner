@@ -24,6 +24,14 @@ nicht auf Meldungstexte.
 | `E_UNSUPPORTED_SCHEMA_VERSION` | Schemaversion nicht unterstützt |
 | `E_CANCELLED` | lange Rechnung (Rückwärtssuche) auf Wunsch abgebrochen |
 | `E_SEARCH_BUSY` | es läuft bereits eine Rückwärtssuche (höchstens eine gleichzeitig) |
+| `E_DOWNLOAD` | Download fehlgeschlagen oder unterbrochen (Netz, Server); ein neuer Versuch setzt fort |
+| `E_DOWNLOAD_NOT_FOUND` | Datei beim Anbieter nicht vorhanden |
+| `E_DOWNLOAD_BUSY` | es läuft bereits ein Download, oder die Aktion ist während eines Downloads gesperrt |
+| `E_CHECKSUM` | Grösse oder Prüfsumme der geladenen Datei stimmt nicht; die Datei wird verworfen |
+| `E_PMTILES` | Grundkarten-Datei (PMTiles) ungültig oder unvollständig |
+| `E_PACKAGE` | Offline-Paket fehlt, ist unlesbar oder hat eine ungültige ID |
+| `E_QUOTA` | Download würde die Speicherquote überschreiten |
+| `E_RELIEF` | Schummerungs- oder Höhenlinienkachel konnte nicht erzeugt werden |
 
 Speicherschicht (`StorageError::code()`, `crates/storage`):
 

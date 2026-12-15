@@ -7,15 +7,27 @@
  *
  * Ebenen (GEO-001) sind einzeln schaltbar; die Legende erklärt die eigenen Ebenen, die
  * Quellenangabe (© OpenStreetMap, OpenFreeMap, OpenMapTiles) liefert der Kartenstil.
+ *
+ * Offline (P2 Etappe 4): Grundkarte aus lokalen Protomaps-Paketen; Schummerung und Höhenlinien
+ * rechnet die App aus dem lokalen Höhenmodell (Protokoll `pptiles`, kein Netz).
  */
 import { useEffect, useRef, useState } from "react";
-import { Map as MapLibreMap, NavigationControl, ScaleControl, setWorkerUrl, type GeoJSONSource, type MapMouseEvent } from "maplibre-gl";
+import {
+  Map as MapLibreMap,
+  NavigationControl,
+  ScaleControl,
+  setWorkerUrl,
+  type GeoJSONSource,
+  type MapMouseEvent,
+  type StyleSpecification,
+} from "maplibre-gl";
 import type { Feature as GeoFeature, FeatureCollection, Geometry } from "geojson";
 import "maplibre-gl/dist/maplibre-gl.css";
 // MapLibre 6 lädt seinen Web-Worker aus einer eigenen Datei. Vite muss sie als Asset mitliefern,
 // sonst bleiben Vektorkacheln und eigene Ebenen leer (nur Rasterschummerung sichtbar).
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
 import type { BodyView, TileInfo } from "./api.ts";
+import type { BBox } from "./offline.ts";
 import { LAYERS, type LayerId, type MapViewState } from "./project.ts";
 
 setWorkerUrl(workerUrl);
@@ -49,6 +61,12 @@ export interface SearchOverlay {
 }
 
 interface Props {
+  /** Kartenstil: URL (online) oder Stilobjekt (offline). */
+  mapStyle: string | StyleSpecification;
+  /** Hinweis zur Grundkarte in der Legende. */
+  basemapNote: string;
+  /** Basis-URL des lokalen Kachelprotokolls (Schummerung, Höhenlinien). */
+  localTiles: string;
   search: SearchOverlay;
   observers: MapMarker[];
   targets: MapMarker[];
@@ -62,6 +80,8 @@ interface Props {
   /** Ansicht, auf die gesprungen wird, wenn sich `restore.key` ändert (Projekt geöffnet). */
   restore: { key: number; view: MapViewState | null };
   onViewChange: (view: MapViewState) => void;
+  /** Sichtbarer Ausschnitt (für Offline-Pakete). */
+  onBounds?: (b: BBox) => void;
   onPick: (p: MapPoint) => void;
 }
 
@@ -156,13 +176,15 @@ const OWN_LAYERS: Partial<Record<LayerId, string[]>> = {
   sightLines: ["sight"],
   bodies: ["bodies"],
   search: ["zone-fill", "zone-line", "zone-excl", "candidates", "candidate-labels"],
+  relief: ["relief"],
+  contours: ["contours"],
 };
 
 /** Ordnet die Ebenen des Grundkartenstils einem Schalter zu (über `source-layer` und Typ). */
 function baseGroup(layer: { type: string; "source-layer"?: string }): LayerId | null {
   const src = layer["source-layer"] ?? "";
   if (layer.type === "symbol" && src !== "transportation") return "labels";
-  if (src === "transportation" || src === "transportation_name") return "roads";
+  if (src === "transportation" || src === "transportation_name" || src === "roads") return "roads";
   if (src === "water" || src === "waterway") return "water";
   return null;
 }
@@ -205,7 +227,7 @@ export function MapView(props: Props) {
     const first = props.observers[0];
     const m = new MapLibreMap({
       container: container.current,
-      style: MAP_STYLE_URL,
+      style: props.mapStyle,
       center: v ? [v.centerLongitudeDeg, v.centerLatitudeDeg] : first ? pt(first) : EUROPE_CENTER,
       zoom: v ? v.zoom : first ? 11 : 5,
       bearing: v?.bearingDeg ?? 0,
@@ -214,7 +236,18 @@ export function MapView(props: Props) {
     m.addControl(new NavigationControl({ visualizePitch: false }), "top-right");
     m.addControl(new ScaleControl({ unit: "metric" }), "bottom-left");
     m.on("click", (e: MapMouseEvent) => latest.current.onPick({ latitudeDeg: e.lngLat.lat, longitudeDeg: e.lngLat.lng }));
+    const reportBounds = () => {
+      const b = m.getBounds();
+      const r = (v: number) => Math.round(v * 1e4) / 1e4;
+      latest.current.onBounds?.({
+        minLatitudeDeg: r(b.getSouth()),
+        minLongitudeDeg: r(Math.max(-180, b.getWest())),
+        maxLatitudeDeg: r(b.getNorth()),
+        maxLongitudeDeg: r(Math.min(180, b.getEast())),
+      });
+    };
     m.on("moveend", () => {
+      reportBounds();
       const c = m.getCenter();
       latest.current.onViewChange({
         centerLatitudeDeg: Math.round(c.lat * 1e6) / 1e6,
@@ -224,6 +257,13 @@ export function MapView(props: Props) {
       });
     });
     m.on("load", () => {
+      // Schummerung und Höhenlinien aus dem lokalen Höhenmodell, unter den Beschriftungen der Grundkarte.
+      const firstSymbol = m.getStyle().layers.find((l) => l.type === "symbol")?.id;
+      const base = latest.current.localTiles;
+      m.addSource("pp-relief", { type: "raster", tiles: [`${base}/relief/{z}/{x}/{y}.png`], tileSize: 256, minzoom: 8, maxzoom: 14 });
+      m.addSource("pp-contours", { type: "raster", tiles: [`${base}/contours/{z}/{x}/{y}.png`], tileSize: 256, minzoom: 11, maxzoom: 15 });
+      m.addLayer({ id: "pp-relief", type: "raster", source: "pp-relief", minzoom: 8, paint: { "raster-opacity": 0.9 } }, firstSymbol);
+      m.addLayer({ id: "pp-contours", type: "raster", source: "pp-contours", minzoom: 11, paint: { "raster-opacity": 0.7 } }, firstSymbol);
       m.addSource("plan", { type: "geojson", data: overlay(latest.current) });
       m.addLayer({
         id: "pp-tiles",
@@ -321,6 +361,7 @@ export function MapView(props: Props) {
         paint: { "text-color": "#ffffff" },
       });
       applyLayers(m, latest.current.layers);
+      reportBounds();
       setReady(true);
     });
     map.current = m;
@@ -376,7 +417,8 @@ export function MapView(props: Props) {
             </li>
           ))}
         </ul>
-        <p className="muted">Grundkarte: OpenStreetMap über OpenFreeMap (Quellenangabe unten rechts).</p>
+        <p className="muted">{props.basemapNote}</p>
+        <p className="muted">Schummerung und Höhenlinien: lokal aus dem Höhenmodell (Copernicus GLO-30) gerechnet, nur wo Kacheln geladen sind.</p>
       </details>
     </div>
   );

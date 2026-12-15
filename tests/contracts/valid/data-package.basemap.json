@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "id": "protomaps.basemap.791e9bc9ad2b",
+  "label": "Grundkarte 46,45–46,75° N, 7,75–8,15° O (bis Zoom 14, Stand 20261215)",
+  "region": {
+    "name": "Berner Oberland (Testauszug)",
+    "bbox": {
+      "minLatitudeDeg": 46.45,
+      "minLongitudeDeg": 7.75,
+      "maxLatitudeDeg": 46.75,
+      "maxLongitudeDeg": 8.15
+    }
+  },
+  "crs": "EPSG:3857",
+  "verticalReference": "UNKNOWN",
+  "resolutionM": null,
+  "layers": [
+    "basemap"
+  ],
+  "licenceRegisterId": "protomaps-basemap",
+  "checksum": {
+    "algorithm": "SHA-256",
+    "value": "dbbc5759f5754c145c2a9a6d6bef6eadb2696e8a06c3427dc8a1a656bc9def40"
+  },
+  "sizeBytes": 8661683,
+  "dataDate": "2026-12-15T00:00:00Z",
+  "expiresAt": null,
+  "files": [
+    {
+      "path": "basemap.pmtiles",
+      "sizeBytes": 8661683,
+      "sha256": "bc088b9541b2bf8ee7ecb72161e47950cba5e521218cf64863d3e1522859e9c2"
+    }
+  ],
+  "sourceUrl": "https://build.protomaps.com/20261215.pmtiles",
+  "maxZoom": 14
+}

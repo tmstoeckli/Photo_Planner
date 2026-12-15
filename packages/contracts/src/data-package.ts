@@ -30,6 +30,31 @@ export const DataPackage = z
     sizeBytes: z.number().int().nonnegative(),
     dataDate: UtcTimestamp,
     expiresAt: UtcTimestamp.nullable(),
+    /** Dateien des Pakets (seit P2 Etappe 4); `checksum` ist dann SHA-256 über `"<sha256>  <pfad>\n"`, nach Pfad sortiert. */
+    files: z
+      .array(
+        z.strictObject({
+          path: z
+            .string()
+            .min(1)
+            .regex(/^(?!\/)(?!.*\.\.)[^\\:]+$/, "relativer Pfad mit /, ohne .."),
+          sizeBytes: z.number().int().nonnegative(),
+          sha256: z.string().regex(/^[0-9a-f]{64}$/),
+        }),
+      )
+      .optional(),
+    /** Herkunft (Download-URL), seit P2 Etappe 4. */
+    sourceUrl: z.string().url().startsWith("https://").optional(),
+    /** Höchste Zoomstufe (Kartenpakete), seit P2 Etappe 4. */
+    maxZoom: z.number().int().min(0).max(18).optional(),
+  })
+  .refine((p) => !p.files || p.files.reduce((s, f) => s + f.sizeBytes, 0) === p.sizeBytes, {
+    message: "sizeBytes muss der Summe der Dateigrössen entsprechen",
+    path: ["sizeBytes"],
+  })
+  .refine((p) => !p.files || new Set(p.files.map((f) => f.path)).size === p.files.length, {
+    message: "Dateipfade müssen eindeutig sein",
+    path: ["files"],
   })
   .refine((p) => p.region.bbox.minLatitudeDeg < p.region.bbox.maxLatitudeDeg, {
     message: "minLatitudeDeg muss kleiner als maxLatitudeDeg sein",

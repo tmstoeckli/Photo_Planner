@@ -1,7 +1,8 @@
 //! Lokaler Speicher für Höhenkacheln (Copernicus DEM GLO-30, ADR-0010).
 //!
 //! Importierte Dateien werden in den App-Datenordner (`dem/`) kopiert und beim Start geladen.
-//! Es werden keine Daten aus dem Netz geladen; der Benutzer wählt die Dateien selbst.
+//! Dazu kommen Höhenpakete aus dem Paketspeicher (`packages/`, P2 Etappe 4); bei gleichem
+//! Dateinamen hat der Import Vorrang.
 
 use crate::{AppState, CommandError};
 use pp_core::coords::VerticalReference;
@@ -19,6 +20,8 @@ use tauri::Manager;
 #[derive(Default)]
 pub struct DemStore {
     tiles: BTreeMap<String, GridDem>,
+    /// Herkunft je Kachel: `import` oder `paket:<id>`.
+    origins: BTreeMap<String, String>,
     set: DemSet,
     loading: bool,
 }
@@ -38,6 +41,8 @@ pub struct TileInfo {
     spacing_north_m: f64,
     /// Rasterweite Ost-West in Kachelmitte [m].
     spacing_east_m: f64,
+    /// Herkunft: `import` oder `paket:<id>`.
+    origin: String,
 }
 
 /// Zustand des Höhenmodells für die Oberfläche.
@@ -56,9 +61,49 @@ impl DemStore {
         &self.set
     }
 
-    /// Fügt eine Kachel hinzu (ersetzt eine gleichnamige).
+    /// Fügt eine importierte Kachel hinzu (ersetzt eine gleichnamige).
     pub fn insert(&mut self, name: String, grid: GridDem) -> Result<(), CommandError> {
+        self.insert_from(name, grid, "import".into())
+    }
+
+    /// Fügt eine Kachel mit Herkunft hinzu.
+    pub fn insert_from(&mut self, name: String, grid: GridDem, origin: String) -> Result<(), CommandError> {
+        self.origins.insert(name.clone(), origin);
         self.tiles.insert(name, grid);
+        self.rebuild()
+    }
+
+    /// Namen der selbst importierten Kacheln.
+    pub fn imported_names(&self) -> Vec<String> {
+        self.origins
+            .iter()
+            .filter(|(_, o)| *o == "import")
+            .map(|(n, _)| n.clone())
+            .collect()
+    }
+
+    /// Hat eine Kachel dieses Namens.
+    pub fn contains(&self, name: &str) -> bool {
+        self.tiles.contains_key(name)
+    }
+
+    /// Entfernt alle Kacheln einer Herkunft; liefert ihre Namen.
+    pub fn remove_origin(&mut self, origin: &str) -> Result<Vec<String>, CommandError> {
+        let names: Vec<String> = self
+            .origins
+            .iter()
+            .filter(|(_, o)| *o == origin)
+            .map(|(n, _)| n.clone())
+            .collect();
+        for n in &names {
+            self.tiles.remove(n);
+            self.origins.remove(n);
+        }
+        self.rebuild()?;
+        Ok(names)
+    }
+
+    fn rebuild(&mut self) -> Result<(), CommandError> {
         let mut set = DemSet::new();
         for g in self.tiles.values() {
             set.add(g.clone())?;
@@ -86,6 +131,7 @@ impl DemStore {
                         source_version: g.source().version,
                         spacing_north_m: step_lat.to_radians() * MEAN_EARTH_RADIUS_M,
                         spacing_east_m: step_lon.to_radians() * MEAN_EARTH_RADIUS_M * mid.cos(),
+                        origin: self.origins.get(name).cloned().unwrap_or_else(|| "import".into()),
                     }
                 })
                 .collect(),
@@ -105,7 +151,7 @@ pub fn dem_dir(app: &tauri::AppHandle) -> Result<PathBuf, String> {
     Ok(dir)
 }
 
-fn read_tile(path: &Path) -> Result<GridDem, CommandError> {
+pub(crate) fn read_tile(path: &Path) -> Result<GridDem, CommandError> {
     let name = path
         .file_name()
         .and_then(|n| n.to_str())
@@ -184,6 +230,7 @@ pub fn load_existing(app: &tauri::AppHandle) {
             Err(e) => eprintln!("Kachel {} nicht lesbar: {}", path.display(), e.message),
         }
     }
+    crate::offline::load_dem_packages(app);
     if let Ok(mut dem) = state.dem.write() {
         dem.loading = false;
     };

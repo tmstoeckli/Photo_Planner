@@ -8,6 +8,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod dem_store;
+mod offline;
 
 use pp_astro::{moon_illumination, Illumination, SofaEphemeris};
 use pp_core::atmosphere::RefractionModel;
@@ -33,13 +34,13 @@ use tauri::Manager;
 
 /// Fehler an die Oberfläche: stabiler Code + Meldung.
 #[derive(Debug, Serialize)]
-struct CommandError {
+pub(crate) struct CommandError {
     code: &'static str,
     message: String,
 }
 
 impl CommandError {
-    fn new(code: &'static str, message: impl Into<String>) -> Self {
+    pub(crate) fn new(code: &'static str, message: impl Into<String>) -> Self {
         CommandError {
             code,
             message: message.into(),
@@ -59,13 +60,14 @@ impl From<pp_storage::StorageError> for CommandError {
     }
 }
 
-type CmdResult<T> = Result<T, CommandError>;
+pub(crate) type CmdResult<T> = Result<T, CommandError>;
 
-struct AppState {
+pub(crate) struct AppState {
     store: Mutex<ProjectStore>,
     database_path: PathBuf,
     dem: RwLock<dem_store::DemStore>,
     search: SearchControl,
+    offline: offline::OfflineState,
 }
 
 /// Zustand der laufenden Rückwärtssuche (höchstens eine gleichzeitig).
@@ -634,6 +636,12 @@ fn moon_now(state: tauri::State<'_, AppState>, request: MoonRequest) -> CmdResul
 fn main() {
     let result = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        // Lokale Offline-Kacheln (Grundkarte, Schriften, Relief); Antworten in eigenen Threads.
+        .register_asynchronous_uri_scheme_protocol("pptiles", |ctx, request, responder| {
+            let app = ctx.app_handle().clone();
+            let path = request.uri().path().to_string();
+            std::thread::spawn(move || responder.respond(offline::serve(&app, &path)));
+        })
         .setup(|app| {
             let dir = app.path().app_data_dir()?;
             std::fs::create_dir_all(&dir)?;
@@ -644,6 +652,7 @@ fn main() {
                 database_path,
                 dem: RwLock::new(dem_store::DemStore::default()),
                 search: SearchControl::default(),
+                offline: offline::OfflineState::open(&dir)?,
             });
             // Bereits importierte Kacheln im Hintergrund laden (Start nicht blockieren).
             let handle = app.handle().clone();
@@ -674,7 +683,16 @@ fn main() {
             scene,
             search,
             search_progress,
-            search_cancel
+            search_cancel,
+            offline::offline_status,
+            offline::offline_plan,
+            offline::offline_download,
+            offline::offline_progress,
+            offline::offline_cancel,
+            offline::offline_verify,
+            offline::offline_delete,
+            offline::offline_cleanup,
+            offline::offline_set_quota
         ])
         .run(tauri::generate_context!());
     if let Err(e) = result {

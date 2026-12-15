@@ -181,7 +181,7 @@
       "name": "Copernicus DEM (Europa)",
       "kind": "dataset",
       "origin": "Copernicus / ESA",
-      "version": "GLO-30 (Kacheln vom Nutzer importiert; Dateistand in der Quellversion der Ergebnisse)",
+      "version": "GLO-30 (Kacheln vom Nutzer importiert oder über den Download-Manager geladen; Dateistand in der Quellversion bzw. im Paketmanifest)",
       "licence": "Copernicus DEM – ESA-Nutzerlizenz für GLO-30/GLO-90 (frei), https://dataspace.copernicus.eu/explore-data/data-collections/copernicus-contributing-missions/collections-description/COP-DEM",
       "attribution": "© DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved (bei abgeleiteten Produkten: «produced using Copernicus WorldDEM-30 …»)",
       "offlineCaching": "yes",
@@ -193,9 +193,13 @@
         "apps/desktop/src-tauri/src/dem_store.rs",
         "apps/desktop/src-tauri/src/main.rs",
         "crates/geo/src/geotiff.rs",
-        "crates/geo/tests/copernicus_local.rs"
+        "crates/geo/tests/copernicus_local.rs",
+        "apps/desktop/src-tauri/src/offline.rs",
+        "crates/offline/src/copernicus.rs",
+        "crates/offline/src/jobs.rs",
+        "crates/offline/tests/offline_uc01.rs"
       ],
-      "notes": "Lizenz vom Auftraggeber am 2026-12-15 bestätigt (Gate D, P1-Abschluss). GLO-30 kostenlos (Registrierung im Copernicus Data Space). Namensnennung bei Weitergabe Pflicht. Die Lizenz-PDF (Klauseln zu kommerzieller Nutzung/Weitergabe) wurde vom Auftraggeber geprüft, nicht von der Entwicklung gelesen. P1: nicht ausgeliefert, Nutzer importiert Kacheln selbst; lokale Testkopien in data/dem/ (git-ignoriert)."
+      "notes": "Lizenz vom Auftraggeber am 2026-12-15 bestätigt (Gate D, P1-Abschluss). GLO-30 kostenlos (Registrierung im Copernicus Data Space). Namensnennung bei Weitergabe Pflicht. Die Lizenz-PDF (Klauseln zu kommerzieller Nutzung/Weitergabe) wurde vom Auftraggeber geprüft, nicht von der Entwicklung gelesen. P1: nicht ausgeliefert, Nutzer importiert Kacheln selbst; lokale Testkopien in data/dem/ (git-ignoriert). P2 Etappe 4 (Auftraggeber 2026-12-15: «Ja, Copernicus AWS»): Download einzelner 1°-Kacheln aus dem öffentlichen AWS-Open-Data-Bucket copernicus-dem-30m (Registry of Open Data, dieselben Daten und dieselbe Lizenz), nur nach Bestätigung je Download in der App; Grösse und MD5 aus HEAD/ETag, SHA-256 im Paketmanifest. Testpakete in data/offline-test/ (git-ignoriert)."
     },
     {
       "id": "openstreetmap",
@@ -211,9 +215,11 @@
       "status": "cleared",
       "bundledInRelease": false,
       "usedIn": [
-        "apps/desktop/src/MapView.tsx"
+        "apps/desktop/src/MapView.tsx",
+        "apps/desktop/src/offline.ts",
+        "crates/offline/src/jobs.rs"
       ],
-      "notes": "Lizenz vom Auftraggeber am 2026-12-15 bestätigt (Gate D, P1-Abschluss). Kostenlos, kommerziell nutzbar. Weitergabe veränderter Datenbanken nur unter ODbL (Share-Alike). Kartenkacheln kommen nicht von OSM, sondern von OpenFreeMap (eigener Eintrag). P1: nur online nach Zustimmung, Namensnennung in der Karte."
+      "notes": "Lizenz vom Auftraggeber am 2026-12-15 bestätigt (Gate D, P1-Abschluss). Kostenlos, kommerziell nutzbar. Weitergabe veränderter Datenbanken nur unter ODbL (Share-Alike). Kartenkacheln kommen nicht von OSM, sondern von OpenFreeMap (eigener Eintrag). P1: nur online nach Zustimmung, Namensnennung in der Karte. P2 Etappe 4: Offline-Grundkarte aus Protomaps-Builds (eigener Eintrag protomaps-basemap); Namensnennung im Kartenstil."
     },
     {
       "id": "openfreemap-tiles",
@@ -271,6 +277,48 @@
         "tests/contracts/valid/equipment-library.builtin.v1.json"
       ],
       "notes": "CAM-001, P2 Etappe 2 (Entscheid 2026-12-15: generisch + Sony-Beispiel). In Entwicklungs-Builds mitkompiliert; vor einem Release: Werte gegen das Datenblatt prüfen und Freigabe des Auftraggebers, dann status=cleared und bundledInRelease=true – sonst Sony-Profile aus builtin_profiles entfernen. Generische Sensorklassen sind Nennformate ohne Quelle."
+    },
+    {
+      "id": "protomaps-basemap",
+      "name": "Protomaps Basemap – tägliche PMTiles-Builds (Vektorkacheln aus OpenStreetMap)",
+      "kind": "dataset",
+      "origin": "Protomaps (build.protomaps.com, Liste build-metadata.protomaps.dev)",
+      "version": "Build-Datum im Paket (Testauszug: 20261215, Schema 4.15.2)",
+      "licence": "Kartendaten ODbL 1.0 (OpenStreetMap-Mitwirkende), Teile aus Natural Earth (gemeinfrei); Kachelschema/Werkzeuge BSD-3-Clause (protomaps/basemaps)",
+      "attribution": "© OpenStreetMap-Mitwirkende · Protomaps",
+      "offlineCaching": "yes",
+      "redistribution": "unknown",
+      "commercialUse": "yes",
+      "status": "open",
+      "bundledInRelease": false,
+      "usedIn": [
+        "crates/offline/src/jobs.rs",
+        "crates/offline/src/pmtiles.rs",
+        "apps/desktop/src-tauri/src/offline.rs",
+        "apps/desktop/src/offline.ts",
+        "crates/offline/tests/offline_uc01.rs"
+      ],
+      "notes": "Auftraggeber 2026-12-15: «Protomaps-Auszug» als Offline-Grundkarte gewählt. Die App lädt nur einen Gebietsauszug (HTTP-Range-Anfragen auf die Build-Datei, wie «pmtiles extract»), nach Prognose und Bestätigung. Nutzungsbedingungen der Build-Ablage (Abrufmenge, kommerzielle Nutzung, Verfügbarkeit) sind von der Entwicklung nicht abschliessend geprüft: Lizenzentscheid beim Auftraggeber, bis dahin «open» und nicht ausgeliefert. Online-Kacheln von Protomaps (API-Schlüssel) werden nicht verwendet. Testauszug Berner Oberland bis Zoom 14 (8,7 MB) in data/offline-test/ (git-ignoriert)."
+    },
+    {
+      "id": "protomaps-fonts",
+      "name": "Schriften Noto Sans (Glyphen-PBF aus protomaps/basemaps-assets)",
+      "kind": "dataset",
+      "origin": "Google Noto über Protomaps (protomaps.github.io/basemaps-assets)",
+      "version": "Noto Sans Regular/Medium/Italic, Bereiche 0-255, 256-511, 8192-8447",
+      "licence": "SIL Open Font License 1.1 (Noto Sans)",
+      "attribution": "Noto Sans © Google, SIL Open Font License 1.1",
+      "offlineCaching": "yes",
+      "redistribution": "yes",
+      "commercialUse": "yes",
+      "status": "open",
+      "bundledInRelease": false,
+      "usedIn": [
+        "crates/offline/src/jobs.rs",
+        "apps/desktop/src-tauri/src/offline.rs",
+        "apps/desktop/src/offline.ts"
+      ],
+      "notes": "Wird mit der ersten Grundkarte als eigenes Paket (protomaps.glyphs, ≈ 0,7 MB) geladen. OFL erlaubt Weitergabe mit Lizenztext; Bestätigung durch den Auftraggeber offen."
     }
   ],
   "softwareDependencies": [
@@ -476,6 +524,41 @@
       "version": "7946.0.16",
       "licence": "MIT",
       "scope": "dev"
+    },
+    {
+      "ecosystem": "cargo",
+      "name": "ureq",
+      "version": "2.12.1",
+      "licence": "MIT OR Apache-2.0",
+      "scope": "runtime"
+    },
+    {
+      "ecosystem": "cargo",
+      "name": "sha2",
+      "version": "0.10.9",
+      "licence": "MIT OR Apache-2.0",
+      "scope": "runtime"
+    },
+    {
+      "ecosystem": "cargo",
+      "name": "md-5",
+      "version": "0.10.6",
+      "licence": "MIT OR Apache-2.0",
+      "scope": "runtime"
+    },
+    {
+      "ecosystem": "cargo",
+      "name": "flate2",
+      "version": "1.1.11",
+      "licence": "MIT OR Apache-2.0",
+      "scope": "runtime"
+    },
+    {
+      "ecosystem": "cargo",
+      "name": "png",
+      "version": "0.17.16",
+      "licence": "MIT OR Apache-2.0",
+      "scope": "runtime"
     }
   ],
   "transitiveLicencesSeen": {
@@ -484,8 +567,15 @@
       "MIT OR Apache-2.0",
       "Apache-2.0 OR MIT",
       "(MIT OR Apache-2.0) AND Unicode-3.0",
-      "Unlicense OR MIT"
+      "Unlicense OR MIT",
+      "ISC",
+      "Apache-2.0 AND ISC",
+      "Apache-2.0 OR ISC OR MIT",
+      "BSD-3-Clause",
+      "Zlib",
+      "CDLA-Permissive-2.0",
+      "Unicode-3.0"
     ],
-    "note": "Stand cargo metadata vom 2026-12-14. Automatische Prüfung (z. B. cargo-deny) ist offener Punkt."
+    "note": "Stand cargo metadata vom 2026-12-14. Automatische Prüfung (z. B. cargo-deny) ist offener Punkt. P2 Etappe 4 (pp-offline, HTTPS über ureq/rustls): neu ISC (ring, untrusted, rustls-webpki), BSD-3-Clause (subtle), Zlib (zlib-rs), CDLA-Permissive-2.0 (webpki-roots: Mozilla-Liste der Stammzertifikate als Daten), Unicode-3.0 (ICU-Daten für URLs). Alle freizügig; Hinweistexte gehören in THIRD_PARTY_NOTICES. Bestätigung durch den Auftraggeber offen."
   }
 }

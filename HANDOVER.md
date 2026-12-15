@@ -48,7 +48,15 @@ Stand: 2026-12-15 · Branch `main`
   Tauri-Befehle `search`/`search_progress`/`search_cancel`, Panel «Rückwärtssuche» mit Suchgebiet auf der Karte.
   Bericht: [docs/p2-etappe3-bericht.md](docs/p2-etappe3-bericht.md), Methode [ADR-0015](docs/adr/0015-rueckwaertssuche.md)
   (akzeptiert). Handtest bestanden (2026-12-15), committet und gepusht. Sony-Werte werden später mit weiteren Daten
-  geprüft. **Nächste Etappe nur auf Auftrag** (Vorschlag: Etappe 4 Offline-Pakete/Karten, braucht Kartenentscheid).
+  geprüft.
+- **P2 Etappe 4 umgesetzt (Offline-Pakete und Karten, OFF-001/002, Backlog GEO-001/TER-001):** neuer Crate `pp-offline`
+  (Paketspeicher mit atomarer Übernahme, Protomaps-Auszug per Range-Anfragen, Copernicus-Download über AWS, Schummerung
+  und Höhenlinien aus dem DEM), Protokoll `pptiles`, Panel «Offline-Pakete», Grundkarte online/offline,
+  `DataPackage` additiv erweitert. Testpakete in `data/offline-test/` (git-ignoriert, neu laden mit
+  `cargo run -p pp-offline --example offline_testdata -- run`). Bericht: [docs/p2-etappe4-bericht.md](docs/p2-etappe4-bericht.md),
+  [ADR-0016](docs/adr/0016-offline-pakete.md) (akzeptiert). Handtest bestanden (2026-12-15), committet und gepusht.
+  Offen: Lizenzentscheid `protomaps-basemap`/`protomaps-fonts` (Register **open**, nicht ausgeliefert). **Nächste Etappe nur auf Auftrag**
+  (Vorschlag: Etappe 5 Oberfläche, braucht Geocoding-Entscheid).
 
 ## Arbeitsweise
 Entwickelt wird **nur auf diesem Rechner** (ADR-0012). Massgebend ist `main` im lokalen Repository;
@@ -57,9 +65,9 @@ GitHub (`origin`) dient nur als Sicherungskopie (`git push origin main`). P1 Eta
 (Commit `2d6dbda`); PR #1 wurde ohne Merge geschlossen.
 
 ## Prüfstand (zuletzt lokal ausgeführt 2026-12-15)
-`npm run verify`: Format, Clippy, `cargo test` (169/169), `npm run check`
-(Vitest 56/56 + 36/36, Schema-Drift, Lizenzregister), `npm audit` – alles grün. P2 Etappe 1 vom Auftraggeber von Hand geprüft;
-Etappen 2 und 3 ebenfalls (App `target/p2/debug/photoplanner-desktop.exe`). Copernicus-Testkacheln liegen lokal in `data/dem/` (git-ignoriert).
+`npm run verify`: Format, Clippy, `cargo test` (179/179), `npm run check`
+(Vitest 60/60 + 41/41, Schema-Drift, Lizenzregister), `npm audit` – alles grün. P2 Etappe 1 vom Auftraggeber von Hand geprüft;
+Etappen 2, 3 und 4 ebenfalls (App `target/p2/debug/photoplanner-desktop.exe`). Copernicus-Testkacheln liegen lokal in `data/dem/` (git-ignoriert).
 
 ## Offene Punkte
 1. **Gate A:** Windows-Spike erledigt (ADR-0008); zwei synchronisierte Fenster und Mobile offen.

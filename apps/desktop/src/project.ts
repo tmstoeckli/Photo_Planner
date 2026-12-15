@@ -47,6 +47,8 @@ export const LAYERS = {
   sightLines: { label: "Sichtlinien", default: true },
   bodies: { label: "Richtung Sonne/Mond", default: true },
   search: { label: "Suchgebiet und Treffer", default: true },
+  relief: { label: "Schummerung (lokal)", default: false },
+  contours: { label: "Höhenlinien (lokal)", default: false },
 } as const;
 export type LayerId = keyof typeof LAYERS;
 

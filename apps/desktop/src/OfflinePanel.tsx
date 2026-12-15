@@ -1,0 +1,354 @@
+/**
+ * Offline-Pakete (OFF-001/002): Grundkarte online/offline wählen, Gebiet herunterladen (mit
+ * Speicherprognose und ausdrücklicher Bestätigung), Pakete prüfen, löschen, Quote und Bereinigung.
+ * Online-Schritte sind mit «online» gekennzeichnet; alles andere arbeitet nur mit lokalen Dateien.
+ */
+import { useEffect, useState } from "react";
+import {
+  actionText,
+  bboxAround,
+  bboxFromText,
+  bboxProblem,
+  bboxToText,
+  type BBoxText,
+  formatBytes,
+  offlineCancel,
+  offlineCleanup,
+  offlineDelete,
+  offlineDownload,
+  offlinePlan,
+  offlineProgress,
+  offlineSetQuota,
+  offlineStatus,
+  offlineVerify,
+  type BasemapMode,
+  type BBox,
+  type DownloadPlan,
+  type DownloadProgress,
+  type OfflineStatus,
+  type RunReport,
+  type VerifyReport,
+} from "./offline.ts";
+
+interface Props {
+  mode: BasemapMode;
+  onModeChange: (m: BasemapMode) => void;
+  /** Sichtbarer Kartenausschnitt (falls Karte offen). */
+  mapBounds: BBox | null;
+  /** Aktiver Standort (Vorschlag für das Gebiet). */
+  center: { latitudeDeg: number; longitudeDeg: number } | null;
+  /** Nach jeder Änderung am Paketbestand (Karte/Höhenmodell neu laden). */
+  onChanged: (s: OfflineStatus) => void;
+}
+
+const errText = (e: unknown) => (typeof e === "object" && e && "message" in e ? String((e as { message: unknown }).message) : String(e));
+const date = (iso: string) => iso.slice(0, 10).split("-").reverse().join(".");
+const KIND_TEXT: Record<string, string> = { dem: "Höhenmodell", basemap: "Grundkarte", glyphs: "Schriften" };
+
+export function OfflinePanel(p: Props) {
+  const [status, setStatus] = useState<OfflineStatus | null>(null);
+  // Felder als Text: sonst würde «46.» beim Tippen sofort zu «46» und Punkt/Komma gingen verloren.
+  const [bboxText, setBboxText] = useState<BBoxText>(() => bboxToText(bboxAround(p.center?.latitudeDeg ?? 46.62, p.center?.longitudeDeg ?? 7.95)));
+  const bbox = bboxFromText(bboxText);
+  const setBbox = (b: BBox) => setBboxText(bboxToText(b));
+  const [regionName, setRegionName] = useState("Mein Gebiet");
+  const [dem, setDem] = useState(true);
+  const [basemap, setBasemap] = useState(true);
+  const [maxZoom, setMaxZoom] = useState(14);
+  const [plan, setPlan] = useState<DownloadPlan | null>(null);
+  const [planning, setPlanning] = useState(false);
+  const [progress, setProgress] = useState<DownloadProgress | null>(null);
+  const [report, setReport] = useState<RunReport | null>(null);
+  const [verify, setVerify] = useState<Record<string, VerifyReport | "läuft">>({});
+  const [error, setError] = useState<string | null>(null);
+  const [quotaGb, setQuotaGb] = useState("");
+
+  const refresh = async () => {
+    const s = await offlineStatus();
+    setStatus(s);
+    setQuotaGb(String(s.usage.quotaBytes / 1e9));
+    p.onChanged(s);
+    return s;
+  };
+
+  useEffect(() => {
+    void refresh().catch((e: unknown) => setError(errText(e)));
+    // Nur beim Öffnen.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const running = progress?.running ?? false;
+  useEffect(() => {
+    if (!running) return;
+    const t = window.setInterval(() => void offlineProgress().then(setProgress), 400);
+    return () => window.clearInterval(t);
+  }, [running]);
+
+  const problem = bboxProblem(bbox);
+
+  const makePlan = async () => {
+    setError(null);
+    setReport(null);
+    setPlan(null);
+    setPlanning(true);
+    try {
+      setPlan(await offlinePlan({ bbox, regionName: regionName.trim() || "Gebiet", dem, basemap, maxZoom }));
+    } catch (e) {
+      setError(errText(e));
+    } finally {
+      setPlanning(false);
+    }
+  };
+
+  const download = async () => {
+    if (!plan) return;
+    const ok = window.confirm(
+      `Jetzt herunterladen?\n\n${formatBytes(plan.downloadBytes)} werden geladen von:\n${plan.hosts.join("\n")}\n\n` +
+        `Die Anbieter sehen dabei deine IP-Adresse und das gewählte Gebiet. Danach funktionieren Karte, ` +
+        `Höhenmodell und Suche in diesem Gebiet ohne Netz.`,
+    );
+    if (!ok) return;
+    setError(null);
+    setProgress({ running: true, doneBytes: 0, totalBytes: plan.downloadBytes, phase: "Start" });
+    try {
+      const r = await offlineDownload();
+      setReport(r);
+      setPlan(null);
+    } catch (e) {
+      setError(errText(e));
+    } finally {
+      setProgress((cur) => (cur ? { ...cur, running: false } : null));
+      await refresh().catch(() => undefined);
+    }
+  };
+
+  const remove = async (id: string, label: string) => {
+    if (!window.confirm(`Paket «${label}» löschen?\n\nDie Dateien werden entfernt; Projekte bleiben unverändert. Für dieses Gebiet sind die Daten danach erst nach einem neuen Download wieder offline verfügbar.`))
+      return;
+    setError(null);
+    try {
+      const s = await offlineDelete(id);
+      setStatus(s);
+      p.onChanged(s);
+    } catch (e) {
+      setError(errText(e));
+    }
+  };
+
+  const check = async (id: string) => {
+    setVerify((v) => ({ ...v, [id]: "läuft" }));
+    try {
+      const r = await offlineVerify(id);
+      setVerify((v) => ({ ...v, [id]: r }));
+    } catch (e) {
+      setVerify((v) => ({ ...v, [id]: { id, ok: false, problems: [errText(e)] } }));
+    }
+  };
+
+  const num = (v: string) => (v.trim() === "" ? NaN : Number(v.replace(",", ".")));
+  const field = (key: keyof BBox, label: string) => (
+    <label>
+      {label}
+      <input
+        type="text"
+        inputMode="decimal"
+        value={bboxText[key]}
+        onChange={(e) => setBboxText((t) => ({ ...t, [key]: e.target.value }))}
+        style={{ width: "6em" }}
+      />
+    </label>
+  );
+
+  const u = status?.usage;
+  return (
+    <section className="panel offline">
+      <h2>Offline-Pakete</h2>
+
+      <fieldset className="row">
+        <legend>Grundkarte</legend>
+        <label className="check">
+          <input type="radio" checked={p.mode === "online"} onChange={() => p.onModeChange("online")} />
+          Online (OpenFreeMap) <span className="badge online">online</span>
+        </label>
+        <label className="check">
+          <input type="radio" checked={p.mode === "offline"} onChange={() => p.onModeChange("offline")} />
+          Offline aus Paketen {status && status.basemapBounds.length === 0 && <span className="muted">(noch keine Grundkarte geladen)</span>}
+        </label>
+      </fieldset>
+
+      {u && (
+        <p>
+          Belegt {formatBytes(u.packagesBytes)} von {formatBytes(u.quotaBytes)}
+          {u.workBytes > 0 && <> · dazu {formatBytes(u.workBytes)} unvollständige Downloads</>}{" "}
+          <button type="button" disabled={running || u.workBytes === 0} onClick={() => void offlineCleanup().then(() => refresh())}>
+            Bereinigen
+          </button>{" "}
+          <label>
+            Quote (GB)
+            <input type="text" inputMode="decimal" value={quotaGb} onChange={(e) => setQuotaGb(e.target.value)} style={{ width: "4em" }} />
+          </label>
+          <button
+            type="button"
+            onClick={() =>
+              void offlineSetQuota(Math.round(num(quotaGb) * 1e9))
+                .then(() => refresh())
+                .catch((e: unknown) => setError(errText(e)))
+            }
+          >
+            Setzen
+          </button>
+        </p>
+      )}
+
+      {status && status.packages.length > 0 ? (
+        <table className="packages">
+          <thead>
+            <tr>
+              <th>Paket</th>
+              <th>Art</th>
+              <th>Gebiet</th>
+              <th>Stand</th>
+              <th>Grösse</th>
+              <th />
+            </tr>
+          </thead>
+          <tbody>
+            {status.packages.map((pkg) => {
+              const v = verify[pkg.id];
+              return (
+                <tr key={pkg.id}>
+                  <td title={pkg.id}>{pkg.label}</td>
+                  <td>{pkg.layers.map((l) => KIND_TEXT[l] ?? l).join(", ")}</td>
+                  <td>{pkg.region.name}</td>
+                  <td>{date(pkg.dataDate)}</td>
+                  <td>{formatBytes(pkg.sizeBytes)}</td>
+                  <td>
+                    <button type="button" disabled={running || v === "läuft"} onClick={() => void check(pkg.id)}>
+                      Prüfen
+                    </button>{" "}
+                    <button type="button" disabled={running} onClick={() => void remove(pkg.id, pkg.label)}>
+                      Löschen
+                    </button>
+                    {v && v !== "läuft" && (
+                      <span className={v.ok ? "ok" : "warn"}> {v.ok ? "✓ Prüfsummen stimmen" : `✗ ${v.problems.join("; ")}`}</span>
+                    )}
+                    {v === "läuft" && <span className="muted"> prüft …</span>}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      ) : (
+        <p className="muted">Noch keine Pakete. Lade unten ein Gebiet für die Arbeit ohne Netz.</p>
+      )}
+      {status && status.broken.length > 0 && <p className="warn">Unlesbare Pakete: {status.broken.join("; ")}</p>}
+
+      <h3>Gebiet herunterladen</h3>
+      <div className="row">
+        <label>
+          Name
+          <input type="text" value={regionName} onChange={(e) => setRegionName(e.target.value)} />
+        </label>
+        {field("minLatitudeDeg", "Süd °")}
+        {field("maxLatitudeDeg", "Nord °")}
+        {field("minLongitudeDeg", "West °")}
+        {field("maxLongitudeDeg", "Ost °")}
+      </div>
+      <div className="row">
+        <button type="button" disabled={!p.mapBounds} onClick={() => p.mapBounds && setBbox(p.mapBounds)}>
+          Kartenausschnitt übernehmen
+        </button>
+        <button type="button" disabled={!p.center} onClick={() => p.center && setBbox(bboxAround(p.center.latitudeDeg, p.center.longitudeDeg))}>
+          30 × 30 km um den Standort
+        </button>
+      </div>
+      <div className="row">
+        <label className="check">
+          <input type="checkbox" checked={dem} onChange={(e) => setDem(e.target.checked)} />
+          Höhenmodell (Copernicus GLO-30, ganze 1°-Kacheln)
+        </label>
+        <label className="check">
+          <input type="checkbox" checked={basemap} onChange={(e) => setBasemap(e.target.checked)} />
+          Grundkarte (OpenStreetMap über Protomaps)
+        </label>
+        <label>
+          bis Zoom
+          <select value={maxZoom} onChange={(e) => setMaxZoom(Number(e.target.value))} disabled={!basemap}>
+            {[12, 13, 14, 15].map((z) => (
+              <option key={z} value={z}>
+                {z}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      {problem && <p className="warn">{problem}</p>}
+      <p className="muted">
+        Die Prognose fragt nur Kopfdaten ab (Grössen, Verzeichnis der Grundkarte) bei
+        {dem && " copernicus-dem-30m.s3.amazonaws.com"}
+        {basemap && " build-metadata.protomaps.dev, build.protomaps.com"}. Heruntergeladen wird erst nach deiner Bestätigung.
+      </p>
+      <button type="button" disabled={!!problem || planning || running || (!dem && !basemap)} onClick={() => void makePlan()}>
+        {planning ? "Prognose läuft …" : "Prognose abrufen"} <span className="badge online">online</span>
+      </button>
+
+      {plan && (
+        <div className="plan">
+          <table>
+            <thead>
+              <tr>
+                <th>Inhalt</th>
+                <th>Aktion</th>
+                <th>Download</th>
+              </tr>
+            </thead>
+            <tbody>
+              {plan.items.map((i) => (
+                <tr key={i.id}>
+                  <td>{i.label}</td>
+                  <td>{actionText(i.action)}</td>
+                  <td>{i.downloadBytes > 0 ? formatBytes(i.downloadBytes) : "–"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p>
+            Zu laden: <strong>{formatBytes(plan.downloadBytes)}</strong> · zusätzlich belegt: {formatBytes(plan.additionalDiskBytes)} · danach{" "}
+            {formatBytes(plan.usedBytes + plan.additionalDiskBytes)} von {formatBytes(plan.quotaBytes)}
+            {plan.build && <> · Grundkarte Stand {plan.build.slice(6, 8)}.{plan.build.slice(4, 6)}.{plan.build.slice(0, 4)}</>}
+          </p>
+          <p className="muted">Server: {plan.hosts.join(", ")}</p>
+          {!plan.fitsQuota && <p className="warn">Passt nicht in die Quote. Quote erhöhen oder Pakete löschen.</p>}
+          <button type="button" disabled={running || !plan.fitsQuota || plan.downloadBytes === 0} onClick={() => void download()}>
+            Herunterladen … <span className="badge online">online</span>
+          </button>
+        </div>
+      )}
+
+      {running && progress && (
+        <div className="row">
+          <progress max={Math.max(1, progress.totalBytes)} value={progress.doneBytes} />
+          <span>
+            {progress.phase} · {formatBytes(progress.doneBytes)} von {formatBytes(progress.totalBytes)}
+          </span>
+          <button type="button" onClick={() => void offlineCancel()}>
+            Abbrechen
+          </button>
+        </div>
+      )}
+
+      {report && (
+        <p className={report.error ? "warn" : "ok"}>
+          {report.installed.length > 0 && <>Übernommen: {report.installed.length} Paket(e). </>}
+          {report.error
+            ? report.error[0] === "E_CANCELLED"
+              ? "Abgebrochen. Bereits übernommene Pakete bleiben; der Rest wird beim nächsten Download fortgesetzt."
+              : `Fehler (${report.error[0]}): ${report.error[1]}. Vorhandene Pakete sind unverändert; ein neuer Versuch setzt fort.`
+            : "Fertig."}
+        </p>
+      )}
+      {error && <p className="warn">{error}</p>}
+    </section>
+  );
+}

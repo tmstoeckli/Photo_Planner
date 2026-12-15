@@ -67,3 +67,8 @@ Horizontmaske, Refraktion und Objektivprofile). Etappen 4–5 hängen von Lizenz
 | 2026-12-15 | Etappe 3: Wetter | **ohne Wetter**; Kriterium «nicht verfügbar», Gewicht wirkt nicht |
 | 2026-12-15 | Etappe 3: Abnahme | Handtest bestanden, ADR-0015 freigegeben |
 | 2026-12-15 | Sony-Profilwerte (Etappe 2) | werden **später zusammen mit weiteren Daten geprüft**; bis dahin «ungeprüft», nicht für Release freigegeben |
+| 2026-12-15 | Etappe 4: Offline-Grundkarte | **Protomaps-Auszug** (OSM, ODbL); Relief und Höhenlinien lokal aus dem DEM ([ADR-0016](adr/0016-offline-pakete.md)) |
+| 2026-12-15 | Etappe 4: DEM-Download | **ja, Copernicus über AWS Open Data**, nur nach Bestätigung je Download |
+| 2026-12-15 | Etappe 4: Geoidgitter | **weiter später**; Warnung `HEIGHT_NOT_TRANSFORMED` bleibt |
+| 2026-12-15 | Etappe 4: Testauszug laden | **ja**, Berner Oberland in `data/offline-test/` (git-ignoriert) |
+| 2026-12-15 | Etappe 4: Abnahme | Handtest bestanden, ADR-0016 freigegeben; Lizenzentscheid Protomaps-Grundkarte/-Schriften weiter offen (Register `open`) |
