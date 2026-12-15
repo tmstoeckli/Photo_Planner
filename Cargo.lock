@@ -2290,6 +2290,7 @@ dependencies = [
  "pp-geo",
  "pp-offline",
  "pp-photo",
+ "pp-places",
  "pp-search",
  "pp-storage",
  "pp-viewfinder",
@@ -2423,6 +2424,16 @@ dependencies = [
  "serde",
  "serde_json",
  "uuid",
+]
+
+[[package]]
+name = "pp-places"
+version = "0.1.0"
+dependencies = [
+ "pp-core",
+ "pp-offline",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

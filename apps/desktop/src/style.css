@@ -1,8 +1,75 @@
 :root {
   font-family: system-ui, "Segoe UI", sans-serif;
   font-size: 14px;
-  color: #1d1d1f;
-  background: #f6f6f4;
+  color-scheme: light;
+  /* Farbschema (UX-002): hell als Vorgabe, dunkel und Rotlicht unten */
+  --bg: #f6f6f4;
+  --fg: #1d1d1f;
+  --surface: #fff;
+  --surface-2: #fbfbfa;
+  --surface-3: #e9e9e5;
+  --border: #e2e2de;
+  --border-strong: #d8d8d2;
+  --line: #eee;
+  --muted: #6b6b6b;
+  --link: #1f4fbf;
+  --danger: #a4161a;
+  --ok: #1e7b34;
+  --warn: #6b5200;
+  --warn-strong: #8a5a00;
+  --accent: #1f6feb;
+  --notice-bg: #fff4e0;
+  --notice-border: #d98e04;
+  --highlight: #eef4ff;
+  --details-bg: #f6f7fa;
+  --badge-bg: #fde8c8;
+  --badge-fg: #7a4a00;
+  --badge-border: #e0b070;
+  --legend-bg: rgb(255 255 255 / 93%);
+  --chart-label: #555;
+  --chart-ink: #222;
+  --pn-sky: #dfeaf6;
+  --map-filter: none;
+  color: var(--fg);
+  background: var(--bg);
+}
+:root[data-theme="dark"],
+:root[data-theme="red"] {
+  color-scheme: dark;
+  --bg: #111316;
+  --fg: #d6d9de;
+  --surface: #1a1d22;
+  --surface-2: #15181c;
+  --surface-3: #22262d;
+  --border: #2c3138;
+  --border-strong: #3a4049;
+  --line: #2a2f36;
+  --muted: #979ea8;
+  --link: #8fb4ff;
+  --danger: #ff8a80;
+  --ok: #7bd88f;
+  --warn: #e6c46a;
+  --warn-strong: #f0b45a;
+  --accent: #5b9bff;
+  --notice-bg: #2b2414;
+  --notice-border: #b8860b;
+  --highlight: #1d2840;
+  --details-bg: #1e2228;
+  --badge-bg: #3a2d17;
+  --badge-fg: #f0c890;
+  --badge-border: #6b5228;
+  --legend-bg: rgb(26 29 34 / 93%);
+  --chart-label: #aab0ba;
+  --chart-ink: #dde;
+  --pn-sky: #1a2736;
+  --map-filter: brightness(0.6) contrast(1.1);
+}
+/* Rotlicht: alles (auch Karte und Diagramme) wird zu Helligkeit nur im roten Kanal, gedämpft.
+   Filter am Wurzelelement verändert die Lage fester Elemente (Dialoge) nicht. */
+:root[data-theme="red"] {
+  filter: url("#pp-red-light");
+  --map-filter: brightness(0.75);
+  background: #000;
 }
 body {
   margin: 0;
@@ -15,8 +82,8 @@ body {
 .sidebar {
   overflow-y: auto;
   padding: 1rem;
-  border-right: 1px solid #ddd;
-  background: #fbfbfa;
+  border-right: 1px solid var(--border);
+  background: var(--surface-2);
 }
 .sidebar h1 {
   font-size: 1.25rem;
@@ -74,11 +141,11 @@ button.link {
   background: none;
   border: none;
   padding: 0.1rem 0;
-  color: #1f4fbf;
+  color: var(--link);
   text-align: left;
 }
 button.danger {
-  color: #a4161a;
+  color: var(--danger);
 }
 .projects {
   list-style: none;
@@ -105,7 +172,7 @@ button.danger {
   align-items: center;
   justify-content: center;
   gap: 0.8rem;
-  background: #e9e9e5;
+  background: var(--surface-3);
   text-align: center;
   padding: 1rem;
   box-sizing: border-box;
@@ -115,16 +182,19 @@ button.danger {
 }
 .panels {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(420px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr));
   gap: 1rem;
   margin-top: 1rem;
 }
 .panel {
   margin: 0;
-  background: #fff;
-  border: 1px solid #e2e2de;
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: 6px;
   padding: 0.8rem;
+  min-width: 0;
+  /* breite Tabellen scrollen im Panel, nicht die Seite (320 px, UX-001) */
+  overflow-x: auto;
 }
 .viewfinder,
 .profile {
@@ -174,7 +244,7 @@ button.danger {
 }
 .pf-label {
   font-size: 11px;
-  fill: #555;
+  fill: var(--chart-label);
 }
 .bodies {
   width: 100%;
@@ -185,21 +255,21 @@ button.danger {
 .bodies td {
   text-align: left;
   padding: 0.2rem 0.3rem;
-  border-bottom: 1px solid #eee;
+  border-bottom: 1px solid var(--line);
 }
 .muted {
-  color: #6b6b6b;
+  color: var(--muted);
   font-size: 0.8rem;
 }
 .ok {
-  color: #1e7b34;
+  color: var(--ok);
 }
 .error {
-  color: #a4161a;
+  color: var(--danger);
 }
 .warnings {
   font-size: 0.8rem;
-  color: #6b5200;
+  color: var(--warn);
   padding-left: 1.1rem;
 }
 
@@ -214,7 +284,7 @@ button.danger {
   top: 0.5rem;
   left: 0.5rem;
   max-width: 16rem;
-  background: rgba(255, 255, 255, 0.93);
+  background: var(--legend-bg);
   border-radius: 6px;
   padding: 0.4rem 0.6rem;
   font-size: 0.8rem;
@@ -260,12 +330,12 @@ label.check {
   gap: 0.5rem;
 }
 .points > li {
-  border: 1px solid #d8d8d2;
+  border: 1px solid var(--border-strong);
   border-radius: 6px;
   padding: 0.4rem;
 }
 .points > li.active {
-  border-color: #1f6feb;
+  border-color: var(--accent);
 }
 .points .head {
   display: flex;
@@ -284,7 +354,7 @@ table.compare th,
 table.compare td {
   text-align: right;
   padding: 0.2rem 0.4rem;
-  border-bottom: 1px solid #e3e3de;
+  border-bottom: 1px solid var(--line);
 }
 table.compare th:first-child,
 table.compare td:first-child,
@@ -293,11 +363,11 @@ table.compare td:nth-child(2) {
   text-align: left;
 }
 table.compare tr.current {
-  background: #eef4ff;
+  background: var(--highlight);
 }
 .notice {
-  background: #fff4e0;
-  border-left: 3px solid #d98e04;
+  background: var(--notice-bg);
+  border-left: 3px solid var(--notice-border);
   padding: 0.4rem 0.6rem;
 }
 label.check {
@@ -416,7 +486,7 @@ label.check input {
   stroke: #888;
 }
 .tl-hour text {
-  fill: #555;
+  fill: var(--chart-label);
 }
 .tl-cursor line {
   stroke: #d00;
@@ -462,7 +532,7 @@ label.check input {
 }
 .result-details summary {
   cursor: pointer;
-  color: #555;
+  color: var(--muted);
 }
 .result-details dl {
   display: grid;
@@ -492,7 +562,7 @@ label.check input {
   user-select: none;
 }
 .pn-sky {
-  fill: #dfeaf6;
+  fill: var(--pn-sky);
 }
 .pn-terrain {
   fill: #7d8f6a;
@@ -515,8 +585,8 @@ label.check input {
   fill: #b3261e;
 }
 .pn-view {
-  fill: rgba(255, 255, 255, 0.35);
-  stroke: #222;
+  fill: rgb(255 255 255 / 25%);
+  stroke: var(--chart-ink);
   stroke-width: 1;
   vector-effect: non-scaling-stroke;
 }
@@ -565,10 +635,10 @@ label.check input {
 }
 .pn-compass {
   font-size: 12px;
-  fill: #333;
+  fill: var(--chart-ink);
 }
 .pn-cursor {
-  stroke: #222;
+  stroke: var(--chart-ink);
   stroke-dasharray: 2 2;
   vector-effect: non-scaling-stroke;
 }
@@ -576,7 +646,7 @@ label.check input {
   min-height: 1.4em;
 }
 td.warn {
-  color: #8a5a00;
+  color: var(--warn-strong);
   font-weight: 600;
 }
 
@@ -592,8 +662,8 @@ td.warn {
   z-index: 50;
 }
 .modal-box {
-  background: Canvas;
-  color: CanvasText;
+  background: var(--surface);
+  color: var(--fg);
   border-radius: 8px;
   padding: 1rem 1.25rem;
   width: min(760px, 100%);
@@ -640,11 +710,11 @@ table.equipment td.actions button {
 /* Rückwärtssuche (P2 Etappe 3) */
 .search-form {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
   gap: 0.75rem;
 }
 .search-form fieldset {
-  border: 1px solid #d0d4dc;
+  border: 1px solid var(--border-strong);
   border-radius: 6px;
   padding: 0.5rem 0.75rem;
   min-width: 0;
@@ -669,7 +739,7 @@ table.search-results tr {
 }
 table.search-results tr.details td {
   white-space: normal;
-  background: #f6f7fa;
+  background: var(--details-bg);
 }
 
 /* Offline-Pakete (P2 Etappe 4) */
@@ -679,9 +749,9 @@ table.search-results tr.details td {
   padding: 0 0.4em;
   border-radius: 0.6em;
   font-size: 0.75em;
-  background: #fde8c8;
-  color: #7a4a00;
-  border: 1px solid #e0b070;
+  background: var(--badge-bg);
+  color: var(--badge-fg);
+  border: 1px solid var(--badge-border);
   vertical-align: middle;
 }
 .offline table {
@@ -692,7 +762,7 @@ table.search-results tr.details td {
 .offline td {
   text-align: left;
   padding: 0.15em 0.5em;
-  border-bottom: 1px solid #e3e3e3;
+  border-bottom: 1px solid var(--line);
   vertical-align: top;
 }
 .offline fieldset {
@@ -701,8 +771,147 @@ table.search-results tr.details td {
   margin: 0 0 0.4em;
 }
 .offline .warn {
-  color: #a8321f;
+  color: var(--danger);
 }
 .offline progress {
-  width: 16em;
+  width: min(16em, 100%);
+}
+
+/* Oberfläche (P2 Etappe 5): Ansicht, Einklappen, Ortssuche, schmale Fenster */
+.maplibregl-canvas {
+  filter: var(--map-filter);
+}
+:root[data-theme="dark"] .maplibregl-ctrl-group,
+:root[data-theme="red"] .maplibregl-ctrl-group {
+  background: var(--surface);
+}
+:root[data-theme="dark"] .maplibregl-ctrl-icon,
+:root[data-theme="red"] .maplibregl-ctrl-icon {
+  filter: invert(0.85);
+}
+:root[data-theme="dark"] .maplibregl-ctrl-attrib,
+:root[data-theme="red"] .maplibregl-ctrl-attrib {
+  background: var(--legend-bg);
+  color: var(--muted);
+}
+:root[data-theme="dark"] .maplibregl-ctrl-attrib a,
+:root[data-theme="red"] .maplibregl-ctrl-attrib a {
+  color: var(--link);
+}
+a {
+  color: var(--link);
+}
+.sidebar-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+}
+.sidebar-head h1 {
+  margin: 0;
+}
+button.icon {
+  padding: 0.1rem 0.45rem;
+}
+.layout.no-sidebar {
+  grid-template-columns: 1fr;
+}
+.content-head {
+  align-items: flex-end;
+}
+.theme-select select {
+  width: 8.5rem;
+}
+h2 {
+  display: flex;
+  align-items: baseline;
+  gap: 0.3rem;
+  flex-wrap: wrap;
+}
+button.fold {
+  background: none;
+  border: none;
+  padding: 0 0.15rem;
+  color: var(--muted);
+  font-size: 0.9em;
+  line-height: 1;
+}
+section[data-folded] > :not(h2) {
+  display: none;
+}
+section[data-folded] > h2 {
+  margin-bottom: 0;
+}
+button.primary {
+  background: var(--accent);
+  color: #fff;
+  border: 1px solid var(--accent);
+  border-radius: 4px;
+}
+button.primary.danger-bg {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: #111;
+}
+.modal-box.confirm {
+  width: min(480px, 100%);
+}
+.confirm-actions {
+  justify-content: flex-end;
+  margin-top: 0.8rem;
+}
+.place-search input[type="search"] {
+  width: 100%;
+  box-sizing: border-box;
+}
+.place-search .hits {
+  list-style: none;
+  padding: 0;
+  margin: 0.2rem 0 0.4rem;
+  max-height: 16rem;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+.place-search .hits li {
+  padding: 0.25rem 0.4rem;
+  border-bottom: 1px solid var(--line);
+}
+.place-search .actions {
+  display: inline-flex;
+  gap: 0.7rem;
+}
+@media (max-width: 760px) {
+  /* Einspaltig: Seitenleiste oben, Inhalt darunter; Seite scrollt als Ganzes. */
+  .layout {
+    grid-template-columns: 1fr;
+    height: auto;
+    min-height: 100vh;
+  }
+  .sidebar,
+  .content {
+    overflow: visible;
+  }
+  .sidebar {
+    border-right: none;
+    border-bottom: 1px solid var(--border);
+  }
+  .content {
+    padding: 0.5rem;
+  }
+  .map-wrap {
+    height: 60vh;
+  }
+  label.weight {
+    grid-template-columns: 1fr 5rem 2.5rem;
+  }
+  .tl-controls button {
+    padding: 0.15rem 0.3rem;
+  }
+}
+input[type="datetime-local"],
+input[type="date"] {
+  width: auto;
+  min-width: 11rem;
+  max-width: 100%;
 }

@@ -39,6 +39,8 @@ pub struct OfflineState {
     progress: Mutex<(u64, u64, String)>,
     last: Mutex<Option<RunReport>>,
     basemaps: RwLock<Vec<Basemap>>,
+    /// Namensindex der Grundkarten (lazy; nach Paketänderungen verworfen).
+    places: RwLock<Option<std::sync::Arc<pp_places::PlaceIndex>>>,
 }
 
 impl OfflineState {
@@ -53,12 +55,16 @@ impl OfflineState {
             progress: Mutex::new((0, 0, String::new())),
             last: Mutex::new(None),
             basemaps: RwLock::new(Vec::new()),
+            places: RwLock::new(None),
         };
         state.reload_basemaps();
         Ok(state)
     }
 
     fn reload_basemaps(&self) {
+        if let Ok(mut p) = self.places.write() {
+            *p = None;
+        }
         let (list, _) = self.store.list();
         let maps: Vec<Basemap> = list
             .iter()
@@ -76,6 +82,31 @@ impl OfflineState {
         if let Ok(mut b) = self.basemaps.write() {
             *b = maps;
         }
+    }
+
+    /// Namensindex (baut ihn beim ersten Aufruf aus den Grundkarten-Paketen).
+    fn place_index(&self) -> std::sync::Arc<pp_places::PlaceIndex> {
+        if let Some(i) = self.places.read().ok().and_then(|p| p.clone()) {
+            return i;
+        }
+        let sources: Vec<pp_places::Source> = self
+            .store
+            .list()
+            .0
+            .into_iter()
+            .filter(|p| p.manifest.layers.iter().any(|l| l == "basemap"))
+            .map(|p| pp_places::Source {
+                package_id: p.manifest.id.clone(),
+                bbox: p.manifest.region.bbox,
+                max_zoom: p.manifest.max_zoom.unwrap_or(14),
+                path: p.dir.join("basemap.pmtiles"),
+            })
+            .collect();
+        let idx = std::sync::Arc::new(pp_places::PlaceIndex::build(&sources));
+        if let Ok(mut p) = self.places.write() {
+            *p = Some(idx.clone());
+        }
+        idx
     }
 
     fn glyph_dir(&self) -> Option<PathBuf> {
@@ -310,6 +341,41 @@ pub fn offline_set_quota(state: tauri::State<'_, AppState>, bytes: u64) -> CmdRe
     let o = offline(&state);
     o.store.set_quota(bytes)?;
     Ok(o.store.usage())
+}
+
+// ---------- Ortssuche (GEO-002, P2 Etappe 5) ----------
+
+/// Ergebnis der Ortssuche: erkannte Koordinate und/oder Namen aus den Kartenpaketen.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PlaceSearch {
+    coordinate: Option<pp_places::ParsedCoordinate>,
+    places: Vec<pp_places::Place>,
+    /// Einträge im Namensindex (0 = keine Grundkarte geladen).
+    indexed: usize,
+    problems: Vec<String>,
+}
+
+/// Sucht offline: zuerst als Koordinate, sonst nach Namen in den Grundkarten-Paketen.
+#[tauri::command]
+pub async fn place_search(app: tauri::AppHandle, query: String) -> CmdResult<PlaceSearch> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<AppState>();
+        let idx = offline(&state).place_index();
+        let coordinate = pp_places::parse_coordinate(&query);
+        Ok(PlaceSearch {
+            places: if coordinate.is_some() {
+                Vec::new()
+            } else {
+                idx.search(&query, 20)
+            },
+            coordinate,
+            indexed: idx.len(),
+            problems: idx.problems.clone(),
+        })
+    })
+    .await
+    .map_err(|e| CommandError::new("E_PACKAGE", e.to_string()))?
 }
 
 // ---------- Kachelprotokoll ----------

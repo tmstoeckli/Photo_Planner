@@ -57,6 +57,12 @@ Stand: 2026-12-15 · Branch `main`
   [ADR-0016](docs/adr/0016-offline-pakete.md) (akzeptiert). Handtest bestanden (2026-12-15), committet und gepusht.
   Offen: Lizenzentscheid `protomaps-basemap`/`protomaps-fonts` (Register **open**, nicht ausgeliefert). **Nächste Etappe nur auf Auftrag**
   (Vorschlag: Etappe 5 Oberfläche, braucht Geocoding-Entscheid).
+- **P2 Etappe 5 umgesetzt (Ortssuche offline, Nachtmodus, Layouts; GEO-002, UX-001/002):** neuer Crate `pp-places`
+  (Namensindex aus den Grundkarten-Paketen, Koordinatenparser WGS84/Grad-Minuten-Sekunden/LV95/LV03), Befehl
+  `place_search`, Suchfeld unter «Standorte und Ziele»; Ansicht System/Hell/Dunkel/Rotlicht (SVG-Farbfilter am
+  Wurzelelement), eigener Bestätigungsdialog statt `window.confirm`, einklappbare Seitenleiste und Abschnitte
+  (`localStorage`), einspaltig unter 760 px. Bericht: [docs/p2-etappe5-bericht.md](docs/p2-etappe5-bericht.md),
+  [ADR-0017](docs/adr/0017-ortssuche-offline-und-ansicht.md) (vorgeschlagen, Freigabe offen). Handtest bestanden (2026-12-15), committet. GPS später.
 
 ## Arbeitsweise
 Entwickelt wird **nur auf diesem Rechner** (ADR-0012). Massgebend ist `main` im lokalen Repository;
@@ -65,9 +71,9 @@ GitHub (`origin`) dient nur als Sicherungskopie (`git push origin main`). P1 Eta
 (Commit `2d6dbda`); PR #1 wurde ohne Merge geschlossen.
 
 ## Prüfstand (zuletzt lokal ausgeführt 2026-12-15)
-`npm run verify`: Format, Clippy, `cargo test` (179/179), `npm run check`
-(Vitest 60/60 + 41/41, Schema-Drift, Lizenzregister), `npm audit` – alles grün. P2 Etappe 1 vom Auftraggeber von Hand geprüft;
-Etappen 2, 3 und 4 ebenfalls (App `target/p2/debug/photoplanner-desktop.exe`). Copernicus-Testkacheln liegen lokal in `data/dem/` (git-ignoriert).
+`npm run verify`: Format, Clippy, `cargo test` (188/188), `npm run check`
+(Vitest 60/60 + 45/45, Schema-Drift, Lizenzregister), `npm audit` – alles grün. P2 Etappe 1 vom Auftraggeber von Hand geprüft;
+Etappen 2 bis 5 ebenfalls (App `target/p2/debug/photoplanner-desktop.exe`). Copernicus-Testkacheln liegen lokal in `data/dem/` (git-ignoriert).
 
 ## Offene Punkte
 1. **Gate A:** Windows-Spike erledigt (ADR-0008); zwei synchronisierte Fenster und Mobile offen.

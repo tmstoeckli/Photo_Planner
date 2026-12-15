@@ -1,0 +1,18 @@
+[package]
+name = "pp-places"
+description = "PhotoPlanner Pro – Ortssuche offline aus den Kartenpaketen und Koordinateneingabe (GEO-002)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+pp-core = { path = "../core" }
+pp-offline = { path = "../offline" }
+serde = { version = "1", features = ["derive"] }
+
+[dev-dependencies]
+serde_json = "1"
+
+[lints]
+workspace = true

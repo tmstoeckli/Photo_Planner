@@ -72,3 +72,8 @@ Horizontmaske, Refraktion und Objektivprofile). Etappen 4–5 hängen von Lizenz
 | 2026-12-15 | Etappe 4: Geoidgitter | **weiter später**; Warnung `HEIGHT_NOT_TRANSFORMED` bleibt |
 | 2026-12-15 | Etappe 4: Testauszug laden | **ja**, Berner Oberland in `data/offline-test/` (git-ignoriert) |
 | 2026-12-15 | Etappe 4: Abnahme | Handtest bestanden, ADR-0016 freigegeben; Lizenzentscheid Protomaps-Grundkarte/-Schriften weiter offen (Register `open`) |
+| 2026-12-15 | Orts-/Gipfelsuche (Geocoding) | **offline aus den Kartenpaketen** (Gipfel, Orte, Hütten) + Koordinaten WGS84/LV95/Grad-Minuten-Sekunden; kein Online-Dienst ([ADR-0017](adr/0017-ortssuche-offline-und-ansicht.md)) |
+| 2026-12-15 | Etappe 5: Umfang | **Nachtmodus/Rotlicht + Layouts** (UX-001/002) und Ortssuche; Sichtkegel/Rotation, zweite Karte, Favoriten/Notizen nicht |
+| 2026-12-15 | Etappe 5: GPS | **später** (mit Mobile) |
+| 2026-12-15 | Etappe 5: zweite Karte | falls später: **zweites Fenster** (nur vorgemerkt) |
+| 2026-12-15 | Etappe 5: Abnahme | Handtest bestanden, Commit freigegeben; Freigabe ADR-0017 offen |

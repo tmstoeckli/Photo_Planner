@@ -4,6 +4,7 @@
  * Online-Schritte sind mit «online» gekennzeichnet; alles andere arbeitet nur mit lokalen Dateien.
  */
 import { useEffect, useState } from "react";
+import { FoldToggle, useFold, useLayout } from "./layout.tsx";
 import {
   actionText,
   bboxAround,
@@ -46,6 +47,7 @@ const date = (iso: string) => iso.slice(0, 10).split("-").reverse().join(".");
 const KIND_TEXT: Record<string, string> = { dem: "Höhenmodell", basemap: "Grundkarte", glyphs: "Schriften" };
 
 export function OfflinePanel(p: Props) {
+  const { confirm } = useLayout();
   const [status, setStatus] = useState<OfflineStatus | null>(null);
   // Felder als Text: sonst würde «46.» beim Tippen sofort zu «46» und Punkt/Komma gingen verloren.
   const [bboxText, setBboxText] = useState<BBoxText>(() => bboxToText(bboxAround(p.center?.latitudeDeg ?? 46.62, p.center?.longitudeDeg ?? 7.95)));
@@ -102,11 +104,21 @@ export function OfflinePanel(p: Props) {
 
   const download = async () => {
     if (!plan) return;
-    const ok = window.confirm(
-      `Jetzt herunterladen?\n\n${formatBytes(plan.downloadBytes)} werden geladen von:\n${plan.hosts.join("\n")}\n\n` +
-        `Die Anbieter sehen dabei deine IP-Adresse und das gewählte Gebiet. Danach funktionieren Karte, ` +
-        `Höhenmodell und Suche in diesem Gebiet ohne Netz.`,
-    );
+    const ok = await confirm({
+      title: "Jetzt herunterladen?",
+      ok: `${formatBytes(plan.downloadBytes)} herunterladen`,
+      body: (
+        <>
+          <p>
+            {formatBytes(plan.downloadBytes)} werden geladen von: {plan.hosts.join(", ")}.
+          </p>
+          <p>
+            Die Anbieter sehen dabei deine IP-Adresse und das gewählte Gebiet. Danach funktionieren Karte, Höhenmodell und Suche in
+            diesem Gebiet ohne Netz.
+          </p>
+        </>
+      ),
+    });
     if (!ok) return;
     setError(null);
     setProgress({ running: true, doneBytes: 0, totalBytes: plan.downloadBytes, phase: "Start" });
@@ -123,8 +135,18 @@ export function OfflinePanel(p: Props) {
   };
 
   const remove = async (id: string, label: string) => {
-    if (!window.confirm(`Paket «${label}» löschen?\n\nDie Dateien werden entfernt; Projekte bleiben unverändert. Für dieses Gebiet sind die Daten danach erst nach einem neuen Download wieder offline verfügbar.`))
-      return;
+    const ok = await confirm({
+      title: `Paket «${label}» löschen?`,
+      ok: "Löschen",
+      danger: true,
+      body: (
+        <p>
+          Die Dateien werden entfernt; Projekte bleiben unverändert. Für dieses Gebiet sind die Daten danach erst nach einem neuen
+          Download wieder offline verfügbar.
+        </p>
+      ),
+    });
+    if (!ok) return;
     setError(null);
     try {
       const s = await offlineDelete(id);
@@ -161,8 +183,11 @@ export function OfflinePanel(p: Props) {
 
   const u = status?.usage;
   return (
-    <section className="panel offline">
-      <h2>Offline-Pakete</h2>
+    <section className="panel offline" {...useFold("offline")}>
+      <h2>
+        <FoldToggle id="offline" label="Offline-Pakete" />
+        Offline-Pakete
+      </h2>
 
       <fieldset className="row">
         <legend>Grundkarte</legend>

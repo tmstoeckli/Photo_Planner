@@ -7,6 +7,12 @@
   </head>
   <body>
     <div id="root"></div>
+    <!-- Rotlicht (UX-002): Helligkeit nur im roten Kanal, gedämpft -->
+    <svg width="0" height="0" style="position: absolute" aria-hidden="true" focusable="false">
+      <filter id="pp-red-light" color-interpolation-filters="sRGB">
+        <feColorMatrix type="matrix" values="0.25 0.5 0.1 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0" />
+      </filter>
+    </svg>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

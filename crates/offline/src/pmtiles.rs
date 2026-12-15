@@ -601,6 +601,70 @@ pub fn run_extract<S: RangeSource>(
 }
 
 /// Position eines Quellversatzes in der Teildatei.
+/// Schreibt eine PMTiles-Datei aus einzelnen (unkomprimierten) Vektorkacheln – für Tests und
+/// Werkzeuge. Kacheln werden gzip-komprimiert abgelegt.
+pub fn write_archive(target: &Path, bbox: BBox, tiles: &[(u8, u32, u32, Vec<u8>)]) -> OfflineResult<()> {
+    let work = target.with_extension("work");
+    std::fs::create_dir_all(&work)?;
+    let part = work.join("chunks.part");
+    let mut out = File::create(&part)?;
+    let mut entries = Vec::new();
+    let mut off = 0u64;
+    for (z, x, y, raw) in tiles {
+        let gz = gzip(raw);
+        out.write_all(&gz)?;
+        let len = u32::try_from(gz.len()).map_err(|_| fmt_err("Kachel zu gross"))?;
+        entries.push((zxy_to_id(*z, *x, *y), off, len));
+        off += u64::from(len);
+    }
+    drop(out);
+    let (min_zoom, max_zoom) = (
+        tiles.iter().map(|t| t.0).min().unwrap_or(0),
+        tiles.iter().map(|t| t.0).max().unwrap_or(0),
+    );
+    let e7 = |v: f64| (v * 1e7).round() as i32;
+    let header = Header {
+        root_offset: 0,
+        root_length: 0,
+        metadata_offset: 0,
+        metadata_length: 0,
+        leaf_offset: 0,
+        leaf_length: 0,
+        data_offset: 0,
+        data_length: off,
+        addressed_tiles: 0,
+        tile_entries: 0,
+        tile_contents: 0,
+        clustered: true,
+        internal_compression: 2,
+        tile_compression: 2,
+        tile_type: 1,
+        min_zoom,
+        max_zoom,
+        min_lon_e7: e7(bbox.min_longitude_deg),
+        min_lat_e7: e7(bbox.min_latitude_deg),
+        max_lon_e7: e7(bbox.max_longitude_deg),
+        max_lat_e7: e7(bbox.max_latitude_deg),
+        center_zoom: max_zoom,
+        center_lon_e7: e7((bbox.min_longitude_deg + bbox.max_longitude_deg) / 2.0),
+        center_lat_e7: e7((bbox.min_latitude_deg + bbox.max_latitude_deg) / 2.0),
+    };
+    let plan = ExtractPlan {
+        source: "lokal".into(),
+        bbox,
+        max_zoom,
+        source_header: header,
+        metadata: serde_json::json!({ "name": "lokal" }),
+        tiles: entries,
+        chunks: vec![(0, off)],
+        tile_bytes: off,
+        download_bytes: off,
+    };
+    let r = write_extract(&plan, &part, target);
+    let _ = std::fs::remove_dir_all(&work);
+    r
+}
+
 fn part_position(chunks: &[(u64, u64)], offset: u64) -> Option<u64> {
     let i = chunks.partition_point(|c| c.0 <= offset).checked_sub(1)?;
     let before: u64 = chunks[..i].iter().map(|c| c.1).sum();

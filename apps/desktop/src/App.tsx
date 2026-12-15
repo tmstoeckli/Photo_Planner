@@ -49,6 +49,8 @@ import {
 import { MapView, MAP_STYLE_URL, type MapPoint, type SightLine } from "./MapView.tsx";
 import { SearchPanel } from "./SearchPanel.tsx";
 import { OfflinePanel } from "./OfflinePanel.tsx";
+import { PlaceSearch } from "./PlaceSearch.tsx";
+import { foldAttrs, FoldToggle, ThemeSelect, useFold, useLayout } from "./layout.tsx";
 import { BASEMAP_MODE_KEY, loadBasemapMode, offlineStyle, tileBase, type BasemapMode, type BBox, type OfflineStatus } from "./offline.ts";
 import { buildQuery, defaultForm, formFromQuery, toSearchJob, type SearchForm } from "./search.ts";
 import { HorizonPanorama, type PanoramaTarget } from "./HorizonPanorama.tsx";
@@ -68,6 +70,7 @@ import {
   newPlan,
   toProjectJson,
   viewTarget,
+  type MapViewState,
   type ObserverState,
   type PlanState,
   type TargetState,
@@ -115,6 +118,8 @@ function bandText(nominal: Visibility, band: [Visibility, Visibility] | null): s
 const VARIANT_TEXT = { geometric: "geometrisch (ohne Refraktion)", model: "gewähltes Modell", bandMin: "Band: k klein", bandMax: "Band: k gross" } as const;
 
 export function App() {
+  const layout = useLayout();
+  const fold = (id: string) => foldAttrs(layout.isFolded(id), id);
   const [plan, setPlan] = useState<PlanState>(newPlan);
   const [localTime, setLocalTime] = useState(() => utcToLocalSeconds(plan.utc));
   const [sunLevelsText, setSunLevelsText] = useState("");
@@ -383,6 +388,39 @@ export function App() {
     }
   }
 
+  /** Ort aus der Ortssuche als Standort oder Ziel übernehmen. */
+  async function addPlace(kind: "observer" | "target", p: MapPoint, label: string) {
+    const ground = await terrainHeight(p.latitudeDeg, p.longitudeDeg).catch(() => null);
+    const id = crypto.randomUUID();
+    if (kind === "observer")
+      setPlan((cur) => ({
+        ...cur,
+        observers: [...cur.observers, { id, label, latitudeDeg: p.latitudeDeg, longitudeDeg: p.longitudeDeg, cameraHeightM: 1.6, groundM: ground }],
+        activeObserverId: id,
+        offset: { az: 0, el: 0 },
+      }));
+    else
+      setPlan((cur) => ({
+        ...cur,
+        targets: [...cur.targets, { id, label, latitudeDeg: p.latitudeDeg, longitudeDeg: p.longitudeDeg, groundM: ground }],
+        viewTargetId: cur.viewTargetId ?? id,
+      }));
+    showOnMap(p);
+  }
+
+  /** Karte auf einen Punkt setzen (Zoom mindestens 13). */
+  function showOnMap(p: MapPoint) {
+    const view: MapViewState = {
+      centerLatitudeDeg: p.latitudeDeg,
+      centerLongitudeDeg: p.longitudeDeg,
+      zoom: Math.max(13, plan.map?.zoom ?? 13),
+      bearingDeg: plan.map?.bearingDeg ?? 0,
+    };
+    // Die Karte springt beim neuen Schlüssel auf `plan.map` (siehe MapView-Aufruf), daher beides setzen.
+    setPlan((cur) => ({ ...cur, map: view }));
+    setRestore((r) => ({ key: r.key + 1, view }));
+  }
+
   const updateObserver = (id: string, patch: Partial<ObserverState>) =>
     setPlan((cur) => ({ ...cur, observers: cur.observers.map((o) => (o.id === id ? { ...o, ...patch } : o)) }));
   const updateTarget = (id: string, patch: Partial<TargetState>) =>
@@ -595,13 +633,24 @@ export function App() {
   );
 
   return (
-    <div className="layout">
-      <aside className="sidebar">
-        <h1>PhotoPlanner Pro</h1>
+    <div className={layout.prefs.sidebarHidden ? "layout no-sidebar" : "layout"}>
+      <aside className="sidebar" hidden={layout.prefs.sidebarHidden}>
+        <div className="sidebar-head">
+          <h1>PhotoPlanner Pro</h1>
+          <button type="button" className="icon" aria-label="Seitenleiste ausblenden" title="Seitenleiste ausblenden" onClick={layout.toggleSidebar}>
+            ⇤
+          </button>
+        </div>
+        <div className="row">
+          <ThemeSelect />
+        </div>
         <p className="muted">P2 · {status}</p>
 
-        <section>
-          <h2>Projekt</h2>
+        <section {...fold("project")}>
+          <h2>
+            <FoldToggle id="project" label="Projekt" />
+            Projekt
+          </h2>
           <label>
             Titel
             <input value={plan.title} onChange={(e) => setPlan({ ...plan, title: e.target.value })} />
@@ -639,8 +688,12 @@ export function App() {
           </ul>
         </section>
 
-        <section>
-          <h2>Standorte und Ziele</h2>
+        <section {...fold("points")}>
+          <h2>
+            <FoldToggle id="points" label="Standorte und Ziele" />
+            Standorte und Ziele
+          </h2>
+          <PlaceSearch onShow={showOnMap} onAdd={(k, p, label) => void addPlace(k, p, label)} />
           <div className="row" role="radiogroup" aria-label="Kartenklick">
             {(
               [
@@ -768,8 +821,11 @@ export function App() {
           </button>
         </section>
 
-        <section>
-          <h2>Zeit ({DISPLAY_TIME_ZONE})</h2>
+        <section {...fold("time")}>
+          <h2>
+            <FoldToggle id="time" label="Zeit" />
+            Zeit ({DISPLAY_TIME_ZONE})
+          </h2>
           <input type="datetime-local" step={1} value={localTime} onChange={(e) => void applyLocalTime(e.target.value)} />
           <p className="muted">UTC: {plan.utc}</p>
           <label>
@@ -810,8 +866,11 @@ export function App() {
           }
         />
 
-        <section>
-          <h2>Höhenmodell</h2>
+        <section {...fold("dem")}>
+          <h2>
+            <FoldToggle id="dem" label="Höhenmodell" />
+            Höhenmodell
+          </h2>
           <p className="muted">
             Copernicus DEM GLO-30, {dem?.tiles.length ?? 0} Kachel(n){dem?.loading ? ", wird geladen …" : ""}. Kacheln von Hand
             herunterladen und hier importieren; Lizenz siehe Register.
@@ -834,6 +893,14 @@ export function App() {
       </aside>
 
       <main className="content">
+        {layout.prefs.sidebarHidden && (
+          <div className="row content-head">
+            <button type="button" onClick={layout.toggleSidebar} aria-label="Seitenleiste einblenden">
+              ⇥ Seitenleiste
+            </button>
+            <ThemeSelect />
+          </div>
+        )}
         <div className="map-wrap">
           {mapConsent || basemapMode === "offline" ? (
             <MapView
@@ -928,8 +995,9 @@ export function App() {
           }}
         />
 
-        <section className="panel">
+        <section className="panel" {...fold("timeline")}>
           <h2>
+            <FoldToggle id="timeline" label="Zeitleiste" />
             Zeitleiste {eventDate.split("-").reverse().join(".")} {eventsBusy && <span className="muted">· rechnet …</span>}
           </h2>
           {events ? (
@@ -945,8 +1013,9 @@ export function App() {
           )}
         </section>
 
-        <section className="panel">
+        <section className="panel" {...fold("horizon")}>
           <h2>
+            <FoldToggle id="horizon" label="Horizont" />
             Horizont 360°{obs ? ` · ${obs.label}` : ""} {maskBusy && <span className="muted">· rechnet …</span>}
           </h2>
           {mask ? (
@@ -976,8 +1045,9 @@ export function App() {
         </section>
 
         <div className="panels">
-          <section className="panel">
+          <section className="panel" {...fold("viewfinder")}>
             <h2>
+              <FoldToggle id="viewfinder" label="Sucher" />
               Sucher {busy && <span className="muted">· rechnet …</span>}
             </h2>
             {!dem?.tiles.length && <p className="muted">Für Horizont und Sichtlinie zuerst eine Höhenkachel importieren.</p>}
@@ -1044,8 +1114,9 @@ export function App() {
             )}
           </section>
 
-          <section className="panel">
+          <section className="panel" {...fold("los")}>
             <h2>
+              <FoldToggle id="los" label="Sichtlinie" />
               Sichtlinie{obs && vt ? ` ${obs.label} → ${vt.label}` : ""}
             </h2>
             {los ? (
@@ -1097,8 +1168,9 @@ export function App() {
           </section>
         </div>
 
-        <section className="panel">
+        <section className="panel" {...fold("events")}>
           <h2>
+            <FoldToggle id="events" label="Sonne und Mond" />
             Sonne und Mond am {eventDate.split("-").reverse().join(".")}
             {obs ? ` · ${obs.label}` : ""} {eventsBusy && <span className="muted">· rechnet …</span>}
           </h2>
@@ -1112,8 +1184,11 @@ export function App() {
           )}
         </section>
 
-        <section className="panel">
-          <h2>Vergleich Standorte × Ziele</h2>
+        <section className="panel" {...fold("compare")}>
+          <h2>
+            <FoldToggle id="compare" label="Vergleich" />
+            Vergleich Standorte × Ziele
+          </h2>
           {outside.length > 0 && (
             <p className="notice">
               Ausserhalb der importierten Höhendaten: {outside.join(", ")}. Für diese Punkte gibt es keine Höhen-, Winkel- oder
@@ -1275,8 +1350,11 @@ function RefractionSettings({ value, onChange }: { value: RefractionModel; onCha
     </label>
   );
   return (
-    <section>
-      <h2>Refraktion</h2>
+    <section {...useFold("refraction")}>
+      <h2>
+        <FoldToggle id="refraction" label="Refraktion" />
+        Refraktion
+      </h2>
       <select
         aria-label="Refraktionsmodell"
         value={value.kind}

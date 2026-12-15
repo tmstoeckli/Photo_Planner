@@ -2,6 +2,7 @@
  * Rückwärtssuche UC-01 (SRCH-001/002/003): Formular, Fortschritt, Ranking mit Score-Aufschlüsselung,
  * verworfene Kandidaten und Begründung bei null Treffern. Gerechnet wird im Kern.
  */
+import { FoldToggle, useFold } from "./layout.tsx";
 import { Fragment, useEffect, useState } from "react";
 import type { Result, SearchCandidate, SearchProgress, SearchReport } from "./api.ts";
 import { COMPOSITIONS, DEFAULT_WEIGHTS, SUN_RANGES, type CompositionId, type SearchForm, type SunRangeId } from "./search.ts";
@@ -70,8 +71,11 @@ export function SearchPanel(p: Props) {
   const [open, setOpen] = useState<number | null>(null);
 
   return (
-    <section className="panel search">
-      <h2>Rückwärtssuche (UC-01)</h2>
+    <section className="panel search" {...useFold("search")}>
+      <h2>
+        <FoldToggle id="search" label="Rückwärtssuche" />
+        Rückwärtssuche (UC-01)
+      </h2>
       <div className="search-form">
         <fieldset>
           <legend>Was wird gesucht?</legend>

@@ -692,7 +692,8 @@ fn main() {
             offline::offline_verify,
             offline::offline_delete,
             offline::offline_cleanup,
-            offline::offline_set_quota
+            offline::offline_set_quota,
+            offline::place_search
         ])
         .run(tauri::generate_context!());
     if let Err(e) = result {

@@ -2,6 +2,7 @@
  * Kamera-Auswahl in der Seitenleiste (CAM-001): Kamera, Objektiv, Konverter, Crop, Bildformat,
  * Ausrichtung und Fokus. Die Auswahl wird zu einem CameraRig zusammengestellt; gerechnet wird im Kern.
  */
+import { FoldToggle, useFold } from "./layout.tsx";
 import { useEffect, useState } from "react";
 import type { CameraRig } from "@photoplanner/contracts";
 import type { FieldOfView, Result } from "./api.ts";
@@ -104,8 +105,11 @@ export function CameraPanel({
   const frame = fov?.value.frame;
 
   return (
-    <section>
-      <h2>Kamera</h2>
+    <section {...useFold("camera")}>
+      <h2>
+        <FoldToggle id="camera" label="Kamera" />
+        Kamera
+      </h2>
       <label>
         Kamera
         <select
