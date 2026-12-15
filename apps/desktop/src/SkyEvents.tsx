@@ -1,9 +1,10 @@
 /**
  * Tagesereignisse von Sonne und Mond (AST-001): Auf-/Untergang am mathematischen Horizont,
- * Kulmination, Kontakte der Scheibe am Geländehorizont, Mondphase und Entfernung.
- * Ein Klick auf eine Zeit stellt Sucher und Karte auf diesen Zeitpunkt.
+ * Kulmination, Kontakte der Scheibe am Geländehorizont, Mondphase und Entfernung; dazu Dämmerung,
+ * blaue und goldene Stunde sowie frei gewählte Sonnenhöhen (AST-002).
+ * Ein Klick auf eine Zeit stellt Sucher, Karte und Zeitleiste auf diesen Zeitpunkt.
  */
-import type { DayEvents, HorizonCrossing } from "./api.ts";
+import type { BandInterval, DayEvents, HorizonCrossing, Illumination, SunBand } from "./api.ts";
 import { DISPLAY_TIME_ZONE } from "./project.ts";
 
 const fmt = (v: number, d = 1) => v.toLocaleString("de-CH", { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -34,8 +35,20 @@ function phaseName(fraction: number, waxing: boolean): string {
   return waxing ? "zunehmender Mond" : "abnehmender Mond";
 }
 
-export function SkyEvents({ events, onPick }: { events: DayEvents; onPick: (utc: string) => void }) {
-  const ill = events.moonIllumination;
+const BAND_ORDER: SunBand[] = ["astronomicalTwilight", "nauticalTwilight", "civilTwilight", "blueHour", "goldenHour"];
+const BAND_NAME: Record<SunBand, string> = {
+  night: "Nacht",
+  astronomicalTwilight: "Astronomische Dämmerung",
+  nauticalTwilight: "Nautische Dämmerung",
+  civilTwilight: "Bürgerliche Dämmerung",
+  day: "Tag",
+  blueHour: "Blaue Stunde",
+  goldenHour: "Goldene Stunde",
+};
+const deg = (v: number) => `${v.toLocaleString("de-CH", { maximumFractionDigits: 2 })}°`;
+
+export function SkyEvents({ events, moon, onPick }: { events: DayEvents; moon: Illumination | null; onPick: (utc: string) => void }) {
+  const ill = moon ?? events.moonIllumination;
   const Time = ({ utc }: { utc: string }) => (
     <button type="button" className="link" title="Sucher auf diesen Zeitpunkt stellen" onClick={() => onPick(utc)}>
       {localTime(utc)}
@@ -55,7 +68,7 @@ export function SkyEvents({ events, onPick }: { events: DayEvents; onPick: (utc:
             ))}
             {b.transits.map((t) => (
               <span key={t.utc}>
-                Kulmination <Time utc={t.utc} /> ({fmt(t.elevationAirlessDeg)}° hoch)
+                {b.body === "sun" ? "Höchststand" : "Kulmination"} <Time utc={t.utc} /> ({fmt(t.elevationAirlessDeg)}° hoch)
               </span>
             ))}
           </p>
@@ -87,6 +100,52 @@ export function SkyEvents({ events, onPick }: { events: DayEvents; onPick: (utc:
           )}
         </div>
       ))}
+      <h3>Dämmerung, blaue und goldene Stunde</h3>
+      <table className="compare">
+        <thead>
+          <tr>
+            <th />
+            <th>Sonnenhöhe</th>
+            <th>Morgen</th>
+            <th>Abend</th>
+          </tr>
+        </thead>
+        <tbody>
+          {BAND_ORDER.map((band) => {
+            const list = events.sunBands.filter((b) => b.band === band);
+            const span = (b: BandInterval) => (
+              <span key={b.start}>
+                {b.startsBeforeWindow ? "…" : <Time utc={b.start} />}–{b.endsAfterWindow ? "…" : <Time utc={b.end} />}{" "}
+              </span>
+            );
+            const [lo, hi] = band === "civilTwilight" ? ["−6°", "−0,83°"] : [deg(list[0]?.lowerDeg ?? NaN), deg(list[0]?.upperDeg ?? NaN)];
+            return (
+              <tr key={band}>
+                <td>{BAND_NAME[band]}</td>
+                <td className="muted">{list.length ? `${lo} … ${hi}` : ""}</td>
+                <td>{list.filter((b) => b.rising).map(span)}</td>
+                <td>{list.filter((b) => !b.rising).map(span)}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+      {!events.sunBands.some((b) => b.band === "night") && (
+        <p className="muted">
+          Keine astronomische Nacht an diesem Tag
+          {events.sunBands.every((b) => b.band === "day" || b.band === "goldenHour") ? " (Sonne bleibt über dem Horizont)" : ""}.
+        </p>
+      )}
+      {events.sunElevationCrossings.length > 0 && (
+        <p>
+          Eigene Sonnenhöhen:{" "}
+          {events.sunElevationCrossings.map((c) => (
+            <span key={`${c.levelDeg}-${c.utc}`}>
+              {deg(c.levelDeg)} {c.rising ? "steigend" : "sinkend"} <Time utc={c.utc} /> ({fmt(c.azimuthDeg)}°) ·{" "}
+            </span>
+          ))}
+        </p>
+      )}
       <h3>Mond zum gewählten Zeitpunkt</h3>
       <p>
         {phaseName(ill.illuminatedFraction, ill.waxing)} · {fmt(ill.illuminatedFraction * 100)} % beleuchtet · Phasenwinkel{" "}
@@ -110,7 +169,9 @@ export function SkyEvents({ events, onPick }: { events: DayEvents; onPick: (utc:
       <p className="muted">
         Zeiten in {DISPLAY_TIME_ZONE}. Auf-/Untergang: Oberrand am mathematischen Horizont, Refraktion 34′ (Almanach). Gelände:
         Höhenmodell mit k = 0,13, Himmelskörper mit Standardatmosphäre (10 °C, 1010 hPa). Abweichung gegen JPL Horizons &lt; 1 s
-        (T-06); Wetter und anomale Refraktion können Kontakte um Minuten verschieben.
+        (T-06); Wetter und anomale Refraktion können Kontakte um Minuten verschieben. Dämmerung und eigene Höhen: Mittelpunkt der
+        Sonne ohne Refraktion (Almanach-Definition: bürgerlich −6°, nautisch −12°, astronomisch −18°); blaue Stunde −6° … −4°,
+        goldene Stunde −4° … +6° (fotografische Konvention dieser App). Abweichung gegen JPL Horizons &lt; 1 s (T-06b).
       </p>
     </div>
   );

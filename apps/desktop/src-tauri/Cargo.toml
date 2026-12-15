@@ -11,6 +11,7 @@ tauri-build = { version = "2", features = [] }
 
 [dependencies]
 pp-core = { path = "../../../crates/core" }
+pp-astro = { path = "../../../crates/astro" }
 pp-photo = { path = "../../../crates/photo" }
 pp-storage = { path = "../../../crates/storage" }
 pp-geo = { path = "../../../crates/geo" }

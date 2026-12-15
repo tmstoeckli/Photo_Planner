@@ -163,21 +163,53 @@ export interface DayEvents {
   from: string;
   to: string;
   bodies: BodyEvents[];
-  moonIllumination: {
-    phaseAngleDeg: number;
-    illuminatedFraction: number;
-    elongationDeg: number;
-    waxing: boolean;
-    distanceKm: number;
-    angularDiameterDeg: number;
-  };
+  moonIllumination: Illumination;
   nextPhases: { phase: "newMoon" | "firstQuarter" | "fullMoon" | "lastQuarter"; utc: string }[];
   nextDistanceExtremes: { kind: "perigee" | "apogee"; utc: string; distanceKm: number }[];
   horizonComplete: boolean;
+  /** Helligkeitsbänder der Sonne (AST-002), nach Beginn sortiert. */
+  sunBands: BandInterval[];
+  /** Durchgänge des Sonnenmittelpunkts durch frei gewählte Höhen. */
+  sunElevationCrossings: { levelDeg: number; utc: string; rising: boolean; azimuthDeg: number }[];
+  /** Bahnkurven für die Zeitleiste (alle 10 min). */
+  timeline: { body: "sun" | "moon"; points: TrackPoint[] }[];
 }
 
-export const skyEvents = (camera: GroundPoint, date: string, timeZone: string, utc: string) =>
-  invoke<Result<DayEvents>>("sky_events", { request: { camera, date, timeZone, utc, maxDistanceM: null } });
+export interface Illumination {
+  phaseAngleDeg: number;
+  illuminatedFraction: number;
+  elongationDeg: number;
+  waxing: boolean;
+  distanceKm: number;
+  angularDiameterDeg: number;
+}
+
+/** Beleuchtung des Mondes zu einem Zeitpunkt (leicht, ohne Tagesereignisse). */
+export const moonNow = (camera: GroundPoint, utc: string) => invoke<Illumination>("moon_now", { request: { camera, utc } });
+
+export type SunBand = "night" | "astronomicalTwilight" | "nauticalTwilight" | "civilTwilight" | "day" | "blueHour" | "goldenHour";
+
+export interface BandInterval {
+  band: SunBand;
+  lowerDeg: number;
+  upperDeg: number;
+  start: string;
+  end: string;
+  startsBeforeWindow: boolean;
+  endsAfterWindow: boolean;
+  rising: boolean;
+}
+
+export interface TrackPoint {
+  utc: string;
+  azimuthDeg: number;
+  elevationAirlessDeg: number;
+  elevationObservedDeg: number;
+  angularDiameterDeg: number;
+}
+
+export const skyEvents = (camera: GroundPoint, date: string, timeZone: string, utc: string, sunElevationsDeg: number[] = []) =>
+  invoke<Result<DayEvents>>("sky_events", { request: { camera, date, timeZone, utc, maxDistanceM: null, sunElevationsDeg } });
 
 export interface Scene {
   fieldOfView: FieldOfView;

@@ -62,6 +62,7 @@ fn moon_rises_over_the_eiger_from_maennlichen() {
         utc("2027-06-24T04:00:00Z"),
         utc("2027-06-23T23:52:00Z"),
         40_000.0,
+        &[],
     )
     .expect("Rechnung")
     .value;

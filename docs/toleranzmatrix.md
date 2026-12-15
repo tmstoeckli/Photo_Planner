@@ -36,6 +36,10 @@
 | Beleuchteter Anteil / Phasenwinkel Mond | Vektorgeometrie | 1·10⁻⁴ / 0,01° | 2,4·10⁻⁵ / 0,0008° (n = 8) | JPL Horizons DE441 | `t06_illumination_against_horizons` |
 | Mondphasen 2027 (Längendifferenz 0/90/180/270°) | geozentrisch, Ekliptik des Datums | 60 s | max. 13,6 s (n = 49) | JPL Horizons DE441 | `t06_lunar_phases_2027_against_horizons` |
 | Perigäum/Apogäum 2027 Zeit / Entfernung | Extremum der geozentrischen Entfernung | 30 min / 10 km | 7,2 min / 6,8 km (n = 27) | JPL Horizons DE441 | `t06_perigee_apogee_2027_against_horizons` |
+| Sonnenmittelpunkt durch −18°/−12°/−6°/−4°/−50′/+6°/+10° (Dämmerung, blaue/goldene Stunde, freie Höhe), ohne Refraktion | Abtastung 60 s + Bisektion, Bahn kubisch interpoliert | 10 s | max. 0,17 s (n = 256, 5 Orte, 4 Tage) | JPL Horizons DE441 | `t06b_elevation_crossings_against_horizons` |
+| Bandgrenzen Dämmerung/Tag/Nacht, lückenlos; Polartag/-nacht | dito | 10 s / exakt | 440 Grenzen erfüllt | JPL Horizons DE441 | `t06b_band_limits_match_reference_crossings` |
+| Sonnenhöchststand (= obere Kulmination) Höhe / Zeit gegen Höhenmaximum | dito | 0,001° / 60 s | 0,34″ / 40,8 s (flaches Maximum, n = 20) | JPL Horizons DE441 | `t06b_solar_maximum_against_horizons` |
+| Zeitleiste = Sucher bei gleichem UTC (AST-002-Abnahme) | gleiche Rechnung | 1·10⁻⁹ ° | erfüllt (n = 18) | Selbstkonsistenz Szene ↔ Tagesbahn | `timeline_and_viewfinder_show_the_same_position_at_the_same_utc` |
 | Scheibenkontakte am Geländehorizont (Ringwall) | dito + Höhenmodell | Reihenfolge, Höhe 10,9–11,4° | erfüllt | analytisch atan(1000/5000) | `contacts_follow_limb_order_and_lie_on_the_ring` |
 | Horizontkante = DEM-Gipfel (Copernicus, lokal) | Strahlverfolgung | 0,3 ° / 400 m | max. 0,07 ° / 262 m (Jungfrau) | DEM-Gipfelpunkt | `landmarks_form_the_horizon_from_maennlichen` |
 

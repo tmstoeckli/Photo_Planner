@@ -1,6 +1,7 @@
 //! Tagesereignisse von Sonne und Mond für einen Standort (AST-001): Auf-/Untergang am
 //! mathematischen Horizont, Kulmination und **Scheibenkontakte am Geländehorizont**, dazu
-//! Beleuchtung, nächste Mondphasen und Perigäum/Apogäum.
+//! Beleuchtung, nächste Mondphasen und Perigäum/Apogäum. Für die Zeitleiste (AST-002) zusätzlich
+//! Dämmerung, goldene/blaue Stunde, frei gewählte Sonnenhöhen und die Bahnkurven über den Tag.
 //!
 //! Geländehorizont: Strahlen im Höhenmodell mit terrestrischer Refraktion k = 0,13 (wie im
 //! Sucher), Himmelskörper mit Refraktion der Standardatmosphäre. Ohne Gelände in einer Richtung
@@ -8,8 +9,9 @@
 
 use crate::{push_source, push_unique, TERRAIN_REFRACTION_K};
 use pp_astro::{
-    horizon_crossings, lunar_distance_extremes, lunar_phases, moon_illumination, transits, Body, DistanceExtreme,
-    HorizonCrossing, Illumination, Limb, PhaseEvent, RefractionMode, SofaEphemeris, Transit,
+    elevation_crossings, horizon_crossings, lunar_distance_extremes, lunar_phases, moon_illumination, sun_bands, track,
+    transits, BandInterval, Body, DistanceExtreme, ElevationCrossing, HorizonCrossing, Illumination, Limb, PhaseEvent,
+    RefractionMode, SofaEphemeris, TrackPoint, Transit,
 };
 use pp_core::coords::GeodeticPosition;
 use pp_core::provenance::{
@@ -32,6 +34,8 @@ const COARSE_MARGIN_DEG: f64 = 1.5;
 const TERRAIN_STEP_S: f64 = 60.0;
 /// Abtastschritt am mathematischen Horizont [s].
 const SKY_STEP_S: f64 = 600.0;
+/// Punktabstand der Bahnkurven für die Zeitleiste [s].
+pub const TIMELINE_STEP_S: f64 = 600.0;
 
 /// Ereignisse eines Körpers.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -65,6 +69,22 @@ pub struct DayEvents {
     pub next_distance_extremes: Vec<DistanceExtreme>,
     /// `true`, wenn alle verwendeten Horizontrichtungen bis zur Suchdistanz auf Höhendaten beruhen.
     pub horizon_complete: bool,
+    /// Helligkeitsbänder der Sonne (Nacht, Dämmerungen, Tag, blaue und goldene Stunde), nach Beginn sortiert.
+    pub sun_bands: Vec<BandInterval>,
+    /// Durchgänge des Sonnenmittelpunkts durch die frei gewählten Höhen (geometrisch, ohne Refraktion).
+    pub sun_elevation_crossings: Vec<ElevationCrossing>,
+    /// Bahnkurven von Sonne und Mond über das Fenster im Abstand [`TIMELINE_STEP_S`] (Zeitleiste).
+    pub timeline: Vec<TimelineCurve>,
+}
+
+/// Bahnkurve eines Körpers für die Zeitleiste; dieselbe Rechnung wie die Körper im Sucher.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TimelineCurve {
+    /// `sun` oder `moon`.
+    pub body: String,
+    /// Punkte mit Azimut, Höhe ohne und mit Refraktion.
+    pub points: Vec<TrackPoint>,
 }
 
 /// Geländehorizont mit Zwischenspeicher je Azimutraster.
@@ -161,7 +181,8 @@ impl<'a> TerrainHorizon<'a> {
     }
 }
 
-/// Tagesereignisse für Kamera und Zeitfenster. `instant` bestimmt die Beleuchtung des Mondes.
+/// Tagesereignisse für Kamera und Zeitfenster. `instant` bestimmt die Beleuchtung des Mondes,
+/// `sun_elevations_deg` sind frei gewählte Sonnenhöhen (Mittelpunkt, ohne Refraktion).
 pub fn day_events(
     camera: &GeodeticPosition,
     dem: &dyn ElevationModel,
@@ -169,6 +190,7 @@ pub fn day_events(
     to: UtcInstant,
     instant: UtcInstant,
     max_distance_m: f64,
+    sun_elevations_deg: &[f64],
 ) -> CoreResult<CalculationResult<DayEvents>> {
     let eph = SofaEphemeris;
     let mut terrain = TerrainHorizon::new(camera, dem, max_distance_m)?;
@@ -215,6 +237,15 @@ pub fn day_events(
     next_phases.truncate(4);
     let mut extremes = lunar_distance_extremes(&eph, from, lookahead)?;
     extremes.truncate(2);
+    let bands = sun_bands(&eph, camera, from, to)?;
+    let custom = elevation_crossings(&eph, camera, from, to, sun_elevations_deg, RefractionMode::None)?;
+    let mut timeline = Vec::new();
+    for body in [Body::Sun, Body::Moon] {
+        timeline.push(TimelineCurve {
+            body: body.as_str().to_owned(),
+            points: track(&eph, body, camera, from, to, TIMELINE_STEP_S)?,
+        });
+    }
 
     let mut warnings = terrain.warnings.clone();
     if !terrain.complete {
@@ -250,20 +281,28 @@ pub fn day_events(
             next_phases,
             next_distance_extremes: extremes,
             horizon_complete: terrain.complete,
+            sun_bands: bands,
+            sun_elevation_crossings: custom,
+            timeline,
         },
         units: units_map(&[
             ("bodies[].terrainContacts[].azimuthDeg", "deg"),
             ("bodies[].terrainContacts[].horizonElevationDeg", "deg"),
             ("moonIllumination.distanceKm", "km"),
+            ("sunBands[].lowerDeg", "deg"),
+            ("sunElevationCrossings[].levelDeg", "deg"),
+            ("timeline[].points[].elevationObservedDeg", "deg"),
         ]),
         method: MethodInfo {
             id: "viewfinder.day-events.v1".into(),
-            description: "Ereignissuche (Abtastung + Bisektion) gegen mathematischen und Geländehorizont (AST-001, T-06)".into(),
+            description: "Ereignissuche (Abtastung + Bisektion) gegen mathematischen und Geländehorizont (AST-001, T-06); \
+                          Dämmerung/goldene/blaue Stunde nach geometrischer Mittelpunktshöhe (AST-002, T-06b)"
+                .into(),
             implementation_version: env!("CARGO_PKG_VERSION").into(),
         },
         sources,
         uncertainty: Uncertainty::unknown(
-            "Astronomie gegen JPL Horizons ≤ 1 s (T-06); Kontakte am Gelände zusätzlich durch Höhenmodell (Raster, Gipfelunterschätzung) und Refraktion begrenzt",
+            "Astronomie gegen JPL Horizons ≤ 1 s (T-06, T-06b); Kontakte am Gelände zusätzlich durch Höhenmodell (Raster, Gipfelunterschätzung) und Refraktion begrenzt",
         ),
         warnings,
         calculated_at: None,
@@ -330,6 +369,7 @@ mod tests {
             utc("2027-03-21T00:00:00Z"),
             utc("2027-03-20T12:00:00Z"),
             20_000.0,
+            &[],
         )
         .expect("ok")
         .value;
@@ -390,6 +430,7 @@ mod tests {
             utc("2027-03-21T00:00:00Z"),
             utc("2027-03-20T12:00:00Z"),
             20_000.0,
+            &[],
         );
         match r {
             Ok(r) => {

@@ -25,7 +25,10 @@ Stand: 2026-12-14 · Branch `main`
 - **P1 Etappe 4 umgesetzt (AST-001, 2026-12-14):** Auf-/Untergang, Kulmination, Scheibenkontakte am
   Geländehorizont, Mondphase/Beleuchtung, Perigäum/Apogäum, Bahnen im Sucher; Referenz T-06 gegen JPL Horizons.
   Bericht: [docs/p1-etappe4-bericht.md](docs/p1-etappe4-bericht.md). Commit vom Auftraggeber freigegeben (2026-12-14); Ergebnis des Handtests nicht gemeldet.
-  Danach Etappe 5: AST-002 (Dämmerung, goldene/blaue Stunde, Zeitleiste).
+- **P1 Etappe 5 umgesetzt (AST-002, 2026-12-14):** Dämmerung (bürgerlich/nautisch/astronomisch), blaue und goldene
+  Stunde, eigene Sonnenhöhen, Höchststand, interaktive Zeitleiste (1 s bis 1 Jahr, Vor-/Rücklauf); Referenz T-06b gegen
+  JPL Horizons, Abnahmetest Zeitleiste = Sucher. Bericht: [docs/p1-etappe5-bericht.md](docs/p1-etappe5-bericht.md).
+  Handtest vom Auftraggeber bestanden (2026-12-15), Commit freigegeben.
 
 ## Arbeitsweise
 Entwickelt wird **nur auf diesem Rechner** (ADR-0012). Massgebend ist `main` im lokalen Repository;
@@ -34,19 +37,20 @@ GitHub (`origin`) dient nur als Sicherungskopie (`git push origin main`). P1 Eta
 (Commit `2d6dbda`); PR #1 wurde ohne Merge geschlossen.
 
 ## Prüfstand (zuletzt lokal ausgeführt 2026-12-14)
-`npm run verify`: Format, Clippy, `cargo test` (118/118), `npm run check`
-(Vitest 30/30 + 8/8, Schema-Drift, Lizenzregister), `npm audit` – alles grün. Desktop-App startet mit Karte, Legende
-und Ebenenschaltern; Bedienung von Etappe 4 manuell noch zu prüfen. Copernicus-Testkacheln liegen lokal in `data/dem/` (git-ignoriert).
+`npm run verify`: Format, Clippy, `cargo test` (126/126), `npm run check`
+(Vitest 30/30 + 12/12, Schema-Drift, Lizenzregister), `npm audit` – alles grün. Desktop-App startet mit Karte, Legende
+und Ebenenschaltern; Etappe 5 (Zeitleiste) vom Auftraggeber von Hand geprüft; Ergebnis des Handtests von Etappe 4 nicht gemeldet. Copernicus-Testkacheln liegen lokal in `data/dem/` (git-ignoriert).
 
 ## Offene Punkte
 1. **Gate A:** Windows-Spike erledigt (ADR-0008); zwei synchronisierte Fenster und Mobile offen.
 2. **Gate D:** Anbieter gewählt (ADR-0010); Lizenzen OSM/OpenFreeMap/Copernicus/swisstopo durch Auftraggeber zu bestätigen (Status `open`).
 3. **Schaltsekundentabelle** nur bis 2026-06-28 bestätigt → aktuelles IERS Bulletin C nachtragen.
-4. Dämmerung und Zeitleiste (AST-002) für P1; vollständige Refraktion (TER-005), Geoidgitter → P2.
+4. Vollständige Refraktion (TER-005), Geoidgitter → P2. Eigene Sonnenhöhen im Projekt speichern (Vertrag) offen.
 5. LV95 gegen amtliche Kontrollpunkte (mm-Niveau) prüfen; bisher nur gegen Näherungsformeln (≈ 1 m).
 6. `npm run verify`: Secret-Scanning und Rust-Abhängigkeitsprüfung (`cargo audit`) fehlen noch.
 7. Datensicherung: FreeFileSync-Job nach `F:\Backup\PhotoPlanner` eingerichtet und am 2026-12-14 erfolgreich gelaufen
    (siehe README, Abschnitt Datensicherung). Startet bisher nur von Hand; kein Zeitplan.
+8. Test-Nummern weichen ab T-04 vom Pflichtenheft §16 ab (K-13); Umbenennung nur auf Wunsch.
 
 ## Einstieg
 - Überblick: [README.md](README.md) · Entscheidungen: [docs/adr](docs/adr/README.md)

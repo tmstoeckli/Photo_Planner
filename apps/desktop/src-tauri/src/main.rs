@@ -9,6 +9,7 @@
 
 mod dem_store;
 
+use pp_astro::{moon_illumination, Illumination, SofaEphemeris};
 use pp_core::coords::{GeodeticPosition, Height};
 use pp_core::provenance::CalculationResult;
 use pp_core::provenance::DataSourceRef;
@@ -338,9 +339,12 @@ struct DayEventsRequest {
     /// Zeitpunkt für die Beleuchtung des Mondes.
     utc: String,
     max_distance_m: Option<f64>,
+    /// Frei gewählte Sonnenhöhen [°] (Mittelpunkt, ohne Refraktion), AST-002.
+    #[serde(default)]
+    sun_elevations_deg: Vec<f64>,
 }
 
-/// Ereignisse von Sonne und Mond für einen lokalen Kalendertag (AST-001).
+/// Ereignisse von Sonne und Mond für einen lokalen Kalendertag (AST-001), mit Dämmerung und Zeitleiste (AST-002).
 #[tauri::command]
 async fn sky_events(app: tauri::AppHandle, request: DayEventsRequest) -> CmdResult<CalculationResult<DayEvents>> {
     tauri::async_runtime::spawn_blocking(move || {
@@ -366,10 +370,30 @@ async fn sky_events(app: tauri::AppHandle, request: DayEventsRequest) -> CmdResu
             to,
             UtcInstant::parse_iso8601(&request.utc)?,
             request.max_distance_m.unwrap_or(60_000.0),
+            &request.sun_elevations_deg,
         )?)
     })
     .await
     .map_err(|e| CommandError::new("E_DEM_STORE", e.to_string()))?
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct MoonRequest {
+    camera: GroundPoint,
+    utc: String,
+}
+
+/// Beleuchtung des Mondes zu einem Zeitpunkt (leicht, für Zeitleiste und Wiedergabe).
+#[tauri::command]
+fn moon_now(state: tauri::State<'_, AppState>, request: MoonRequest) -> CmdResult<Illumination> {
+    let dem = dem_read(&state)?;
+    let camera = on_ground(dem.set(), request.camera)?;
+    Ok(moon_illumination(
+        &SofaEphemeris,
+        &camera,
+        UtcInstant::parse_iso8601(&request.utc)?,
+    )?)
 }
 
 fn main() {
@@ -392,6 +416,7 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![
             engine_info,
+            moon_now,
             field_of_view,
             list_projects,
             save_project,

@@ -193,7 +193,7 @@ pub struct TrackPoint {
     pub angular_diameter_deg: f64,
 }
 
-fn check_span(from: UtcInstant, to: UtcInstant, step_s: f64) -> CoreResult<(f64, f64)> {
+pub(crate) fn check_span(from: UtcInstant, to: UtcInstant, step_s: f64) -> CoreResult<(f64, f64)> {
     let (a, b) = (from.unix_seconds(), to.unix_seconds());
     if b <= a || b - a > MAX_SPAN_S {
         return Err(CoreError::ValueOutOfRange {
@@ -211,7 +211,12 @@ fn check_span(from: UtcInstant, to: UtcInstant, step_s: f64) -> CoreResult<(f64,
 }
 
 /// Abtasten von `f` in `[a, b]`; für jeden Vorzeichenwechsel `(t_root, steigend)`.
-fn roots(a: f64, b: f64, step: f64, f: &mut dyn FnMut(f64) -> CoreResult<f64>) -> CoreResult<Vec<(f64, bool)>> {
+pub(crate) fn roots(
+    a: f64,
+    b: f64,
+    step: f64,
+    f: &mut dyn FnMut(f64) -> CoreResult<f64>,
+) -> CoreResult<Vec<(f64, bool)>> {
     let mut out = Vec::new();
     let mut t0 = a;
     let mut f0 = f(t0)?;
@@ -238,7 +243,7 @@ fn roots(a: f64, b: f64, step: f64, f: &mut dyn FnMut(f64) -> CoreResult<f64>) -
     Ok(out)
 }
 
-fn at(t: f64) -> CoreResult<UtcInstant> {
+pub(crate) fn at(t: f64) -> CoreResult<UtcInstant> {
     UtcInstant::from_unix_seconds(t)
 }
 
@@ -247,13 +252,19 @@ const PATH_STEP_S: f64 = 600.0;
 
 /// Bahn eines Körpers als Stützpunkte (Richtungsvektor Ost/Nord/Oben und Halbmesser) mit
 /// kubischer Lagrange-Interpolation. Fehler bei 10 min Stützweite < 0,1″ (Tagesbogen; geprüft in T-06).
-struct SkyPath {
+pub(crate) struct SkyPath {
     t0: f64,
     samples: Vec<[f64; 4]>,
 }
 
 impl SkyPath {
-    fn new(ephemeris: &impl Ephemeris, body: Body, observer: &GeodeticPosition, a: f64, b: f64) -> CoreResult<Self> {
+    pub(crate) fn new(
+        ephemeris: &impl Ephemeris,
+        body: Body,
+        observer: &GeodeticPosition,
+        a: f64,
+        b: f64,
+    ) -> CoreResult<Self> {
         let t0 = a - 2.0 * PATH_STEP_S;
         let n = ((b - t0) / PATH_STEP_S).ceil() as usize + 3;
         let mut samples = Vec::with_capacity(n);
@@ -272,7 +283,7 @@ impl SkyPath {
     }
 
     /// (Azimut °, Höhe ohne Refraktion °, Halbmesser °) zur Zeit `t`.
-    fn at(&self, t: f64) -> (f64, f64, f64) {
+    pub(crate) fn at(&self, t: f64) -> (f64, f64, f64) {
         let x = (t - self.t0) / PATH_STEP_S;
         let i = (x.floor() as usize).clamp(1, self.samples.len() - 3);
         let u = x - i as f64; // 0..1 zwischen Stützpunkt i und i+1

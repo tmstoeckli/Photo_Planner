@@ -345,3 +345,112 @@ label.check input {
 .sky-events h3 {
   margin: 0.6rem 0 0.2rem;
 }
+
+/* P1 Etappe 5: Zeitleiste (AST-002) */
+.timeline svg {
+  display: block;
+  width: 100%;
+  height: 170px;
+  cursor: ew-resize;
+  touch-action: none;
+  border-radius: 4px;
+  user-select: none;
+}
+.tl-night {
+  fill: #141a33;
+}
+.tl-astronomicalTwilight {
+  fill: #232c55;
+}
+.tl-nauticalTwilight {
+  fill: #364585;
+}
+.tl-civilTwilight {
+  fill: #6f86c2;
+}
+.tl-day {
+  fill: #cfe3f5;
+}
+.tl-blueHour {
+  fill: #2f6fe0;
+}
+.tl-goldenHour {
+  fill: #f2a83b;
+}
+.tl-horizon {
+  stroke: #5a6b50;
+  stroke-width: 1;
+}
+.tl-curve {
+  fill: none;
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+.tl-curve-sun {
+  stroke: #e08a00;
+}
+.tl-curve-moon {
+  stroke: #9aa3d6;
+  stroke-dasharray: 5 3;
+}
+.tl-level line {
+  stroke: #b3261e;
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+.tl-level text,
+.tl-mark,
+.tl-hour text {
+  font-size: 11px;
+}
+.tl-level text {
+  fill: #b3261e;
+}
+.tl-mark-sun {
+  fill: #a86300;
+}
+.tl-mark-moon {
+  fill: #5b64a8;
+}
+.tl-hour line {
+  stroke: #888;
+}
+.tl-hour text {
+  fill: #555;
+}
+.tl-cursor line {
+  stroke: #d00;
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+.tl-dot-sun {
+  fill: #ffb000;
+  stroke: #7a4a00;
+}
+.tl-dot-moon {
+  fill: #e8ebff;
+  stroke: #4a5080;
+}
+.tl-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  margin-top: 0.4rem;
+  align-items: center;
+}
+.tl-controls button {
+  padding: 0.15rem 0.4rem;
+  font-size: 0.85rem;
+}
+.tl-play {
+  display: inline-flex;
+  gap: 0.25rem;
+  margin: 0 0.5rem;
+}
+.tl-play button[aria-pressed="true"] {
+  background: #d00;
+  color: #fff;
+}
+.tl-readout {
+  margin: 0.4rem 0 0;
+}

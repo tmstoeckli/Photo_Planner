@@ -3,7 +3,7 @@
  * Sonne/Mond, Höhenmodell, Sichtlinie, Bildwinkel, Sucher und lokale Projektspeicherung
  * (inkl. Ansichtszustand, FR-001).
  */
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import {
   demImport,
@@ -20,8 +20,10 @@ import {
   terrainHeight,
   compare,
   skyEvents,
+  moonNow,
   type Comparison,
   type DayEvents,
+  type Illumination,
   type DemStatus,
   type GroundPoint,
   type LineOfSight,
@@ -32,6 +34,8 @@ import {
 import { MapView, MAP_STYLE_URL, type MapPoint, type SightLine } from "./MapView.tsx";
 import { Profile } from "./Profile.tsx";
 import { SkyEvents } from "./SkyEvents.tsx";
+import { Timeline } from "./Timeline.tsx";
+import { parseLevels, shiftCalendar, shiftUtc, STEP_SECONDS, utcToLocalSeconds, type Step } from "./timeline.ts";
 import { Viewfinder } from "./Viewfinder.tsx";
 import {
   activeObserver,
@@ -39,7 +43,6 @@ import {
   fromProjectJson,
   newPlan,
   toProjectJson,
-  utcToLocalInput,
   viewTarget,
   type ObserverState,
   type PlanState,
@@ -76,7 +79,12 @@ function explain(e: unknown): string {
 
 export function App() {
   const [plan, setPlan] = useState<PlanState>(newPlan);
-  const [localTime, setLocalTime] = useState(() => utcToLocalInput(plan.utc));
+  const [localTime, setLocalTime] = useState(() => utcToLocalSeconds(plan.utc));
+  const [sunLevelsText, setSunLevelsText] = useState("");
+  const sunLevels = useMemo(() => parseLevels(sunLevelsText), [sunLevelsText]);
+  const sunLevelsKey = sunLevels.levels.join(" ");
+  const [moon, setMoon] = useState<Illumination | null>(null);
+  const [sceneUtc, setSceneUtc] = useState<string | null>(null);
   const [pickMode, setPickMode] = useState<PickMode>("observer");
   const [restore, setRestore] = useState({ key: 0, view: plan.map });
   const [comparison, setComparison] = useState<Comparison | null>(null);
@@ -124,6 +132,7 @@ export function App() {
     const tgt = viewTarget(plan);
     const target = tgt ? groundPoint(tgt, 0) : null;
     const offset = plan.offset;
+    const utc = plan.utc;
     let cancelled = false;
     const t = setTimeout(() => {
       setBusy(true);
@@ -141,6 +150,7 @@ export function App() {
           }
           if (!cancelled) {
             setSceneRes(res);
+            setSceneUtc(utc);
             setError(null);
           }
         })
@@ -172,7 +182,7 @@ export function App() {
     let cancelled = false;
     const t = setTimeout(() => {
       setEventsBusy(true);
-      skyEvents(groundPoint(obs, obs.cameraHeightM), eventDate, DISPLAY_TIME_ZONE, plan.utc)
+      skyEvents(groundPoint(obs, obs.cameraHeightM), eventDate, DISPLAY_TIME_ZONE, plan.utc, sunLevelsKey ? sunLevelsKey.split(" ").map(Number) : [])
         .then((e) => !cancelled && setEvents(e))
         .catch((e: unknown) => !cancelled && (setEvents(null), setError(explain(e))))
         .finally(() => !cancelled && setEventsBusy(false));
@@ -181,9 +191,27 @@ export function App() {
       cancelled = true;
       clearTimeout(t);
     };
-    // Neu rechnen bei anderem Standort, Datum oder Höhenmodell (Uhrzeit ändert nur die Beleuchtung).
+    // Neu rechnen nur bei anderem Standort, Datum, Höhenmodell oder anderen Sonnenhöhen; die Uhrzeit
+    // ändert nur die Beleuchtung des Mondes (eigene, leichte Abfrage unten), damit die Wiedergabe flüssig bleibt.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [eventObserver?.id, eventObserver?.latitudeDeg, eventObserver?.longitudeDeg, eventObserver?.cameraHeightM, eventDate, dem, plan.utc]);
+  }, [eventObserver?.id, eventObserver?.latitudeDeg, eventObserver?.longitudeDeg, eventObserver?.cameraHeightM, eventDate, dem, sunLevelsKey]);
+
+  // Beleuchtung des Mondes zum gewählten Zeitpunkt.
+  useEffect(() => {
+    const obs = eventObserver;
+    if (!obs || !dem || dem.tiles.length === 0 || dem.loading) {
+      setMoon(null);
+      return;
+    }
+    let cancelled = false;
+    moonNow(groundPoint(obs, obs.cameraHeightM), plan.utc)
+      .then((m) => !cancelled && setMoon(m))
+      .catch(() => !cancelled && setMoon(null));
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [eventObserver?.id, eventObserver?.latitudeDeg, eventObserver?.longitudeDeg, eventObserver?.cameraHeightM, dem, plan.utc]);
 
   // Vergleich aller Standorte mit allen Zielen (GEO-002).
   useEffect(() => {
@@ -246,6 +274,33 @@ export function App() {
     }
   }
 
+  // Zeitleiste (AST-002): ein Zeitpunkt für Sucher, Karte, Ereignisse und Zeitleiste.
+  const utcRef = useRef(plan.utc);
+  utcRef.current = plan.utc;
+  const setUtc = useCallback((utc: string) => {
+    utcRef.current = utc;
+    setPlan((cur) => ({ ...cur, utc }));
+    setLocalTime(utcToLocalSeconds(utc));
+  }, []);
+  const step = useCallback(
+    async (st: Step, direction: 1 | -1) => {
+      const seconds = STEP_SECONDS[st.unit];
+      if (seconds !== undefined) {
+        setUtc(shiftUtc(utcRef.current, seconds * st.n * direction));
+        return;
+      }
+      try {
+        const local = shiftCalendar(utcToLocalSeconds(utcRef.current), st.unit as "day" | "month" | "year", st.n * direction);
+        // Gibt es die lokale Zeit nicht oder doppelt (Zeitumstellung), gilt die frühere Zuordnung.
+        const { utc } = await localToUtc(local, DISPLAY_TIME_ZONE, "earlier");
+        setUtc(utc);
+      } catch (e) {
+        setError(describeError(e));
+      }
+    },
+    [setUtc],
+  );
+
   async function importDem() {
     const selected = await open({ multiple: true, filters: [{ name: "GeoTIFF", extensions: ["tif", "tiff"] }] });
     const files = selected === null ? [] : Array.isArray(selected) ? selected : [selected];
@@ -281,7 +336,7 @@ export function App() {
       if (!doc) return;
       const p = fromProjectJson(doc);
       setPlan(p);
-      setLocalTime(utcToLocalInput(p.utc));
+      setLocalTime(utcToLocalSeconds(p.utc));
       setRestore((r) => ({ key: r.key + 1, view: p.map }));
       setStatus(`Geöffnet: ${p.title}`);
     } catch (e) {
@@ -340,7 +395,7 @@ export function App() {
               onClick={() => {
                 const p = newPlan();
                 setPlan({ ...p, map: plan.map, layers: plan.layers });
-                setLocalTime(utcToLocalInput(p.utc));
+                setLocalTime(utcToLocalSeconds(p.utc));
               }}
             >
               Neu
@@ -491,8 +546,17 @@ export function App() {
 
         <section>
           <h2>Zeit ({DISPLAY_TIME_ZONE})</h2>
-          <input type="datetime-local" value={localTime} onChange={(e) => void applyLocalTime(e.target.value)} />
+          <input type="datetime-local" step={1} value={localTime} onChange={(e) => void applyLocalTime(e.target.value)} />
           <p className="muted">UTC: {plan.utc}</p>
+          <label>
+            Eigene Sonnenhöhen [°]
+            <input type="text" placeholder="z. B. 3; 10; -2,5" value={sunLevelsText} onChange={(e) => setSunLevelsText(e.target.value)} />
+          </label>
+          {sunLevels.error ? (
+            <p className="error">{sunLevels.error}</p>
+          ) : (
+            <p className="muted">Mittelpunkt der Sonne, ohne Refraktion; erscheinen in Zeitleiste und Tagesereignissen.</p>
+          )}
         </section>
 
         <section>
@@ -604,6 +668,23 @@ export function App() {
           )}
         </div>
 
+        <section className="panel">
+          <h2>
+            Zeitleiste {eventDate.split("-").reverse().join(".")} {eventsBusy && <span className="muted">· rechnet …</span>}
+          </h2>
+          {events ? (
+            <Timeline
+              events={events.value}
+              utc={plan.utc}
+              bodies={s && sceneUtc === plan.utc ? s.bodies : null}
+              onSet={setUtc}
+              onStep={(st, d) => void step(st, d)}
+            />
+          ) : (
+            <p className="muted">Standort und Höhenkachel setzen.</p>
+          )}
+        </section>
+
         <div className="panels">
           <section className="panel">
             <h2>
@@ -704,10 +785,8 @@ export function App() {
           {events ? (
             <SkyEvents
               events={events.value}
-              onPick={(utc) => {
-                setPlan((cur) => ({ ...cur, utc }));
-                setLocalTime(utcToLocalInput(utc));
-              }}
+              moon={moon}
+              onPick={setUtc}
             />
           ) : (
             <p className="muted">Standort und Höhenkachel setzen.</p>

@@ -1,0 +1,1909 @@
+{
+  "testId": "T-06b",
+  "requirement": "AST-002",
+  "title": "Sonne: Dämmerungsschwellen, goldene/blaue Stunde, freie Höhen, Höchststand",
+  "source": {
+    "service": "NASA/JPL Horizons API (https://ssd.jpl.nasa.gov/api/horizons.api)",
+    "ephemerides": [
+      "DE441"
+    ],
+    "retrievedAtUtc": "2026-12-14T21:44:24Z",
+    "settings": "EPHEM_TYPE=OBSERVER, TIME_TYPE=UT, APPARENT=AIRLESS, EXTRA_PREC=YES, STEP_SIZE=1 m, COORD_TYPE=GEODETIC (Höhe über WGS84)",
+    "derivation": "Durchgänge der Mittelpunktshöhe ohne Refraktion durch die Schwellen levelsDeg sowie Maximum der Höhe, aus der 1-Minuten-Reihe mit quadratischer Interpolation (dieses Skript).",
+    "note": "Zukünftige Zeitpunkte verwenden in Horizons vorhergesagte Erdorientierungsparameter (UT1)."
+  },
+  "levelsDeg": [
+    -18.0,
+    -12.0,
+    -6.0,
+    -4.0,
+    -0.8333333333333334,
+    6.0,
+    10.0
+  ],
+  "sites": {
+    "bern": {
+      "latitudeDeg": 46.948,
+      "longitudeDeg": 7.4474,
+      "ellipsoidalHeightM": 600.0
+    },
+    "kleine-scheidegg": {
+      "latitudeDeg": 46.585,
+      "longitudeDeg": 7.9614,
+      "ellipsoidalHeightM": 2110.0
+    },
+    "tromso": {
+      "latitudeDeg": 69.6492,
+      "longitudeDeg": 18.9553,
+      "ellipsoidalHeightM": 50.0
+    },
+    "lisboa": {
+      "latitudeDeg": 38.7223,
+      "longitudeDeg": -9.1393,
+      "ellipsoidalHeightM": 100.0
+    },
+    "helsinki": {
+      "latitudeDeg": 60.1699,
+      "longitudeDeg": 24.9384,
+      "ellipsoidalHeightM": 30.0
+    }
+  },
+  "days": [
+    {
+      "id": "sun-bern-2027-03-20",
+      "site": "bern",
+      "dayUtc": "2027-03-20",
+      "minElevationDeg": -43.140126315,
+      "maxElevationDeg": 42.905617808,
+      "events": [
+        {
+          "levelDeg": -18.0,
+          "rising": true,
+          "utc": "2027-03-20T03:51:30.170Z",
+          "jdUtc": 2461484.6607658626
+        },
+        {
+          "levelDeg": -12.0,
+          "rising": true,
+          "utc": "2027-03-20T04:28:06.017Z",
+          "jdUtc": 2461484.686180756
+        },
+        {
+          "levelDeg": -6.0,
+          "rising": true,
+          "utc": "2027-03-20T05:03:42.297Z",
+          "jdUtc": 2461484.71090622
+        },
+        {
+          "levelDeg": -4.0,
+          "rising": true,
+          "utc": "2027-03-20T05:15:27.181Z",
+          "jdUtc": 2461484.719064596
+        },
+        {
+          "levelDeg": -0.8333333333333334,
+          "rising": true,
+          "utc": "2027-03-20T05:33:59.938Z",
+          "jdUtc": 2461484.731943734
+        },
+        {
+          "levelDeg": 6.0,
+          "rising": true,
+          "utc": "2027-03-20T06:14:04.204Z",
+          "jdUtc": 2461484.7597708832
+        },
+        {
+          "levelDeg": 10.0,
+          "rising": true,
+          "utc": "2027-03-20T06:37:46.375Z",
+          "jdUtc": 2461484.7762312004
+        },
+        {
+          "levelDeg": 10.0,
+          "rising": false,
+          "utc": "2027-03-20T16:38:26.996Z",
+          "jdUtc": 2461485.193368016
+        },
+        {
+          "levelDeg": 6.0,
+          "rising": false,
+          "utc": "2027-03-20T17:02:11.590Z",
+          "jdUtc": 2461485.209856374
+        },
+        {
+          "levelDeg": -0.8333333333333334,
+          "rising": false,
+          "utc": "2027-03-20T17:42:20.928Z",
+          "jdUtc": 2461485.237742224
+        },
+        {
+          "levelDeg": -4.0,
+          "rising": false,
+          "utc": "2027-03-20T18:00:56.549Z",
+          "jdUtc": 2461485.250654504
+        },
+        {
+          "levelDeg": -6.0,
+          "rising": false,
+          "utc": "2027-03-20T18:12:43.452Z",
+          "jdUtc": 2461485.2588362596
+        },
+        {
+          "levelDeg": -12.0,
+          "rising": false,
+          "utc": "2027-03-20T18:48:27.054Z",
+          "jdUtc": 2461485.283646469
+        },
+        {
+          "levelDeg": -18.0,
+          "rising": false,
+          "utc": "2027-03-20T19:25:12.946Z",
+          "jdUtc": 2461485.3091776175
+        }
+      ],
+      "maxima": [
+        {
+          "utc": "2027-03-20T11:38:00.970Z",
+          "jdUtc": 2461484.9847334493,
+          "elevationDeg": 42.90561794062284
+        }
+      ]
+    },
+    {
+      "id": "sun-bern-2027-06-21",
+      "site": "bern",
+      "dayUtc": "2027-06-21",
+      "minElevationDeg": -19.617541692,
+      "maxElevationDeg": 66.488222252,
+      "events": [
+        {
+          "levelDeg": -18.0,
+          "rising": true,
+          "utc": "2027-06-21T00:39:04.714Z",
+          "jdUtc": 2461577.527137898
+        },
+        {
+          "levelDeg": -12.0,
+          "rising": true,
+          "utc": "2027-06-21T02:00:55.726Z",
+          "jdUtc": 2461577.5839783126
+        },
+        {
+          "levelDeg": -6.0,
+          "rising": true,
+          "utc": "2027-06-21T02:55:26.938Z",
+          "jdUtc": 2461577.62183957
+        },
+        {
+          "levelDeg": -4.0,
+          "rising": true,
+          "utc": "2027-06-21T03:11:24.626Z",
+          "jdUtc": 2461577.6329239183
+        },
+        {
+          "levelDeg": -0.8333333333333334,
+          "rising": true,
+          "utc": "2027-06-21T03:35:16.998Z",
+          "jdUtc": 2461577.6495023
+        },
+        {
+          "levelDeg": 6.0,
+          "rising": true,
+          "utc": "2027-06-21T04:22:47.031Z",
+          "jdUtc": 2461577.682488791
+        },
+        {
+          "levelDeg": 10.0,
+          "rising": true,
+          "utc": "2027-06-21T04:48:52.165Z",
+          "jdUtc": 2461577.700603772
+        },
+        {
+          "levelDeg": 10.0,
+          "rising": false,
+          "utc": "2027-06-21T18:15:05.023Z",
+          "jdUtc": 2461578.2604748067
+        },
+        {
+          "levelDeg": 6.0,
+          "rising": false,
+          "utc": "2027-06-21T18:41:10.172Z",
+          "jdUtc": 2461578.2785899555
+        },
+        {
+          "levelDeg": -0.8333333333333334,
+          "rising": false,
+          "utc": "2027-06-21T19:28:40.242Z",
+          "jdUtc": 2461578.3115768796
+        },
+        {
+          "levelDeg": -4.0,
+          "rising": false,
+          "utc": "2027-06-21T19:52:32.640Z",
+          "jdUtc": 2461578.3281555646
+        },
+        {
+          "levelDeg": -6.0,
+          "rising": false,
+          "utc": "2027-06-21T20:08:30.350Z",
+          "jdUtc": 2461578.3392401626
+        },
+        {
+          "levelDeg": -12.0,
+          "rising": false,
+          "utc": "2027-06-21T21:03:01.675Z",
+          "jdUtc": 2461578.377102726
+        },
+        {
+          "levelDeg": -18.0,
+          "rising": false,
+          "utc": "2027-06-21T22:24:53.222Z",
+          "jdUtc": 2461578.4339493318
+        }
+      ],
+      "maxima": [
+        {
+          "utc": "2027-06-21T11:31:58.567Z",
+          "jdUtc": 2461577.980538978,
+          "elevationDeg": 66.48822273985
+        }
+      ]
+    },
+    {
+      "id": "sun-bern-2027-09-15",
+      "site": "bern",
+      "dayUtc": "2027-09-15",
+      "minElevationDeg": -40.234800668,
+      "maxElevationDeg": 46.061634017,
+      "events": [
+        {
+          "levelDeg": -18.0,
+          "rising": true,
+          "utc": "2027-09-15T03:22:26.242Z",
+          "jdUtc": 2461663.6405815096
+        },
+        {
+          "levelDeg": -12.0,
+          "rising": true,
+          "utc": "2027-09-15T04:00:21.679Z",
+          "jdUtc": 2461663.666917592
+        },
+        {
+          "levelDeg": -6.0,
+          "rising": true,
+          "utc": "2027-09-15T04:36:44.271Z",
+          "jdUtc": 2461663.6921790685
+        },
+        {
+          "levelDeg": -4.0,
+          "rising": true,
+          "utc": "2027-09-15T04:48:38.957Z",
+          "jdUtc": 2461663.700450902
+        },
+        {
+          "levelDeg": -0.8333333333333334,
+          "rising": true,
+          "utc": "2027-09-15T05:07:22.223Z",
+          "jdUtc": 2461663.713451658
+        },
+        {
+          "levelDeg": 6.0,
+          "rising": true,
+          "utc": "2027-09-15T05:47:29.547Z",
+          "jdUtc": 2461663.741314204
+        },
+        {
+          "levelDeg": 10.0,
+          "rising": true,
+          "utc": "2027-09-15T06:11:00.926Z",
+          "jdUtc": 2461663.757649607
+        },
+        {
+          "levelDeg": 10.0,
+          "rising": false,
+          "utc": "2027-09-15T16:39:16.747Z",
+          "jdUtc": 2461664.193943834
+        },
+        {
+          "levelDeg": 6.0,
+          "rising": false,
+          "utc": "2027-09-15T17:02:45.347Z",
+          "jdUtc": 2461664.2102470803
+        },
+        {
+          "levelDeg": -0.8333333333333334,
+          "rising": false,
+          "utc": "2027-09-15T17:42:46.812Z",
+          "jdUtc": 2461664.2380418163
+        },
+        {
+          "levelDeg": -4.0,
+          "rising": false,
+          "utc": "2027-09-15T18:01:26.740Z",
+          "jdUtc": 2461664.251003944
+        },
+        {
+          "levelDeg": -6.0,
+          "rising": false,
+          "utc": "2027-09-15T18:13:19.058Z",
+          "jdUtc": 2461664.2592483633
+        },
+        {
+          "levelDeg": -12.0,
+          "rising": false,
+          "utc": "2027-09-15T18:49:32.951Z",
+          "jdUtc": 2461664.284409157
+        },
+        {
+          "levelDeg": -18.0,
+          "rising": false,
+          "utc": "2027-09-15T19:27:16.115Z",
+          "jdUtc": 2461664.310603193
+        }
+      ],
+      "maxima": [
+        {
+          "utc": "2027-09-15T11:25:15.673Z",
+          "jdUtc": 2461663.975875849,
+          "elevationDeg": 46.061670601854225
+        }
+      ]
+    },
+    {
+      "id": "sun-bern-2027-12-21",
+      "site": "bern",
+      "dayUtc": "2027-12-21",
+      "minElevationDeg": -66.489863687,
+      "maxElevationDeg": 19.614165597,
+      "events": [
+        {
+          "levelDeg": -18.0,
+          "rising": true,
+          "utc": "2027-12-21T05:21:16.912Z",
+          "jdUtc": 2461760.723112412
+        },
+        {
+          "levelDeg": -12.0,
+          "rising": true,
+          "utc": "2027-12-21T05:58:22.825Z",
+          "jdUtc": 2461760.7488752967
+        },
+        {
+          "levelDeg": -6.0,
+          "rising": true,
+          "utc": "2027-12-21T06:37:10.724Z",
+          "jdUtc": 2461760.7758185742
+        },
+        {
+          "levelDeg": -4.0,
+          "rising": true,
+          "utc": "2027-12-21T06:50:38.366Z",
+          "jdUtc": 2461760.7851662845
+        },
+        {
+          "levelDeg": -0.8333333333333334,
+          "rising": true,
+          "utc": "2027-12-21T07:12:40.173Z",
+          "jdUtc": 2461760.800464973
+        },
+        {
+          "levelDeg": 6.0,
+          "rising": true,
+          "utc": "2027-12-21T08:04:32.257Z",
+          "jdUtc": 2461760.8364844588
+        },
+        {
+          "levelDeg": 10.0,
+          "rising": true,
+          "utc": "2027-12-21T08:39:26.329Z",
+          "jdUtc": 2461760.8607214093
+        },
+        {
+          "levelDeg": 10.0,
+          "rising": false,
+          "utc": "2027-12-21T14:16:48.852Z",
+          "jdUtc": 2461761.0950098676
+        },
+        {
+          "levelDeg": 6.0,
+          "rising": false,
+          "utc": "2027-12-21T14:51:42.917Z",
+          "jdUtc": 2461761.119246734
+        },
+        {
+          "levelDeg": -0.8333333333333334,
+          "rising": false,
+          "utc": "2027-12-21T15:43:34.986Z",
+          "jdUtc": 2461761.15526605
+        },
+        {
+          "levelDeg": -4.0,
+          "rising": false,
+          "utc": "2027-12-21T16:05:36.785Z",
+          "jdUtc": 2461761.1705646436
+        },
+        {
+          "levelDeg": -6.0,
+          "rising": false,
+          "utc": "2027-12-21T16:19:04.421Z",
+          "jdUtc": 2461761.179912289
+        },
+        {
+          "levelDeg": -12.0,
+          "rising": false,
+          "utc": "2027-12-21T16:57:52.301Z",
+          "jdUtc": 2461761.20685534
+        },
+        {
+          "levelDeg": -18.0,
+          "rising": false,
+          "utc": "2027-12-21T17:34:58.189Z",
+          "jdUtc": 2461761.232617935
+        }
+      ],
+      "maxima": [
+        {
+          "utc": "2027-12-21T11:28:07.598Z",
+          "jdUtc": 2461760.9778657206,
+          "elevationDeg": 19.614171408489675
+        }
+      ]
+    },
+    {
+      "id": "sun-kleine-scheidegg-2027-03-20",
+      "site": "kleine-scheidegg",
+      "dayUtc": "2027-03-20",
+      "minElevationDeg": -43.450858914,
+      "maxElevationDeg": 43.268062643,
+      "events": [
+        {
+          "levelDeg": -18.0,
+          "rising": true,
+          "utc": "2027-03-20T03:50:12.644Z",
+          "jdUtc": 2461484.6598685654
+        },
+        {
+          "levelDeg": -12.0,
+          "rising": true,
+          "utc": "2027-03-20T04:26:31.367Z",
+          "jdUtc": 2461484.685085268
+        },
+        {
+          "levelDeg": -6.0,
+          "rising": true,
+          "utc": "2027-03-20T05:01:52.553Z",
+          "jdUtc": 2461484.7096360363
+        },
+        {
+          "levelDeg": -4.0,
+          "rising": true,
+          "utc": "2027-03-20T05:13:32.642Z",
+          "jdUtc": 2461484.717738916
+        },
+        {
+          "levelDeg": -0.8333333333333334,
+          "rising": true,
+          "utc": "2027-03-20T05:31:57.915Z",
+          "jdUtc": 2461484.7305314303
+        },
+        {
+          "levelDeg": 6.0,
+          "rising": true,
+          "utc": "2027-03-20T06:11:45.945Z",
+          "jdUtc": 2461484.7581706606
+        },
+        {
+          "levelDeg": 10.0,
+          "rising": true,
+          "utc": "2027-03-20T06:35:18.143Z",
+          "jdUtc": 2461484.7745155543
+        },
+        {
+          "levelDeg": 10.0,
+          "rising": false,
+          "utc": "2027-03-20T16:36:48.045Z",
+          "jdUtc": 2461485.1922227517
+        },
+        {
+          "levelDeg": 6.0,
+          "rising": false,
+          "utc": "2027-03-20T17:00:22.624Z",
+          "jdUtc": 2461485.208595194
+        },
+        {
+          "levelDeg": -0.8333333333333334,
+          "rising": false,
+          "utc": "2027-03-20T17:40:15.631Z",
+          "jdUtc": 2461485.2362920265
+        },
+        {
+          "levelDeg": -4.0,
+          "rising": false,
+          "utc": "2027-03-20T17:58:43.710Z",
+          "jdUtc": 2461485.2491170233
+        },
+        {
+          "levelDeg": -6.0,
+          "rising": false,
+          "utc": "2027-03-20T18:10:25.777Z",
+          "jdUtc": 2461485.2572427937
+        },
+        {
+          "levelDeg": -12.0,
+          "rising": false,
+          "utc": "2027-03-20T18:45:54.121Z",
+          "jdUtc": 2461485.281876408
+        },
+        {
+          "levelDeg": -18.0,
+          "rising": false,
+          "utc": "2027-03-20T19:22:22.631Z",
+          "jdUtc": 2461485.3072063867
+        }
+      ],
+      "maxima": [
+        {
+          "utc": "2027-03-20T11:35:57.432Z",
+          "jdUtc": 2461484.9833036144,
+          "elevationDeg": 43.268063586177426
+        }
+      ]
+    },
+    {
+      "id": "sun-kleine-scheidegg-2027-06-21",
+      "site": "kleine-scheidegg",
+      "dayUtc": "2027-06-21",
+      "minElevationDeg": -19.980535676,
+      "maxElevationDeg": 66.851229708,
+      "events": [
+        {
+          "levelDeg": -18.0,
+          "rising": true,
+          "utc": "2027-06-21T00:43:56.774Z",
+          "jdUtc": 2461577.5305182217
+        },
+        {
+          "levelDeg": -12.0,
+          "rising": true,
+          "utc": "2027-06-21T02:01:54.374Z",
+          "jdUtc": 2461577.5846571065
+        },
+        {
+          "levelDeg": -6.0,
+          "rising": true,
+          "utc": "2027-06-21T02:55:26.729Z",
+          "jdUtc": 2461577.6218371433
+        },
+        {
+          "levelDeg": -4.0,
+          "rising": true,
+          "utc": "2027-06-21T03:11:11.933Z",
+          "jdUtc": 2461577.632777003
+        },
+        {
+          "levelDeg": -0.8333333333333334,
+          "rising": true,
+          "utc": "2027-06-21T03:34:48.075Z",
+          "jdUtc": 2461577.649167538
+        },
+        {
+          "levelDeg": 6.0,
+          "rising": true,
+          "utc": "2027-06-21T04:21:51.764Z",
+          "jdUtc": 2461577.681849123
+        },
+        {
+          "levelDeg": 10.0,
+          "rising": true,
+          "utc": "2027-06-21T04:47:44.641Z",
+          "jdUtc": 2461577.699822245
+        },
+        {
+          "levelDeg": 10.0,
+          "rising": false,
+          "utc": "2027-06-21T18:12:05.790Z",
+          "jdUtc": 2461578.258400351
+        },
+        {
+          "levelDeg": 6.0,
+          "rising": false,
+          "utc": "2027-06-21T18:37:58.682Z",
+          "jdUtc": 2461578.27637364
+        },
+        {
+          "levelDeg": -0.8333333333333334,
+          "rising": false,
+          "utc": "2027-06-21T19:25:02.408Z",
+          "jdUtc": 2461578.30905565
+        },
+        {
+          "levelDeg": -4.0,
+          "rising": false,
+          "utc": "2027-06-21T19:48:38.575Z",
+          "jdUtc": 2461578.3254464814
+        },
+        {
+          "levelDeg": -6.0,
+          "rising": false,
+          "utc": "2027-06-21T20:04:23.800Z",
+          "jdUtc": 2461578.3363865833
+        },
+        {
+          "levelDeg": -12.0,
+          "rising": false,
+          "utc": "2027-06-21T20:57:56.263Z",
+          "jdUtc": 2461578.373567865
+        },
+        {
+          "levelDeg": -18.0,
+          "rising": false,
+          "utc": "2027-06-21T22:15:54.316Z",
+          "jdUtc": 2461578.427711997
+        }
+      ],
+      "maxima": [
+        {
+          "utc": "2027-06-21T11:29:55.189Z",
+          "jdUtc": 2461577.979110987,
+          "elevationDeg": 66.85123533032333
+        }
+      ]
+    },
+    {
+      "id": "sun-kleine-scheidegg-2027-09-15",
+      "site": "kleine-scheidegg",
+      "dayUtc": "2027-09-15",
+      "minElevationDeg": -40.597215687,
+      "maxElevationDeg": 46.42520595,
+      "events": [
+        {
+          "levelDeg": -18.0,
+          "rising": true,
+          "utc": "2027-09-15T03:21:23.330Z",
+          "jdUtc": 2461663.6398533625
+        },
+        {
+          "levelDeg": -12.0,
+          "rising": true,
+          "utc": "2027-09-15T03:58:59.347Z",
+          "jdUtc": 2461663.6659646686
+        },
+        {
+          "levelDeg": -6.0,
+          "rising": true,
+          "utc": "2027-09-15T04:35:05.658Z",
+          "jdUtc": 2461663.691037717
+        },
+        {
+          "levelDeg": -4.0,
+          "rising": true,
+          "utc": "2027-09-15T04:46:55.317Z",
+          "jdUtc": 2461663.6992513584
+        },
+        {
+          "levelDeg": -0.8333333333333334,
+          "rising": true,
+          "utc": "2027-09-15T05:05:30.863Z",
+          "jdUtc": 2461663.7121627755
+        },
+        {
+          "levelDeg": 6.0,
+          "rising": true,
+          "utc": "2027-09-15T05:45:21.950Z",
+          "jdUtc": 2461663.7398373922
+        },
+        {
+          "levelDeg": 10.0,
+          "rising": true,
+          "utc": "2027-09-15T06:08:43.685Z",
+          "jdUtc": 2461663.756061175
+        },
+        {
+          "levelDeg": 10.0,
+          "rising": false,
+          "utc": "2027-09-15T16:37:27.859Z",
+          "jdUtc": 2461664.192683555
+        },
+        {
+          "levelDeg": 6.0,
+          "rising": false,
+          "utc": "2027-09-15T17:00:46.863Z",
+          "jdUtc": 2461664.20887574
+        },
+        {
+          "levelDeg": -0.8333333333333334,
+          "rising": false,
+          "utc": "2027-09-15T17:40:32.202Z",
+          "jdUtc": 2461664.2364838202
+        },
+        {
+          "levelDeg": -4.0,
+          "rising": false,
+          "utc": "2027-09-15T17:59:04.478Z",
+          "jdUtc": 2461664.249357394
+        },
+        {
+          "levelDeg": -6.0,
+          "rising": false,
+          "utc": "2027-09-15T18:10:51.819Z",
+          "jdUtc": 2461664.257544204
+        },
+        {
+          "levelDeg": -12.0,
+          "rising": false,
+          "utc": "2027-09-15T18:46:49.634Z",
+          "jdUtc": 2461664.282518912
+        },
+        {
+          "levelDeg": -18.0,
+          "rising": false,
+          "utc": "2027-09-15T19:24:13.713Z",
+          "jdUtc": 2461664.308492053
+        }
+      ],
+      "maxima": [
+        {
+          "utc": "2027-09-15T11:23:12.543Z",
+          "jdUtc": 2461663.97445073,
+          "elevationDeg": 46.42522969533021
+        }
+      ]
+    },
+    {
+      "id": "sun-kleine-scheidegg-2027-12-21",
+      "site": "kleine-scheidegg",
+      "dayUtc": "2027-12-21",
+      "minElevationDeg": -66.852880177,
+      "maxElevationDeg": 19.977181513,
+      "events": [
+        {
+          "levelDeg": -18.0,
+          "rising": true,
+          "utc": "2027-12-21T05:18:38.552Z",
+          "jdUtc": 2461760.7212795448
+        },
+        {
+          "levelDeg": -12.0,
+          "rising": true,
+          "utc": "2027-12-21T05:55:29.139Z",
+          "jdUtc": 2461760.7468650397
+        },
+        {
+          "levelDeg": -6.0,
+          "rising": true,
+          "utc": "2027-12-21T06:33:59.189Z",
+          "jdUtc": 2461760.7736017294
+        },
+        {
+          "levelDeg": -4.0,
+          "rising": true,
+          "utc": "2027-12-21T06:47:19.983Z",
+          "jdUtc": 2461760.7828701846
+        },
+        {
+          "levelDeg": -0.8333333333333334,
+          "rising": true,
+          "utc": "2027-12-21T07:09:09.585Z",
+          "jdUtc": 2461760.798027605
+        },
+        {
+          "levelDeg": 6.0,
+          "rising": true,
+          "utc": "2027-12-21T08:00:25.637Z",
+          "jdUtc": 2461760.833630058
+        },
+        {
+          "levelDeg": 10.0,
+          "rising": true,
+          "utc": "2027-12-21T08:34:45.777Z",
+          "jdUtc": 2461760.8574742726
+        },
+        {
+          "levelDeg": 10.0,
+          "rising": false,
+          "utc": "2027-12-21T14:17:22.604Z",
+          "jdUtc": 2461761.0954005197
+        },
+        {
+          "levelDeg": 6.0,
+          "rising": false,
+          "utc": "2027-12-21T14:51:42.737Z",
+          "jdUtc": 2461761.1192446523
+        },
+        {
+          "levelDeg": -0.8333333333333334,
+          "rising": false,
+          "utc": "2027-12-21T15:42:58.775Z",
+          "jdUtc": 2461761.154846941
+        },
+        {
+          "levelDeg": -4.0,
+          "rising": false,
+          "utc": "2027-12-21T16:04:48.368Z",
+          "jdUtc": 2461761.1700042696
+        },
+        {
+          "levelDeg": -6.0,
+          "rising": false,
+          "utc": "2027-12-21T16:18:09.158Z",
+          "jdUtc": 2461761.1792726624
+        },
+        {
+          "levelDeg": -12.0,
+          "rising": false,
+          "utc": "2027-12-21T16:56:39.188Z",
+          "jdUtc": 2461761.20600913
+        },
+        {
+          "levelDeg": -18.0,
+          "rising": false,
+          "utc": "2027-12-21T17:33:29.751Z",
+          "jdUtc": 2461761.231594345
+        }
+      ],
+      "maxima": [
+        {
+          "utc": "2027-12-21T11:26:04.198Z",
+          "jdUtc": 2461760.9764374783,
+          "elevationDeg": 19.977183303018062
+        }
+      ]
+    },
+    {
+      "id": "sun-tromso-2027-03-20",
+      "site": "tromso",
+      "dayUtc": "2027-03-20",
+      "minElevationDeg": -20.312937369,
+      "maxElevationDeg": 20.191306825,
+      "events": [
+        {
+          "levelDeg": -18.0,
+          "rising": true,
+          "utc": "2027-03-20T00:48:28.492Z",
+          "jdUtc": 2461484.533663107
+        },
+        {
+          "levelDeg": -12.0,
+          "rising": true,
+          "utc": "2027-03-20T02:28:56.421Z",
+          "jdUtc": 2461484.603430805
+        },
+        {
+          "levelDeg": -6.0,
+          "rising": true,
+          "utc": "2027-03-20T03:44:58.041Z",
+          "jdUtc": 2461484.656227336
+        },
+        {
+          "levelDeg": -4.0,
+          "rising": true,
+          "utc": "2027-03-20T04:08:29.693Z",
+          "jdUtc": 2461484.6725658956
+        },
+        {
+          "levelDeg": -0.8333333333333334,
+          "rising": true,
+          "utc": "2027-03-20T04:45:01.321Z",
+          "jdUtc": 2461484.6979319565
+        },
+        {
+          "levelDeg": 6.0,
+          "rising": true,
+          "utc": "2027-03-20T06:04:27.240Z",
+          "jdUtc": 2461484.753093062
+        },
+        {
+          "levelDeg": 10.0,
+          "rising": true,
+          "utc": "2027-03-20T06:54:24.202Z",
+          "jdUtc": 2461484.787780119
+        },
+        {
+          "levelDeg": 10.0,
+          "rising": false,
+          "utc": "2027-03-20T14:50:40.707Z",
+          "jdUtc": 2461485.118526706
+        },
+        {
+          "levelDeg": 6.0,
+          "rising": false,
+          "utc": "2027-03-20T15:40:47.109Z",
+          "jdUtc": 2461485.1533230254
+        },
+        {
+          "levelDeg": -0.8333333333333334,
+          "rising": false,
+          "utc": "2027-03-20T17:00:36.097Z",
+          "jdUtc": 2461485.2087511295
+        },
+        {
+          "levelDeg": -4.0,
+          "rising": false,
+          "utc": "2027-03-20T17:37:23.388Z",
+          "jdUtc": 2461485.2342984765
+        },
+        {
+          "levelDeg": -6.0,
+          "rising": false,
+          "utc": "2027-03-20T18:01:07.635Z",
+          "jdUtc": 2461485.2507828143
+        },
+        {
+          "levelDeg": -12.0,
+          "rising": false,
+          "utc": "2027-03-20T19:18:12.172Z",
+          "jdUtc": 2461485.3043075493
+        },
+        {
+          "levelDeg": -18.0,
+          "rising": false,
+          "utc": "2027-03-20T21:02:33.824Z",
+          "jdUtc": 2461485.376780375
+        }
+      ],
+      "maxima": [
+        {
+          "utc": "2027-03-20T10:52:24.113Z",
+          "jdUtc": 2461484.9530568686,
+          "elevationDeg": 20.191339480670607
+        }
+      ]
+    },
+    {
+      "id": "sun-tromso-2027-06-21",
+      "site": "tromso",
+      "dayUtc": "2027-06-21",
+      "minElevationDeg": 3.083601087,
+      "maxElevationDeg": 43.78621596,
+      "events": [
+        {
+          "levelDeg": 6.0,
+          "rising": true,
+          "utc": "2027-06-21T00:56:52.883Z",
+          "jdUtc": 2461577.5395009634
+        },
+        {
+          "levelDeg": 10.0,
+          "rising": true,
+          "utc": "2027-06-21T02:11:19.284Z",
+          "jdUtc": 2461577.5911954194
+        },
+        {
+          "levelDeg": 10.0,
+          "rising": false,
+          "utc": "2027-06-21T19:20:33.720Z",
+          "jdUtc": 2461578.305945835
+        },
+        {
+          "levelDeg": 6.0,
+          "rising": false,
+          "utc": "2027-06-21T20:35:00.586Z",
+          "jdUtc": 2461578.357645681
+        }
+      ],
+      "maxima": [
+        {
+          "utc": "2027-06-21T10:45:56.269Z",
+          "jdUtc": 2461577.9485679395,
+          "elevationDeg": 43.786216891368184
+        }
+      ]
+    },
+    {
+      "id": "sun-tromso-2027-09-15",
+      "site": "tromso",
+      "dayUtc": "2027-09-15",
+      "minElevationDeg": -17.521890144,
+      "maxElevationDeg": 23.372261498,
+      "events": [
+        {
+          "levelDeg": -12.0,
+          "rising": true,
+          "utc": "2027-09-15T01:25:56.912Z",
+          "jdUtc": 2461663.5596864857
+        },
+        {
+          "levelDeg": -6.0,
+          "rising": true,
+          "utc": "2027-09-15T02:52:50.342Z",
+          "jdUtc": 2461663.620027112
+        },
+        {
+          "levelDeg": -4.0,
+          "rising": true,
+          "utc": "2027-09-15T03:17:57.602Z",
+          "jdUtc": 2461663.6374722496
+        },
+        {
+          "levelDeg": -0.8333333333333334,
+          "rising": true,
+          "utc": "2027-09-15T03:55:57.209Z",
+          "jdUtc": 2461663.66385659
+        },
+        {
+          "levelDeg": 6.0,
+          "rising": true,
+          "utc": "2027-09-15T05:15:09.256Z",
+          "jdUtc": 2461663.7188571403
+        },
+        {
+          "levelDeg": 10.0,
+          "rising": true,
+          "utc": "2027-09-15T06:02:33.292Z",
+          "jdUtc": 2461663.7517742245
+        },
+        {
+          "levelDeg": 10.0,
+          "rising": false,
+          "utc": "2027-09-15T15:14:43.985Z",
+          "jdUtc": 2461664.1352313156
+        },
+        {
+          "levelDeg": 6.0,
+          "rising": false,
+          "utc": "2027-09-15T16:01:56.638Z",
+          "jdUtc": 2461664.168016649
+        },
+        {
+          "levelDeg": -0.8333333333333334,
+          "rising": false,
+          "utc": "2027-09-15T17:20:39.559Z",
+          "jdUtc": 2461664.2226800895
+        },
+        {
+          "levelDeg": -4.0,
+          "rising": false,
+          "utc": "2027-09-15T17:58:18.111Z",
+          "jdUtc": 2461664.2488207407
+        },
+        {
+          "levelDeg": -6.0,
+          "rising": false,
+          "utc": "2027-09-15T18:23:07.531Z",
+          "jdUtc": 2461664.2660593907
+        },
+        {
+          "levelDeg": -12.0,
+          "rising": false,
+          "utc": "2027-09-15T19:48:14.115Z",
+          "jdUtc": 2461664.3251633737
+        }
+      ],
+      "maxima": [
+        {
+          "utc": "2027-09-15T10:38:50.551Z",
+          "jdUtc": 2461663.9436406447,
+          "elevationDeg": 23.372266617458138
+        }
+      ]
+    },
+    {
+      "id": "sun-tromso-2027-12-21",
+      "site": "tromso",
+      "dayUtc": "2027-12-21",
+      "minElevationDeg": -43.789525118,
+      "maxElevationDeg": -3.087006341,
+      "events": [
+        {
+          "levelDeg": -18.0,
+          "rising": true,
+          "utc": "2027-12-21T05:28:10.620Z",
+          "jdUtc": 2461760.727900696
+        },
+        {
+          "levelDeg": -12.0,
+          "rising": true,
+          "utc": "2027-12-21T06:46:33.544Z",
+          "jdUtc": 2461760.7823326914
+        },
+        {
+          "levelDeg": -6.0,
+          "rising": true,
+          "utc": "2027-12-21T08:31:05.138Z",
+          "jdUtc": 2461760.8549205842
+        },
+        {
+          "levelDeg": -4.0,
+          "rising": true,
+          "utc": "2027-12-21T09:29:22.919Z",
+          "jdUtc": 2461760.895404165
+        },
+        {
+          "levelDeg": -4.0,
+          "rising": false,
+          "utc": "2027-12-21T11:54:45.767Z",
+          "jdUtc": 2461760.9963630554
+        },
+        {
+          "levelDeg": -6.0,
+          "rising": false,
+          "utc": "2027-12-21T12:53:03.519Z",
+          "jdUtc": 2461761.036846286
+        },
+        {
+          "levelDeg": -12.0,
+          "rising": false,
+          "utc": "2027-12-21T14:37:35.001Z",
+          "jdUtc": 2461761.1094328878
+        },
+        {
+          "levelDeg": -18.0,
+          "rising": false,
+          "utc": "2027-12-21T15:55:57.769Z",
+          "jdUtc": 2461761.1638630745
+        }
+      ],
+      "maxima": [
+        {
+          "utc": "2027-12-21T10:42:04.350Z",
+          "jdUtc": 2461760.9458836843,
+          "elevationDeg": -3.087005425462831
+        }
+      ]
+    },
+    {
+      "id": "sun-lisboa-2027-03-20",
+      "site": "lisboa",
+      "dayUtc": "2027-03-20",
+      "minElevationDeg": -51.603220314,
+      "maxElevationDeg": 51.149714225,
+      "events": [
+        {
+          "levelDeg": -18.0,
+          "rising": true,
+          "utc": "2027-03-20T05:11:43.476Z",
+          "jdUtc": 2461484.716475417
+        },
+        {
+          "levelDeg": -12.0,
+          "rising": true,
+          "utc": "2027-03-20T05:43:09.629Z",
+          "jdUtc": 2461484.7383059026
+        },
+        {
+          "levelDeg": -6.0,
+          "rising": true,
+          "utc": "2027-03-20T06:14:07.732Z",
+          "jdUtc": 2461484.75981172
+        },
+        {
+          "levelDeg": -4.0,
+          "rising": true,
+          "utc": "2027-03-20T06:24:23.622Z",
+          "jdUtc": 2461484.766940071
+        },
+        {
+          "levelDeg": -0.8333333333333334,
+          "rising": true,
+          "utc": "2027-03-20T06:40:37.173Z",
+          "jdUtc": 2461484.7782080323
+        },
+        {
+          "levelDeg": 6.0,
+          "rising": true,
+          "utc": "2027-03-20T07:15:39.541Z",
+          "jdUtc": 2461484.8025409873
+        },
+        {
+          "levelDeg": 10.0,
+          "rising": true,
+          "utc": "2027-03-20T07:36:17.420Z",
+          "jdUtc": 2461484.8168682945
+        },
+        {
+          "levelDeg": 10.0,
+          "rising": false,
+          "utc": "2027-03-20T17:52:25.513Z",
+          "jdUtc": 2461485.2447397346
+        },
+        {
+          "levelDeg": 6.0,
+          "rising": false,
+          "utc": "2027-03-20T18:13:05.034Z",
+          "jdUtc": 2461485.259086044
+        },
+        {
+          "levelDeg": -0.8333333333333334,
+          "rising": false,
+          "utc": "2027-03-20T18:48:10.763Z",
+          "jdUtc": 2461485.2834579083
+        },
+        {
+          "levelDeg": -4.0,
+          "rising": false,
+          "utc": "2027-03-20T19:04:26.168Z",
+          "jdUtc": 2461485.2947473177
+        },
+        {
+          "levelDeg": -6.0,
+          "rising": false,
+          "utc": "2027-03-20T19:14:43.345Z",
+          "jdUtc": 2461485.301890568
+        },
+        {
+          "levelDeg": -12.0,
+          "rising": false,
+          "utc": "2027-03-20T19:45:45.977Z",
+          "jdUtc": 2461485.323448809
+        },
+        {
+          "levelDeg": -18.0,
+          "rising": false,
+          "utc": "2027-03-20T20:17:17.995Z",
+          "jdUtc": 2461485.345347166
+        }
+      ],
+      "maxima": [
+        {
+          "utc": "2027-03-20T12:44:16.913Z",
+          "jdUtc": 2461485.0307513103,
+          "elevationDeg": 51.14976815066364
+        }
+      ]
+    },
+    {
+      "id": "sun-lisboa-2027-06-21",
+      "site": "lisboa",
+      "dayUtc": "2027-06-21",
+      "minElevationDeg": -27.843698217,
+      "maxElevationDeg": 74.714113001,
+      "events": [
+        {
+          "levelDeg": -18.0,
+          "rising": true,
+          "utc": "2027-06-21T03:13:29.566Z",
+          "jdUtc": 2461577.634369979
+        },
+        {
+          "levelDeg": -12.0,
+          "rising": true,
+          "utc": "2027-06-21T03:59:41.529Z",
+          "jdUtc": 2461577.6664528926
+        },
+        {
+          "levelDeg": -6.0,
+          "rising": true,
+          "utc": "2027-06-21T04:39:57.937Z",
+          "jdUtc": 2461577.694420573
+        },
+        {
+          "levelDeg": -4.0,
+          "rising": true,
+          "utc": "2027-06-21T04:52:34.654Z",
+          "jdUtc": 2461577.7031788677
+        },
+        {
+          "levelDeg": -0.8333333333333334,
+          "rising": true,
+          "utc": "2027-06-21T05:11:56.197Z",
+          "jdUtc": 2461577.716622662
+        },
+        {
+          "levelDeg": 6.0,
+          "rising": true,
+          "utc": "2027-06-21T05:51:46.450Z",
+          "jdUtc": 2461577.7442876175
+        },
+        {
+          "levelDeg": 10.0,
+          "rising": true,
+          "utc": "2027-06-21T06:14:10.864Z",
+          "jdUtc": 2461577.7598479725
+        },
+        {
+          "levelDeg": 10.0,
+          "rising": false,
+          "utc": "2027-06-21T19:02:29.083Z",
+          "jdUtc": 2461578.293392173
+        },
+        {
+          "levelDeg": 6.0,
+          "rising": false,
+          "utc": "2027-06-21T19:24:53.501Z",
+          "jdUtc": 2461578.308952569
+        },
+        {
+          "levelDeg": -0.8333333333333334,
+          "rising": false,
+          "utc": "2027-06-21T20:04:43.763Z",
+          "jdUtc": 2461578.3366176356
+        },
+        {
+          "levelDeg": -4.0,
+          "rising": false,
+          "utc": "2027-06-21T20:24:05.313Z",
+          "jdUtc": 2461578.3500615037
+        },
+        {
+          "levelDeg": -6.0,
+          "rising": false,
+          "utc": "2027-06-21T20:36:42.035Z",
+          "jdUtc": 2461578.358819857
+        },
+        {
+          "levelDeg": -12.0,
+          "rising": false,
+          "utc": "2027-06-21T21:16:58.465Z",
+          "jdUtc": 2461578.386787795
+        },
+        {
+          "levelDeg": -18.0,
+          "rising": false,
+          "utc": "2027-06-21T22:03:10.472Z",
+          "jdUtc": 2461578.4188712137
+        }
+      ],
+      "maxima": [
+        {
+          "utc": "2027-06-21T12:38:19.970Z",
+          "jdUtc": 2461578.0266200257,
+          "elevationDeg": 74.71427700283566
+        }
+      ]
+    },
+    {
+      "id": "sun-lisboa-2027-09-15",
+      "site": "lisboa",
+      "dayUtc": "2027-09-15",
+      "minElevationDeg": -48.093610243,
+      "maxElevationDeg": 54.269831619,
+      "events": [
+        {
+          "levelDeg": -18.0,
+          "rising": true,
+          "utc": "2027-09-15T04:47:28.002Z",
+          "jdUtc": 2461663.699629658
+        },
+        {
+          "levelDeg": -12.0,
+          "rising": true,
+          "utc": "2027-09-15T05:19:37.164Z",
+          "jdUtc": 2461663.7219579206
+        },
+        {
+          "levelDeg": -6.0,
+          "rising": true,
+          "utc": "2027-09-15T05:51:01.861Z",
+          "jdUtc": 2461663.743771545
+        },
+        {
+          "levelDeg": -4.0,
+          "rising": true,
+          "utc": "2027-09-15T06:01:23.605Z",
+          "jdUtc": 2461663.750967658
+        },
+        {
+          "levelDeg": -0.8333333333333334,
+          "rising": true,
+          "utc": "2027-09-15T06:17:43.642Z",
+          "jdUtc": 2461663.7623106814
+        },
+        {
+          "levelDeg": 6.0,
+          "rising": true,
+          "utc": "2027-09-15T06:52:48.927Z",
+          "jdUtc": 2461663.7866774034
+        },
+        {
+          "levelDeg": 10.0,
+          "rising": true,
+          "utc": "2027-09-15T07:13:21.458Z",
+          "jdUtc": 2461663.8009428084
+        },
+        {
+          "levelDeg": 10.0,
+          "rising": false,
+          "utc": "2027-09-15T17:49:46.548Z",
+          "jdUtc": 2461664.2428998705
+        },
+        {
+          "levelDeg": 6.0,
+          "rising": false,
+          "utc": "2027-09-15T18:10:17.185Z",
+          "jdUtc": 2461664.257143351
+        },
+        {
+          "levelDeg": -0.8333333333333334,
+          "rising": false,
+          "utc": "2027-09-15T18:45:18.579Z",
+          "jdUtc": 2461664.2814650363
+        },
+        {
+          "levelDeg": -4.0,
+          "rising": false,
+          "utc": "2027-09-15T19:01:36.462Z",
+          "jdUtc": 2461664.2927831337
+        },
+        {
+          "levelDeg": -6.0,
+          "rising": false,
+          "utc": "2027-09-15T19:11:56.706Z",
+          "jdUtc": 2461664.29996188
+        },
+        {
+          "levelDeg": -12.0,
+          "rising": false,
+          "utc": "2027-09-15T19:43:16.090Z",
+          "jdUtc": 2461664.32171401
+        },
+        {
+          "levelDeg": -18.0,
+          "rising": false,
+          "utc": "2027-09-15T20:15:18.280Z",
+          "jdUtc": 2461664.343961575
+        }
+      ],
+      "maxima": [
+        {
+          "utc": "2027-09-15T12:31:39.440Z",
+          "jdUtc": 2461664.021984263,
+          "elevationDeg": 54.26991710401595
+        }
+      ]
+    },
+    {
+      "id": "sun-lisboa-2027-12-21",
+      "site": "lisboa",
+      "dayUtc": "2027-12-21",
+      "minElevationDeg": -74.710673682,
+      "maxElevationDeg": 27.839683954,
+      "events": [
+        {
+          "levelDeg": -18.0,
+          "rising": true,
+          "utc": "2027-12-21T06:15:04.407Z",
+          "jdUtc": 2461760.760467678
+        },
+        {
+          "levelDeg": -12.0,
+          "rising": true,
+          "utc": "2027-12-21T06:47:29.153Z",
+          "jdUtc": 2461760.782976309
+        },
+        {
+          "levelDeg": -6.0,
+          "rising": true,
+          "utc": "2027-12-21T07:20:54.565Z",
+          "jdUtc": 2461760.8061870956
+        },
+        {
+          "levelDeg": -4.0,
+          "rising": true,
+          "utc": "2027-12-21T07:32:20.581Z",
+          "jdUtc": 2461760.814127102
+        },
+        {
+          "levelDeg": -0.8333333333333334,
+          "rising": true,
+          "utc": "2027-12-21T07:50:49.167Z",
+          "jdUtc": 2461760.826957952
+        },
+        {
+          "levelDeg": 6.0,
+          "rising": true,
+          "utc": "2027-12-21T08:32:44.104Z",
+          "jdUtc": 2461760.8560660295
+        },
+        {
+          "levelDeg": 10.0,
+          "rising": true,
+          "utc": "2027-12-21T08:59:06.489Z",
+          "jdUtc": 2461760.8743806696
+        },
+        {
+          "levelDeg": 10.0,
+          "rising": false,
+          "utc": "2027-12-21T16:09:53.223Z",
+          "jdUtc": 2461761.173532685
+        },
+        {
+          "levelDeg": 6.0,
+          "rising": false,
+          "utc": "2027-12-21T16:36:15.606Z",
+          "jdUtc": 2461761.191847292
+        },
+        {
+          "levelDeg": -0.8333333333333334,
+          "rising": false,
+          "utc": "2027-12-21T17:18:10.538Z",
+          "jdUtc": 2461761.220955303
+        },
+        {
+          "levelDeg": -4.0,
+          "rising": false,
+          "utc": "2027-12-21T17:36:39.120Z",
+          "jdUtc": 2461761.233786117
+        },
+        {
+          "levelDeg": -6.0,
+          "rising": false,
+          "utc": "2027-12-21T17:48:05.134Z",
+          "jdUtc": 2461761.241726099
+        },
+        {
+          "levelDeg": -12.0,
+          "rising": false,
+          "utc": "2027-12-21T18:21:30.539Z",
+          "jdUtc": 2461761.2649367964
+        },
+        {
+          "levelDeg": -18.0,
+          "rising": false,
+          "utc": "2027-12-21T18:53:55.275Z",
+          "jdUtc": 2461761.2874453156
+        }
+      ],
+      "maxima": [
+        {
+          "utc": "2027-12-21T12:34:29.861Z",
+          "jdUtc": 2461761.0239567296,
+          "elevationDeg": 27.839793247070936
+        }
+      ]
+    },
+    {
+      "id": "sun-helsinki-2027-03-20",
+      "site": "helsinki",
+      "dayUtc": "2027-03-20",
+      "minElevationDeg": -29.798584887,
+      "maxElevationDeg": 29.664194596,
+      "events": [
+        {
+          "levelDeg": -18.0,
+          "rising": true,
+          "utc": "2027-03-20T01:56:59.485Z",
+          "jdUtc": 2461484.581244049
+        },
+        {
+          "levelDeg": -12.0,
+          "rising": true,
+          "utc": "2027-03-20T02:51:17.866Z",
+          "jdUtc": 2461484.618956783
+        },
+        {
+          "levelDeg": -6.0,
+          "rising": true,
+          "utc": "2027-03-20T03:41:20.424Z",
+          "jdUtc": 2461484.6537086153
+        },
+        {
+          "levelDeg": -4.0,
+          "rising": true,
+          "utc": "2027-03-20T03:57:33.471Z",
+          "jdUtc": 2461484.6649707314
+        },
+        {
+          "levelDeg": -0.8333333333333334,
+          "rising": true,
+          "utc": "2027-03-20T04:23:01.835Z",
+          "jdUtc": 2461484.6826601382
+        },
+        {
+          "levelDeg": 6.0,
+          "rising": true,
+          "utc": "2027-03-20T05:18:10.708Z",
+          "jdUtc": 2461484.720957272
+        },
+        {
+          "levelDeg": 10.0,
+          "rising": true,
+          "utc": "2027-03-20T05:51:23.274Z",
+          "jdUtc": 2461484.7440193803
+        },
+        {
+          "levelDeg": 10.0,
+          "rising": false,
+          "utc": "2027-03-20T15:05:20.328Z",
+          "jdUtc": 2461485.1287075114
+        },
+        {
+          "levelDeg": 6.0,
+          "rising": false,
+          "utc": "2027-03-20T15:38:37.814Z",
+          "jdUtc": 2461485.151826555
+        },
+        {
+          "levelDeg": -0.8333333333333334,
+          "rising": false,
+          "utc": "2027-03-20T16:33:57.651Z",
+          "jdUtc": 2461485.190250598
+        },
+        {
+          "levelDeg": -4.0,
+          "rising": false,
+          "utc": "2027-03-20T16:59:32.665Z",
+          "jdUtc": 2461485.208016967
+        },
+        {
+          "levelDeg": -6.0,
+          "rising": false,
+          "utc": "2027-03-20T17:15:50.631Z",
+          "jdUtc": 2461485.219336014
+        },
+        {
+          "levelDeg": -12.0,
+          "rising": false,
+          "utc": "2027-03-20T18:06:12.929Z",
+          "jdUtc": 2461485.2543163155
+        },
+        {
+          "levelDeg": -18.0,
+          "rising": false,
+          "utc": "2027-03-20T19:01:05.187Z",
+          "jdUtc": 2461485.2924211486
+        }
+      ],
+      "maxima": [
+        {
+          "utc": "2027-03-20T10:28:14.136Z",
+          "jdUtc": 2461484.936274732,
+          "elevationDeg": 29.664211935728115
+        }
+      ]
+    },
+    {
+      "id": "sun-helsinki-2027-06-21",
+      "site": "helsinki",
+      "dayUtc": "2027-06-21",
+      "minElevationDeg": -6.395645434,
+      "maxElevationDeg": 53.265797063,
+      "events": [
+        {
+          "levelDeg": -4.0,
+          "rising": true,
+          "utc": "2027-06-21T00:00:34.891Z",
+          "jdUtc": 2461577.500403841
+        },
+        {
+          "levelDeg": -0.8333333333333334,
+          "rising": true,
+          "utc": "2027-06-21T00:54:00.368Z",
+          "jdUtc": 2461577.5375042707
+        },
+        {
+          "levelDeg": 6.0,
+          "rising": true,
+          "utc": "2027-06-21T02:14:44.933Z",
+          "jdUtc": 2461577.5935756145
+        },
+        {
+          "levelDeg": 10.0,
+          "rising": true,
+          "utc": "2027-06-21T02:53:43.736Z",
+          "jdUtc": 2461577.6206450993
+        },
+        {
+          "levelDeg": 10.0,
+          "rising": false,
+          "utc": "2027-06-21T17:50:16.693Z",
+          "jdUtc": 2461578.2432487677
+        },
+        {
+          "levelDeg": 6.0,
+          "rising": false,
+          "utc": "2027-06-21T18:29:15.572Z",
+          "jdUtc": 2461578.270319129
+        },
+        {
+          "levelDeg": -0.8333333333333334,
+          "rising": false,
+          "utc": "2027-06-21T19:50:00.431Z",
+          "jdUtc": 2461578.3263938795
+        },
+        {
+          "levelDeg": -4.0,
+          "rising": false,
+          "utc": "2027-06-21T20:43:26.382Z",
+          "jdUtc": 2461578.363499799
+        },
+        {
+          "levelDeg": -6.0,
+          "rising": false,
+          "utc": "2027-06-21T21:42:18.276Z",
+          "jdUtc": 2461578.4043781976
+        },
+        {
+          "levelDeg": -6.0,
+          "rising": true,
+          "utc": "2027-06-21T23:01:55.161Z",
+          "jdUtc": 2461578.4596662237
+        }
+      ],
+      "maxima": [
+        {
+          "utc": "2027-06-21T10:22:00.111Z",
+          "jdUtc": 2461577.9319457375,
+          "elevationDeg": 53.26579706441966
+        }
+      ]
+    },
+    {
+      "id": "sun-helsinki-2027-09-15",
+      "site": "helsinki",
+      "dayUtc": "2027-09-15",
+      "minElevationDeg": -26.994602007,
+      "maxElevationDeg": 32.858105468,
+      "events": [
+        {
+          "levelDeg": -18.0,
+          "rising": true,
+          "utc": "2027-09-15T01:11:51.627Z",
+          "jdUtc": 2461663.549903096
+        },
+        {
+          "levelDeg": -12.0,
+          "rising": true,
+          "utc": "2027-09-15T02:11:45.120Z",
+          "jdUtc": 2461663.591494449
+        },
+        {
+          "levelDeg": -6.0,
+          "rising": true,
+          "utc": "2027-09-15T03:04:20.984Z",
+          "jdUtc": 2461663.62802065
+        },
+        {
+          "levelDeg": -4.0,
+          "rising": true,
+          "utc": "2027-09-15T03:21:03.120Z",
+          "jdUtc": 2461663.639619448
+        },
+        {
+          "levelDeg": -0.8333333333333334,
+          "rising": true,
+          "utc": "2027-09-15T03:47:00.699Z",
+          "jdUtc": 2461663.65764698
+        },
+        {
+          "levelDeg": 6.0,
+          "rising": true,
+          "utc": "2027-09-15T04:42:10.604Z",
+          "jdUtc": 2461663.6959560746
+        },
+        {
+          "levelDeg": 10.0,
+          "rising": true,
+          "utc": "2027-09-15T05:14:42.858Z",
+          "jdUtc": 2461663.718551604
+        },
+        {
+          "levelDeg": 10.0,
+          "rising": false,
+          "utc": "2027-09-15T15:15:15.827Z",
+          "jdUtc": 2461664.135599855
+        },
+        {
+          "levelDeg": 6.0,
+          "rising": false,
+          "utc": "2027-09-15T15:47:42.358Z",
+          "jdUtc": 2461664.15812915
+        },
+        {
+          "levelDeg": -0.8333333333333334,
+          "rising": false,
+          "utc": "2027-09-15T16:42:39.244Z",
+          "jdUtc": 2461664.1962875556
+        },
+        {
+          "levelDeg": -4.0,
+          "rising": false,
+          "utc": "2027-09-15T17:08:28.725Z",
+          "jdUtc": 2461664.2142213555
+        },
+        {
+          "levelDeg": -6.0,
+          "rising": false,
+          "utc": "2027-09-15T17:25:04.759Z",
+          "jdUtc": 2461664.225749535
+        },
+        {
+          "levelDeg": -12.0,
+          "rising": false,
+          "utc": "2027-09-15T18:17:15.025Z",
+          "jdUtc": 2461664.2619794584
+        },
+        {
+          "levelDeg": -18.0,
+          "rising": false,
+          "utc": "2027-09-15T19:16:19.041Z",
+          "jdUtc": 2461664.302998161
+        }
+      ],
+      "maxima": [
+        {
+          "utc": "2027-09-15T10:15:08.974Z",
+          "jdUtc": 2461663.9271872086,
+          "elevationDeg": 32.8581126881763
+        }
+      ]
+    },
+    {
+      "id": "sun-helsinki-2027-12-21",
+      "site": "helsinki",
+      "dayUtc": "2027-12-21",
+      "minElevationDeg": -53.268457136,
+      "maxElevationDeg": 6.392389952,
+      "events": [
+        {
+          "levelDeg": -18.0,
+          "rising": true,
+          "utc": "2027-12-21T04:36:07.819Z",
+          "jdUtc": 2461760.691757172
+        },
+        {
+          "levelDeg": -12.0,
+          "rising": true,
+          "utc": "2027-12-21T05:27:58.994Z",
+          "jdUtc": 2461760.727766138
+        },
+        {
+          "levelDeg": -6.0,
+          "rising": true,
+          "utc": "2027-12-21T06:25:16.287Z",
+          "jdUtc": 2461760.7675496247
+        },
+        {
+          "levelDeg": -4.0,
+          "rising": true,
+          "utc": "2027-12-21T06:46:27.715Z",
+          "jdUtc": 2461760.7822652203
+        },
+        {
+          "levelDeg": -0.8333333333333334,
+          "rising": true,
+          "utc": "2027-12-21T07:23:40.744Z",
+          "jdUtc": 2461760.808110468
+        },
+        {
+          "levelDeg": 6.0,
+          "rising": true,
+          "utc": "2027-12-21T09:38:29.115Z",
+          "jdUtc": 2461760.901725878
+        },
+        {
+          "levelDeg": 6.0,
+          "rising": false,
+          "utc": "2027-12-21T10:57:47.131Z",
+          "jdUtc": 2461760.956795501
+        },
+        {
+          "levelDeg": -0.8333333333333334,
+          "rising": false,
+          "utc": "2027-12-21T13:12:35.462Z",
+          "jdUtc": 2461761.050410443
+        },
+        {
+          "levelDeg": -4.0,
+          "rising": false,
+          "utc": "2027-12-21T13:49:48.469Z",
+          "jdUtc": 2461761.0762554295
+        },
+        {
+          "levelDeg": -6.0,
+          "rising": false,
+          "utc": "2027-12-21T14:10:59.880Z",
+          "jdUtc": 2461761.090970842
+        },
+        {
+          "levelDeg": -12.0,
+          "rising": false,
+          "utc": "2027-12-21T15:08:17.117Z",
+          "jdUtc": 2461761.1307536773
+        },
+        {
+          "levelDeg": -18.0,
+          "rising": false,
+          "utc": "2027-12-21T16:00:08.217Z",
+          "jdUtc": 2461761.166761781
+        }
+      ],
+      "maxima": [
+        {
+          "utc": "2027-12-21T10:18:08.124Z",
+          "jdUtc": 2461760.929260703,
+          "elevationDeg": 6.3923945416024015
+        }
+      ]
+    }
+  ]
+}
