@@ -1,7 +1,7 @@
 {
   "$comment": "Daten- und Lizenzregister (EXT-002). Maschinenlesbar; geprüft durch scripts/check-data-register.mjs. Status: cleared = geklärt; open = ungeklärt (darf nicht ausgeliefert werden); blocked = nicht verwenden.",
   "schemaVersion": 1,
-  "lastReviewed": "2026-12-14",
+  "lastReviewed": "2026-12-15",
   "sources": [
     {
       "id": "iers-leap-seconds",
@@ -181,13 +181,13 @@
       "name": "Copernicus DEM (Europa)",
       "kind": "dataset",
       "origin": "Copernicus / ESA",
-      "version": "GLO-30 (Version bei Integration festlegen)",
-      "licence": "zu prüfen (Gate D / ADR-04)",
-      "attribution": "Kandidat (zu bestätigen): «produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved»",
-      "offlineCaching": "unknown",
-      "redistribution": "unknown",
-      "commercialUse": "unknown",
-      "status": "open",
+      "version": "GLO-30 (Kacheln vom Nutzer importiert; Dateistand in der Quellversion der Ergebnisse)",
+      "licence": "Copernicus DEM – ESA-Nutzerlizenz für GLO-30/GLO-90 (frei), https://dataspace.copernicus.eu/explore-data/data-collections/copernicus-contributing-missions/collections-description/COP-DEM",
+      "attribution": "© DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved (bei abgeleiteten Produkten: «produced using Copernicus WorldDEM-30 …»)",
+      "offlineCaching": "yes",
+      "redistribution": "yes",
+      "commercialUse": "yes",
+      "status": "cleared",
       "bundledInRelease": false,
       "usedIn": [
         "apps/desktop/src-tauri/src/dem_store.rs",
@@ -195,7 +195,7 @@
         "crates/geo/src/geotiff.rs",
         "crates/geo/tests/copernicus_local.rs"
       ],
-      "notes": "P1 (ADR-0010). Nicht ausgeliefert: Benutzer importiert Kacheln selbst (GeoTIFF, EGM2008). Lokale Testkopien in data/dem/ (git-ignoriert, Quelle AWS Open Data copernicus-dem-30m). Lizenz (Offline, Weitergabe, kommerziell) durch den Auftraggeber zu bestätigen."
+      "notes": "Lizenz vom Auftraggeber am 2026-12-15 bestätigt (Gate D, P1-Abschluss). GLO-30 kostenlos (Registrierung im Copernicus Data Space). Namensnennung bei Weitergabe Pflicht. Die Lizenz-PDF (Klauseln zu kommerzieller Nutzung/Weitergabe) wurde vom Auftraggeber geprüft, nicht von der Entwicklung gelesen. P1: nicht ausgeliefert, Nutzer importiert Kacheln selbst; lokale Testkopien in data/dem/ (git-ignoriert)."
     },
     {
       "id": "openstreetmap",
@@ -203,17 +203,17 @@
       "kind": "dataset",
       "origin": "OpenStreetMap-Mitwirkende",
       "version": "noch nicht festgelegt",
-      "licence": "ODbL 1.0 (Datenbank) – Pflichten für Offline-Pakete zu prüfen",
-      "attribution": "© OpenStreetMap-Mitwirkende",
-      "offlineCaching": "unknown",
-      "redistribution": "unknown",
-      "commercialUse": "unknown",
-      "status": "open",
+      "licence": "ODbL 1.0 (Open Data Commons Open Database License), https://www.openstreetmap.org/copyright",
+      "attribution": "© OpenStreetMap-Mitwirkende (Hinweis, dass die Daten unter ODbL stehen)",
+      "offlineCaching": "yes",
+      "redistribution": "yes",
+      "commercialUse": "yes",
+      "status": "cleared",
       "bundledInRelease": false,
       "usedIn": [
         "apps/desktop/src/MapView.tsx"
       ],
-      "notes": "P1 (ADR-0010): Vektorkacheln über OpenFreeMap (Eintrag openfreemap-tiles), nur online nach Zustimmung, kein Offline-Cache. Namensnennung wird in der Karte angezeigt."
+      "notes": "Lizenz vom Auftraggeber am 2026-12-15 bestätigt (Gate D, P1-Abschluss). Kostenlos, kommerziell nutzbar. Weitergabe veränderter Datenbanken nur unter ODbL (Share-Alike). Kartenkacheln kommen nicht von OSM, sondern von OpenFreeMap (eigener Eintrag). P1: nur online nach Zustimmung, Namensnennung in der Karte."
     },
     {
       "id": "openfreemap-tiles",
@@ -221,18 +221,18 @@
       "kind": "service",
       "origin": "OpenFreeMap (tiles.openfreemap.org)",
       "version": "laufend (online)",
-      "licence": "zu prüfen (Dienst kostenlos ohne Schlüssel; Daten OSM/ODbL, Stil OpenMapTiles)",
+      "licence": "OpenFreeMap Nutzungsbedingungen (https://openfreemap.org/tos/), Projekt MIT; Kartendaten OSM/ODbL",
       "attribution": "OpenFreeMap © OpenMapTiles Data from OpenStreetMap",
-      "offlineCaching": "unknown",
+      "offlineCaching": "no",
       "redistribution": "no",
-      "commercialUse": "unknown",
-      "status": "open",
+      "commercialUse": "yes",
+      "status": "cleared",
       "bundledInRelease": false,
       "usedIn": [
         "apps/desktop/src/MapView.tsx",
         "apps/desktop/src-tauri/tauri.conf.json"
       ],
-      "notes": "Aufruf nur nach Zustimmung in der Oberfläche (SEC-001): der Anbieter sieht den angezeigten Kartenausschnitt. Nutzungsbedingungen vor einer Veröffentlichung prüfen."
+      "notes": "Lizenz vom Auftraggeber am 2026-12-15 bestätigt (Gate D, P1-Abschluss). Öffentliche Instanz kostenlos, ohne Schlüssel und ohne Abrufgrenze; kommerzielle Nutzung erlaubt. Ohne Gewähr und ohne SLA, kann jederzeit eingestellt werden. Offline nur eingeschränkt: vom Nutzer ausgelöste Downloads ≤ 3 000 Kacheln bzw. 50 MB, ≤ 4 parallele Anfragen, eigener User-Agent (daher hier 'no' bis zur Umsetzung in P2). Aufruf nur nach Zustimmung (SEC-001)."
     },
     {
       "id": "geographiclib-reference",
@@ -240,18 +240,18 @@
       "kind": "software",
       "origin": "https://geographiclib.sourceforge.io/ (PyPI: geographiclib)",
       "version": "2.1, installiert 2026-12-14 (pip --user)",
-      "licence": "MIT (laut Projektangabe; Prüfung durch den Auftraggeber offen)",
+      "licence": "MIT (https://geographiclib.sourceforge.io/LICENSE.txt)",
       "attribution": "Karney, C. F. F. (2013): Algorithms for geodesics, J. Geodesy 87",
       "offlineCaching": "yes",
-      "redistribution": "unknown",
-      "commercialUse": "unknown",
-      "status": "open",
+      "redistribution": "yes",
+      "commercialUse": "yes",
+      "status": "cleared",
       "bundledInRelease": false,
       "usedIn": [
         "tests/reference/tools/make_geodesic_t04.py",
         "tests/reference/golden/T-04_geodesic.json"
       ],
-      "notes": "Nur Entwicklungswerkzeug zum Erzeugen der Referenzwerte T-04; wird weder gelinkt noch ausgeliefert. Status bleibt offen, bis der Auftraggeber die Lizenz bestätigt."
+      "notes": "Lizenz vom Auftraggeber am 2026-12-15 bestätigt (Gate D, P1-Abschluss). Nur Entwicklungswerkzeug zum Erzeugen der Referenzwerte T-04; wird weder gelinkt noch ausgeliefert."
     }
   ],
   "softwareDependencies": [

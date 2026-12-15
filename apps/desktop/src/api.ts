@@ -18,10 +18,12 @@ export interface Warning {
 
 export interface Result<T> {
   value: T;
-  method: { id: string; description: string };
+  method: { id: string; description: string; implementationVersion?: string };
   sources: { id: string; version: string }[];
   uncertainty: { status: string; magnitude?: number; unit?: string; note: string };
   warnings: Warning[];
+  /** Rechenzeitpunkt (UTC), gesetzt von der Anwendungsschicht (FR-003). */
+  calculatedAt?: string;
 }
 
 export interface FieldOfView {

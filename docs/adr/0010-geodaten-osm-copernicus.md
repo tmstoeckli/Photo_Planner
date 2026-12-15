@@ -1,7 +1,8 @@
 # ADR-0010: Karten- und Höhendaten für P1 (Konzept ADR-04)
 
 - Status: Akzeptiert (Entscheid des Auftraggebers vom 2026-12-14, Start P1);
-  **Lizenzprüfung durch den Auftraggeber ausstehend**
+  Lizenzen OSM, OpenFreeMap und Copernicus DEM vom Auftraggeber am 2026-12-15 bestätigt (Gate D);
+  swisstopo bleibt offen (noch nicht integriert)
 - Bezug: GEO-001, GEO-005, TER-001, EXT-002, Konzept Gate D
 
 ## Kontext

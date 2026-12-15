@@ -94,7 +94,17 @@ fn engine_info(state: tauri::State<'_, AppState>) -> EngineInfo {
 #[tauri::command]
 fn field_of_view(camera_rig: CameraRigV1) -> CmdResult<CalculationResult<FieldOfView>> {
     let rig = camera_rig.validate()?;
-    Ok(fov(&rig))
+    Ok(stamp(fov(&rig)))
+}
+
+/// Setzt den Rechenzeitpunkt (FR-003). Der Kern liest keine Systemuhr; das macht die Anwendungsschicht.
+fn stamp<T>(mut result: CalculationResult<T>) -> CalculationResult<T> {
+    result.calculated_at = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .ok()
+        .and_then(|d| UtcInstant::from_unix_seconds(d.as_secs().min(i64::MAX as u64) as f64).ok())
+        .map(|t| t.to_iso8601());
+    result
 }
 
 // ---------- Projekte ----------
@@ -206,7 +216,12 @@ fn line_of_sight(
     if let Some(k) = refraction_coefficient {
         settings.refraction_coefficient = k;
     }
-    Ok(los(&on_ground(set, camera)?, &on_ground(set, target)?, set, settings)?)
+    Ok(stamp(los(
+        &on_ground(set, camera)?,
+        &on_ground(set, target)?,
+        set,
+        settings,
+    )?))
 }
 
 /// Eine Zelle im Vergleich Standort × Ziel (GEO-002). Fehler (z. B. keine Höhendaten) je Zelle.
@@ -323,7 +338,7 @@ async fn scene(app: tauri::AppHandle, request: SceneRequest) -> CmdResult<Calcul
             instant: UtcInstant::parse_iso8601(&request.utc)?,
             max_distance_m: request.max_distance_m.unwrap_or(60_000.0),
         };
-        Ok(compose(&input, set)?)
+        Ok(stamp(compose(&input, set)?))
     })
     .await
     .map_err(|e| CommandError::new("E_DEM_STORE", e.to_string()))?
@@ -363,7 +378,7 @@ async fn sky_events(app: tauri::AppHandle, request: DayEventsRequest) -> CmdResu
         let state = app.state::<AppState>();
         let dem = dem_read(&state)?;
         let set = dem.set();
-        Ok(day_events(
+        Ok(stamp(day_events(
             &on_ground(set, request.camera)?,
             set,
             from,
@@ -371,7 +386,7 @@ async fn sky_events(app: tauri::AppHandle, request: DayEventsRequest) -> CmdResu
             UtcInstant::parse_iso8601(&request.utc)?,
             request.max_distance_m.unwrap_or(60_000.0),
             &request.sun_elevations_deg,
-        )?)
+        )?))
     })
     .await
     .map_err(|e| CommandError::new("E_DEM_STORE", e.to_string()))?

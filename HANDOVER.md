@@ -1,6 +1,6 @@
 # Übergabe – PhotoPlanner Pro
 
-Stand: 2026-12-14 · Branch `main`
+Stand: 2026-12-15 · Branch `main`
 
 ## Wo das Projekt steht
 - **P0 (technische Grundlagen): abgeschlossen.** Rust-Kern (`crates/core`) mit Einheiten,
@@ -29,6 +29,11 @@ Stand: 2026-12-14 · Branch `main`
   Stunde, eigene Sonnenhöhen, Höchststand, interaktive Zeitleiste (1 s bis 1 Jahr, Vor-/Rücklauf); Referenz T-06b gegen
   JPL Horizons, Abnahmetest Zeitleiste = Sucher. Bericht: [docs/p1-etappe5-bericht.md](docs/p1-etappe5-bericht.md).
   Handtest vom Auftraggeber bestanden (2026-12-15), Commit freigegeben.
+- **P1 abgeschlossen und abgenommen (2026-12-15):** Abnahmematrix aller P1-Anforderungen, Ergebnisdetails (FR-003),
+  Toleranzmatrix mit Referenzhardware. Bericht: [docs/p1-abschlussbericht.md](docs/p1-abschlussbericht.md).
+  Auftraggeber: Handtest Mond hinter Eiger i. O., Abweichungen → P2-Backlog, K-13 belassen.
+  Lizenzen OSM/OpenFreeMap/Copernicus/GeographicLib bestätigt (Gate D), Toleranzmatrix freigegeben (ADR-05).
+  **Nächste Phase P2 nur auf ausdrücklichen Auftrag.**
 
 ## Arbeitsweise
 Entwickelt wird **nur auf diesem Rechner** (ADR-0012). Massgebend ist `main` im lokalen Repository;
@@ -38,19 +43,20 @@ GitHub (`origin`) dient nur als Sicherungskopie (`git push origin main`). P1 Eta
 
 ## Prüfstand (zuletzt lokal ausgeführt 2026-12-14)
 `npm run verify`: Format, Clippy, `cargo test` (126/126), `npm run check`
-(Vitest 30/30 + 12/12, Schema-Drift, Lizenzregister), `npm audit` – alles grün. Desktop-App startet mit Karte, Legende
+(Vitest 30/30 + 14/14, Schema-Drift, Lizenzregister), `npm audit` – alles grün. Desktop-App startet mit Karte, Legende
 und Ebenenschaltern; Etappe 5 (Zeitleiste) vom Auftraggeber von Hand geprüft; Ergebnis des Handtests von Etappe 4 nicht gemeldet. Copernicus-Testkacheln liegen lokal in `data/dem/` (git-ignoriert).
 
 ## Offene Punkte
 1. **Gate A:** Windows-Spike erledigt (ADR-0008); zwei synchronisierte Fenster und Mobile offen.
-2. **Gate D:** Anbieter gewählt (ADR-0010); Lizenzen OSM/OpenFreeMap/Copernicus/swisstopo durch Auftraggeber zu bestätigen (Status `open`).
+2. **Gate D:** Lizenzen OSM/OpenFreeMap/Copernicus am 2026-12-15 bestätigt; swisstopo vor Integration zu prüfen (Status `open`).
 3. **Schaltsekundentabelle** nur bis 2026-06-28 bestätigt → aktuelles IERS Bulletin C nachtragen.
 4. Vollständige Refraktion (TER-005), Geoidgitter → P2. Eigene Sonnenhöhen im Projekt speichern (Vertrag) offen.
 5. LV95 gegen amtliche Kontrollpunkte (mm-Niveau) prüfen; bisher nur gegen Näherungsformeln (≈ 1 m).
 6. `npm run verify`: Secret-Scanning und Rust-Abhängigkeitsprüfung (`cargo audit`) fehlen noch.
 7. Datensicherung: FreeFileSync-Job nach `F:\Backup\PhotoPlanner` eingerichtet und am 2026-12-14 erfolgreich gelaufen
    (siehe README, Abschnitt Datensicherung). Startet bisher nur von Hand; kein Zeitplan.
-8. Test-Nummern weichen ab T-04 vom Pflichtenheft §16 ab (K-13); Umbenennung nur auf Wunsch.
+8. **P2-Backlog aus dem P1-Abschluss:** Topo-/Satelliten-/Reliefkarte, Orts-/Gipfelsuche, GPS, Favoriten, Höhenlinien/Schummerung,
+   wählbare Refraktion, swisstopo-Daten, eigene Sonnenhöhen im Projekt, Geoidmodell (Liste im Abschlussbericht).
 
 ## Einstieg
 - Überblick: [README.md](README.md) · Entscheidungen: [docs/adr](docs/adr/README.md)

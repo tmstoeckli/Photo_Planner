@@ -111,12 +111,21 @@ fn read_tile(path: &Path) -> Result<GridDem, CommandError> {
         .and_then(|n| n.to_str())
         .ok_or_else(|| CommandError::new("E_DEM_STORE", "ungültiger Dateiname"))?;
     let file = std::fs::File::open(path).map_err(|e| CommandError::new("E_DEM_STORE", e.to_string()))?;
+    // Alter der Daten (FR-003): Änderungsdatum der Datei (beim Import erhalten, Windows kopiert es mit).
+    let dated = file
+        .metadata()
+        .and_then(|m| m.modified())
+        .ok()
+        .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+        .and_then(|d| pp_core::time::UtcInstant::from_unix_seconds(d.as_secs_f64()).ok())
+        .map(|t| format!(", Dateistand {}", &t.to_iso8601()[..10]))
+        .unwrap_or_default();
     Ok(read_geotiff(
         std::io::BufReader::new(file),
         VerticalReference::Egm2008,
         DataSourceRef {
             id: SOURCE_ID.into(),
-            version: format!("GLO-30 ({name})"),
+            version: format!("GLO-30 ({name}{dated})"),
         },
     )?)
 }

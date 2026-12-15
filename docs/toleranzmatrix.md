@@ -1,7 +1,13 @@
-# Numerische Toleranzmatrix – Entwurf (P0)
+# Numerische Toleranzmatrix (Stand P1-Abschluss)
 
-> Status: **Entwurf**, nicht freigegeben (Konzept ADR-05). Enthält nur Werte, die in P0 durch
-> Tests belegt sind. Weitere Zeilen werden mit ADR-02/ADR-04 ergänzt.
+> Status: **Freigegeben durch den Auftraggeber am 2026-12-15** (Konzept ADR-05, Abnahme P1).
+> Die Spalte «Toleranz im Test» ist verbindlich: Änderungen, die eine Grenze überschreiten, gelten als Fehler.
+> Neue Zeilen oder gelockerte Grenzen brauchen eine erneute Freigabe.
+> Enthält nur Werte, die durch Tests belegt sind (P0 bis P1 Etappe 5).
+>
+> **Referenzhardware** (Messwerte und Laufzeiten): AMD Ryzen 7 3700X (8 Kerne / 16 Threads), 32 GB RAM,
+> Windows 11 Pro, Rust 1.100.1, Node 26. Die numerischen Ergebnisse hängen nicht von der Hardware ab;
+> Laufzeiten (z. B. Eiger-Kontakttest 6,5 s im Debug-Build) gelten nur für diese Maschine.
 
 | Größe | Verfahren | Toleranz im Test | Gemessen (2026-12-14) | Referenz | Test |
 |---|---|---|---|---|---|

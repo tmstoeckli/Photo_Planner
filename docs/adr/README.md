@@ -17,14 +17,14 @@ fachlichen und technischen Freigabe durch den Auftraggeber (Masterprompt §3, Ra
 | [0007](0007-astronomiebibliothek.md) | Astronomiebibliothek: sofars (IAU SOFA), Port für DE440 | Akzeptiert (Gate B Astronomie) | – |
 | [0008](0008-desktop-shell-tauri.md) | Desktop-Shell Tauri 2 | Akzeptiert (P1) | – |
 | [0009](0009-sucher-2d.md) | 2D-Sucher in P1, 3D-Framework später | Akzeptiert (P1) | vor P5 (3D) |
-| [0010](0010-geodaten-osm-copernicus.md) | Karten OSM, Höhenmodell Copernicus DEM | Akzeptiert (P1), Lizenzprüfung offen | Gate D (Lizenz) |
+| [0010](0010-geodaten-osm-copernicus.md) | Karten OSM, Höhenmodell Copernicus DEM | Akzeptiert (P1), Lizenzen bestätigt 2026-12-15 | Gate D erledigt (swisstopo offen) |
 | [0011](0011-projektspeicherung-sqlite.md) | Lokale Projektspeicherung in SQLite | Akzeptiert (P1) | – |
 | [0012](0012-lokale-entwicklung.md) | Entwicklung nur lokal, Prüfungen lokal statt GitHub-CI | Akzeptiert | – |
 | ADR-01 (Konzept) | Desktop-/Mobile-Shell (Tauri 2 oder Alternative) | **Entschieden → [ADR-0008](0008-desktop-shell-tauri.md)** (Mobile offen) | Gate A |
 | ADR-02 (Konzept) | Astronomiebibliothek, Ephemeriden, Zeitskalen-Präzision | **Entschieden → [ADR-0007](0007-astronomiebibliothek.md)** | Gate B |
 | ADR-03 (Konzept) | CesiumJS vs. Three.js, Offline-Terrain | **P1: 2D → [ADR-0009](0009-sucher-2d.md)**; 3D offen | vor P5 |
-| ADR-04 (Konzept) | DEM-/Kartenanbieter, Caching- und Weitergaberechte | **Anbieter → [ADR-0010](0010-geodaten-osm-copernicus.md)**; Rechte offen | Gate D |
-| ADR-05 (Konzept) | Numerische Toleranzmatrix, Referenzhardware | Offen – Entwurf in [toleranzmatrix.md](../toleranzmatrix.md) | vor P1 |
+| ADR-04 (Konzept) | DEM-/Kartenanbieter, Caching- und Weitergaberechte | **Anbieter → [ADR-0010](0010-geodaten-osm-copernicus.md)**; Rechte bestätigt 2026-12-15 (siehe Register) | Gate D |
+| ADR-05 (Konzept) | Numerische Toleranzmatrix, Referenzhardware | **Freigegeben 2026-12-15** – [toleranzmatrix.md](../toleranzmatrix.md) | Abnahme P1 |
 | ADR-06 (Konzept) | Sync-Protokoll und Konfliktstrategie | Offen | vor P4 |
 | ADR-07 (Konzept) | Mobile AR-Bridge | Offen | vor P5 |
 | ADR-08 (Konzept) | Lokales KI-Modell / Online-Provider | Offen | vor P5 |

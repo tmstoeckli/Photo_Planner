@@ -454,3 +454,29 @@ label.check input {
 .tl-readout {
   margin: 0.4rem 0 0;
 }
+
+/* P1-Abschluss: Ergebnisdetails (FR-003) */
+.result-details {
+  margin-top: 0.4rem;
+  font-size: 0.85rem;
+}
+.result-details summary {
+  cursor: pointer;
+  color: #555;
+}
+.result-details dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.2rem 0.8rem;
+  margin: 0.4rem 0 0;
+}
+.result-details dt {
+  font-weight: 600;
+}
+.result-details dd {
+  margin: 0;
+}
+.result-details ul {
+  margin: 0;
+  padding-left: 1.1rem;
+}

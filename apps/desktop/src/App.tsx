@@ -33,6 +33,7 @@ import {
 } from "./api.ts";
 import { MapView, MAP_STYLE_URL, type MapPoint, type SightLine } from "./MapView.tsx";
 import { Profile } from "./Profile.tsx";
+import { ResultDetails } from "./ResultDetails.tsx";
 import { SkyEvents } from "./SkyEvents.tsx";
 import { Timeline } from "./Timeline.tsx";
 import { parseLevels, shiftCalendar, shiftUtc, STEP_SECONDS, utcToLocalSeconds, type Step } from "./timeline.ts";
@@ -700,6 +701,7 @@ export function App() {
             {s && (
               <>
                 <Viewfinder scene={s} />
+                {sceneRes && <ResultDetails result={sceneRes} />}
                 <p className="muted">
                   Blick {fmt(s.pointing.azimuthDeg)}° / {fmt(s.pointing.elevationDeg)}°{!s.horizonComplete && " · Horizont unvollständig (Höhendaten fehlen)"}
                 </p>
@@ -770,6 +772,7 @@ export function App() {
                   {obsTile && ` · Raster ${fmt(obsTile.spacingNorthM, 1)} m × ${fmt(obsTile.spacingEastM, 1)} m`} · Abtastung{" "}
                   {fmt(los.value.sampleSpacingM, 1)} m
                 </p>
+                <ResultDetails result={los} />
               </>
             ) : (
               <p className="muted">Standort und Ziel (im Sucher) setzen.</p>
@@ -783,11 +786,10 @@ export function App() {
             {obs ? ` · ${obs.label}` : ""} {eventsBusy && <span className="muted">· rechnet …</span>}
           </h2>
           {events ? (
-            <SkyEvents
-              events={events.value}
-              moon={moon}
-              onPick={setUtc}
-            />
+            <>
+              <SkyEvents events={events.value} moon={moon} onPick={setUtc} />
+              <ResultDetails result={events} />
+            </>
           ) : (
             <p className="muted">Standort und Höhenkachel setzen.</p>
           )}
