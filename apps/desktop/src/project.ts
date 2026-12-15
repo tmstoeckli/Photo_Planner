@@ -13,6 +13,7 @@ import {
   type ProjectView,
   type RefractionModel,
   type Scenario,
+  type SearchJob,
   type Target,
 } from "@photoplanner/contracts";
 
@@ -45,6 +46,7 @@ export const LAYERS = {
   demTiles: { label: "Höhenmodell-Kacheln", default: true },
   sightLines: { label: "Sichtlinien", default: true },
   bodies: { label: "Richtung Sonne/Mond", default: true },
+  search: { label: "Suchgebiet und Treffer", default: true },
 } as const;
 export type LayerId = keyof typeof LAYERS;
 
@@ -74,6 +76,8 @@ export interface PlanState {
   refraction: RefractionModel;
   /** Eigene Sonnenhöhen [°] (AST-002), aufsteigend. */
   sunLevels: number[];
+  /** Suchauftrag der Rückwärtssuche (SRCH-001, seit P2 Etappe 3); `null` = keiner. */
+  searchJob: SearchJob | null;
   /** Zuletzt geladenes Dokument, für Felder ausserhalb der Oberfläche. */
   base: Project | null;
 }
@@ -117,6 +121,7 @@ export function newPlan(): PlanState {
     layers: defaultLayers(),
     refraction: { kind: "STANDARD" },
     sunLevels: [],
+    searchJob: null,
     base: null,
   };
 }
@@ -224,7 +229,7 @@ export function toProjectJson(plan: PlanState): string {
     targets,
     cameraRigs: rigs,
     scenarios: activeScenario ? [activeScenario, ...others] : others,
-    searchJobs: base?.searchJobs ?? [],
+    searchJobs: [...(plan.searchJob ? [plan.searchJob] : []), ...(base?.searchJobs ?? []).filter((j) => j.id !== plan.searchJob?.id)],
     view,
     ...(equipment.length > 0 ? { equipment } : {}),
   });
@@ -272,6 +277,7 @@ export function fromProjectJson(json: string): PlanState {
     layers,
     refraction: scenario?.refraction ?? { kind: "STANDARD" },
     sunLevels: scenario?.sunElevationsDeg ?? [],
+    searchJob: p.searchJobs.find((j) => j.query !== undefined) ?? null,
     base: p,
   };
 }

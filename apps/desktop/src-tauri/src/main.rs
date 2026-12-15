@@ -22,10 +22,12 @@ use pp_geo::{
 };
 use pp_photo::equipment::{builtin_profiles, EQUIPMENT_FORMAT, EQUIPMENT_SCHEMA_VERSION};
 use pp_photo::{camera::field_of_view as fov, CameraRigV1, EquipmentLibrary, EquipmentProfile, FieldOfView};
+use pp_search::{run_search, SearchReport, SearchRequest};
 use pp_storage::{ImportReport, ProjectStore, ProjectSummary};
 use pp_viewfinder::{compose, day_events, DayEvents, Scene, SceneInput};
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, RwLock};
 use tauri::Manager;
 
@@ -63,6 +65,15 @@ struct AppState {
     store: Mutex<ProjectStore>,
     database_path: PathBuf,
     dem: RwLock<dem_store::DemStore>,
+    search: SearchControl,
+}
+
+/// Zustand der laufenden Rückwärtssuche (höchstens eine gleichzeitig).
+#[derive(Default)]
+struct SearchControl {
+    running: AtomicBool,
+    cancel: AtomicBool,
+    progress: Mutex<(f64, String)>,
 }
 
 fn lock(state: &AppState) -> CmdResult<std::sync::MutexGuard<'_, ProjectStore>> {
@@ -357,6 +368,70 @@ async fn horizon_mask(app: tauri::AppHandle, request: HorizonMaskRequest) -> Cmd
     .map_err(|e| CommandError::new("E_DEM_STORE", e.to_string()))?
 }
 
+/// Rückwärtssuche (SRCH-001/002/003): Termine oder Standorte. Fortschritt über `search_progress`,
+/// Abbruch über `search_cancel` (Fehler `E_CANCELLED`). Höchstens eine Suche gleichzeitig.
+#[tauri::command]
+async fn search(app: tauri::AppHandle, request: SearchRequest) -> CmdResult<CalculationResult<SearchReport>> {
+    {
+        let state = app.state::<AppState>();
+        if state.search.running.swap(true, Ordering::SeqCst) {
+            return Err(CommandError::new("E_SEARCH_BUSY", "Es läuft bereits eine Suche"));
+        }
+        state.search.cancel.store(false, Ordering::SeqCst);
+        if let Ok(mut p) = state.search.progress.lock() {
+            *p = (0.0, "Start".into());
+        };
+    }
+    let handle = app.clone();
+    let result = tauri::async_runtime::spawn_blocking(move || {
+        let state = handle.state::<AppState>();
+        let dem = dem_read(&state)?;
+        let control = &state.search;
+        let progress = |f: f64, phase: &str| {
+            if let Ok(mut p) = control.progress.lock() {
+                *p = (f, phase.to_string());
+            }
+            !control.cancel.load(Ordering::Relaxed)
+        };
+        Ok(stamp(run_search(&request, dem.set(), &SofaEphemeris, &progress)?))
+    })
+    .await
+    .map_err(|e| CommandError::new("E_DEM_STORE", e.to_string()))
+    .and_then(|r| r);
+    app.state::<AppState>().search.running.store(false, Ordering::SeqCst);
+    result
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct SearchProgress {
+    running: bool,
+    fraction: f64,
+    phase: String,
+}
+
+/// Fortschritt der laufenden Suche.
+#[tauri::command]
+fn search_progress(state: tauri::State<'_, AppState>) -> SearchProgress {
+    let (fraction, phase) = state
+        .search
+        .progress
+        .lock()
+        .map(|p| p.clone())
+        .unwrap_or((0.0, String::new()));
+    SearchProgress {
+        running: state.search.running.load(Ordering::SeqCst),
+        fraction,
+        phase,
+    }
+}
+
+/// Bricht die laufende Suche ab (wirkt beim nächsten Fortschrittsschritt).
+#[tauri::command]
+fn search_cancel(state: tauri::State<'_, AppState>) {
+    state.search.cancel.store(true, Ordering::SeqCst);
+}
+
 /// Eine Zelle im Vergleich Standort × Ziel (GEO-002). Fehler (z. B. keine Höhendaten) je Zelle.
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -568,6 +643,7 @@ fn main() {
                 store: Mutex::new(store),
                 database_path,
                 dem: RwLock::new(dem_store::DemStore::default()),
+                search: SearchControl::default(),
             });
             // Bereits importierte Kacheln im Hintergrund laden (Start nicht blockieren).
             let handle = app.handle().clone();
@@ -595,7 +671,10 @@ fn main() {
             horizon_mask,
             compare,
             sky_events,
-            scene
+            scene,
+            search,
+            search_progress,
+            search_cancel
         ])
         .run(tauri::generate_context!());
     if let Err(e) = result {

@@ -1,7 +1,7 @@
 [workspace]
 resolver = "2"
 members = [
-    "crates/core", "crates/astro", "crates/geo", "crates/photo", "crates/storage", "crates/viewfinder",
+    "crates/core", "crates/astro", "crates/geo", "crates/photo", "crates/storage", "crates/viewfinder", "crates/search",
     "apps/desktop/src-tauri",
 ]
 
@@ -25,6 +25,8 @@ opt-level = 3
 [profile.dev.package.pp-geo]
 opt-level = 3
 [profile.dev.package.pp-viewfinder]
+opt-level = 3
+[profile.dev.package.pp-search]
 opt-level = 3
 [profile.dev.package.sofars]
 opt-level = 3

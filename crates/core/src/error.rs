@@ -153,6 +153,10 @@ pub enum CoreError {
         /// Unterstützte Version.
         supported: u32,
     },
+
+    /// Eine lange Rechnung (z. B. Rückwärtssuche) wurde auf Wunsch abgebrochen.
+    #[error("Rechnung abgebrochen")]
+    Cancelled,
 }
 
 impl CoreError {
@@ -177,6 +181,7 @@ impl CoreError {
             CoreError::ElevationDataUnavailable { .. } => "E_DEM_NO_DATA",
             CoreError::InvalidContract { .. } => "E_INVALID_CONTRACT",
             CoreError::UnsupportedSchemaVersion { .. } => "E_UNSUPPORTED_SCHEMA_VERSION",
+            CoreError::Cancelled => "E_CANCELLED",
         }
     }
 }

@@ -3,7 +3,7 @@
  * Eingaben werden vorher mit den Zod-Verträgen geprüft; die Oberfläche rechnet nichts Fachliches selbst.
  */
 import { invoke } from "@tauri-apps/api/core";
-import { CameraRig, EquipmentProfile, RefractionModel } from "@photoplanner/contracts";
+import { CameraRig, EquipmentProfile, RefractionModel, SearchQuery } from "@photoplanner/contracts";
 
 export { RefractionModel };
 /** Standardatmosphäre (k = 0,13; 1010 hPa; 10 °C) – wie P1. */
@@ -365,3 +365,63 @@ export async function scene(request: SceneRequest): Promise<Result<Scene>> {
     },
   });
 }
+
+// ---- Rückwärtssuche (SRCH-001/002/003, P2 Etappe 3) ----
+
+export type SearchMode = "DATES" | "LOCATIONS";
+export type Visibility3 = "VISIBLE" | "PARTLY_HIDDEN" | "HIDDEN";
+
+export interface SearchCriterion {
+  id: "composition" | "sight" | "astronomy" | "accessibility" | "weather";
+  label: string;
+  weight: number;
+  effectiveWeight: number;
+  available: boolean;
+  explanation: string;
+}
+
+export interface SearchCandidate {
+  rank: number;
+  score: number;
+  utc: string;
+  windowUtc: [string, string];
+  observer: { latitudeDeg: number; longitudeDeg: number };
+  groundM: number;
+  distanceM: number;
+  targetAzimuthDeg: number;
+  targetElevationDeg: number;
+  bodyAzimuthDeg: number;
+  bodyElevationDeg: number;
+  bodyDiameterDeg: number;
+  offsetDiameters: [number, number];
+  errorDiameters: number;
+  illumination: number | null;
+  sunElevationDeg: number;
+  sight: { visible: boolean; clearInBand: boolean; minClearanceM: number };
+  bodyVisibility: Visibility3;
+  terrainEdgeDeg: number;
+  fitsInFrame: boolean | null;
+  scores: { id: SearchCriterion["id"]; score: number; contribution: number; detail: string }[];
+}
+
+export interface SearchReport {
+  mode: SearchMode;
+  body: "moon" | "sun";
+  refraction: RefractionModel;
+  targetHeightM: number;
+  candidates: SearchCandidate[];
+  rejections: { code: string; label: string; count: number; detail: string }[];
+  explanation: string[];
+  criteria: SearchCriterion[];
+  stats: { ephemerisSamples: number; rawCandidates: number; afterPrefilter: number; evaluated: number; durationMs: number };
+}
+
+export interface SearchProgress {
+  running: boolean;
+  fraction: number;
+  phase: string;
+}
+
+export const runSearch = (query: SearchQuery) => invoke<Result<SearchReport>>("search", { request: SearchQuery.parse(query) });
+export const searchProgress = () => invoke<SearchProgress>("search_progress");
+export const cancelSearch = () => invoke<void>("search_cancel");

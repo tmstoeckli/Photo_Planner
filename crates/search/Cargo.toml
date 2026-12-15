@@ -1,0 +1,21 @@
+[package]
+name = "pp-search"
+description = "PhotoPlanner Pro – Rückwärtssuche: Termine und Standorte für Sonne/Mond am Ziel (SRCH-001/002/003)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+pp-core = { path = "../core" }
+pp-astro = { path = "../astro" }
+pp-geo = { path = "../geo" }
+pp-photo = { path = "../photo" }
+pp-viewfinder = { path = "../viewfinder" }
+serde = { version = "1", features = ["derive"] }
+
+[dev-dependencies]
+serde_json = "1"
+
+[lints]
+workspace = true

@@ -22,6 +22,8 @@ nicht auf Meldungstexte.
 | `E_DEM_NO_DATA` | Höhenmodell ohne Daten an dieser Stelle; kein erfundenes Gelände (GEO-005) |
 | `E_INVALID_CONTRACT` | Datenvertrag ungültig (Syntax, unbekanntes Feld, Wert) |
 | `E_UNSUPPORTED_SCHEMA_VERSION` | Schemaversion nicht unterstützt |
+| `E_CANCELLED` | lange Rechnung (Rückwärtssuche) auf Wunsch abgebrochen |
+| `E_SEARCH_BUSY` | es läuft bereits eine Rückwärtssuche (höchstens eine gleichzeitig) |
 
 Speicherschicht (`StorageError::code()`, `crates/storage`):
 

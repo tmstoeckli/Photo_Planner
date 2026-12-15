@@ -1,9 +1,11 @@
 /**
- * Suchauftrag – Vertrag `SearchJob` v1. In P0 nur das Datenmodell; der Solver folgt in P2.
- * Nebenbedingungen sind bewusst generisch (`kind` + Parameter), bis SRCH-002 sie festlegt.
+ * Suchauftrag – Vertrag `SearchJob` v1. Seit P2 Etappe 3 trägt `query` die vollständige, typisierte
+ * Suchanfrage (`SearchQuery`); `searchArea`, `utcRange`, `constraints` und `weights` bleiben als
+ * P0-Datenmodell erhalten (ältere Projekte) und werden beim Speichern aus `query` gespiegelt.
  */
 import { z } from "zod";
 import { Label, LatitudeDeg, LongitudeDeg, UtcRange, Uuid } from "./common.ts";
+import { SearchQuery } from "./search-query.ts";
 
 export const SEARCH_JOB_SCHEMA_VERSION = 1 as const;
 
@@ -25,6 +27,8 @@ export const SearchJob = z.strictObject({
   ),
   /** Gewichtungen 0…1 je Kriterium (SRCH-003). */
   weights: z.record(z.string(), z.number().min(0).max(1)),
+  /** Typisierte Suchanfrage (seit P2 Etappe 3, optional). */
+  query: SearchQuery.optional(),
   checkpoint: z
     .strictObject({ completedFraction: z.number().min(0).max(1), opaqueState: z.string().max(1_000_000) })
     .nullable(),

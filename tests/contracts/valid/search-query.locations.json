@@ -1,0 +1,37 @@
+{
+  "mode": "LOCATIONS",
+  "body": "sun",
+  "target": { "latitudeDeg": 46.5776, "longitudeDeg": 8.0053, "heightM": 3967 },
+  "searchArea": [
+    { "latitudeDeg": 46.59, "longitudeDeg": 7.90 },
+    { "latitudeDeg": 46.63, "longitudeDeg": 7.90 },
+    { "latitudeDeg": 46.63, "longitudeDeg": 7.97 },
+    { "latitudeDeg": 46.59, "longitudeDeg": 7.97 }
+  ],
+  "exclusionAreas": [
+    [
+      { "latitudeDeg": 46.60, "longitudeDeg": 7.92 },
+      { "latitudeDeg": 46.61, "longitudeDeg": 7.92 },
+      { "latitudeDeg": 46.61, "longitudeDeg": 7.93 }
+    ]
+  ],
+  "cameraHeightM": 1.5,
+  "startUtc": "2027-06-01T00:00:00Z",
+  "endUtc": "2027-07-01T00:00:00Z",
+  "composition": { "horizontalDiameters": 1, "verticalDiameters": 0.5, "toleranceDiameters": 0.25 },
+  "constraints": { "distanceM": [2000, 15000], "fitInFrame": true },
+  "refraction": { "kind": "MANUAL", "pressureHpa": 850, "temperatureC": 5, "terrainK": 0.13 },
+  "cameraRig": {
+    "schemaVersion": 1,
+    "id": "5a0e1c00-0000-4000-8000-0000000000aa",
+    "label": "Vollformat 600 mm",
+    "sensorWidthMm": 35.9,
+    "sensorHeightMm": 24,
+    "focalLengthMm": 600,
+    "cropMode": "FULL_SENSOR",
+    "orientation": "LANDSCAPE",
+    "rollDeg": 0,
+    "distortionProfileId": null
+  },
+  "maxResults": 20
+}

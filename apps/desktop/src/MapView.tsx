@@ -40,7 +40,16 @@ export interface SightLine {
   visible: boolean | null;
 }
 
+/** Rückwärtssuche: Suchgebiet, Ausschlusszonen und Treffer (SRCH-001). */
+export interface SearchOverlay {
+  area: MapPoint[];
+  exclusions: MapPoint[][];
+  candidates: (MapPoint & { rank: number })[];
+  selectedRank: number | null;
+}
+
 interface Props {
+  search: SearchOverlay;
   observers: MapMarker[];
   targets: MapMarker[];
   activeObserverId: string | null;
@@ -99,6 +108,21 @@ function overlay(props: Props): FeatureCollection {
       geometry: { type: "LineString", coordinates: [pt(l.from), pt(l.to)] },
     });
   }
+  const ring = (pts: MapPoint[]) => [...pts.map(pt), pt(pts[0] as MapPoint)];
+  const zones: [string, MapPoint[]][] = [["area", props.search.area], ...props.search.exclusions.map((z): [string, MapPoint[]] => ["exclusion", z])];
+  for (const [zone, pts] of zones) {
+    if (pts.length >= 3)
+      features.push({ type: "Feature", properties: { kind: "zone", zone }, geometry: { type: "Polygon", coordinates: [ring(pts)] } });
+    else if (pts.length > 0)
+      features.push({ type: "Feature", properties: { kind: "zone-draft", zone }, geometry: { type: "LineString", coordinates: pts.length === 1 ? [pt(pts[0] as MapPoint), pt(pts[0] as MapPoint)] : pts.map(pt) } });
+  }
+  for (const c of props.search.candidates) {
+    features.push({
+      type: "Feature",
+      properties: { kind: "candidate", label: String(c.rank), active: c.rank === props.search.selectedRank },
+      geometry: { type: "Point", coordinates: pt(c) },
+    });
+  }
   const observer = props.observers.find((o) => o.id === props.activeObserverId) ?? props.observers[0];
   if (observer) {
     for (const b of props.bodies) {
@@ -131,6 +155,7 @@ const OWN_LAYERS: Partial<Record<LayerId, string[]>> = {
   demTiles: ["tiles"],
   sightLines: ["sight"],
   bodies: ["bodies"],
+  search: ["zone-fill", "zone-line", "zone-excl", "candidates", "candidate-labels"],
 };
 
 /** Ordnet die Ebenen des Grundkartenstils einem Schalter zu (über `source-layer` und Typ). */
@@ -162,6 +187,9 @@ const LEGEND: { swatch: string; dashed?: boolean; dot?: boolean; text: string }[
   { swatch: "#d98e04", dashed: true, text: "Richtung Sonne" },
   { swatch: "#7a7fb8", dashed: true, text: "Richtung Mond" },
   { swatch: "#6b6b6b", dashed: true, text: "Höhenmodell-Kachel" },
+  { swatch: "#8e44ad", text: "Suchgebiet" },
+  { swatch: "#555555", dashed: true, text: "Ausschlusszone" },
+  { swatch: "#8e44ad", dot: true, text: "Treffer der Suche (Rang)" },
 ];
 
 export function MapView(props: Props) {
@@ -203,6 +231,27 @@ export function MapView(props: Props) {
         source: "plan",
         filter: ["==", ["get", "kind"], "tile"],
         paint: { "line-color": "#6b6b6b", "line-dasharray": [2, 2], "line-width": 1 },
+      });
+      m.addLayer({
+        id: "pp-zone-fill",
+        type: "fill",
+        source: "plan",
+        filter: ["==", ["get", "kind"], "zone"],
+        paint: { "fill-color": ["match", ["get", "zone"], "area", "#8e44ad", "#555555"], "fill-opacity": ["match", ["get", "zone"], "area", 0.08, 0.25] },
+      });
+      m.addLayer({
+        id: "pp-zone-line",
+        type: "line",
+        source: "plan",
+        filter: ["all", ["in", ["get", "kind"], ["literal", ["zone", "zone-draft"]]], ["==", ["get", "zone"], "area"]],
+        paint: { "line-color": "#8e44ad", "line-width": 2 },
+      });
+      m.addLayer({
+        id: "pp-zone-excl",
+        type: "line",
+        source: "plan",
+        filter: ["all", ["in", ["get", "kind"], ["literal", ["zone", "zone-draft"]]], ["==", ["get", "zone"], "exclusion"]],
+        paint: { "line-color": "#555555", "line-width": 2, "line-dasharray": [2, 2] },
       });
       m.addLayer({
         id: "pp-sight",
@@ -250,6 +299,26 @@ export function MapView(props: Props) {
           "text-anchor": "top",
         },
         paint: { "text-color": "#1f2a44", "text-halo-color": "#ffffff", "text-halo-width": 1.5 },
+      });
+      m.addLayer({
+        id: "pp-candidates",
+        type: "circle",
+        source: "plan",
+        filter: ["==", ["get", "kind"], "candidate"],
+        paint: {
+          "circle-radius": ["case", ["get", "active"], 9, 6],
+          "circle-color": "#8e44ad",
+          "circle-stroke-color": "#ffffff",
+          "circle-stroke-width": 1.5,
+        },
+      });
+      m.addLayer({
+        id: "pp-candidate-labels",
+        type: "symbol",
+        source: "plan",
+        filter: ["==", ["get", "kind"], "candidate"],
+        layout: { "text-field": ["get", "label"], "text-font": ["Noto Sans Regular"], "text-size": 10, "text-allow-overlap": true },
+        paint: { "text-color": "#ffffff" },
       });
       applyLayers(m, latest.current.layers);
       setReady(true);

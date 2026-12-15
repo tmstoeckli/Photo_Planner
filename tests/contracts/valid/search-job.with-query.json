@@ -1,0 +1,64 @@
+{
+  "schemaVersion": 1,
+  "id": "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c02",
+  "label": "Vollmond über dem Eiger vom Männlichen",
+  "state": "COMPLETED",
+  "searchArea": null,
+  "utcRange": {
+    "startUtc": "2027-01-01T00:00:00Z",
+    "endUtc": "2028-01-01T00:00:00Z"
+  },
+  "constraints": [
+    {
+      "kind": "moon.illumination",
+      "parameters": {
+        "min": 0.95
+      }
+    }
+  ],
+  "weights": {
+    "composition": 0.5,
+    "sight": 0.3,
+    "astronomy": 0.2
+  },
+  "query": {
+    "mode": "DATES",
+    "body": "moon",
+    "target": {
+      "latitudeDeg": 46.5776,
+      "longitudeDeg": 8.0053
+    },
+    "observer": {
+      "latitudeDeg": 46.6122,
+      "longitudeDeg": 7.9416,
+      "heightAboveGroundM": 1.6
+    },
+    "startUtc": "2027-01-01T00:00:00Z",
+    "endUtc": "2028-01-01T00:00:00Z",
+    "composition": {
+      "horizontalDiameters": 0,
+      "verticalDiameters": 0.5,
+      "toleranceDiameters": 0.5
+    },
+    "constraints": {
+      "minIllumination": 0.95,
+      "sunElevationDeg": [
+        -18,
+        0
+      ],
+      "clearInBand": true
+    },
+    "weights": {
+      "composition": 0.5,
+      "sight": 0.3,
+      "astronomy": 0.2,
+      "accessibility": 0,
+      "weather": 0
+    },
+    "refraction": {
+      "kind": "STANDARD"
+    },
+    "maxResults": 50
+  },
+  "checkpoint": null
+}

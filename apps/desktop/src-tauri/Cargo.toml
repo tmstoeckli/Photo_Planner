@@ -16,6 +16,7 @@ pp-photo = { path = "../../../crates/photo" }
 pp-storage = { path = "../../../crates/storage" }
 pp-geo = { path = "../../../crates/geo" }
 pp-viewfinder = { path = "../../../crates/viewfinder" }
+pp-search = { path = "../../../crates/search" }
 chrono = { version = "0.4", default-features = false, features = ["std"] }
 tauri = { version = "2", features = [] }
 tauri-plugin-dialog = "2"

@@ -27,6 +27,12 @@ import {
   skyEvents,
   moonNow,
   horizonMask,
+  runSearch,
+  searchProgress,
+  cancelSearch,
+  type SearchCandidate,
+  type SearchProgress,
+  type SearchReport,
   type Comparison,
   type HorizonMask,
   type LineOfSightReport,
@@ -41,6 +47,8 @@ import {
   type Scene,
 } from "./api.ts";
 import { MapView, MAP_STYLE_URL, type MapPoint, type SightLine } from "./MapView.tsx";
+import { SearchPanel } from "./SearchPanel.tsx";
+import { buildQuery, defaultForm, formFromQuery, toSearchJob, type SearchForm } from "./search.ts";
 import { HorizonPanorama, type PanoramaTarget } from "./HorizonPanorama.tsx";
 import { CameraPanel } from "./CameraPanel.tsx";
 import { EquipmentManager } from "./EquipmentManager.tsx";
@@ -66,7 +74,7 @@ import {
 const MAP_CONSENT_KEY = "photoplanner.onlineMapConsent";
 const fmt = (v: number, d = 2) => v.toLocaleString("de-CH", { minimumFractionDigits: d, maximumFractionDigits: d });
 
-type PickMode = "observer" | "target" | "none";
+type PickMode = "observer" | "target" | "none" | "area" | "exclusion";
 
 /** Kachel, die einen Punkt abdeckt (nur Anzeige; gerechnet wird im Kern). */
 function tileAt(dem: DemStatus | null, p: MapPoint | null) {
@@ -130,6 +138,24 @@ export function App() {
   const [equipment, setEquipment] = useState<EquipmentList>({ builtin: [], library: [] });
   const [manageEquipment, setManageEquipment] = useState(false);
   const [fovRes, setFovRes] = useState<Result<FieldOfView> | null>(null);
+  const [searchForm, setSearchForm] = useState<SearchForm>(() => defaultForm(utcToLocalSeconds(plan.utc).slice(0, 10)));
+  const [searchResult, setSearchResult] = useState<Result<SearchReport> | null>(null);
+  const [searchRunning, setSearchRunning] = useState(false);
+  const [searchProg, setSearchProg] = useState<SearchProgress | null>(null);
+  const [searchError, setSearchError] = useState<string | null>(null);
+  const [selectedRank, setSelectedRank] = useState<number | null>(null);
+  const [pickBefore, setPickBefore] = useState<PickMode>("none");
+
+  // Fortschritt der laufenden Suche abfragen.
+  useEffect(() => {
+    if (!searchRunning) return;
+    const t = setInterval(() => {
+      searchProgress()
+        .then(setSearchProg)
+        .catch(() => undefined);
+    }, 300);
+    return () => clearInterval(t);
+  }, [searchRunning]);
 
   const refreshEquipment = useCallback(
     () => listEquipment().then(setEquipment).catch((e: unknown) => setError(describeError(e))),
@@ -321,6 +347,15 @@ export function App() {
 
   async function pick(p: MapPoint) {
     if (pickMode === "none") return;
+    if (pickMode === "area" || pickMode === "exclusion") {
+      const v = { latitudeDeg: p.latitudeDeg, longitudeDeg: p.longitudeDeg };
+      setSearchForm((f) =>
+        pickMode === "area"
+          ? { ...f, area: [...f.area, v] }
+          : { ...f, exclusions: f.exclusions.length ? [...f.exclusions.slice(0, -1), [...(f.exclusions.at(-1) ?? []), v]] : [[v]] },
+      );
+      return;
+    }
     const ground = await terrainHeight(p.latitudeDeg, p.longitudeDeg).catch(() => null);
     const id = crypto.randomUUID();
     if (pickMode === "observer") {
@@ -386,6 +421,74 @@ export function App() {
     [setUtc],
   );
 
+  function draw(mode: "area" | "exclusion" | null) {
+    if (mode) {
+      if (pickMode !== "area" && pickMode !== "exclusion") setPickBefore(pickMode);
+      setPickMode(mode);
+    } else setPickMode(pickBefore);
+  }
+
+  async function startSearch() {
+    const target = plan.targets.find((t) => t.id === searchForm.targetId);
+    if (!target) return setSearchError("Ziel wählen (links unter «Ziele» anlegen).");
+    if (!dem || dem.tiles.length === 0) return setSearchError("Keine Höhendaten importiert – ohne Gelände wird nicht gesucht.");
+    draw(null);
+    try {
+      const startUtc = (await localToUtc(`${searchForm.startDate}T00:00:00`, DISPLAY_TIME_ZONE, "earlier")).utc;
+      const endUtc = (await localToUtc(shiftCalendar(`${searchForm.endDate}T00:00:00`, "day", 1), DISPLAY_TIME_ZONE, "earlier")).utc;
+      const q = buildQuery(searchForm, { target, observer: obs, startUtc, endUtc, refraction: plan.refraction, rig: plan.rig });
+      if (typeof q === "string") return setSearchError(q);
+      const label = `${searchForm.body === "moon" ? "Mond" : "Sonne"} über ${target.label} (${searchForm.mode === "DATES" ? "Termine" : "Standorte"})`;
+      const jobId = plan.searchJob?.id ?? crypto.randomUUID();
+      setPlan((cur) => ({ ...cur, searchJob: toSearchJob(q, jobId, label, "RUNNING") }));
+      setSearchError(null);
+      setSearchProg(null);
+      setSearchRunning(true);
+      setSelectedRank(null);
+      try {
+        const res = await runSearch(q);
+        setSearchResult(res);
+        setPlan((cur) => ({ ...cur, searchJob: cur.searchJob ? { ...cur.searchJob, state: "COMPLETED" } : null }));
+      } catch (e) {
+        const cancelled = describeError(e).startsWith("E_CANCELLED");
+        setSearchError(cancelled ? "Suche abgebrochen." : describeError(e));
+        setPlan((cur) => ({ ...cur, searchJob: cur.searchJob ? { ...cur.searchJob, state: cancelled ? "CANCELLED" : "FAILED" } : null }));
+      } finally {
+        setSearchRunning(false);
+      }
+    } catch (e) {
+      setSearchError(describeError(e));
+    }
+  }
+
+  /** Treffer übernehmen: Zeit, Ziel im Sucher und (Standortsuche) neuer Standort. */
+  function applyCandidate(c: SearchCandidate) {
+    const r = searchResult?.value;
+    if (!r) return;
+    setSelectedRank(c.rank);
+    setPlan((cur) => {
+      const next = { ...cur, viewTargetId: searchForm.targetId ?? cur.viewTargetId, offset: { az: 0, el: 0 } };
+      if (r.mode !== "LOCATIONS") return next;
+      const id = crypto.randomUUID();
+      return {
+        ...next,
+        observers: [
+          ...cur.observers,
+          {
+            id,
+            label: `Treffer ${c.rank} (${utcToLocalSeconds(c.utc).slice(0, 10).split("-").reverse().join(".")})`,
+            latitudeDeg: c.observer.latitudeDeg,
+            longitudeDeg: c.observer.longitudeDeg,
+            cameraHeightM: searchForm.cameraHeightM,
+            groundM: c.groundM,
+          },
+        ],
+        activeObserverId: id,
+      };
+    });
+    setUtc(c.utc);
+  }
+
   async function importDem() {
     const selected = await open({ multiple: true, filters: [{ name: "GeoTIFF", extensions: ["tif", "tiff"] }] });
     const files = selected === null ? [] : Array.isArray(selected) ? selected : [selected];
@@ -424,6 +527,18 @@ export function App() {
       setSunLevelsText(levelsText(p.sunLevels));
       setLocalTime(utcToLocalSeconds(p.utc));
       setRestore((r) => ({ key: r.key + 1, view: p.map }));
+      const q = p.searchJob?.query;
+      setSearchForm(
+        q
+          ? formFromQuery(q, p.targets, {
+              startDate: utcToLocalSeconds(q.startUtc).slice(0, 10),
+              endDate: utcToLocalSeconds(shiftUtc(q.endUtc, -1)).slice(0, 10),
+            })
+          : defaultForm(utcToLocalSeconds(p.utc).slice(0, 10)),
+      );
+      setSearchResult(null);
+      setSearchError(null);
+      setSelectedRank(null);
       setStatus(`Geöffnet: ${p.title}`);
     } catch (e) {
       setError(describeError(e));
@@ -497,6 +612,9 @@ export function App() {
                 setPlan({ ...p, map: plan.map, layers: plan.layers });
                 setSunLevelsText("");
                 setLocalTime(utcToLocalSeconds(p.utc));
+                setSearchForm(defaultForm(utcToLocalSeconds(p.utc).slice(0, 10)));
+                setSearchResult(null);
+                setSelectedRank(null);
               }}
             >
               Neu
@@ -714,6 +832,15 @@ export function App() {
         <div className="map-wrap">
           {mapConsent ? (
             <MapView
+              search={{
+                area: searchForm.mode === "LOCATIONS" ? searchForm.area : [],
+                exclusions: searchForm.mode === "LOCATIONS" ? searchForm.exclusions : [],
+                candidates:
+                  searchResult?.value.mode === "LOCATIONS"
+                    ? searchResult.value.candidates.map((c) => ({ ...c.observer, rank: c.rank }))
+                    : [],
+                selectedRank,
+              }}
               observers={plan.observers}
               targets={plan.targets}
               activeObserverId={obs?.id ?? null}
@@ -745,6 +872,24 @@ export function App() {
             </div>
           )}
         </div>
+
+        <SearchPanel
+          form={searchForm}
+          onChange={setSearchForm}
+          targets={plan.targets}
+          observerLabel={obs?.label ?? null}
+          drawing={pickMode === "area" || pickMode === "exclusion" ? pickMode : null}
+          onDraw={draw}
+          running={searchRunning}
+          progress={searchProg}
+          result={searchResult}
+          error={searchError}
+          selectedRank={selectedRank}
+          onStart={() => void startSearch()}
+          onCancel={() => void cancelSearch()}
+          onSelect={(c) => setSelectedRank(c.rank)}
+          onApply={applyCandidate}
+        />
 
         <section className="panel">
           <h2>

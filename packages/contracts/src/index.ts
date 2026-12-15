@@ -8,6 +8,7 @@ export * from "./target.ts";
 export * from "./camera-rig.ts";
 export * from "./equipment.ts";
 export * from "./scenario.ts";
+export * from "./search-query.ts";
 export * from "./search-job.ts";
 export * from "./calculation-result.ts";
 export * from "./data-package.ts";
@@ -24,6 +25,7 @@ import { Project } from "./project.ts";
 import { ProviderCredential } from "./provider-credential.ts";
 import { Scenario } from "./scenario.ts";
 import { SearchJob } from "./search-job.ts";
+import { SearchQuery } from "./search-query.ts";
 import { Target } from "./target.ts";
 
 /** Alle Verträge nach Name – Grundlage für Schema-Export und Fixture-Tests. */
@@ -36,6 +38,7 @@ export const CONTRACTS = {
   EquipmentProfile,
   EquipmentLibrary,
   SearchJob,
+  SearchQuery,
   CalculationResult,
   DataPackage,
   ProviderCredential,
