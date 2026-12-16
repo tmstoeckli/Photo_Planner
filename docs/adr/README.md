@@ -26,7 +26,7 @@ fachlichen und technischen Freigabe durch den Auftraggeber (Masterprompt §3, Ra
 | [0016](0016-offline-pakete.md) | Offline-Pakete: Paketspeicher mit atomarer Übernahme, Protomaps-Auszug, Relief lokal (OFF-001/002) | Akzeptiert (Freigabe 2026-12-15) | Abnahme P2 Etappe 4 |
 | [0017](0017-ortssuche-offline-und-ansicht.md) | Ortssuche offline aus den Kartenpaketen; Ansicht hell/dunkel/Rotlicht; Layout gespeichert (GEO-002, UX-001/002) | Akzeptiert (Freigabe 2026-12-15) | Abnahme P2 Etappe 5 |
 | [0018](0018-fotorechner.md) | Fotorechner: gemeinsame Rechenbasis `pp-calc`, Formeln und Grenzfälle, Zubehör und Aufnahmeprofile als Profilarten (CAL-001…005, CAM-002) | Akzeptiert (Freigabe 2026-12-16) | Abnahme P3 Etappe 1 |
-| [0019](0019-sternhimmel.md) | Sternhimmel im Sucher: Hipparcos als Paket (`stars.bin`), Sternbilder d3-celestial und IAU-Namen eingebettet, scheinbare Sternörter mit SOFA (AST-005) | Vorgeschlagen | Abnahme P3 Etappe 2 |
+| [0019](0019-sternhimmel.md) | Sternhimmel im Sucher: Hipparcos als Paket (`stars.bin`), Sternbilder d3-celestial und IAU-Namen eingebettet, scheinbare Sternörter mit SOFA (AST-005) | Akzeptiert (Freigabe 2026-12-16) | Abnahme P3 Etappe 2 |
 | ADR-01 (Konzept) | Desktop-/Mobile-Shell (Tauri 2 oder Alternative) | **Entschieden → [ADR-0008](0008-desktop-shell-tauri.md)** (Mobile offen) | Gate A |
 | ADR-02 (Konzept) | Astronomiebibliothek, Ephemeriden, Zeitskalen-Präzision | **Entschieden → [ADR-0007](0007-astronomiebibliothek.md)** | Gate B |
 | ADR-03 (Konzept) | CesiumJS vs. Three.js, Offline-Terrain | **P1: 2D → [ADR-0009](0009-sucher-2d.md)**; 3D offen | vor P5 |

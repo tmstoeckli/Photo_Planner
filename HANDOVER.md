@@ -79,7 +79,8 @@ Stand: 2026-12-15 · Branch `main`
   scheinbare Sternörter in `pp-astro::stars` (gegen SOFA `atco13` < 0,1″), `compose_sky` im Sucher, Sternpaket
   `stars.hipparcos` über den Download-Manager oder Import, Befehle `sky_search`/`sky_import`, `scene` mit `sky`.
   Vertrag `DataPackage.crs` erlaubt `ICRS`. Bericht: [docs/p3-etappe2-bericht.md](docs/p3-etappe2-bericht.md),
-  [ADR-0019](docs/adr/0019-sternhimmel.md) (vorgeschlagen). Handtest bestanden (2026-12-16), committet und gepusht.
+  [ADR-0019](docs/adr/0019-sternhimmel.md) (akzeptiert). Handtest bestanden (2026-12-16), committet und gepusht.
+  ADR-0019 freigegeben (2026-12-16).
 
 ## Arbeitsweise
 Entwickelt wird **nur auf diesem Rechner** (ADR-0012). Massgebend ist `main` im lokalen Repository;

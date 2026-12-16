@@ -1,7 +1,7 @@
 # P3 Etappe 2 – Bericht (Sterne und Sternbilder im Sucher)
 
 Auftrag: «Starte P3 Etappe 2» (2026-12-16). Etappenplan und Entscheide: [p3-uebersicht.md](p3-uebersicht.md).
-Methode: [ADR-0019](adr/0019-sternhimmel.md) (vorgeschlagen).
+Methode: [ADR-0019](adr/0019-sternhimmel.md) (akzeptiert, Freigabe 2026-12-16).
 
 Entscheide des Auftraggebers vom 2026-12-16:
 
@@ -117,6 +117,6 @@ Ort und Zeit für die Sollwerte: Standort **46,60° N, 7,90° O** (bei Interlake
 ## Offene Punkte für den Auftraggeber
 
 1. **Handtest** gemäss obiger Liste: bestanden (2026-12-16).
-2. **ADR-0019** freigeben (Methode, Paketformat, Darstellung).
+2. **ADR-0019** freigeben (Methode, Paketformat, Darstellung): freigegeben (2026-12-16).
 3. **Lizenzeinschätzung IAU-CSN** (CC BY laut Dateikopf) bestätigen.
-4. **Commit und Push:** auf Anweisung vom 2026-12-16 erledigt.
+4. **Commit und Push:** auf Anweisung vom 2026-12-16 erledigt (Commit `a4663db`).

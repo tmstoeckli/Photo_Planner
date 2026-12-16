@@ -1,6 +1,6 @@
 # ADR-0019: Sternhimmel im Sucher – Hipparcos-Paket, Sternbilder, IAU-Namen, scheinbare Sternörter
 
-Status: **Vorgeschlagen** (P3 Etappe 2, 2026-12-16; Freigabe durch den Auftraggeber ausstehend)
+Status: **Akzeptiert** (P3 Etappe 2, Freigabe durch den Auftraggeber 2026-12-16)
 
 Bezug: AST-005; baut auf [ADR-0007](0007-ephemeriden.md) (SOFA), [ADR-0009](0009-sucher-2d.md) (Sucher) und
 [ADR-0016](0016-offline-pakete.md) (Offline-Pakete) auf.
