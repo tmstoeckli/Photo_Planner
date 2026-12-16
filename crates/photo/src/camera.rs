@@ -171,6 +171,12 @@ pub struct CameraRigV1 {
     /// Fokus-Breathing des Objektivs (Kopie aus dem Profil); fehlt = unbekannt, Bildwinkel für Unendlich.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub focus_breathing: Option<FocusBreathing>,
+    /// Zubehör (CAM-002, seit P3 Etappe 1): Filter, Filterhalter, Stativ/Kopf, Startracker, Adapter.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub accessory_ids: Option<Vec<Uuid>>,
+    /// Gewähltes Aufnahmeprofil (CAM-002).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shooting_profile_id: Option<Uuid>,
 }
 
 /// Validierte Kamera-Objektiv-Kombination.
@@ -198,6 +204,16 @@ pub struct CameraRig {
     pub focus_distance_m: Option<f64>,
     /// Fokus-Breathing (`None` = unbekannt).
     pub focus_breathing: Option<FocusBreathing>,
+    /// Kameraprofil (optional).
+    pub camera_body_id: Option<Uuid>,
+    /// Objektivprofil (optional).
+    pub lens_id: Option<Uuid>,
+    /// Telekonverter (optional).
+    pub teleconverter_id: Option<Uuid>,
+    /// Zubehör (leer = keines).
+    pub accessory_ids: Vec<Uuid>,
+    /// Aufnahmeprofil (optional).
+    pub shooting_profile_id: Option<Uuid>,
 }
 
 fn invalid(reason: impl Into<String>) -> CoreError {
@@ -286,6 +302,13 @@ impl CameraRigV1 {
             return Err(invalid("teleconverterId nur zusammen mit lensId"));
         }
         let focus_breathing = self.focus_breathing.map(FocusBreathing::validate).transpose()?;
+        let accessory_ids = self.accessory_ids.unwrap_or_default();
+        if accessory_ids.len() > 20 {
+            return Err(invalid("accessoryIds: höchstens 20"));
+        }
+        if accessory_ids.iter().collect::<std::collections::HashSet<_>>().len() != accessory_ids.len() {
+            return Err(invalid("accessoryIds ohne Wiederholungen"));
+        }
         Ok(CameraRig {
             id: self.id,
             label: self.label,
@@ -298,6 +321,11 @@ impl CameraRigV1 {
             aspect_ratio: self.aspect_ratio.unwrap_or_default(),
             focus_distance_m: self.focus_distance_m,
             focus_breathing,
+            camera_body_id: self.camera_body_id,
+            lens_id: self.lens_id,
+            teleconverter_id: self.teleconverter_id,
+            accessory_ids,
+            shooting_profile_id: self.shooting_profile_id,
         })
     }
 }

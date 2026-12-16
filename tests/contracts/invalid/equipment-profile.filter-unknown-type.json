@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "kind": "FILTER",
+  "id": "7c2e4d10-0000-4000-8000-000000000002",
+  "label": "ND 10 (Beispiel)",
+  "filterType": "UV",
+  "stops": 10,
+  "form": "SQUARE",
+  "sizeMm": 100,
+  "source": {
+    "kind": "USER",
+    "note": "Beispiel",
+    "verified": false
+  }
+}

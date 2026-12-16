@@ -28,6 +28,7 @@ import {
   moonNow,
   horizonMask,
   runSearch,
+  photoCalc,
   searchProgress,
   cancelSearch,
   type SearchCandidate,
@@ -55,8 +56,10 @@ import { BASEMAP_MODE_KEY, loadBasemapMode, offlineStyle, tileBase, type Basemap
 import { buildQuery, defaultForm, formFromQuery, toSearchJob, type SearchForm } from "./search.ts";
 import { HorizonPanorama, type PanoramaTarget } from "./HorizonPanorama.tsx";
 import { CameraPanel } from "./CameraPanel.tsx";
+import { PhotoCalcPanel } from "./PhotoCalcPanel.tsx";
+import type { PhotoCalcReport } from "./photoCalc.ts";
 import { EquipmentManager } from "./EquipmentManager.tsx";
-import { lookupIn } from "./equipment.ts";
+import { lookupIn, usedProfiles } from "./equipment.ts";
 import { Profile } from "./Profile.tsx";
 import { ResultDetails } from "./ResultDetails.tsx";
 import { SkyEvents } from "./SkyEvents.tsx";
@@ -148,6 +151,8 @@ export function App() {
   const [equipment, setEquipment] = useState<EquipmentList>({ builtin: [], library: [] });
   const [manageEquipment, setManageEquipment] = useState(false);
   const [fovRes, setFovRes] = useState<Result<FieldOfView> | null>(null);
+  const [calcRes, setCalcRes] = useState<Result<PhotoCalcReport> | null>(null);
+  const [calcError, setCalcError] = useState<string | null>(null);
   const [searchForm, setSearchForm] = useState<SearchForm>(() => defaultForm(utcToLocalSeconds(plan.utc).slice(0, 10)));
   const [searchResult, setSearchResult] = useState<Result<SearchReport> | null>(null);
   const [searchRunning, setSearchRunning] = useState(false);
@@ -193,6 +198,35 @@ export function App() {
       cancelled = true;
     };
   }, [plan.rig]);
+
+  // Fotorechner (CAL-005): alle Kombinationen gemeinsam, aktive zuerst; Standort, Ausrichtung, Zeit der Variante.
+  const calcObserver = activeObserver(plan);
+  const calcPointing = sceneRes?.value.pointing ?? null;
+  const calcContext = useMemo(
+    () => ({
+      ...(calcObserver ? { latitudeDeg: calcObserver.latitudeDeg } : {}),
+      ...(calcPointing ? { pointing: { azimuthDeg: calcPointing.azimuthDeg, elevationDeg: calcPointing.elevationDeg } } : {}),
+      utc: plan.utc,
+    }),
+    [calcObserver?.latitudeDeg, calcPointing?.azimuthDeg, calcPointing?.elevationDeg, plan.utc], // eslint-disable-line react-hooks/exhaustive-deps
+  );
+  useEffect(() => {
+    let cancelled = false;
+    const rigs = [plan.rig, ...plan.otherRigs];
+    const t = setTimeout(() => {
+      photoCalc(
+        plan.photoCalc,
+        calcContext,
+        rigs.map((rig) => ({ rig, profiles: usedProfiles(rig, findProfile) })),
+      )
+        .then((r) => !cancelled && (setCalcRes(r), setCalcError(null)))
+        .catch((e: unknown) => !cancelled && setCalcError(describeError(e)));
+    }, 150);
+    return () => {
+      cancelled = true;
+      clearTimeout(t);
+    };
+  }, [plan.rig, plan.otherRigs, plan.photoCalc, calcContext, findProfile]);
 
   const refreshDem = useCallback(() => demStatus().then(setDem).catch((e: unknown) => setError(describeError(e))), []);
 
@@ -852,9 +886,33 @@ export function App() {
 
         <CameraPanel
           rig={plan.rig}
+          combos={[plan.rig, ...plan.otherRigs]}
           profiles={allProfiles}
           find={findProfile}
           fov={fovRes}
+          calc={plan.photoCalc}
+          onCalcChange={(photoCalc) => setPlan((cur) => ({ ...cur, photoCalc }))}
+          onSelectCombo={(id) =>
+            setPlan((cur) => {
+              const i = cur.otherRigs.findIndex((r) => r.id === id);
+              const next = cur.otherRigs[i];
+              if (!next) return cur;
+              // Die bisher aktive tritt an den Platz der gewählten (aktive steht immer zuerst).
+              return { ...cur, rig: next, otherRigs: cur.otherRigs.map((r, j) => (j === i ? cur.rig : r)) };
+            })
+          }
+          onAddCombo={() =>
+            setPlan((cur) => {
+              const copy = { ...structuredClone(cur.rig), id: crypto.randomUUID() };
+              return { ...cur, rig: copy, otherRigs: [...cur.otherRigs, cur.rig] };
+            })
+          }
+          onRemoveCombo={() =>
+            setPlan((cur) => {
+              const [next, ...rest] = cur.otherRigs;
+              return next ? { ...cur, rig: next, otherRigs: rest } : cur;
+            })
+          }
           onManage={() => setManageEquipment(true)}
           onChange={(rig, used) =>
             setPlan((cur) => ({
@@ -1045,6 +1103,20 @@ export function App() {
         </section>
 
         <div className="panels">
+          <PhotoCalcPanel
+            settings={plan.photoCalc}
+            onChange={(photoCalc) => setPlan((cur) => ({ ...cur, photoCalc }))}
+            result={calcRes}
+            error={calcError}
+            activeRigId={plan.rig.id}
+            contextText={[
+              calcObserver ? `Standort ${calcObserver.label} (Breite ${fmt(calcObserver.latitudeDeg, 3)}°)` : "kein Standort",
+              calcPointing
+                ? `Ausrichtung Sucher ${fmt(calcPointing.azimuthDeg, 1)}° / ${fmt(calcPointing.elevationDeg, 1)}°`
+                : "keine Sucher-Ausrichtung (braucht Standort und Höhenmodell)",
+              `Zeit ${new Date(plan.utc).toLocaleString("de-CH")}`,
+            ].join(" · ")}
+          />
           <section className="panel" {...fold("viewfinder")}>
             <h2>
               <FoldToggle id="viewfinder" label="Sucher" />

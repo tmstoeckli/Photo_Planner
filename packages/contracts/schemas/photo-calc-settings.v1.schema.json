@@ -1,0 +1,281 @@
+{
+  "$id": "https://photoplanner.invalid/schemas/photo-calc-settings.v1.schema.json",
+  "title": "PhotoCalcSettings",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "schemaVersion": {
+      "type": "number",
+      "const": 1
+    },
+    "shot": {
+      "type": "object",
+      "properties": {
+        "iso": {
+          "type": "number",
+          "minimum": 25,
+          "maximum": 409600
+        },
+        "shutterS": {
+          "type": "number",
+          "minimum": 0.000015625,
+          "maximum": 86400
+        },
+        "apertureF": {
+          "type": "number",
+          "minimum": 0.5,
+          "maximum": 64
+        },
+        "whiteBalanceK": {
+          "type": "integer",
+          "minimum": 2000,
+          "maximum": 12000
+        },
+        "fileFormat": {
+          "type": "string",
+          "enum": [
+            "RAW",
+            "JPEG",
+            "RAW_JPEG"
+          ]
+        }
+      },
+      "required": [
+        "iso",
+        "shutterS",
+        "apertureF",
+        "fileFormat"
+      ],
+      "additionalProperties": false
+    },
+    "dof": {
+      "type": "object",
+      "properties": {
+        "cocDivisor": {
+          "type": "number",
+          "minimum": 500,
+          "maximum": 5000
+        },
+        "cocMm": {
+          "type": "number",
+          "minimum": 0.001,
+          "maximum": 0.2
+        },
+        "focus": {
+          "type": "string",
+          "enum": [
+            "CAMERA",
+            "HYPERFOCAL"
+          ]
+        },
+        "stackNearM": {
+          "type": "number",
+          "minimum": 0.01,
+          "maximum": 100000
+        },
+        "stackFarM": {
+          "type": "number",
+          "minimum": 0.01,
+          "maximum": 1000000
+        },
+        "stackOverlap": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 0.5
+        }
+      },
+      "required": [
+        "cocDivisor",
+        "focus",
+        "stackOverlap"
+      ],
+      "additionalProperties": false
+    },
+    "exposure": {
+      "type": "object",
+      "properties": {
+        "extraFilterStops": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 30
+        },
+        "equivalentIso": {
+          "type": "number",
+          "minimum": 25,
+          "maximum": 409600
+        },
+        "equivalentApertureF": {
+          "type": "number",
+          "minimum": 0.5,
+          "maximum": 64
+        },
+        "hdrFrames": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 15
+        },
+        "hdrStepEv": {
+          "type": "number",
+          "minimum": 0.3,
+          "maximum": 4
+        },
+        "sceneDynamicRangeEv": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 30
+        }
+      },
+      "required": [
+        "extraFilterStops",
+        "hdrFrames",
+        "hdrStepEv"
+      ],
+      "additionalProperties": false
+    },
+    "astro": {
+      "type": "object",
+      "properties": {
+        "npfTolerance": {
+          "type": "number",
+          "minimum": 0.5,
+          "maximum": 5
+        },
+        "declination": {
+          "oneOf": [
+            {
+              "type": "object",
+              "properties": {
+                "mode": {
+                  "type": "string",
+                  "const": "POINTING"
+                }
+              },
+              "required": [
+                "mode"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "mode": {
+                  "type": "string",
+                  "const": "MANUAL"
+                },
+                "deg": {
+                  "type": "number",
+                  "minimum": -90,
+                  "maximum": 90
+                }
+              },
+              "required": [
+                "mode",
+                "deg"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        },
+        "pixelPitchUm": {
+          "type": "number",
+          "minimum": 0.5,
+          "maximum": 30
+        },
+        "sequenceFrames": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100000
+        },
+        "sequenceGapS": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 3600
+        }
+      },
+      "required": [
+        "npfTolerance",
+        "declination",
+        "sequenceFrames",
+        "sequenceGapS"
+      ],
+      "additionalProperties": false
+    },
+    "panorama": {
+      "type": "object",
+      "properties": {
+        "horizontalDeg": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 360
+        },
+        "verticalDeg": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 180
+        },
+        "overlap": {
+          "type": "number",
+          "minimum": 0.05,
+          "maximum": 0.8
+        }
+      },
+      "required": [
+        "horizontalDeg",
+        "verticalDeg",
+        "overlap"
+      ],
+      "additionalProperties": false
+    },
+    "timelapse": {
+      "type": "object",
+      "properties": {
+        "intervalS": {
+          "type": "number",
+          "minimum": 0.1,
+          "maximum": 86400
+        },
+        "clipS": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 36000
+        },
+        "fps": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 120
+        }
+      },
+      "required": [
+        "intervalS",
+        "clipS",
+        "fps"
+      ],
+      "additionalProperties": false
+    },
+    "storage": {
+      "type": "object",
+      "properties": {
+        "cardGb": {
+          "type": "number",
+          "minimum": 0.1,
+          "maximum": 100000
+        }
+      },
+      "required": [
+        "cardGb"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "shot",
+    "dof",
+    "exposure",
+    "astro",
+    "panorama",
+    "timelapse",
+    "storage"
+  ],
+  "additionalProperties": false
+}

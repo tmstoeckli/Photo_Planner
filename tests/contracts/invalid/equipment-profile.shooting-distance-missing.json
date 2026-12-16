@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "kind": "SHOOTING_PROFILE",
+  "id": "7c2e4d10-0000-4000-8000-000000000008",
+  "label": "Nahaufnahme (Beispiel)",
+  "genre": "OTHER",
+  "iso": 200,
+  "shutterS": 0.004,
+  "apertureF": 11,
+  "focus": "DISTANCE",
+  "whiteBalanceK": 5200,
+  "fileFormat": "RAW_JPEG",
+  "notes": "Beispiel",
+  "source": {
+    "kind": "USER",
+    "note": "Beispiel",
+    "verified": false
+  }
+}

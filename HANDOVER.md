@@ -63,6 +63,17 @@ Stand: 2026-12-15 · Branch `main`
   Wurzelelement), eigener Bestätigungsdialog statt `window.confirm`, einklappbare Seitenleiste und Abschnitte
   (`localStorage`), einspaltig unter 760 px. Bericht: [docs/p2-etappe5-bericht.md](docs/p2-etappe5-bericht.md),
   [ADR-0017](docs/adr/0017-ortssuche-offline-und-ansicht.md) (akzeptiert). Handtest bestanden (2026-12-15), committet und gepusht. GPS später.
+- **P3 begonnen (Auftrag 2026-12-15).** Übersicht, Etappenplan und Entscheide: [docs/p3-uebersicht.md](docs/p3-uebersicht.md),
+  Lizenzgrundlage [docs/p3-lizenzvergleich.md](docs/p3-lizenzvergleich.md) (App nicht kommerziell).
+- **P3 Etappe 1 umgesetzt (Fotorechner und Zubehör, CAL-001…005, CAM-002):** neuer Crate `pp-calc` (Schärfentiefe,
+  Hyperfokaldistanz, Fokus-Stacking; EV/ND/Bulb/HDR; NPF vollständig + 500er-Regel, Sternspuren, Sequenzen, Startracker,
+  Bildfeldrotation; Panorama, Zeitraffer, Speicher), Befehl `photo_calc` für alle Kombinationen in einem Aufruf,
+  Vertrag `PhotoCalcSettings` v1 (`Project.photoCalc`), Zubehör und Aufnahmeprofile als neue Profilarten
+  (`CameraRig.accessoryIds`/`shootingProfileId`), Kombinationen und Vergleich im Kamera-Panel, Panel «Fotorechner».
+  Bericht: [docs/p3-etappe1-bericht.md](docs/p3-etappe1-bericht.md), [ADR-0018](docs/adr/0018-fotorechner.md) (vorgeschlagen).
+  Nachbesserung nach dem ersten Handtest: Zubehör-Liste lesbar, NPF ohne Pixelzahl mit angenommenen 24 MP.
+  Handtest bestanden (2026-12-16), committet und gepusht (mit `docs/p3-uebersicht.md` und `docs/p3-lizenzvergleich.md`).
+  Offen: Freigabe von ADR-0018.
 
 ## Arbeitsweise
 Entwickelt wird **nur auf diesem Rechner** (ADR-0012). Massgebend ist `main` im lokalen Repository;
@@ -71,8 +82,8 @@ GitHub (`origin`) dient nur als Sicherungskopie (`git push origin main`). P1 Eta
 (Commit `2d6dbda`); PR #1 wurde ohne Merge geschlossen.
 
 ## Prüfstand (zuletzt lokal ausgeführt 2026-12-15)
-`npm run verify`: Format, Clippy, `cargo test` (188/188), `npm run check`
-(Vitest 60/60 + 45/45, Schema-Drift, Lizenzregister), `npm audit` – alles grün. P2 Etappe 1 vom Auftraggeber von Hand geprüft;
+`npm run verify`: Format, Clippy, `cargo test` (205/205), `npm run check`
+(Vitest 75/75 + 54/54, Schema-Drift, Lizenzregister), `npm audit` – alles grün (Stand P3 Etappe 1). P2 Etappe 1 vom Auftraggeber von Hand geprüft;
 Etappen 2 bis 5 ebenfalls (App `target/p2/debug/photoplanner-desktop.exe`). Copernicus-Testkacheln liegen lokal in `data/dem/` (git-ignoriert).
 
 ## Offene Punkte

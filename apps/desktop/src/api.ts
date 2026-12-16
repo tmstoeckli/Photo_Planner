@@ -3,7 +3,8 @@
  * Eingaben werden vorher mit den Zod-Verträgen geprüft; die Oberfläche rechnet nichts Fachliches selbst.
  */
 import { invoke } from "@tauri-apps/api/core";
-import { CameraRig, EquipmentProfile, RefractionModel, SearchQuery } from "@photoplanner/contracts";
+import { CameraRig, EquipmentProfile, PhotoCalcSettings, RefractionModel, SearchQuery } from "@photoplanner/contracts";
+import type { PhotoCalcReport } from "./photoCalc.ts";
 
 export { RefractionModel };
 /** Standardatmosphäre (k = 0,13; 1010 hPa; 10 °C) – wie P1. */
@@ -425,3 +426,20 @@ export interface SearchProgress {
 export const runSearch = (query: SearchQuery) => invoke<Result<SearchReport>>("search", { request: SearchQuery.parse(query) });
 export const searchProgress = () => invoke<SearchProgress>("search_progress");
 export const cancelSearch = () => invoke<void>("search_cancel");
+
+/** Standort und Zeit der aktiven Variante für die Fotorechner (alles optional). */
+export interface PhotoCalcContext {
+  latitudeDeg?: number;
+  pointing?: { azimuthDeg: number; elevationDeg: number };
+  utc?: string;
+}
+
+/** Fotorechner (CAL-001…005): alle Kombinationen in einem Aufruf; die erste ist die aktive. */
+export const photoCalc = (settings: PhotoCalcSettings, context: PhotoCalcContext, setups: { rig: CameraRig; profiles: EquipmentProfile[] }[]) =>
+  invoke<Result<PhotoCalcReport>>("photo_calc", {
+    request: {
+      settings: PhotoCalcSettings.parse(settings),
+      context,
+      setups: setups.map((s) => ({ rig: CameraRig.parse(s.rig), profiles: s.profiles })),
+    },
+  });

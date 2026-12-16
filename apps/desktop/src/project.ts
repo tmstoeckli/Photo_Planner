@@ -10,12 +10,14 @@ import {
   type CameraRig,
   type EquipmentProfile,
   type Observer,
+  type PhotoCalcSettings,
   type ProjectView,
   type RefractionModel,
   type Scenario,
   type SearchJob,
   type Target,
 } from "@photoplanner/contracts";
+import { defaultPhotoCalc } from "./photoCalc.ts";
 
 export const DISPLAY_TIME_ZONE = "Europe/Zurich";
 
@@ -67,6 +69,10 @@ export interface PlanState {
   viewTargetId: string | null;
   offset: { az: number; el: number };
   rig: CameraRig;
+  /** Weitere Kamera-Objektiv-Kombinationen des Projekts (CAM-002, Vergleich); ohne die aktive. */
+  otherRigs: CameraRig[];
+  /** Einstellungen der Fotorechner (CAL-001…005). */
+  photoCalc: PhotoCalcSettings;
   /** Kopien der Profile, die im Projekt verwendet werden (CAM-001); ergänzt die Bibliothek. */
   equipment: EquipmentProfile[];
   scenarioId: string;
@@ -115,6 +121,8 @@ export function newPlan(): PlanState {
     viewTargetId: null,
     offset: { az: 0, el: 0 },
     rig: defaultRig(),
+    otherRigs: [],
+    photoCalc: defaultPhotoCalc(),
     equipment: [],
     scenarioId: crypto.randomUUID(),
     utc: now,
@@ -200,18 +208,23 @@ export function toProjectJson(plan: PlanState): string {
         sourceVersions,
       }
     : null;
+  const rigs = [plan.rig, ...plan.otherRigs.filter((r) => r.id !== plan.rig.id)];
+  const rigIds = new Set(rigs.map((r) => r.id));
   // Weitere Varianten aus dem geladenen Dokument bleiben erhalten, soweit ihre Bezüge noch bestehen.
   const others = (base?.scenarios ?? [])
     .filter((s) => s.id !== plan.scenarioId && observerIds.has(s.observerId))
     .map((s) => {
       const ids = s.targetIds.filter((id) => targetIds.has(id));
       const vf = s.viewfinder && s.viewfinder.targetId !== null && !ids.includes(s.viewfinder.targetId) ? { ...s.viewfinder, targetId: null } : s.viewfinder;
-      return { ...s, targetIds: ids, ...(vf ? { viewfinder: vf } : {}) };
+      // Gelöschte Kombination: Variante verliert den Bezug, statt das Projekt ungültig zu machen.
+      const cameraRigId = s.cameraRigId !== null && rigIds.has(s.cameraRigId) ? s.cameraRigId : null;
+      return { ...s, targetIds: ids, cameraRigId, ...(vf ? { viewfinder: vf } : {}) };
     });
-  const rigs = [plan.rig, ...(base?.cameraRigs ?? []).filter((r) => r.id !== plan.rig.id)];
   // Kopien genau der Profile, auf die ein Rig verweist (CAM-001).
   const referenced = new Set(
-    rigs.flatMap((r) => [r.cameraBodyId, r.lensId, r.teleconverterId]).filter((id): id is string => id !== undefined),
+    rigs
+      .flatMap((r) => [r.cameraBodyId, r.lensId, r.teleconverterId, ...(r.accessoryIds ?? []), r.shootingProfileId])
+      .filter((id): id is string => id !== undefined),
   );
   const equipmentById = new Map([...(base?.equipment ?? []), ...plan.equipment].map((e) => [e.id, e]));
   const equipment = [...referenced].map((id) => equipmentById.get(id)).filter((e): e is EquipmentProfile => e !== undefined);
@@ -234,6 +247,7 @@ export function toProjectJson(plan: PlanState): string {
     searchJobs: [...(plan.searchJob ? [plan.searchJob] : []), ...(base?.searchJobs ?? []).filter((j) => j.id !== plan.searchJob?.id)],
     view,
     ...(equipment.length > 0 ? { equipment } : {}),
+    photoCalc: plan.photoCalc,
   });
   return JSON.stringify(project, null, 2);
 }
@@ -271,6 +285,8 @@ export function fromProjectJson(json: string): PlanState {
       el: scenario?.viewfinder?.elevationOffsetDeg ?? 0,
     },
     rig,
+    otherRigs: p.cameraRigs.filter((r) => r.id !== rig.id),
+    photoCalc: p.photoCalc ?? defaultPhotoCalc(),
     equipment: p.equipment ?? [],
     scenarioId: scenario?.id ?? crypto.randomUUID(),
     utc: scenario?.timeWindow.startUtc ?? nowUtc(),

@@ -115,6 +115,12 @@ fn field_of_view(camera_rig: CameraRigV1) -> CmdResult<CalculationResult<FieldOf
     Ok(stamp(fov(&rig)))
 }
 
+/// Fotorechner (CAL-001…005, P3 Etappe 1): alle Rechner für alle Kombinationen in einem Durchgang.
+#[tauri::command]
+fn photo_calc(request: pp_calc::PhotoCalcRequest) -> CmdResult<CalculationResult<pp_calc::PhotoCalcReport>> {
+    Ok(stamp(pp_calc::calculate(request)?))
+}
+
 /// Setzt den Rechenzeitpunkt (FR-003). Der Kern liest keine Systemuhr; das macht die Anwendungsschicht.
 fn stamp<T>(mut result: CalculationResult<T>) -> CalculationResult<T> {
     result.calculated_at = std::time::SystemTime::now()
@@ -660,6 +666,7 @@ fn main() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            photo_calc,
             engine_info,
             moon_now,
             field_of_view,

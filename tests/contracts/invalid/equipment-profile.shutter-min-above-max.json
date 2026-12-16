@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "kind": "CAMERA_BODY",
+  "id": "7c2e4d10-0000-4000-8000-000000000001",
+  "label": "Astro-Kamera (Beispiel)",
+  "sensorWidthMm": 35.9,
+  "sensorHeightMm": 23.9,
+  "pixelsWide": 6000,
+  "pixelsHigh": 4000,
+  "aspectRatios": [
+    "NATIVE"
+  ],
+  "weightKg": 0.65,
+  "shutterMaxS": 30,
+  "shutterMinS": 60,
+  "dynamicRangeEv": 14,
+  "rawFileMb": 48,
+  "jpegFileMb": 12,
+  "minFrameGapS": 0.5,
+  "source": {
+    "kind": "USER",
+    "note": "Beispiel",
+    "verified": false
+  }
+}

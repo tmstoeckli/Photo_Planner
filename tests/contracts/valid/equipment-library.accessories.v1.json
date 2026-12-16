@@ -1,0 +1,159 @@
+{
+  "schemaVersion": 1,
+  "format": "PHOTOPLANNER_EQUIPMENT",
+  "exportedAt": "2026-12-15T12:00:00Z",
+  "profiles": [
+    {
+      "schemaVersion": 1,
+      "kind": "CAMERA_BODY",
+      "id": "7c2e4d10-0000-4000-8000-000000000001",
+      "label": "Astro-Kamera (Beispiel)",
+      "sensorWidthMm": 35.9,
+      "sensorHeightMm": 23.9,
+      "pixelsWide": 6000,
+      "pixelsHigh": 4000,
+      "aspectRatios": [
+        "NATIVE"
+      ],
+      "weightKg": 0.65,
+      "shutterMaxS": 30,
+      "shutterMinS": 0.000125,
+      "dynamicRangeEv": 14,
+      "rawFileMb": 48,
+      "jpegFileMb": 12,
+      "minFrameGapS": 0.5,
+      "source": {
+        "kind": "USER",
+        "note": "Beispiel",
+        "verified": false
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "kind": "FILTER",
+      "id": "7c2e4d10-0000-4000-8000-000000000002",
+      "label": "ND 10 (Beispiel)",
+      "filterType": "ND",
+      "stops": 10,
+      "form": "SQUARE",
+      "sizeMm": 100,
+      "source": {
+        "kind": "USER",
+        "note": "Beispiel",
+        "verified": false
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "kind": "FILTER",
+      "id": "7c2e4d10-0000-4000-8000-000000000003",
+      "label": "Polfilter 77 mm (Beispiel)",
+      "filterType": "POLARIZER",
+      "stops": 1.5,
+      "form": "SCREW",
+      "sizeMm": 77,
+      "source": {
+        "kind": "USER",
+        "note": "Beispiel",
+        "verified": false
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "kind": "FILTER_HOLDER",
+      "id": "7c2e4d10-0000-4000-8000-000000000004",
+      "label": "Halter 100 mm (Beispiel)",
+      "sizeMm": 100,
+      "slots": 3,
+      "weightKg": 0.2,
+      "source": {
+        "kind": "USER",
+        "note": "Beispiel",
+        "verified": false
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "kind": "SUPPORT",
+      "id": "7c2e4d10-0000-4000-8000-000000000005",
+      "label": "Stativ (Beispiel)",
+      "supportType": "TRIPOD_WITH_HEAD",
+      "maxLoadKg": 8,
+      "weightKg": 1.6,
+      "source": {
+        "kind": "USER",
+        "note": "Beispiel",
+        "verified": false
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "kind": "STAR_TRACKER",
+      "id": "7c2e4d10-0000-4000-8000-000000000006",
+      "label": "Tracker (Beispiel)",
+      "maxLoadKg": 3,
+      "weightKg": 1.1,
+      "periodicErrorArcsec": 20,
+      "wormPeriodS": 600,
+      "source": {
+        "kind": "USER",
+        "note": "Beispiel",
+        "verified": false
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "kind": "ADAPTER",
+      "id": "7c2e4d10-0000-4000-8000-000000000007",
+      "label": "Adapter EF→E (Beispiel)",
+      "mountFrom": "EF",
+      "mountTo": "E",
+      "factor": 1,
+      "weightKg": 0.12,
+      "source": {
+        "kind": "USER",
+        "note": "Beispiel",
+        "verified": false
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "kind": "SHOOTING_PROFILE",
+      "id": "7c2e4d10-0000-4000-8000-000000000008",
+      "label": "Nahaufnahme (Beispiel)",
+      "genre": "OTHER",
+      "iso": 200,
+      "shutterS": 0.004,
+      "apertureF": 11,
+      "focus": "DISTANCE",
+      "focusDistanceM": 0.5,
+      "whiteBalanceK": 5200,
+      "fileFormat": "RAW_JPEG",
+      "notes": "Beispiel",
+      "source": {
+        "kind": "USER",
+        "note": "Beispiel",
+        "verified": false
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "kind": "SHOOTING_PROFILE",
+      "id": "7c2e4d10-0000-4000-8000-000000000009",
+      "label": "Zeitraffer (Beispiel)",
+      "genre": "TIMELAPSE",
+      "iso": 100,
+      "shutterS": 0.5,
+      "apertureF": 8,
+      "focus": "INFINITY",
+      "fileFormat": "RAW",
+      "intervalS": 3,
+      "frames": 300,
+      "source": {
+        "kind": "USER",
+        "note": "Beispiel",
+        "verified": false
+      }
+    }
+  ]
+}

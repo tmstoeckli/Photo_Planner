@@ -178,6 +178,243 @@
         "note": "Herstellerangabe (Sony-Datenblatt), ungeprüft.",
         "verified": false
       }
+    },
+    {
+      "kind": "FILTER",
+      "schemaVersion": 1,
+      "id": "5a0e1c00-0000-4000-8000-000000000040",
+      "label": "ND 3 Blenden (ND8, 0,9)",
+      "filterType": "ND",
+      "stops": 3.0,
+      "source": {
+        "kind": "BUILTIN",
+        "note": "Generischer Richtwert, kein bestimmtes Produkt; vor Gebrauch an die eigene Ausrüstung anpassen.",
+        "verified": false
+      }
+    },
+    {
+      "kind": "FILTER",
+      "schemaVersion": 1,
+      "id": "5a0e1c00-0000-4000-8000-000000000041",
+      "label": "ND 6 Blenden (ND64, 1,8)",
+      "filterType": "ND",
+      "stops": 6.0,
+      "source": {
+        "kind": "BUILTIN",
+        "note": "Generischer Richtwert, kein bestimmtes Produkt; vor Gebrauch an die eigene Ausrüstung anpassen.",
+        "verified": false
+      }
+    },
+    {
+      "kind": "FILTER",
+      "schemaVersion": 1,
+      "id": "5a0e1c00-0000-4000-8000-000000000042",
+      "label": "ND 10 Blenden (ND1000, 3,0)",
+      "filterType": "ND",
+      "stops": 10.0,
+      "source": {
+        "kind": "BUILTIN",
+        "note": "Nennwert 10 Blenden; ND1000 entspricht genau 9,97 Blenden. Generischer Richtwert.",
+        "verified": false
+      }
+    },
+    {
+      "kind": "FILTER",
+      "schemaVersion": 1,
+      "id": "5a0e1c00-0000-4000-8000-000000000043",
+      "label": "Polfilter zirkular (ca. 1,5 Blenden)",
+      "filterType": "POLARIZER",
+      "stops": 1.5,
+      "source": {
+        "kind": "BUILTIN",
+        "note": "Lichtverlust typisch 1–2 Blenden je nach Filter. Generischer Richtwert.",
+        "verified": false
+      }
+    },
+    {
+      "kind": "FILTER",
+      "schemaVersion": 1,
+      "id": "5a0e1c00-0000-4000-8000-000000000044",
+      "label": "Grauverlauf 3 Blenden (GND 0,9)",
+      "filterType": "GRADUATED_ND",
+      "stops": 3.0,
+      "source": {
+        "kind": "BUILTIN",
+        "note": "Dunkelt nur den Himmel ab; geht nicht in die Belichtungszeit ein. Generischer Richtwert.",
+        "verified": false
+      }
+    },
+    {
+      "kind": "FILTER_HOLDER",
+      "schemaVersion": 1,
+      "id": "5a0e1c00-0000-4000-8000-000000000050",
+      "label": "Filterhalter 100 mm (3 Steckplätze)",
+      "sizeMm": 100.0,
+      "slots": 3,
+      "source": {
+        "kind": "BUILTIN",
+        "note": "Generischer Richtwert, kein bestimmtes Produkt; vor Gebrauch an die eigene Ausrüstung anpassen.",
+        "verified": false
+      }
+    },
+    {
+      "kind": "SUPPORT",
+      "schemaVersion": 1,
+      "id": "5a0e1c00-0000-4000-8000-000000000055",
+      "label": "Stativ mit Kugelkopf",
+      "supportType": "TRIPOD_WITH_HEAD",
+      "source": {
+        "kind": "BUILTIN",
+        "note": "Traglast und Gewicht bitte im eigenen Profil eintragen.",
+        "verified": false
+      }
+    },
+    {
+      "kind": "SUPPORT",
+      "schemaVersion": 1,
+      "id": "5a0e1c00-0000-4000-8000-000000000056",
+      "label": "Panoramakopf",
+      "supportType": "PANORAMA_HEAD",
+      "source": {
+        "kind": "BUILTIN",
+        "note": "Traglast und Gewicht bitte im eigenen Profil eintragen.",
+        "verified": false
+      }
+    },
+    {
+      "kind": "STAR_TRACKER",
+      "schemaVersion": 1,
+      "id": "5a0e1c00-0000-4000-8000-000000000060",
+      "label": "Startracker generisch",
+      "maxLoadKg": 3.0,
+      "source": {
+        "kind": "BUILTIN",
+        "note": "Traglast 3 kg als Richtwert; periodischer Fehler unbekannt (im eigenen Profil eintragen).",
+        "verified": false
+      }
+    },
+    {
+      "kind": "ADAPTER",
+      "schemaVersion": 1,
+      "id": "5a0e1c00-0000-4000-8000-000000000065",
+      "label": "Adapter ohne Optik (1,0×)",
+      "factor": 1.0,
+      "source": {
+        "kind": "BUILTIN",
+        "note": "Generischer Richtwert, kein bestimmtes Produkt; vor Gebrauch an die eigene Ausrüstung anpassen.",
+        "verified": false
+      }
+    },
+    {
+      "kind": "ADAPTER",
+      "schemaVersion": 1,
+      "id": "5a0e1c00-0000-4000-8000-000000000066",
+      "label": "Speedbooster 0,71×",
+      "factor": 0.71,
+      "source": {
+        "kind": "BUILTIN",
+        "note": "Generischer Richtwert, kein bestimmtes Produkt; vor Gebrauch an die eigene Ausrüstung anpassen.",
+        "verified": false
+      }
+    },
+    {
+      "kind": "SHOOTING_PROFILE",
+      "schemaVersion": 1,
+      "id": "5a0e1c00-0000-4000-8000-000000000070",
+      "label": "Landschaft",
+      "genre": "LANDSCAPE",
+      "iso": 100.0,
+      "shutterS": 0.008,
+      "apertureF": 8.0,
+      "focus": "HYPERFOCAL",
+      "whiteBalanceK": 5500,
+      "fileFormat": "RAW",
+      "notes": "Tageslicht, Stativ; Fokus auf die Hyperfokaldistanz.",
+      "source": {
+        "kind": "BUILTIN",
+        "note": "Generischer Richtwert, kein bestimmtes Produkt; vor Gebrauch an die eigene Ausrüstung anpassen.",
+        "verified": false
+      }
+    },
+    {
+      "kind": "SHOOTING_PROFILE",
+      "schemaVersion": 1,
+      "id": "5a0e1c00-0000-4000-8000-000000000071",
+      "label": "Mond (Vollmond, Looney-11-Regel)",
+      "genre": "MOON",
+      "iso": 100.0,
+      "shutterS": 0.008,
+      "apertureF": 11.0,
+      "focus": "INFINITY",
+      "whiteBalanceK": 5500,
+      "fileFormat": "RAW",
+      "notes": "Sonnenbeschienene Mondoberfläche: f/11, Zeit ≈ 1/ISO. Bei Sichel 1–2 Blenden länger.",
+      "source": {
+        "kind": "BUILTIN",
+        "note": "Generischer Richtwert, kein bestimmtes Produkt; vor Gebrauch an die eigene Ausrüstung anpassen.",
+        "verified": false
+      }
+    },
+    {
+      "kind": "SHOOTING_PROFILE",
+      "schemaVersion": 1,
+      "id": "5a0e1c00-0000-4000-8000-000000000072",
+      "label": "Milchstrasse",
+      "genre": "MILKY_WAY",
+      "iso": 3200.0,
+      "shutterS": 15.0,
+      "apertureF": 2.8,
+      "focus": "INFINITY",
+      "whiteBalanceK": 4000,
+      "fileFormat": "RAW",
+      "notes": "Zeit nach der NPF-Regel anpassen; Fokus von Hand auf einen hellen Stern.",
+      "source": {
+        "kind": "BUILTIN",
+        "note": "Generischer Richtwert, kein bestimmtes Produkt; vor Gebrauch an die eigene Ausrüstung anpassen.",
+        "verified": false
+      }
+    },
+    {
+      "kind": "SHOOTING_PROFILE",
+      "schemaVersion": 1,
+      "id": "5a0e1c00-0000-4000-8000-000000000073",
+      "label": "Sternspuren",
+      "genre": "STAR_TRAILS",
+      "iso": 800.0,
+      "shutterS": 30.0,
+      "apertureF": 4.0,
+      "focus": "INFINITY",
+      "whiteBalanceK": 4000,
+      "fileFormat": "RAW",
+      "intervalS": 31.0,
+      "frames": 240,
+      "notes": "Viele Einzelaufnahmen ohne Pause, später addiert (2 h bei 30 s).",
+      "source": {
+        "kind": "BUILTIN",
+        "note": "Generischer Richtwert, kein bestimmtes Produkt; vor Gebrauch an die eigene Ausrüstung anpassen.",
+        "verified": false
+      }
+    },
+    {
+      "kind": "SHOOTING_PROFILE",
+      "schemaVersion": 1,
+      "id": "5a0e1c00-0000-4000-8000-000000000074",
+      "label": "Zeitraffer",
+      "genre": "TIMELAPSE",
+      "iso": 100.0,
+      "shutterS": 0.016666666666666666,
+      "apertureF": 8.0,
+      "focus": "INFINITY",
+      "whiteBalanceK": 5500,
+      "fileFormat": "RAW",
+      "intervalS": 5.0,
+      "frames": 300,
+      "notes": "Fester Weissabgleich gegen Flackern; 300 Bilder ergeben bei 25 B/s 12 s Video.",
+      "source": {
+        "kind": "BUILTIN",
+        "note": "Generischer Richtwert, kein bestimmtes Produkt; vor Gebrauch an die eigene Ausrüstung anpassen.",
+        "verified": false
+      }
     }
   ]
 }

@@ -128,7 +128,7 @@ select {
 input[type="radio"] {
   width: auto;
 }
-.sidebar label > input:not([type="radio"]):only-of-type {
+.sidebar label > input:not([type="radio"]):not([type="checkbox"]):only-of-type {
   width: 100%;
   box-sizing: border-box;
 }
@@ -914,4 +914,93 @@ input[type="date"] {
   width: auto;
   min-width: 11rem;
   max-width: 100%;
+}
+
+/* Fotorechner (P3 Etappe 1) */
+.panel.wide {
+  grid-column: 1 / -1;
+}
+.calc-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(360px, 100%), 1fr));
+  gap: 0 1.2rem;
+}
+.calc-sub {
+  margin-top: 0.6rem;
+  min-width: 0;
+}
+.calc-sub > h2 {
+  font-size: 0.95rem;
+}
+.calc p {
+  margin: 0.3rem 0;
+}
+.calc .small {
+  font-size: 0.75rem;
+}
+svg.depth-bar {
+  width: 100%;
+  height: auto;
+  max-height: 70px;
+}
+svg.depth-bar .axis {
+  stroke: var(--muted);
+  stroke-width: 1;
+}
+svg.depth-bar text {
+  fill: var(--muted);
+  font-size: 10px;
+}
+svg.depth-bar .sharp {
+  fill: var(--accent);
+  opacity: 0.45;
+}
+svg.depth-bar .stack {
+  fill: var(--ok);
+}
+svg.depth-bar .focus {
+  stroke: var(--fg);
+  stroke-width: 2;
+}
+svg.depth-bar .hyper {
+  stroke: var(--warn-strong);
+  stroke-width: 1.5;
+  stroke-dasharray: 3 2;
+}
+table.calc-table,
+table.calc-compare {
+  border-collapse: collapse;
+  font-size: 0.82rem;
+}
+table.calc-table td,
+table.calc-table th,
+table.calc-compare td,
+table.calc-compare th {
+  padding: 0.15rem 0.5rem;
+  border-bottom: 1px solid var(--line);
+  text-align: right;
+  white-space: nowrap;
+}
+table.calc-compare tbody th {
+  text-align: left;
+  font-weight: normal;
+  color: var(--muted);
+}
+table.calc-compare thead th {
+  max-width: 16rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+table.calc-compare th.current {
+  background: var(--highlight);
+}
+details.accessories fieldset {
+  border: 1px solid var(--border);
+  margin: 0.3rem 0;
+  padding: 0.2rem 0.5rem;
+}
+details.accessories summary {
+  cursor: pointer;
+  font-size: 0.85rem;
+  margin: 0.3rem 0;
 }

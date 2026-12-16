@@ -5,15 +5,27 @@
  * Konverter, Crop, Format, Fokus). Bildwinkel und Breathing rechnet der Kern.
  */
 import {
+  ACCESSORY_KINDS,
   CameraRig,
   EquipmentProfile,
+  type AdapterProfile,
   type AspectRatio,
   type CameraBodyProfile,
   type LensProfile,
+  type ShootingProfile,
   type TeleconverterProfile,
 } from "@photoplanner/contracts";
 
-export type { AspectRatio, CameraBodyProfile, EquipmentProfile, LensProfile, TeleconverterProfile };
+export type { AspectRatio, CameraBodyProfile, EquipmentProfile, LensProfile, ShootingProfile, TeleconverterProfile };
+
+export type AccessoryKind = (typeof ACCESSORY_KINDS)[number];
+export { ACCESSORY_KINDS };
+export const isAccessory = (p: EquipmentProfile): boolean => (ACCESSORY_KINDS as readonly string[]).includes(p.kind);
+
+/** Produkt der Adapter-Faktoren (1 = kein Adapter oder ohne Optik). */
+export function adapterFactor(accessories: EquipmentProfile[]): number {
+  return accessories.filter((p): p is AdapterProfile => p.kind === "ADAPTER").reduce((f, a) => f * a.factor, 1);
+}
 
 export const ASPECT_RATIOS: AspectRatio[] = ["NATIVE", "3:2", "4:3", "16:9", "1:1"];
 
@@ -33,6 +45,12 @@ export interface RigChoice {
   aspectRatio: AspectRatio;
   /** `null` = Unendlich. */
   focusDistanceM: number | null;
+  /** Zubehör (CAM-002): Filter, Halter, Stativ/Kopf, Startracker, Adapter. */
+  accessories: EquipmentProfile[];
+  /** Zubehör-IDs ohne Profil (bleiben erhalten). */
+  missingAccessoryIds: string[];
+  /** Aufnahmeprofil (CAM-002). */
+  shooting: ShootingProfile | null;
 }
 
 export type Lookup = (id: string | undefined) => EquipmentProfile | undefined;
@@ -50,17 +68,22 @@ function ofKind<K extends EquipmentProfile["kind"]>(
 /** Auswahl aus einem gespeicherten CameraRig zurückgewinnen. */
 export function choiceFromRig(rig: CameraRig, find: Lookup): RigChoice {
   const tc = ofKind(find, rig.teleconverterId, "TELECONVERTER");
+  const accessories = (rig.accessoryIds ?? []).map((id) => find(id)).filter((p): p is EquipmentProfile => p !== undefined && isAccessory(p));
+  const known = new Set(accessories.map((p) => p.id.toLowerCase()));
   return {
     body: ofKind(find, rig.cameraBodyId, "CAMERA_BODY"),
     lens: ofKind(find, rig.lensId, "LENS"),
     tc,
     sensorWidthMm: rig.sensorWidthMm,
     sensorHeightMm: rig.sensorHeightMm,
-    lensFocalMm: rig.focalLengthMm / (tc?.factor ?? 1),
+    lensFocalMm: rig.focalLengthMm / ((tc?.factor ?? 1) * adapterFactor(accessories)),
     crop: rig.cropMode !== "FULL_SENSOR",
     orientation: rig.orientation,
     aspectRatio: rig.aspectRatio ?? "NATIVE",
     focusDistanceM: rig.focusDistanceM ?? null,
+    accessories,
+    missingAccessoryIds: (rig.accessoryIds ?? []).filter((id) => !known.has(id.toLowerCase())),
+    shooting: ofKind(find, rig.shootingProfileId, "SHOOTING_PROFILE"),
   };
 }
 
@@ -88,7 +111,10 @@ export function composeRig(prev: CameraRig, c: RigChoice): { rig: CameraRig; not
       );
     lensFocal = clamped;
   }
-  const focal = Math.round(lensFocal * (tc?.factor ?? 1) * 1e6) / 1e6;
+  const accessories = c.accessories ?? [];
+  const adapter = adapterFactor(accessories);
+  if (accessories.filter((p) => p.kind === "ADAPTER").length > 1) notes.push("Mehr als ein Adapter gewählt: Faktoren werden multipliziert.");
+  const focal = Math.round(lensFocal * (tc?.factor ?? 1) * adapter * 1e6) / 1e6;
 
   let cropMode: CameraRig["cropMode"] = "FULL_SENSOR";
   let customCropFactor: number | undefined;
@@ -122,7 +148,9 @@ export function composeRig(prev: CameraRig, c: RigChoice): { rig: CameraRig; not
 
   const sensor = body ? `${body.label}` : `${num(c.sensorWidthMm)} × ${num(c.sensorHeightMm)} mm`;
   const optic = lens ? `${lens.label} bei ${num(lensFocal)} mm` : `${num(lensFocal)} mm`;
-  const label = [sensor, optic, tc ? `× ${num(tc.factor)} = ${num(focal)} mm` : null].filter(Boolean).join(" · ");
+  const factor = (tc?.factor ?? 1) * adapter;
+  const label = [sensor, optic, factor !== 1 ? `× ${num(factor, 2)} = ${num(focal)} mm` : null].filter(Boolean).join(" · ");
+  const accessoryIds = [...accessories.map((p) => p.id), ...(c.missingAccessoryIds ?? [])];
 
   const rig: CameraRig = {
     schemaVersion: 1,
@@ -142,13 +170,15 @@ export function composeRig(prev: CameraRig, c: RigChoice): { rig: CameraRig; not
     ...(aspectRatio !== "NATIVE" ? { aspectRatio } : {}),
     ...(focus !== null ? { focusDistanceM: Math.round(focus * 1000) / 1000 } : {}),
     ...(focus !== null && lens?.focusBreathing ? { focusBreathing: lens.focusBreathing } : {}),
+    ...(accessoryIds.length > 0 ? { accessoryIds } : {}),
+    ...(c.shooting ? { shootingProfileId: c.shooting.id } : {}),
   };
   return { rig, notes };
 }
 
 /** Profile, auf die ein Rig verweist (für die Kopie im Projekt). */
 export function usedProfiles(rig: CameraRig, find: Lookup): EquipmentProfile[] {
-  return [rig.cameraBodyId, rig.lensId, rig.teleconverterId]
+  return [rig.cameraBodyId, rig.lensId, rig.teleconverterId, ...(rig.accessoryIds ?? []), rig.shootingProfileId]
     .map((id) => find(id))
     .filter((p): p is EquipmentProfile => p !== undefined);
 }
@@ -164,6 +194,21 @@ export const KIND_LABEL: Record<EquipmentProfile["kind"], string> = {
   CAMERA_BODY: "Kamera",
   LENS: "Objektiv",
   TELECONVERTER: "Telekonverter",
+  FILTER: "Filter",
+  FILTER_HOLDER: "Filterhalter",
+  SUPPORT: "Stativ und Kopf",
+  STAR_TRACKER: "Startracker",
+  ADAPTER: "Adapter",
+  SHOOTING_PROFILE: "Aufnahmeprofil",
+};
+
+export const GENRE_LABEL: Record<ShootingProfile["genre"], string> = {
+  LANDSCAPE: "Landschaft",
+  MOON: "Mond",
+  MILKY_WAY: "Milchstrasse",
+  STAR_TRAILS: "Sternspuren",
+  TIMELAPSE: "Zeitraffer",
+  OTHER: "Andere",
 };
 
 export function sourceText(p: EquipmentProfile): string {
@@ -199,6 +244,28 @@ export function blankProfile(kind: EquipmentProfile["kind"]): EquipmentProfile {
       };
     case "TELECONVERTER":
       return { ...common, kind, label: "Neuer Telekonverter", factor: 1.4 };
+    case "FILTER":
+      return { ...common, kind, label: "Neuer Filter", filterType: "ND", stops: 3 };
+    case "FILTER_HOLDER":
+      return { ...common, kind, label: "Neuer Filterhalter", sizeMm: 100, slots: 3 };
+    case "SUPPORT":
+      return { ...common, kind, label: "Neues Stativ", supportType: "TRIPOD_WITH_HEAD" };
+    case "STAR_TRACKER":
+      return { ...common, kind, label: "Neuer Startracker", maxLoadKg: 3 };
+    case "ADAPTER":
+      return { ...common, kind, label: "Neuer Adapter", factor: 1 };
+    case "SHOOTING_PROFILE":
+      return {
+        ...common,
+        kind,
+        label: "Neues Aufnahmeprofil",
+        genre: "OTHER",
+        iso: 100,
+        shutterS: 1 / 125,
+        apertureF: 8,
+        focus: "INFINITY",
+        fileFormat: "RAW",
+      };
   }
 }
 

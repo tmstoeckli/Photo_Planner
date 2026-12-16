@@ -366,6 +366,20 @@
                 "additionalProperties": false
               }
             ]
+          },
+          "accessoryIds": {
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          "shootingProfileId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
           }
         },
         "required": [
@@ -1187,6 +1201,20 @@
                         "additionalProperties": false
                       }
                     ]
+                  },
+                  "accessoryIds": {
+                    "maxItems": 20,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    }
+                  },
+                  "shootingProfileId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                   }
                 },
                 "required": [
@@ -1391,6 +1419,41 @@
                   ]
                 }
               },
+              "weightKg": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 100
+              },
+              "shutterMaxS": {
+                "type": "number",
+                "minimum": 1,
+                "maximum": 3600
+              },
+              "shutterMinS": {
+                "type": "number",
+                "minimum": 0.000015625,
+                "maximum": 1
+              },
+              "dynamicRangeEv": {
+                "type": "number",
+                "minimum": 1,
+                "maximum": 25
+              },
+              "rawFileMb": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 2000
+              },
+              "jpegFileMb": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 500
+              },
+              "minFrameGapS": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 60
+              },
               "source": {
                 "type": "object",
                 "properties": {
@@ -1557,6 +1620,11 @@
               "teleconverterCompatible": {
                 "type": "boolean"
               },
+              "weightKg": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 100
+              },
               "source": {
                 "type": "object",
                 "properties": {
@@ -1627,6 +1695,11 @@
                 "minimum": 1,
                 "maximum": 4
               },
+              "weightKg": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 100
+              },
               "source": {
                 "type": "object",
                 "properties": {
@@ -1663,9 +1736,839 @@
               "source"
             ],
             "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "schemaVersion": {
+                "type": "number",
+                "const": 1
+              },
+              "kind": {
+                "type": "string",
+                "const": "FILTER"
+              },
+              "id": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              "label": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "manufacturer": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "filterType": {
+                "type": "string",
+                "enum": [
+                  "ND",
+                  "POLARIZER",
+                  "GRADUATED_ND",
+                  "OTHER"
+                ]
+              },
+              "stops": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 30
+              },
+              "form": {
+                "type": "string",
+                "enum": [
+                  "SCREW",
+                  "SQUARE"
+                ]
+              },
+              "sizeMm": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 300
+              },
+              "source": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "BUILTIN",
+                      "USER",
+                      "IMPORTED"
+                    ]
+                  },
+                  "note": {
+                    "type": "string",
+                    "maxLength": 2000
+                  },
+                  "verified": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "note",
+                  "verified"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "schemaVersion",
+              "kind",
+              "id",
+              "label",
+              "filterType",
+              "stops",
+              "source"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "schemaVersion": {
+                "type": "number",
+                "const": 1
+              },
+              "kind": {
+                "type": "string",
+                "const": "FILTER_HOLDER"
+              },
+              "id": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              "label": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "manufacturer": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "sizeMm": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 300
+              },
+              "slots": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 6
+              },
+              "weightKg": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 100
+              },
+              "source": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "BUILTIN",
+                      "USER",
+                      "IMPORTED"
+                    ]
+                  },
+                  "note": {
+                    "type": "string",
+                    "maxLength": 2000
+                  },
+                  "verified": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "note",
+                  "verified"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "schemaVersion",
+              "kind",
+              "id",
+              "label",
+              "sizeMm",
+              "slots",
+              "source"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "schemaVersion": {
+                "type": "number",
+                "const": 1
+              },
+              "kind": {
+                "type": "string",
+                "const": "SUPPORT"
+              },
+              "id": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              "label": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "manufacturer": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "supportType": {
+                "type": "string",
+                "enum": [
+                  "TRIPOD",
+                  "HEAD",
+                  "TRIPOD_WITH_HEAD",
+                  "PANORAMA_HEAD"
+                ]
+              },
+              "maxLoadKg": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 500
+              },
+              "weightKg": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 100
+              },
+              "source": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "BUILTIN",
+                      "USER",
+                      "IMPORTED"
+                    ]
+                  },
+                  "note": {
+                    "type": "string",
+                    "maxLength": 2000
+                  },
+                  "verified": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "note",
+                  "verified"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "schemaVersion",
+              "kind",
+              "id",
+              "label",
+              "supportType",
+              "source"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "schemaVersion": {
+                "type": "number",
+                "const": 1
+              },
+              "kind": {
+                "type": "string",
+                "const": "STAR_TRACKER"
+              },
+              "id": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              "label": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "manufacturer": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "maxLoadKg": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 500
+              },
+              "weightKg": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 100
+              },
+              "periodicErrorArcsec": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 600
+              },
+              "wormPeriodS": {
+                "type": "number",
+                "minimum": 10,
+                "maximum": 10000
+              },
+              "source": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "BUILTIN",
+                      "USER",
+                      "IMPORTED"
+                    ]
+                  },
+                  "note": {
+                    "type": "string",
+                    "maxLength": 2000
+                  },
+                  "verified": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "note",
+                  "verified"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "schemaVersion",
+              "kind",
+              "id",
+              "label",
+              "maxLoadKg",
+              "source"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "schemaVersion": {
+                "type": "number",
+                "const": 1
+              },
+              "kind": {
+                "type": "string",
+                "const": "ADAPTER"
+              },
+              "id": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              "label": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "manufacturer": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "mountFrom": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 50
+              },
+              "mountTo": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 50
+              },
+              "factor": {
+                "type": "number",
+                "minimum": 0.3,
+                "maximum": 2
+              },
+              "weightKg": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 100
+              },
+              "source": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "BUILTIN",
+                      "USER",
+                      "IMPORTED"
+                    ]
+                  },
+                  "note": {
+                    "type": "string",
+                    "maxLength": 2000
+                  },
+                  "verified": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "note",
+                  "verified"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "schemaVersion",
+              "kind",
+              "id",
+              "label",
+              "factor",
+              "source"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "schemaVersion": {
+                "type": "number",
+                "const": 1
+              },
+              "kind": {
+                "type": "string",
+                "const": "SHOOTING_PROFILE"
+              },
+              "id": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              "label": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "manufacturer": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "genre": {
+                "type": "string",
+                "enum": [
+                  "LANDSCAPE",
+                  "MOON",
+                  "MILKY_WAY",
+                  "STAR_TRAILS",
+                  "TIMELAPSE",
+                  "OTHER"
+                ]
+              },
+              "iso": {
+                "type": "number",
+                "minimum": 25,
+                "maximum": 409600
+              },
+              "shutterS": {
+                "type": "number",
+                "minimum": 0.000015625,
+                "maximum": 86400
+              },
+              "apertureF": {
+                "type": "number",
+                "minimum": 0.5,
+                "maximum": 64
+              },
+              "focus": {
+                "type": "string",
+                "enum": [
+                  "INFINITY",
+                  "HYPERFOCAL",
+                  "DISTANCE",
+                  "AUTO"
+                ]
+              },
+              "focusDistanceM": {
+                "type": "number",
+                "minimum": 0.01,
+                "maximum": 1000000
+              },
+              "whiteBalanceK": {
+                "type": "integer",
+                "minimum": 2000,
+                "maximum": 12000
+              },
+              "fileFormat": {
+                "type": "string",
+                "enum": [
+                  "RAW",
+                  "JPEG",
+                  "RAW_JPEG"
+                ]
+              },
+              "intervalS": {
+                "type": "number",
+                "minimum": 0.1,
+                "maximum": 86400
+              },
+              "frames": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 100000
+              },
+              "notes": {
+                "type": "string",
+                "maxLength": 2000
+              },
+              "source": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "BUILTIN",
+                      "USER",
+                      "IMPORTED"
+                    ]
+                  },
+                  "note": {
+                    "type": "string",
+                    "maxLength": 2000
+                  },
+                  "verified": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "note",
+                  "verified"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "schemaVersion",
+              "kind",
+              "id",
+              "label",
+              "genre",
+              "iso",
+              "shutterS",
+              "apertureF",
+              "focus",
+              "fileFormat",
+              "source"
+            ],
+            "additionalProperties": false
           }
         ]
       }
+    },
+    "photoCalc": {
+      "type": "object",
+      "properties": {
+        "schemaVersion": {
+          "type": "number",
+          "const": 1
+        },
+        "shot": {
+          "type": "object",
+          "properties": {
+            "iso": {
+              "type": "number",
+              "minimum": 25,
+              "maximum": 409600
+            },
+            "shutterS": {
+              "type": "number",
+              "minimum": 0.000015625,
+              "maximum": 86400
+            },
+            "apertureF": {
+              "type": "number",
+              "minimum": 0.5,
+              "maximum": 64
+            },
+            "whiteBalanceK": {
+              "type": "integer",
+              "minimum": 2000,
+              "maximum": 12000
+            },
+            "fileFormat": {
+              "type": "string",
+              "enum": [
+                "RAW",
+                "JPEG",
+                "RAW_JPEG"
+              ]
+            }
+          },
+          "required": [
+            "iso",
+            "shutterS",
+            "apertureF",
+            "fileFormat"
+          ],
+          "additionalProperties": false
+        },
+        "dof": {
+          "type": "object",
+          "properties": {
+            "cocDivisor": {
+              "type": "number",
+              "minimum": 500,
+              "maximum": 5000
+            },
+            "cocMm": {
+              "type": "number",
+              "minimum": 0.001,
+              "maximum": 0.2
+            },
+            "focus": {
+              "type": "string",
+              "enum": [
+                "CAMERA",
+                "HYPERFOCAL"
+              ]
+            },
+            "stackNearM": {
+              "type": "number",
+              "minimum": 0.01,
+              "maximum": 100000
+            },
+            "stackFarM": {
+              "type": "number",
+              "minimum": 0.01,
+              "maximum": 1000000
+            },
+            "stackOverlap": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 0.5
+            }
+          },
+          "required": [
+            "cocDivisor",
+            "focus",
+            "stackOverlap"
+          ],
+          "additionalProperties": false
+        },
+        "exposure": {
+          "type": "object",
+          "properties": {
+            "extraFilterStops": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 30
+            },
+            "equivalentIso": {
+              "type": "number",
+              "minimum": 25,
+              "maximum": 409600
+            },
+            "equivalentApertureF": {
+              "type": "number",
+              "minimum": 0.5,
+              "maximum": 64
+            },
+            "hdrFrames": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 15
+            },
+            "hdrStepEv": {
+              "type": "number",
+              "minimum": 0.3,
+              "maximum": 4
+            },
+            "sceneDynamicRangeEv": {
+              "type": "number",
+              "minimum": 1,
+              "maximum": 30
+            }
+          },
+          "required": [
+            "extraFilterStops",
+            "hdrFrames",
+            "hdrStepEv"
+          ],
+          "additionalProperties": false
+        },
+        "astro": {
+          "type": "object",
+          "properties": {
+            "npfTolerance": {
+              "type": "number",
+              "minimum": 0.5,
+              "maximum": 5
+            },
+            "declination": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "mode": {
+                      "type": "string",
+                      "const": "POINTING"
+                    }
+                  },
+                  "required": [
+                    "mode"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "mode": {
+                      "type": "string",
+                      "const": "MANUAL"
+                    },
+                    "deg": {
+                      "type": "number",
+                      "minimum": -90,
+                      "maximum": 90
+                    }
+                  },
+                  "required": [
+                    "mode",
+                    "deg"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
+            },
+            "pixelPitchUm": {
+              "type": "number",
+              "minimum": 0.5,
+              "maximum": 30
+            },
+            "sequenceFrames": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100000
+            },
+            "sequenceGapS": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 3600
+            }
+          },
+          "required": [
+            "npfTolerance",
+            "declination",
+            "sequenceFrames",
+            "sequenceGapS"
+          ],
+          "additionalProperties": false
+        },
+        "panorama": {
+          "type": "object",
+          "properties": {
+            "horizontalDeg": {
+              "type": "number",
+              "minimum": 1,
+              "maximum": 360
+            },
+            "verticalDeg": {
+              "type": "number",
+              "minimum": 1,
+              "maximum": 180
+            },
+            "overlap": {
+              "type": "number",
+              "minimum": 0.05,
+              "maximum": 0.8
+            }
+          },
+          "required": [
+            "horizontalDeg",
+            "verticalDeg",
+            "overlap"
+          ],
+          "additionalProperties": false
+        },
+        "timelapse": {
+          "type": "object",
+          "properties": {
+            "intervalS": {
+              "type": "number",
+              "minimum": 0.1,
+              "maximum": 86400
+            },
+            "clipS": {
+              "type": "number",
+              "minimum": 1,
+              "maximum": 36000
+            },
+            "fps": {
+              "type": "number",
+              "minimum": 1,
+              "maximum": 120
+            }
+          },
+          "required": [
+            "intervalS",
+            "clipS",
+            "fps"
+          ],
+          "additionalProperties": false
+        },
+        "storage": {
+          "type": "object",
+          "properties": {
+            "cardGb": {
+              "type": "number",
+              "minimum": 0.1,
+              "maximum": 100000
+            }
+          },
+          "required": [
+            "cardGb"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "shot",
+        "dof",
+        "exposure",
+        "astro",
+        "panorama",
+        "timelapse",
+        "storage"
+      ],
+      "additionalProperties": false
     }
   },
   "required": [

@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "shot": {
+    "iso": 100,
+    "shutterS": 0.008,
+    "apertureF": 8,
+    "fileFormat": "RAW"
+  },
+  "dof": {
+    "cocDivisor": 1500,
+    "focus": "CAMERA",
+    "stackOverlap": 0.1
+  },
+  "exposure": {
+    "extraFilterStops": 0,
+    "hdrFrames": 3,
+    "hdrStepEv": 2
+  },
+  "astro": {
+    "npfTolerance": 1,
+    "declination": {
+      "mode": "POINTING"
+    },
+    "sequenceFrames": 1,
+    "sequenceGapS": 1
+  },
+  "panorama": {
+    "horizontalDeg": 120,
+    "verticalDeg": 40,
+    "overlap": 0.3
+  },
+  "timelapse": {
+    "intervalS": 5,
+    "clipS": 10,
+    "fps": 25
+  },
+  "storage": {
+    "cardGb": 128
+  }
+}

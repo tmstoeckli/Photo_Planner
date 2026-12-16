@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "kind": "STAR_TRACKER",
+  "id": "7c2e4d10-0000-4000-8000-000000000006",
+  "label": "Tracker (Beispiel)",
+  "maxLoadKg": 3,
+  "weightKg": 1.1,
+  "periodicErrorArcsec": 20,
+  "source": {
+    "kind": "USER",
+    "note": "Beispiel",
+    "verified": false
+  }
+}

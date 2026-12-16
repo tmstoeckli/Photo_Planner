@@ -32,6 +32,13 @@ export const CameraRig = z
     focusDistanceM: z.number().gt(0).max(1_000_000).optional(),
     /** Fokus-Breathing (Kopie aus dem Objektivprofil); fehlt = unbekannt. */
     focusBreathing: FocusBreathing.optional(),
+    /**
+     * Zubehör (CAM-002, seit P3 Etappe 1, optional): Filter, Filterhalter, Stativ/Kopf, Startracker, Adapter.
+     * Ein Adapter-Faktor ist wie der Konverter bereits in `focalLengthMm` enthalten.
+     */
+    accessoryIds: z.array(Uuid).max(20).optional(),
+    /** Gewähltes Aufnahmeprofil (CAM-002, optional). */
+    shootingProfileId: Uuid.optional(),
   })
   .refine((r) => (r.cropMode === "CUSTOM") === (r.customCropFactor !== undefined), {
     message: "customCropFactor ist genau dann anzugeben, wenn cropMode = CUSTOM",
@@ -44,5 +51,9 @@ export const CameraRig = z
   .refine((r) => r.teleconverterId === undefined || r.lensId !== undefined, {
     message: "teleconverterId nur zusammen mit lensId",
     path: ["teleconverterId"],
+  })
+  .refine((r) => r.accessoryIds === undefined || new Set(r.accessoryIds.map((id) => id.toLowerCase())).size === r.accessoryIds.length, {
+    message: "accessoryIds ohne Wiederholungen",
+    path: ["accessoryIds"],
   });
 export type CameraRig = z.infer<typeof CameraRig>;

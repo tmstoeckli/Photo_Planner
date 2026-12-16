@@ -5,8 +5,8 @@
 //! * [`projection`]: Ausrichtung der Kamera (Azimut, Elevation, Roll) und Projektion einer
 //!   Richtung in das Bildfeld – Grundlage des 2D-Suchers (ADR-0009).
 //!
-//! * [`equipment`]: Kamera-, Objektiv- und Konverterprofile (CAM-001), Austauschdatei und
-//!   mitgelieferte Profile.
+//! * [`equipment`]: Kamera-, Objektiv- und Konverterprofile (CAM-001), Zubehör und Aufnahmeprofile
+//!   (CAM-002, P3 Etappe 1), Austauschdatei und mitgelieferte Profile.
 //!
 //! Fokus-Breathing wirkt auf den Bildwinkel, wenn das Objektivprofil es angibt; Verzeichnung wird
 //! nur gespeichert, noch nicht gerechnet.
@@ -18,7 +18,7 @@ pub mod projection;
 pub use camera::{
     field_of_view, ActiveFrame, AspectRatio, CameraRig, CameraRigV1, CropMode, FieldOfView, FocusBreathing, Orientation,
 };
-pub use equipment::{builtin_profiles, EquipmentLibrary, EquipmentProfile, ProfileSource, SourceKind};
+pub use equipment::{builtin_profiles, EquipmentLibrary, EquipmentProfile, FileFormat, ProfileSource, SourceKind};
 pub use projection::{CameraPointing, ImagePoint};
 
 /// Version dieses Crates für die Provenienz.

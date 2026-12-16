@@ -4,7 +4,8 @@
  */
 import { z } from "zod";
 import { CameraRig } from "./camera-rig.ts";
-import { EquipmentProfile } from "./equipment.ts";
+import { ACCESSORY_KINDS, EquipmentProfile } from "./equipment.ts";
+import { PhotoCalcSettings } from "./photo-calc.ts";
 import { Label, LatitudeDeg, LongitudeDeg, UtcTimestamp, Uuid } from "./common.ts";
 import { Observer } from "./observer.ts";
 import { Scenario } from "./scenario.ts";
@@ -50,6 +51,8 @@ export const Project = z
     view: ProjectView.optional(),
     /** Kopien der verwendeten Kamera-/Objektivprofile (CAM-001, seit P2 Etappe 2, optional). */
     equipment: z.array(EquipmentProfile).max(1000).optional(),
+    /** Einstellungen der Fotorechner (CAL-001…005, seit P3 Etappe 1, optional; gelten für alle Kombinationen). */
+    photoCalc: PhotoCalcSettings.optional(),
   })
   .superRefine((p, ctx) => {
     const ids = new Set<string>();
@@ -69,6 +72,7 @@ export const Project = z
         [r.lensId, "lensId", "LENS"],
         [r.teleconverterId, "teleconverterId", "TELECONVERTER"],
       ];
+      refs.push([r.shootingProfileId, "shootingProfileId", "SHOOTING_PROFILE"]);
       for (const [id, field, kind] of refs)
         if (id !== undefined && kindOf.get(id) !== kind)
           ctx.addIssue({
@@ -76,6 +80,15 @@ export const Project = z
             path: ["cameraRigs", i, field],
             message: `Profil fehlt in equipment oder hat nicht die Art ${kind}`,
           });
+      (r.accessoryIds ?? []).forEach((id, j) => {
+        const kind = kindOf.get(id);
+        if (kind === undefined || !(ACCESSORY_KINDS as readonly string[]).includes(kind))
+          ctx.addIssue({
+            code: "custom",
+            path: ["cameraRigs", i, "accessoryIds", j],
+            message: "Zubehör fehlt in equipment oder ist kein Zubehör",
+          });
+      });
     });
     p.scenarios.forEach((s, i) => {
       if (!observerIds.has(s.observerId))

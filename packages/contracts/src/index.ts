@@ -7,6 +7,7 @@ export * from "./observer.ts";
 export * from "./target.ts";
 export * from "./camera-rig.ts";
 export * from "./equipment.ts";
+export * from "./photo-calc.ts";
 export * from "./scenario.ts";
 export * from "./search-query.ts";
 export * from "./search-job.ts";
@@ -21,6 +22,7 @@ import { CameraRig } from "./camera-rig.ts";
 import { DataPackage } from "./data-package.ts";
 import { EquipmentLibrary, EquipmentProfile } from "./equipment.ts";
 import { Observer } from "./observer.ts";
+import { PhotoCalcSettings } from "./photo-calc.ts";
 import { Project } from "./project.ts";
 import { ProviderCredential } from "./provider-credential.ts";
 import { Scenario } from "./scenario.ts";
@@ -37,6 +39,7 @@ export const CONTRACTS = {
   CameraRig,
   EquipmentProfile,
   EquipmentLibrary,
+  PhotoCalcSettings,
   SearchJob,
   SearchQuery,
   CalculationResult,

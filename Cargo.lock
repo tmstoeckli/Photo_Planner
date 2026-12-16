@@ -2286,6 +2286,7 @@ version = "0.1.0"
 dependencies = [
  "chrono",
  "pp-astro",
+ "pp-calc",
  "pp-core",
  "pp-geo",
  "pp-offline",
@@ -2375,6 +2376,17 @@ dependencies = [
  "serde",
  "serde_json",
  "sofars",
+]
+
+[[package]]
+name = "pp-calc"
+version = "0.1.0"
+dependencies = [
+ "pp-core",
+ "pp-photo",
+ "serde",
+ "serde_json",
+ "uuid",
 ]
 
 [[package]]

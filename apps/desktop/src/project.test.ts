@@ -57,6 +57,31 @@ describe("Projekt ↔ Arbeitszustand", () => {
     expect(back.layers).toEqual(plan.layers);
   });
 
+  it("Mehrere Kombinationen und Rechner-Einstellungen werden gespeichert (CAM-002, CAL-005)", () => {
+    const plan = samplePlan();
+    const other = { ...plan.rig, id: crypto.randomUUID(), label: "Weitwinkel 14 mm", focalLengthMm: 14 };
+    plan.otherRigs = [other];
+    plan.photoCalc = { ...plan.photoCalc, shot: { ...plan.photoCalc.shot, shutterS: 20, apertureF: 2.8 }, storage: { cardGb: 64 } };
+    const back = fromProjectJson(toProjectJson(plan));
+    expect(back.rig).toEqual(plan.rig);
+    expect(back.otherRigs).toEqual([other]);
+    expect(back.photoCalc).toEqual(plan.photoCalc);
+    // Entfernte Kombination: Varianten verlieren den Bezug statt ungültig zu werden.
+    back.otherRigs = [];
+    back.rig = other;
+    expect(() => toProjectJson(back)).not.toThrow();
+  });
+
+  it("Projekt mit Zubehör und Rechner-Einstellungen aus dem Fixture lässt sich laden und speichern", () => {
+    const plan = fromProjectJson(fixture("project.with-photo-calc.v1.json"));
+    expect(plan.otherRigs).toHaveLength(1);
+    expect(plan.otherRigs[0]!.accessoryIds).toHaveLength(4);
+    const again = JSON.parse(toProjectJson(plan)) as { equipment: { kind: string }[] };
+    expect(again.equipment.map((e) => e.kind).sort()).toEqual(
+      ["CAMERA_BODY", "CAMERA_BODY", "FILTER", "FILTER_HOLDER", "LENS", "SHOOTING_PROFILE", "STAR_TRACKER", "SUPPORT", "TELECONVERTER"].sort(),
+    );
+  });
+
   it("Refraktionsmodell und eigene Sonnenhöhen werden gespeichert (TER-005, AST-002)", () => {
     const plan: PlanState = {
       ...samplePlan(),

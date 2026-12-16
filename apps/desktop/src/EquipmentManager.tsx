@@ -15,6 +15,7 @@ import {
 } from "./api.ts";
 import {
   ASPECT_RATIOS,
+  GENRE_LABEL,
   KIND_LABEL,
   blankProfile,
   checkProfile,
@@ -25,7 +26,23 @@ import {
   type EquipmentProfile,
 } from "./equipment.ts";
 
-const KINDS: EquipmentProfile["kind"][] = ["CAMERA_BODY", "LENS", "TELECONVERTER"];
+const KINDS: EquipmentProfile["kind"][] = [
+  "CAMERA_BODY",
+  "LENS",
+  "TELECONVERTER",
+  "FILTER",
+  "FILTER_HOLDER",
+  "SUPPORT",
+  "STAR_TRACKER",
+  "ADAPTER",
+  "SHOOTING_PROFILE",
+];
+
+const FILTER_TYPE = { ND: "Graufilter (ND)", POLARIZER: "Polfilter", GRADUATED_ND: "Grauverlauf", OTHER: "anderer" } as const;
+const SUPPORT_TYPE = { TRIPOD: "Stativ", HEAD: "Kopf", TRIPOD_WITH_HEAD: "Stativ mit Kopf", PANORAMA_HEAD: "Panoramakopf" } as const;
+const FOCUS = { INFINITY: "Unendlich", HYPERFOCAL: "Hyperfokaldistanz", DISTANCE: "feste Distanz", AUTO: "Autofokus" } as const;
+const FORMAT = { RAW: "RAW", JPEG: "JPEG", RAW_JPEG: "RAW + JPEG" } as const;
+const shutter = (t: number) => (t < 0.3 ? `1/${Math.round(1 / t)} s` : `${t.toLocaleString("de-CH")} s`);
 
 function summary(p: EquipmentProfile): string {
   const f = (v: number) => v.toLocaleString("de-CH", { maximumFractionDigits: 2 });
@@ -40,6 +57,18 @@ function summary(p: EquipmentProfile): string {
       }${p.teleconverterCompatible ? ", Konverter" : ""}`;
     case "TELECONVERTER":
       return `${f(p.factor)}×`;
+    case "FILTER":
+      return `${FILTER_TYPE[p.filterType]}, ${f(p.stops)} Stufen${p.sizeMm ? `, ${f(p.sizeMm)} mm` : ""}`;
+    case "FILTER_HOLDER":
+      return `${f(p.sizeMm)} mm, ${p.slots} Steckplätze`;
+    case "SUPPORT":
+      return `${SUPPORT_TYPE[p.supportType]}${p.maxLoadKg ? `, Traglast ${f(p.maxLoadKg)} kg` : ""}`;
+    case "STAR_TRACKER":
+      return `Traglast ${f(p.maxLoadKg)} kg${p.periodicErrorArcsec ? `, PE ${f(p.periodicErrorArcsec)}″ / ${f(p.wormPeriodS ?? 0)} s` : ""}`;
+    case "ADAPTER":
+      return `${[p.mountFrom, p.mountTo].filter(Boolean).join(" → ")}${p.mountFrom || p.mountTo ? ", " : ""}${f(p.factor)}×`;
+    case "SHOOTING_PROFILE":
+      return `ISO ${p.iso}, ${shutter(p.shutterS)}, f/${f(p.apertureF)}, ${FOCUS[p.focus]}, ${FORMAT[p.fileFormat]}`;
   }
 }
 
@@ -230,6 +259,8 @@ function ProfileForm({
   // Prüfung mit dem Vertrag; leere optionale Felder fallen weg.
   const candidate: Record<string, unknown> = { ...p };
   for (const [k, v] of Object.entries(candidate)) if (v === undefined || (typeof v === "number" && Number.isNaN(v))) delete candidate[k];
+  // Distanz gilt nur bei fester Fokusdistanz (das Feld ist sonst ausgeblendet).
+  if (p.kind === "SHOOTING_PROFILE" && p.focus !== "DISTANCE") delete candidate["focusDistanceM"];
   let distortionError: string | null = null;
   if (p.kind === "LENS") {
     const d = distortionFromText(distortionText);
@@ -260,6 +291,22 @@ function ProfileForm({
     </label>
   );
 
+  const select = <T extends string>(key: string, label: string, options: Record<T, string>) => (
+    <label>
+      {label}
+      <select
+        value={(p as Record<string, unknown>)[key] as string | undefined ?? ""}
+        onChange={(e) => set({ [key]: e.target.value === "" ? undefined : e.target.value })}
+      >
+        {Object.entries(options).map(([k, v]) => (
+          <option key={k} value={k}>
+            {v as string}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+
   return (
     <form
       className="profile-form"
@@ -284,6 +331,19 @@ function ProfileForm({
             {number("pixelsHigh", "Pixel H (optional)")}
           </div>
           {number("cropModeFactor", "Crop-Modus Faktor (optional, z. B. 1,5)")}
+          <div className="row">
+            {number("shutterMinS", "Kürzeste Zeit [s] (optional, z. B. 0,000125)")}
+            {number("shutterMaxS", "Längste Zeit ohne Bulb [s] (optional)")}
+          </div>
+          <div className="row">
+            {number("dynamicRangeEv", "Dynamikumfang [EV] (optional)")}
+            {number("minFrameGapS", "Pause zwischen Aufnahmen [s] (optional)")}
+          </div>
+          <div className="row">
+            {number("rawFileMb", "RAW-Datei [MB] (optional)")}
+            {number("jpegFileMb", "JPEG-Datei [MB] (optional)")}
+            {number("weightKg", "Gewicht [kg] (optional)")}
+          </div>
           <fieldset>
             <legend>Bildformate</legend>
             {ASPECT_RATIOS.map((a) => (
@@ -314,6 +374,7 @@ function ProfileForm({
             {number("maxApertureF", "Lichtstärke f/ (optional)")}
             {number("minFocusDistanceM", "Naheinstellgrenze [m] (optional)")}
           </div>
+          {number("weightKg", "Gewicht [kg] (optional)")}
           <label className="check">
             <input
               type="checkbox"
@@ -370,7 +431,79 @@ function ProfileForm({
           </label>
         </>
       )}
-      {p.kind === "TELECONVERTER" && number("factor", "Faktor (z. B. 1,4)")}
+      {p.kind === "TELECONVERTER" && (
+        <div className="row">
+          {number("factor", "Faktor (z. B. 1,4)")}
+          {number("weightKg", "Gewicht [kg] (optional)")}
+        </div>
+      )}
+      {p.kind === "FILTER" && (
+        <>
+          <div className="row">
+            {select("filterType", "Art", FILTER_TYPE)}
+            {number("stops", "Stufen (ND8 = 3, ND1000 ≈ 10)")}
+          </div>
+          <div className="row">
+            {select("form", "Bauform (optional)", { "": "–", SCREW: "Schraubfilter", SQUARE: "Steckfilter" })}
+            {number("sizeMm", "Grösse [mm] (optional)")}
+          </div>
+        </>
+      )}
+      {p.kind === "FILTER_HOLDER" && (
+        <div className="row">
+          {number("sizeMm", "Filterbreite [mm]")}
+          {number("slots", "Steckplätze")}
+          {number("weightKg", "Gewicht [kg] (optional)")}
+        </div>
+      )}
+      {p.kind === "SUPPORT" && (
+        <div className="row">
+          {select("supportType", "Art", SUPPORT_TYPE)}
+          {number("maxLoadKg", "Traglast [kg] (optional)")}
+          {number("weightKg", "Gewicht [kg] (optional)")}
+        </div>
+      )}
+      {p.kind === "STAR_TRACKER" && (
+        <>
+          <div className="row">
+            {number("maxLoadKg", "Traglast [kg]")}
+            {number("weightKg", "Gewicht [kg] (optional)")}
+          </div>
+          <div className="row">
+            {number("periodicErrorArcsec", "Periodischer Fehler Spitze–Spitze [″] (optional)")}
+            {number("wormPeriodS", "Schneckenperiode [s]")}
+          </div>
+        </>
+      )}
+      {p.kind === "ADAPTER" && (
+        <div className="row">
+          {text("mountFrom", "Bajonett Objektiv (optional)", true)}
+          {text("mountTo", "Bajonett Kamera (optional)", true)}
+          {number("factor", "Faktor (1 = ohne Optik, 0,71 = Speedbooster)")}
+          {number("weightKg", "Gewicht [kg] (optional)")}
+        </div>
+      )}
+      {p.kind === "SHOOTING_PROFILE" && (
+        <>
+          <div className="row">
+            {select("genre", "Fotoart", GENRE_LABEL)}
+            {number("iso", "ISO")}
+            {number("shutterS", "Zeit [s] (z. B. 0,008 für 1/125)")}
+            {number("apertureF", "Blende f/")}
+          </div>
+          <div className="row">
+            {select("focus", "Fokus", FOCUS)}
+            {p.focus === "DISTANCE" && number("focusDistanceM", "Distanz [m]")}
+            {number("whiteBalanceK", "Weissabgleich [K] (leer = auto)")}
+            {select("fileFormat", "Format", FORMAT)}
+          </div>
+          <div className="row">
+            {number("intervalS", "Intervall [s] (optional)")}
+            {number("frames", "Aufnahmen (optional)")}
+          </div>
+          {text("notes", "Notizen (optional)", true)}
+        </>
+      )}
       <label>
         Quelle / Notiz
         <input value={p.source.note} onChange={(e) => set({ source: { ...p.source, note: e.target.value } })} />

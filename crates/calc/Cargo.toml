@@ -1,0 +1,17 @@
+[package]
+name = "pp-calc"
+description = "PhotoPlanner Pro – Fotorechner: Schärfentiefe, Belichtung/ND, Astro, Panorama, Zeitraffer, Speicher (CAL-001…005)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+pp-core = { path = "../core" }
+pp-photo = { path = "../photo" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+uuid = { version = "1", features = ["serde"] }
+
+[lints]
+workspace = true

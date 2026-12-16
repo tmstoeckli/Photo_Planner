@@ -1,0 +1,47 @@
+{
+  "schemaVersion": 1,
+  "shot": {
+    "iso": 100,
+    "shutterS": 0.008,
+    "apertureF": 8,
+    "whiteBalanceK": 5500,
+    "fileFormat": "RAW"
+  },
+  "dof": {
+    "cocDivisor": 1500,
+    "focus": "HYPERFOCAL",
+    "stackNearM": 0.5,
+    "stackFarM": 20,
+    "stackOverlap": 0.1
+  },
+  "exposure": {
+    "extraFilterStops": 0,
+    "equivalentIso": 400,
+    "hdrFrames": 5,
+    "hdrStepEv": 1,
+    "sceneDynamicRangeEv": 18
+  },
+  "astro": {
+    "npfTolerance": 1,
+    "declination": {
+      "mode": "MANUAL",
+      "deg": -29
+    },
+    "pixelPitchUm": 4.3,
+    "sequenceFrames": 20,
+    "sequenceGapS": 1
+  },
+  "panorama": {
+    "horizontalDeg": 360,
+    "verticalDeg": 60,
+    "overlap": 0.95
+  },
+  "timelapse": {
+    "intervalS": 5,
+    "clipS": 12,
+    "fps": 25
+  },
+  "storage": {
+    "cardGb": 128
+  }
+}
