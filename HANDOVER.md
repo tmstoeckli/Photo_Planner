@@ -74,6 +74,12 @@ Stand: 2026-12-15 · Branch `main`
   Nachbesserung nach dem ersten Handtest: Zubehör-Liste lesbar, NPF ohne Pixelzahl mit angenommenen 24 MP.
   Handtest bestanden (2026-12-16), committet und gepusht (mit `docs/p3-uebersicht.md` und `docs/p3-lizenzvergleich.md`).
   ADR-0018 freigegeben (2026-12-16).
+- **P3 Etappe 2 umgesetzt (Sterne und Sternbilder im Sucher, AST-005):** neuer Crate `pp-sky` (Hipparcos-Leser und
+  Paketformat `stars.bin`, eingebettete Sternbilder aus d3-celestial und IAU-Sternnamen, Suche nach HIP/Name/Bayer/Sternbild),
+  scheinbare Sternörter in `pp-astro::stars` (gegen SOFA `atco13` < 0,1″), `compose_sky` im Sucher, Sternpaket
+  `stars.hipparcos` über den Download-Manager oder Import, Befehle `sky_search`/`sky_import`, `scene` mit `sky`.
+  Vertrag `DataPackage.crs` erlaubt `ICRS`. Bericht: [docs/p3-etappe2-bericht.md](docs/p3-etappe2-bericht.md),
+  [ADR-0019](docs/adr/0019-sternhimmel.md) (vorgeschlagen). Handtest bestanden (2026-12-16), committet und gepusht.
 
 ## Arbeitsweise
 Entwickelt wird **nur auf diesem Rechner** (ADR-0012). Massgebend ist `main` im lokalen Repository;

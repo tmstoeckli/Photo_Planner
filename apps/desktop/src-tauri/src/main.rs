@@ -9,6 +9,7 @@
 
 mod dem_store;
 mod offline;
+mod sky;
 
 use pp_astro::{moon_illumination, Illumination, SofaEphemeris};
 use pp_core::atmosphere::RefractionModel;
@@ -68,6 +69,7 @@ pub(crate) struct AppState {
     dem: RwLock<dem_store::DemStore>,
     search: SearchControl,
     offline: offline::OfflineState,
+    sky: sky::SkyCache,
 }
 
 /// Zustand der laufenden Rückwärtssuche (höchstens eine gleichzeitig).
@@ -545,6 +547,17 @@ struct SceneRequest {
     max_distance_m: Option<f64>,
     #[serde(default)]
     refraction: RefractionModel,
+    /// Sternhimmel (AST-005); fehlt er, zeigt der Sucher keine Sterne.
+    #[serde(default)]
+    sky: Option<SceneSky>,
+}
+
+/// Himmel im Sucher: Einstellungen und gesuchtes Objekt.
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct SceneSky {
+    options: pp_viewfinder::sky::SkyOptions,
+    target_id: Option<String>,
 }
 
 #[tauri::command]
@@ -562,7 +575,37 @@ async fn scene(app: tauri::AppHandle, request: SceneRequest) -> CmdResult<Calcul
             max_distance_m: request.max_distance_m.unwrap_or(60_000.0),
             refraction: request.refraction,
         };
-        Ok(stamp(compose(&input, set)?))
+        let mut result = compose(&input, set)?;
+        if let Some(sky) = request.sky {
+            let cat = sky::catalog(&state);
+            let view = pp_viewfinder::sky::compose_sky(
+                &input,
+                &result.value,
+                set,
+                &pp_viewfinder::sky::SkyInput {
+                    data: sky::data()?,
+                    catalog: cat.as_deref(),
+                    options: sky.options,
+                    target_id: sky.target_id,
+                },
+            )?;
+            if view.catalog_loaded {
+                result.sources.push(pp_core::provenance::DataSourceRef {
+                    id: "hipparcos".into(),
+                    version: "ESA 1997 (CDS I/239)".into(),
+                });
+            }
+            result.sources.push(pp_core::provenance::DataSourceRef {
+                id: "d3-celestial".into(),
+                version: "constellations (2015)".into(),
+            });
+            result.sources.push(pp_core::provenance::DataSourceRef {
+                id: "iau-wgsn-star-names".into(),
+                version: "IAU-CSN 2022-04-04".into(),
+            });
+            result.value.sky = Some(view);
+        }
+        Ok(stamp(result))
     })
     .await
     .map_err(|e| CommandError::new("E_DEM_STORE", e.to_string()))?
@@ -659,6 +702,7 @@ fn main() {
                 dem: RwLock::new(dem_store::DemStore::default()),
                 search: SearchControl::default(),
                 offline: offline::OfflineState::open(&dir)?,
+                sky: sky::SkyCache::default(),
             });
             // Bereits importierte Kacheln im Hintergrund laden (Start nicht blockieren).
             let handle = app.handle().clone();
@@ -700,7 +744,9 @@ fn main() {
             offline::offline_delete,
             offline::offline_cleanup,
             offline::offline_set_quota,
-            offline::place_search
+            offline::place_search,
+            sky::sky_search,
+            sky::sky_import
         ])
         .run(tauri::generate_context!());
     if let Err(e) = result {

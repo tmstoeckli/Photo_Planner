@@ -319,6 +319,71 @@
         "apps/desktop/src/offline.ts"
       ],
       "notes": "Wird mit der ersten Grundkarte als eigenes Paket (protomaps.glyphs, ≈ 0,7 MB) geladen. OFL erlaubt Weitergabe mit Lizenztext; Bestätigung durch den Auftraggeber offen."
+    },
+    {
+      "id": "hipparcos",
+      "name": "Hipparcos-Hauptkatalog (ESA 1997)",
+      "kind": "dataset",
+      "origin": "ESA; Verteilung CDS (Katalog I/239), Spiegel vizier.cfa.harvard.edu",
+      "version": "I/239 hip_main.dat (118 218 Zeilen, SHA-256 58ceabb1…16e0); Epoche J1991.25, ICRS",
+      "licence": "CC BY-NC 3.0 IGO (ESA, https://www.cosmos.esa.int/web/esdc/terms-and-conditions)",
+      "attribution": "The Hipparcos and Tycho Catalogues (ESA 1997), ESA SP-1200; Daten über CDS Strasbourg (VizieR I/239)",
+      "offlineCaching": "yes",
+      "redistribution": "yes",
+      "commercialUse": "no",
+      "status": "cleared",
+      "bundledInRelease": false,
+      "usedIn": [
+        "crates/sky/src/hipparcos.rs",
+        "crates/offline/src/stars.rs",
+        "crates/offline/src/jobs.rs",
+        "apps/desktop/src-tauri/src/sky.rs",
+        "apps/desktop/src-tauri/src/main.rs",
+        "apps/desktop/src/OfflinePanel.tsx"
+      ],
+      "notes": "Entscheid Auftraggeber 2026-12-15 (App nicht kommerziell, NC-Daten als austauschbare Pakete mit Kennzeichnung «NC»). Download-Freigabe 2026-12-16 (53,3 MB). Nicht ausgeliefert: Die App lädt hip_main.dat nach Bestätigung (oder importiert eine lokale Datei) und erzeugt daraus das Paket stars.hipparcos (stars.bin, 4,7 MB, Kennzeichnung NC); die Rohdatei wird verworfen. CDS Strassburg leitete am 2026-12-16 um bzw. lieferte 404; Quelle ist der offizielle CDS-Spiegel am CfA. Entwicklungskopie in data/stars/hipparcos/ (git-ignoriert). Bei kommerziellem Vertrieb entfällt der Katalog (schriftliche Erlaubnis der ESA nötig)."
+    },
+    {
+      "id": "d3-celestial",
+      "name": "Sternbilder aus d3-celestial (Namen, Linienfiguren, Grenzen)",
+      "kind": "dataset",
+      "origin": "Olaf Frohn, github.com/ofrohn/d3-celestial (data/)",
+      "version": "constellations.json, constellations.lines.json, constellations.borders.json (Stand master, geladen 2026-12-16; SHA-256 ab4ae692…, 294f66be…, d118ffad…)",
+      "licence": "BSD-3-Clause (Copyright (c) 2015, Olaf Frohn); Lizenztext in crates/sky/data/d3-celestial/LICENSE",
+      "attribution": "Sternbildlinien und -grenzen: d3-celestial © 2015 Olaf Frohn (BSD-3-Clause)",
+      "offlineCaching": "yes",
+      "redistribution": "yes",
+      "commercialUse": "yes",
+      "status": "cleared",
+      "bundledInRelease": true,
+      "usedIn": [
+        "crates/sky/src/constellations.rs",
+        "crates/sky/data/d3-celestial",
+        "crates/viewfinder/src/sky.rs",
+        "apps/desktop/src-tauri/src/main.rs"
+      ],
+      "notes": "Entscheid Auftraggeber 2026-12-15 (d3-celestial für Linien und Grenzen); Download-Freigabe 2026-12-16 (125 KB). Mit der App ausgeliefert (eingebettet), Lizenztext und Hinweis in THIRD_PARTY_NOTICES.md. Die Grenzen beruhen auf den IAU-Grenzen (Delporte 1930), die Lizenz des Repositorys deckt laut Lizenzvergleich die aufbereiteten Dateien; die README nennt keine weiteren Datenbedingungen."
+    },
+    {
+      "id": "iau-wgsn-star-names",
+      "name": "IAU Catalog of Star Names (IAU-CSN, WGSN)",
+      "kind": "dataset",
+      "origin": "IAU Division C Working Group on Star Names; Datei von E. Mamajek, www.pas.rochester.edu/~emamajek/WGSN/IAU-CSN.txt",
+      "version": "Stand 2022-04-04 (451 Namen; SHA-256 84fac0c9…b0eb0)",
+      "licence": "Creative Commons Attribution (laut Dateikopf: «All IAU-produced products … released under Creative Commons Attribution»; IAU-Website CC BY 4.0)",
+      "attribution": "Sternnamen: IAU Working Group on Star Names (WGSN), https://www.iau.org/public/themes/naming_stars/",
+      "offlineCaching": "yes",
+      "redistribution": "yes",
+      "commercialUse": "yes",
+      "status": "cleared",
+      "bundledInRelease": true,
+      "usedIn": [
+        "crates/sky/src/names.rs",
+        "crates/sky/data/iau",
+        "crates/sky/src/search.rs",
+        "apps/desktop/src-tauri/src/main.rs"
+      ],
+      "notes": "Download-Freigabe des Auftraggebers 2026-12-16 unter der Bedingung einer klaren Lizenz; Lizenz im Dateikopf geprüft (CC BY, Quelle nennen). Mit der App ausgeliefert (eingebettet). Bestätigung der Lizenzeinschätzung im Bericht P3 Etappe 2 erbeten."
     }
   ],
   "softwareDependencies": [

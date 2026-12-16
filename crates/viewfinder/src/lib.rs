@@ -10,6 +10,7 @@
 //! Sichtbarkeit in den beiden Grenzfällen angegeben.
 
 pub mod events;
+pub mod sky;
 
 pub use events::{day_events, BodyEvents, DayEvents, TerrainContact};
 
@@ -186,6 +187,9 @@ pub struct Scene {
     pub tracks: Vec<BodyTrack>,
     /// Verwendetes Refraktionsmodell.
     pub refraction: RefractionModel,
+    /// Sternhimmel (AST-005), wenn angefordert; ergänzt mit [`sky::compose_sky`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sky: Option<sky::SkyView>,
 }
 
 fn gaussian_radius(lat_rad: f64) -> f64 {
@@ -466,6 +470,7 @@ pub fn compose(input: &SceneInput, dem: &dyn ElevationModel) -> CoreResult<Calcu
             target,
             tracks,
             refraction: model,
+            sky: None,
         },
         units: units_map(&[
             ("pointing.azimuthDeg", "deg"),

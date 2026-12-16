@@ -3,7 +3,9 @@
  * Speicherprognose und ausdrücklicher Bestätigung), Pakete prüfen, löschen, Quote und Bereinigung.
  * Online-Schritte sind mit «online» gekennzeichnet; alles andere arbeitet nur mit lokalen Dateien.
  */
+import { open } from "@tauri-apps/plugin-dialog";
 import { useEffect, useState } from "react";
+import { skyImport } from "./api.ts";
 import { FoldToggle, useFold, useLayout } from "./layout.tsx";
 import {
   actionText,
@@ -44,7 +46,7 @@ interface Props {
 
 const errText = (e: unknown) => (typeof e === "object" && e && "message" in e ? String((e as { message: unknown }).message) : String(e));
 const date = (iso: string) => iso.slice(0, 10).split("-").reverse().join(".");
-const KIND_TEXT: Record<string, string> = { dem: "Höhenmodell", basemap: "Grundkarte", glyphs: "Schriften" };
+const KIND_TEXT: Record<string, string> = { dem: "Höhenmodell", basemap: "Grundkarte", glyphs: "Schriften", stars: "Sternkatalog" };
 
 export function OfflinePanel(p: Props) {
   const { confirm } = useLayout();
@@ -57,6 +59,8 @@ export function OfflinePanel(p: Props) {
   const [dem, setDem] = useState(true);
   const [basemap, setBasemap] = useState(true);
   const [maxZoom, setMaxZoom] = useState(14);
+  const [stars, setStars] = useState(false);
+  const [starImport, setStarImport] = useState<string | null>(null);
   const [plan, setPlan] = useState<DownloadPlan | null>(null);
   const [planning, setPlanning] = useState(false);
   const [progress, setProgress] = useState<DownloadProgress | null>(null);
@@ -94,7 +98,7 @@ export function OfflinePanel(p: Props) {
     setPlan(null);
     setPlanning(true);
     try {
-      setPlan(await offlinePlan({ bbox, regionName: regionName.trim() || "Gebiet", dem, basemap, maxZoom }));
+      setPlan(await offlinePlan({ bbox, regionName: regionName.trim() || "Gebiet", dem, basemap, maxZoom, stars }));
     } catch (e) {
       setError(errText(e));
     } finally {
@@ -269,6 +273,36 @@ export function OfflinePanel(p: Props) {
       )}
       {status && status.broken.length > 0 && <p className="warn">Unlesbare Pakete: {status.broken.join("; ")}</p>}
 
+      <h3>Sternkatalog</h3>
+      <p className="muted">
+        Hipparcos-Hauptkatalog der ESA (118 217 Sterne, Lizenz CC BY-NC 3.0 IGO – nur nicht kommerziell). Ohne Katalog zeigt der
+        Sucher nur die rund 450 benannten Sterne der IAU-Liste. Laden: unten «Sternkatalog» ankreuzen; oder eine bereits vorhandene
+        Datei <code>hip_main.dat</code> (CDS I/239) importieren.
+      </p>
+      <button
+        type="button"
+        disabled={running || starImport === "läuft"}
+        onClick={() =>
+          void (async () => {
+            const file = await open({ multiple: false, filters: [{ name: "Hipparcos hip_main.dat", extensions: ["dat"] }] });
+            if (typeof file !== "string") return;
+            setStarImport("läuft");
+            setError(null);
+            try {
+              const r = await skyImport(file);
+              setStarImport(`${r.stars.toLocaleString("de-CH")} Sterne übernommen (Paket ${formatBytes(r.sizeBytes)}).`);
+              await refresh();
+            } catch (e) {
+              setStarImport(null);
+              setError(errText(e));
+            }
+          })()
+        }
+      >
+        hip_main.dat importieren …
+      </button>{" "}
+      {starImport && <span className={starImport === "läuft" ? "muted" : "ok"}>{starImport === "läuft" ? "wandelt um …" : starImport}</span>}
+
       <h3>Gebiet herunterladen</h3>
       <div className="row">
         <label>
@@ -307,14 +341,19 @@ export function OfflinePanel(p: Props) {
             ))}
           </select>
         </label>
+        <label className="check">
+          <input type="checkbox" checked={stars} onChange={(e) => setStars(e.target.checked)} />
+          Sternkatalog (Hipparcos, ESA; 53 MB laden, 4.7 MB Paket; nur nicht kommerziell)
+        </label>
       </div>
       {problem && <p className="warn">{problem}</p>}
       <p className="muted">
         Die Prognose fragt nur Kopfdaten ab (Grössen, Verzeichnis der Grundkarte) bei
         {dem && " copernicus-dem-30m.s3.amazonaws.com"}
-        {basemap && " build-metadata.protomaps.dev, build.protomaps.com"}. Heruntergeladen wird erst nach deiner Bestätigung.
+        {basemap && " build-metadata.protomaps.dev, build.protomaps.com"}
+        {stars && " vizier.cfa.harvard.edu"}. Heruntergeladen wird erst nach deiner Bestätigung.
       </p>
-      <button type="button" disabled={!!problem || planning || running || (!dem && !basemap)} onClick={() => void makePlan()}>
+      <button type="button" disabled={!!problem || planning || running || (!dem && !basemap && !stars)} onClick={() => void makePlan()}>
         {planning ? "Prognose läuft …" : "Prognose abrufen"} <span className="badge online">online</span>
       </button>
 

@@ -1,0 +1,15 @@
+[package]
+name = "pp-sky"
+description = "PhotoPlanner Pro – Sternhimmel (AST-005): Hipparcos-Sternpaket, Sternbilder, IAU-Sternnamen, Suche"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+pp-astro = { path = "../astro" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[lints]
+workspace = true

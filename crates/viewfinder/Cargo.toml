@@ -11,10 +11,13 @@ pp-core = { path = "../core" }
 pp-astro = { path = "../astro" }
 pp-geo = { path = "../geo" }
 pp-photo = { path = "../photo" }
+pp-sky = { path = "../sky" }
 serde = { version = "1", features = ["derive"] }
 
 [dev-dependencies]
 serde_json = "1"
+# Referenz für die Sternörter im Test (SOFA atco13), gleiche Version wie pp-astro
+sofars = "=0.6.3"
 
 [lints]
 workspace = true

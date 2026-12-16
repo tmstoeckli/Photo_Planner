@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "id": "stars.hipparcos",
+  "label": "Sternkatalog Hipparcos (118217 Sterne, NC)",
+  "region": {
+    "name": "ganzer Himmel",
+    "bbox": {
+      "minLatitudeDeg": -90,
+      "minLongitudeDeg": -180,
+      "maxLatitudeDeg": 90,
+      "maxLongitudeDeg": 180
+    }
+  },
+  "crs": "ICRS",
+  "verticalReference": "UNKNOWN",
+  "resolutionM": null,
+  "layers": [
+    "stars"
+  ],
+  "licenceRegisterId": "hipparcos",
+  "checksum": {
+    "algorithm": "SHA-256",
+    "value": "f75d695ba458c58946c80588b02e7c11313bbb06a02dc90f4b99b0da873c2b9e"
+  },
+  "sizeBytes": 4728692,
+  "dataDate": "2021-02-26T10:00:00Z",
+  "expiresAt": null,
+  "files": [
+    {
+      "path": "stars.bin",
+      "sizeBytes": 4728692,
+      "sha256": "6872a74a1a4e154f2688608bbf0d50fc1ecbfb0f8b861e43f27c3502f2c32c2d"
+    }
+  ],
+  "sourceUrl": "https://vizier.cfa.harvard.edu/ftp/cats/I/239/hip_main.dat"
+}

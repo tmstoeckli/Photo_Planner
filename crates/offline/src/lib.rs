@@ -16,6 +16,7 @@ pub mod fetch;
 pub mod jobs;
 pub mod pmtiles;
 pub mod relief;
+pub mod stars;
 pub mod store;
 
 use std::fmt;

@@ -203,6 +203,16 @@ impl ObserverFrame {
         })
     }
 
+    /// Baryzentrische Geschwindigkeit des Beobachters [au/d].
+    pub(crate) fn obs_vel(&self) -> V3 {
+        self.obs_vel
+    }
+
+    /// Abstand Sonne–Beobachter [au].
+    pub(crate) fn sun_observer_au(&self) -> f64 {
+        self.sun_observer_au
+    }
+
     /// Azimut und Elevation einer GCRS-Richtung (nur topozentrischer Rahmen sinnvoll).
     pub(crate) fn horizontal(&self, direction: V3) -> (Angle, Angle) {
         let d = mul(&self.c2t, direction);

@@ -85,6 +85,9 @@ pub struct DownloadRequest {
     pub basemap: bool,
     /// Höchste Zoomstufe der Grundkarte (10–15).
     pub max_zoom: u8,
+    /// Sternkatalog (Hipparcos) laden (seit P3 Etappe 2; unabhängig vom Gebiet).
+    #[serde(default)]
+    pub stars: bool,
 }
 
 /// Art eines Plan-Eintrags.
@@ -97,6 +100,8 @@ pub enum ItemKind {
     Basemap,
     /// Schriften.
     Glyphs,
+    /// Sternkatalog (Hipparcos).
+    Stars,
 }
 
 /// Was mit einem Eintrag geschieht.
@@ -228,10 +233,10 @@ pub fn plan_with_imports(
     imported: &[String],
 ) -> OfflineResult<DownloadPlan> {
     request.bbox.validate(MAX_EXTENT_DEG)?;
-    if !request.dem && !request.basemap {
+    if !request.dem && !request.basemap && !request.stars {
         return Err(OfflineError::new(
             "E_OUT_OF_RANGE",
-            "nichts gewählt (Höhenmodell oder Grundkarte)",
+            "nichts gewählt (Höhenmodell, Grundkarte oder Sternkatalog)",
         ));
     }
     if !(10..=15).contains(&request.max_zoom) {
@@ -351,6 +356,38 @@ pub fn plan_with_imports(
             url: glyph_url,
         });
     }
+    if request.stars {
+        let url = crate::stars::STARS_URL.to_string();
+        hosts.push(host(&url));
+        let label = "Sternkatalog Hipparcos (ESA, CC BY-NC – nicht kommerziell)".to_string();
+        let installed = store.get(crate::stars::STARS_ID);
+        if installed.is_some() {
+            items.push(PlanItem {
+                id: crate::stars::STARS_ID.into(),
+                label,
+                kind: ItemKind::Stars,
+                action: Action::Installed,
+                download_bytes: 0,
+                disk_bytes: 0,
+                url,
+            });
+        } else {
+            let info = net
+                .head(&url)?
+                .ok_or_else(|| OfflineError::new("E_DOWNLOAD", "Sternkatalog beim Anbieter nicht gefunden"))?;
+            items.push(PlanItem {
+                id: crate::stars::STARS_ID.into(),
+                label,
+                kind: ItemKind::Stars,
+                action: Action::New,
+                download_bytes: info.size_bytes,
+                disk_bytes: crate::stars::STARS_PACKAGE_BYTES,
+                url: url.clone(),
+            });
+            // Kopfdaten wie bei den Höhenkacheln (Grösse, ETag) für die Prüfung nach dem Download.
+            dem_info.push((url, info));
+        }
+    }
     hosts.dedup();
     let download_bytes = items.iter().map(|i| i.download_bytes).sum();
     let disk: u64 = items.iter().map(|i| i.disk_bytes).sum();
@@ -370,7 +407,7 @@ pub fn plan_with_imports(
     })
 }
 
-fn base_manifest(id: &str, label: String, bbox: BBox, region: String) -> Manifest {
+pub(crate) fn base_manifest(id: &str, label: String, bbox: BBox, region: String) -> Manifest {
     Manifest {
         schema_version: crate::store::DATA_PACKAGE_SCHEMA_VERSION,
         id: id.into(),
@@ -426,6 +463,7 @@ pub fn run(store: &PackageStore, net: &dyn Net, plan: &DownloadPlan, progress: P
             ItemKind::Glyphs => run_glyphs(store, net, item),
             ItemKind::Dem => run_dem(store, net, plan, item, done, total, progress),
             ItemKind::Basemap => run_basemap(store, net, plan, item, done, total, progress),
+            ItemKind::Stars => run_stars(store, net, plan, item, done, total, progress),
         };
         match r {
             Ok(()) => {
@@ -472,6 +510,36 @@ fn run_glyphs(store: &PackageStore, net: &dyn Net, item: &PlanItem) -> OfflineRe
     m.source_url = Some(item.url.clone());
     store.install(&staging, m)?;
     let _ = std::fs::remove_dir_all(&work);
+    Ok(())
+}
+
+fn run_stars(
+    store: &PackageStore,
+    net: &dyn Net,
+    plan: &DownloadPlan,
+    item: &PlanItem,
+    done: u64,
+    total: u64,
+    progress: Progress,
+) -> OfflineResult<()> {
+    let info = plan
+        .dem_info
+        .iter()
+        .find(|(u, _)| *u == item.url)
+        .map(|(_, i)| i.clone())
+        .ok_or_else(|| OfflineError::package("Plan unvollständig"))?;
+    // Rohdatei in einem eigenen Arbeitsordner (fortsetzbar), das Paket wird daraus erzeugt.
+    let raw_dir = store.work_dir("stars.hipparcos.raw")?;
+    let raw = raw_dir.join("hip_main.dat");
+    net.download(&item.url, &raw, &info, done, total, progress)?;
+    let _ = progress(done + item.download_bytes, total, "Sternpaket erzeugen");
+    crate::stars::install_from_file(
+        store,
+        &raw,
+        Some(item.url.clone()),
+        info.last_modified.clone().unwrap_or_else(now_iso),
+    )?;
+    let _ = std::fs::remove_dir_all(&raw_dir);
     Ok(())
 }
 

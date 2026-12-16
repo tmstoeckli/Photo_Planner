@@ -19,8 +19,8 @@ export const DataPackage = z
         maxLongitudeDeg: LongitudeDeg,
       }),
     }),
-    /** Koordinatenreferenzsystem, z. B. `EPSG:2056` (LV95) oder `EPSG:4326`. */
-    crs: z.string().regex(/^EPSG:\d{4,6}$/),
+    /** Koordinatenreferenzsystem, z. B. `EPSG:2056` (LV95) oder `EPSG:4326`; `ICRS` für Himmelsdaten (seit P3 Etappe 2). */
+    crs: z.string().regex(/^(EPSG:\d{4,6}|ICRS)$/),
     verticalReference: VerticalReference,
     resolutionM: z.number().gt(0).nullable(),
     layers: z.array(z.string().min(1)).min(1),

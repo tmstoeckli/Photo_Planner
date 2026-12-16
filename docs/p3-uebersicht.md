@@ -38,7 +38,8 @@ Jeder Download wird zu Beginn der jeweiligen Etappe einzeln beim Auftraggeber an
 | Etappe | Stand | Bericht |
 |---|---|---|
 | 1 Fotorechner und Zubehör | **abgenommen** (Handtest bestanden 2026-12-16), committet und gepusht; [ADR-0018](adr/0018-fotorechner.md) freigegeben (2026-12-16) | [p3-etappe1-bericht.md](p3-etappe1-bericht.md) |
-| 2–6 | offen, nur auf Auftrag | – |
+| 2 Sterne und Sternbilder im Sucher | **abgenommen** (Handtest bestanden 2026-12-16), committet und gepusht; [ADR-0019](adr/0019-sternhimmel.md) vorgeschlagen | [p3-etappe2-bericht.md](p3-etappe2-bericht.md) |
+| 3–6 | offen, nur auf Auftrag | – |
 
 ## 3. Entscheide
 
@@ -54,6 +55,9 @@ Jeder Download wird zu Beginn der jeweiligen Etappe einzeln beim Auftraggeber an
 | 2026-12-15 | Gebäude/Vegetation | **OSM-Gebäude** aus den Paketen; Schweiz optional **swisstopo** (frei, «© swisstopo»); Vegetation **ETH Canopy Height** (CC BY 4.0); ohne Daten «Abdeckung unbekannt» |
 | 2026-12-15 | Zubehör (CAM-002) | **Telekonverter, ND- und Polfilter, Filterhalter, Stativ und Kopf, Startracker, Adapter**. Mitgelieferte generische Aufnahmeprofile je Fotoart (Landschaft, Mond, Milchstrasse, Sternspuren, Zeitraffer) mit ISO, Zeit, Blende, Fokus, Weissabgleich, RAW/JPEG; alles einstellbar |
 | 2026-12-15 | Rechner-Konventionen | Zerstreuungskreis **Sensordiagonale ÷ 1500** (einstellbar); **vollständige NPF-Regel** (Pixelgrösse, Blende, Brennweite, Deklination) als Vorgabe, 500er-Regel zum Vergleich; Sternpunkt-Toleranz einstellbar |
+| 2026-12-16 | Downloads Etappe 2 | **freigegeben**: hip_main.dat + ReadMe (53,3 MB, CDS-Spiegel vizier.cfa.harvard.edu), d3-celestial-Sternbilder (3 Dateien, 125 KB), IAU-Namensliste IAU-CSN.txt (72 KB) |
+| 2026-12-16 | Sternkatalog in der App | **Paket in der App** wie Karten und Höhenmodell: Download nach Bestätigung oder Import, Umwandlung in ein kompaktes Paket (NC); Sternbilder und Namen mitgeliefert |
+| 2026-12-16 | Sternnamen | **IAU-Namensliste** (WGSN, CC BY; Lizenz im Dateikopf geprüft) |
 | 2026-12-15 | Projektorganisation | Ordner, Tags, Favoriten, Varianten, Notizen, Checklisten und Einsätze; **EXIF aus eigenen Fotos einlesen** (freizügig lizenzierte Rust-Bibliothek, Eintrag ins Register) |
 
 ## 4. Offen aus P2

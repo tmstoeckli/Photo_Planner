@@ -37,6 +37,42 @@ Darunter für HTTPS: `rustls` (Apache-2.0 OR ISC OR MIT), `ring` (Apache-2.0 AND
 `rustls-webpki` (ISC), `subtle` (BSD-3-Clause), `webpki-roots` (CDLA-Permissive-2.0, Liste der
 Stammzertifikate), `zlib-rs` (Zlib) sowie ICU4X-Komponenten (Unicode-3.0).
 
+## Sternhimmel (P3 Etappe 2)
+
+**Sternbilder** (Namen, Linienfiguren, Grenzen) stammen aus **d3-celestial**, Copyright (c) 2015, Olaf Frohn,
+unter der BSD-3-Clause-Lizenz; sie werden mit der Anwendung ausgeliefert. Lizenztext:
+
+```
+Copyright (c) 2015, Olaf Frohn
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without modification, are permitted provided
+that the following conditions are met:
+
+* Redistributions of source code must retain the above copyright notice, this list of conditions and the
+  following disclaimer.
+* Redistributions in binary form must reproduce the above copyright notice, this list of conditions and
+  the following disclaimer in the documentation and/or other materials provided with the distribution.
+* Neither the name of the copyright holder nor the names of its contributors may be used to endorse or
+  promote products derived from this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED
+WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A
+PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY
+DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO,
+PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR
+OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH
+DAMAGE.
+```
+
+**Sternnamen**: IAU Catalog of Star Names der IAU Working Group on Star Names (WGSN), Stand 2022-04-04,
+Creative Commons Attribution; mitgeliefert.
+
+**Sternkatalog**: The Hipparcos and Tycho Catalogues (ESA 1997, ESA SP-1200), über CDS Strasbourg
+(VizieR I/239), Lizenz CC BY-NC 3.0 IGO – **nur nicht kommerzielle Nutzung**. Der Katalog wird nicht
+ausgeliefert; die Anwendung lädt ihn auf Wunsch und erzeugt daraus ein lokales Paket.
+
 ## Referenzdaten
 
 Die Testreferenzen in `tests/reference/golden/T-03_sun_moon_horizons.json` stammen aus

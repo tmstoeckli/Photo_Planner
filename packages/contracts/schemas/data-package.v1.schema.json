@@ -65,7 +65,7 @@
     },
     "crs": {
       "type": "string",
-      "pattern": "^EPSG:\\d{4,6}$"
+      "pattern": "^(EPSG:\\d{4,6}|ICRS)$"
     },
     "verticalReference": {
       "type": "string",

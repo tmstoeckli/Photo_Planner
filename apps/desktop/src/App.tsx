@@ -46,7 +46,12 @@ import {
   type ProjectSummary,
   type Result,
   type Scene,
+  DEFAULT_SKY_OPTIONS,
+  type SkyHit,
+  type SkyOptions,
 } from "./api.ts";
+import { SkyControls } from "./SkyControls.tsx";
+import { offsetFor } from "./sky.ts";
 import { MapView, MAP_STYLE_URL, type MapPoint, type SightLine } from "./MapView.tsx";
 import { SearchPanel } from "./SearchPanel.tsx";
 import { OfflinePanel } from "./OfflinePanel.tsx";
@@ -80,6 +85,7 @@ import {
 } from "./project.ts";
 
 const MAP_CONSENT_KEY = "photoplanner.onlineMapConsent";
+const SKY_OPTIONS_KEY = "photoplanner.skyOptions";
 const fmt = (v: number, d = 2) => v.toLocaleString("de-CH", { minimumFractionDigits: d, maximumFractionDigits: d });
 
 type PickMode = "observer" | "target" | "none" | "area" | "exclusion";
@@ -143,6 +149,19 @@ export function App() {
   const [offStatus, setOffStatus] = useState<OfflineStatus | null>(null);
   const [mapBounds, setMapBounds] = useState<BBox | null>(null);
   const [sceneRes, setSceneRes] = useState<Result<Scene> | null>(null);
+  // Sternhimmel im Sucher (AST-005): Einstellungen lokal gespeichert, gewähltes Objekt nur in der Sitzung.
+  const [skyOptions, setSkyOptions] = useState<SkyOptions>(() => {
+    try {
+      return { ...DEFAULT_SKY_OPTIONS, ...(JSON.parse(localStorage.getItem(SKY_OPTIONS_KEY) ?? "{}") as Partial<SkyOptions>) };
+    } catch {
+      return DEFAULT_SKY_OPTIONS;
+    }
+  });
+  const [skyTarget, setSkyTarget] = useState<SkyHit | null>(null);
+  const changeSkyOptions = (o: SkyOptions) => {
+    setSkyOptions(o);
+    localStorage.setItem(SKY_OPTIONS_KEY, JSON.stringify(o));
+  };
   const [los, setLos] = useState<Result<LineOfSightReport> | null>(null);
   const [projects, setProjects] = useState<ProjectSummary[]>([]);
   const [status, setStatus] = useState("");
@@ -264,10 +283,11 @@ export function App() {
     const offset = plan.offset;
     const utc = plan.utc;
     const refraction = plan.refraction;
+    const sky = { options: skyOptions, targetId: skyTarget?.id ?? null };
     let cancelled = false;
     const t = setTimeout(() => {
       setBusy(true);
-      computeScene({ camera, target, cameraRig: plan.rig, pointing: null, utc: plan.utc, refraction })
+      computeScene({ camera, target, cameraRig: plan.rig, pointing: null, utc: plan.utc, refraction, sky })
         .then(async (s) => {
           let res = s;
           if (offset.az !== 0 || offset.el !== 0) {
@@ -278,6 +298,7 @@ export function App() {
               pointing: [s.value.pointing.azimuthDeg + offset.az, s.value.pointing.elevationDeg + offset.el],
               utc: plan.utc,
               refraction,
+              sky,
             });
           }
           if (!cancelled) {
@@ -300,7 +321,7 @@ export function App() {
     };
     // Absichtlich nur die Felder, die die Rechnung beeinflussen (nicht Kartenausschnitt/Ebenen).
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [plan.observers, plan.targets, plan.activeObserverId, plan.viewTargetId, plan.offset, plan.rig, plan.utc, plan.refraction, dem]);
+  }, [plan.observers, plan.targets, plan.activeObserverId, plan.viewTargetId, plan.offset, plan.rig, plan.utc, plan.refraction, dem, skyOptions, skyTarget]);
 
   // Tagesereignisse von Sonne und Mond am aktiven Standort (AST-001).
   const eventDate = localTime.slice(0, 10);
@@ -1132,6 +1153,16 @@ export function App() {
             {s && (
               <>
                 <Viewfinder scene={s} />
+                <SkyControls
+                  options={skyOptions}
+                  onOptions={changeSkyOptions}
+                  target={skyTarget}
+                  onTarget={setSkyTarget}
+                  view={s.sky ?? null}
+                  onAim={(azimuthDeg, elevationDeg) =>
+                    setPlan((cur) => ({ ...cur, offset: offsetFor(s.pointing, cur.offset, { azimuthDeg, elevationDeg }) }))
+                  }
+                />
                 {sceneRes && <ResultDetails result={sceneRes} />}
                 <p className="muted">
                   Blick {fmt(s.pointing.azimuthDeg)}° / {fmt(s.pointing.elevationDeg)}°{!s.horizonComplete && " · Horizont unvollständig (Höhendaten fehlen)"}

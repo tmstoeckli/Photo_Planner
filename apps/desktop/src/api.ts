@@ -281,7 +281,82 @@ export interface Scene {
   target: { azimuthDeg: number; elevationDeg: number; distanceM: number; image: ImagePoint | null } | null;
   tracks: { body: "sun" | "moon"; points: TrackImagePoint[] }[];
   refraction: RefractionModel;
+  /** Sternhimmel (AST-005), nur wenn mit `sky` angefordert. */
+  sky?: SkyView;
 }
+
+// ---- Sternhimmel (AST-005, P3 Etappe 2) ----
+
+export interface SkyOptions {
+  stars: boolean;
+  /** Grenzhelligkeit [mag], −2 … 12. */
+  limitingMagnitude: number;
+  lines: boolean;
+  borders: boolean;
+  labels: boolean;
+}
+
+export const DEFAULT_SKY_OPTIONS: SkyOptions = { stars: true, limitingMagnitude: 6, lines: true, borders: false, labels: true };
+
+export interface StarView {
+  hip: number;
+  mag: number;
+  bv: number | null;
+  name: string | null;
+  azimuthDeg: number;
+  elevationDeg: number;
+  image: ImagePoint;
+}
+
+export type SkyHitKind = "STAR" | "CONSTELLATION";
+
+export interface SkyTargetView {
+  id: string;
+  label: string;
+  kind: SkyHitKind;
+  mag: number | null;
+  azimuthDeg: number;
+  elevationAirlessDeg: number;
+  elevationDeg: number;
+  raOfDateH: number;
+  decOfDateDeg: number;
+  terrainElevationDeg: number;
+  visible: boolean;
+  image: ImagePoint | null;
+  fromCatalog: boolean;
+}
+
+export interface SkyView {
+  options: SkyOptions;
+  catalogLoaded: boolean;
+  catalogStars: number;
+  stars: StarView[];
+  lines: ImagePoint[][];
+  borders: ImagePoint[][];
+  labels: { id: string; name: string; rank: number; image: ImagePoint }[];
+  target: SkyTargetView | null;
+  notes: string[];
+}
+
+export interface SkyHit {
+  kind: SkyHitKind;
+  /** `HIP 32349`, `IAU Sirius` oder `CON Ori`. */
+  id: string;
+  label: string;
+  mag: number | null;
+  constellation: string | null;
+  inCatalog: boolean;
+}
+
+export interface StarImport {
+  stars: number;
+  withoutMagnitude: number;
+  positionFromHms: number;
+  sizeBytes: number;
+}
+
+export const skySearch = (query: string) => invoke<SkyHit[]>("sky_search", { query });
+export const skyImport = (path: string) => invoke<StarImport>("sky_import", { path });
 
 export function isCoreFailure(e: unknown): e is CoreFailure {
   return typeof e === "object" && e !== null && "code" in e && "message" in e;
@@ -354,6 +429,8 @@ export interface SceneRequest {
   utc: string;
   maxDistanceM?: number;
   refraction?: RefractionModel;
+  /** Sternhimmel: Einstellungen und gesuchtes Objekt. */
+  sky?: { options: SkyOptions; targetId: string | null };
 }
 
 export async function scene(request: SceneRequest): Promise<Result<Scene>> {
@@ -363,6 +440,7 @@ export async function scene(request: SceneRequest): Promise<Result<Scene>> {
       cameraRig: CameraRig.parse(request.cameraRig),
       maxDistanceM: request.maxDistanceM ?? null,
       refraction: RefractionModel.parse(request.refraction ?? STANDARD_REFRACTION),
+      sky: request.sky ?? null,
     },
   });
 }

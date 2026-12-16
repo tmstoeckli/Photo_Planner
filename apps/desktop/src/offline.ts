@@ -60,9 +60,11 @@ export interface DownloadRequest {
   dem: boolean;
   basemap: boolean;
   maxZoom: number;
+  /** Sternkatalog Hipparcos (AST-005), unabhängig vom Gebiet. */
+  stars: boolean;
 }
 
-export type ItemKind = "DEM" | "BASEMAP" | "GLYPHS";
+export type ItemKind = "DEM" | "BASEMAP" | "GLYPHS" | "STARS";
 export type ItemAction = "NEW" | "REPLACE" | "INSTALLED" | "MISSING";
 
 export interface PlanItem {

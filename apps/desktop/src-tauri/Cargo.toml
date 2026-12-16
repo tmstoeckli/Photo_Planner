@@ -20,6 +20,7 @@ pp-viewfinder = { path = "../../../crates/viewfinder" }
 pp-search = { path = "../../../crates/search" }
 pp-offline = { path = "../../../crates/offline" }
 pp-places = { path = "../../../crates/places" }
+pp-sky = { path = "../../../crates/sky" }
 chrono = { version = "0.4", default-features = false, features = ["std"] }
 tauri = { version = "2", features = [] }
 tauri-plugin-dialog = "2"

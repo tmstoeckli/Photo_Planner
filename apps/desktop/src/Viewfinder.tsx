@@ -1,9 +1,11 @@
 /**
  * Einfacher 2D-Sucher (VIS-001, ADR-0009). Zeichnet nur, was der Kern berechnet hat:
  * Bildfeld, Geländehorizont, Sonne/Mond massstabsgetreu (vom Gelände verdeckt), ihre Bahnen ± 3 h
- * (Punkte alle 10 min, Beschriftung je Stunde) und das Ziel.
+ * (Punkte alle 10 min, Beschriftung je Stunde) und das Ziel. Seit P3 Etappe 2 zusätzlich den Sternhimmel
+ * (AST-005): Sterne nach Helligkeit und Farbe, Sternbildlinien, Grenzen, Namen und ein gesuchtes Objekt.
  */
-import type { Scene } from "./api.ts";
+import type { ImagePoint, Scene, StarView } from "./api.ts";
+import { starColor, starRadius } from "./sky.ts";
 
 const WIDTH = 720;
 
@@ -23,12 +25,17 @@ export function Viewfinder({ scene }: { scene: Scene }) {
       ? `M ${toX(first.image.u).toFixed(1)},${height * 4} L ${pts.join(" L ")} L ${toX(last.image.u).toFixed(1)},${height * 4} Z`
       : "";
 
+  const sky = scene.sky;
+  const poly = (l: ImagePoint[]) => l.map((p, i) => `${i === 0 ? "M" : "L"} ${toX(p.u).toFixed(1)},${toY(p.v).toFixed(1)}`).join(" ");
+  // Namen: benannte Sterne bis 2,5 mag, höchstens 12 (hellste zuerst).
+  const named: StarView[] = sky?.options.labels ? sky.stars.filter((st) => st.name && st.mag <= 2.5).slice(0, 12) : [];
+
   return (
     <svg
       className="viewfinder"
       viewBox={`0 0 ${WIDTH} ${height}`}
       role="img"
-      aria-label="Virtueller Sucher: Bildfeld mit Geländehorizont, Sonne, Mond und Ziel"
+      aria-label="Virtueller Sucher: Bildfeld mit Geländehorizont, Sonne, Mond, Sternen und Ziel"
     >
       <defs>
         <clipPath id="frame">
@@ -37,6 +44,42 @@ export function Viewfinder({ scene }: { scene: Scene }) {
       </defs>
       <rect x={0} y={0} width={WIDTH} height={height} className="vf-sky" />
       <g clipPath="url(#frame)">
+        {sky && (
+          <g className="vf-starsky">
+            {sky.borders.map((l, i) => (
+              <path key={`b${i}`} d={poly(l)} className="vf-con-border" />
+            ))}
+            {sky.lines.map((l, i) => (
+              <path key={`l${i}`} d={poly(l)} className="vf-con-line" />
+            ))}
+            {sky.stars.map((st) => (
+              <circle
+                key={`${st.hip}-${st.name ?? ""}`}
+                cx={toX(st.image.u)}
+                cy={toY(st.image.v)}
+                r={starRadius(st.mag)}
+                fill={starColor(st.bv)}
+                className="vf-star"
+              >
+                <title>
+                  {st.name ? `${st.name} · ` : ""}
+                  {st.hip > 0 ? `HIP ${st.hip} · ` : ""}
+                  {st.mag.toFixed(2)} mag · Az {st.azimuthDeg.toFixed(2)}° · Höhe {st.elevationDeg.toFixed(2)}°
+                </title>
+              </circle>
+            ))}
+            {named.map((st) => (
+              <text key={`n${st.hip}`} x={toX(st.image.u) + 6} y={toY(st.image.v) - 4} className="vf-star-name">
+                {st.name}
+              </text>
+            ))}
+            {sky.labels.map((l) => (
+              <text key={l.id} x={toX(l.image.u)} y={toY(l.image.v)} className={`vf-con-name rank${l.rank}`} textAnchor="middle">
+                {l.name}
+              </text>
+            ))}
+          </g>
+        )}
         {scene.tracks.map((t) => {
           // Nur Punkte nahe dem Bildfeld; bei Lücken (hinter der Kamera) neu ansetzen.
           const near = t.points.filter((p) => Math.abs(p.image.u) < 4 && Math.abs(p.image.v) < 4);
@@ -80,6 +123,14 @@ export function Viewfinder({ scene }: { scene: Scene }) {
           <g className="vf-target" transform={`translate(${toX(scene.target.image.u)},${toY(scene.target.image.v)})`}>
             <line x1={-10} y1={0} x2={10} y2={0} />
             <line x1={0} y1={-10} x2={0} y2={10} />
+          </g>
+        )}
+        {sky?.target?.image && (
+          <g className="vf-sky-target" transform={`translate(${toX(sky.target.image.u)},${toY(sky.target.image.v)})`}>
+            <circle r={9} />
+            <text x={12} y={-10}>
+              {sky.target.label}
+            </text>
           </g>
         )}
         {/* Drittellinien */}

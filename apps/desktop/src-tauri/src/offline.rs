@@ -109,6 +109,11 @@ impl OfflineState {
         idx
     }
 
+    /// Paketspeicher (für den Sternhimmel).
+    pub fn store(&self) -> &PackageStore {
+        &self.store
+    }
+
     fn glyph_dir(&self) -> Option<PathBuf> {
         self.store.get(jobs::GLYPHS_ID).map(|p| p.dir.join("glyphs"))
     }
@@ -241,6 +246,7 @@ pub async fn offline_download(app: tauri::AppHandle) -> CmdResult<RunReport> {
             }
         }
         o.reload_basemaps();
+        state.sky.reset();
         report
     })
     .await
@@ -294,6 +300,11 @@ pub async fn offline_verify(app: tauri::AppHandle, id: String) -> CmdResult<Veri
     .map_err(|e| CommandError::new("E_PACKAGE", e.to_string()))?
 }
 
+/// Fehler, wenn gerade ein Download läuft.
+pub fn ensure_idle(o: &OfflineState) -> CmdResult<()> {
+    busy(o)
+}
+
 fn busy(o: &OfflineState) -> CmdResult<()> {
     if o.running.load(Ordering::SeqCst) {
         return Err(CommandError::new(
@@ -315,6 +326,7 @@ pub fn offline_delete(state: tauri::State<'_, AppState>, id: String) -> CmdResul
     }
     let result = o.store.delete(&id);
     o.reload_basemaps();
+    state.sky.reset();
     result?;
     let removed = state
         .dem

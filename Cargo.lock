@@ -2293,6 +2293,7 @@ dependencies = [
  "pp-photo",
  "pp-places",
  "pp-search",
+ "pp-sky",
  "pp-storage",
  "pp-viewfinder",
  "serde",
@@ -2422,6 +2423,7 @@ dependencies = [
  "pp-core",
  "pp-geo",
  "pp-search",
+ "pp-sky",
  "serde",
  "serde_json",
  "sha2 0.10.9",
@@ -2462,6 +2464,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "pp-sky"
+version = "0.1.0"
+dependencies = [
+ "pp-astro",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "pp-storage"
 version = "0.1.0"
 dependencies = [
@@ -2483,8 +2494,10 @@ dependencies = [
  "pp-core",
  "pp-geo",
  "pp-photo",
+ "pp-sky",
  "serde",
  "serde_json",
+ "sofars",
 ]
 
 [[package]]

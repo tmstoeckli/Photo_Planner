@@ -237,6 +237,7 @@ fn interrupted_download_leaves_existing_packages_unchanged_and_resumes() {
         dem: true,
         basemap,
         max_zoom: 12,
+        stars: false,
     };
     let p = plan(&store, &net, req(west, false)).expect("Plan");
     let r = run(&store, &net, &p, &|_, _, _| true);

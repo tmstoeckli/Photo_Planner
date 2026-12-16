@@ -21,6 +21,7 @@ fn main() {
         dem: true,
         basemap: true,
         max_zoom: 14,
+        stars: false,
     };
     let t = std::time::Instant::now();
     let p = plan(&store, &HttpNet, req).expect("Plan");
