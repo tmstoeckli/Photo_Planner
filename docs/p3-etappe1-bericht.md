@@ -1,7 +1,7 @@
 # P3 Etappe 1 – Bericht (Fotorechner und Zubehör)
 
 Auftrag: P3 Etappe 1 «Fotorechner und Zubehör» (2026-12-15). Etappenplan und Entscheide:
-[p3-uebersicht.md](p3-uebersicht.md). Methode: [ADR-0018](adr/0018-fotorechner.md) (vorgeschlagen).
+[p3-uebersicht.md](p3-uebersicht.md). Methode: [ADR-0018](adr/0018-fotorechner.md) (akzeptiert, Freigabe 2026-12-16).
 
 Entscheide des Auftraggebers vom 2026-12-15:
 
@@ -264,7 +264,5 @@ Die Zahlen erscheinen im Schweizer Format mit Punkt (zum Beispiel «8.192 s»).
 ## Offene Punkte für den Auftraggeber
 
 1. **Handtest** gemäss obiger Liste: bestanden (2026-12-16).
-2. **ADR-0018** freigeben (Methode, Formeln, Ablage).
-3. **Commit und Push:**
-   - Erst auf Anweisung.
-   - Der Commit enthält auch die bisher nicht committeten `docs/p3-uebersicht.md` und `docs/p3-lizenzvergleich.md`.
+2. **ADR-0018** freigeben (Methode, Formeln, Ablage): freigegeben (2026-12-16).
+3. **Commit und Push:** erledigt (`ee97cc5`, mit `docs/p3-uebersicht.md` und `docs/p3-lizenzvergleich.md`).

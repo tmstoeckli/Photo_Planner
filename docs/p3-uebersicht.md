@@ -37,7 +37,7 @@ Jeder Download wird zu Beginn der jeweiligen Etappe einzeln beim Auftraggeber an
 
 | Etappe | Stand | Bericht |
 |---|---|---|
-| 1 Fotorechner und Zubehör | **abgenommen** (Handtest bestanden 2026-12-16), committet und gepusht; Freigabe von [ADR-0018](adr/0018-fotorechner.md) ausstehend | [p3-etappe1-bericht.md](p3-etappe1-bericht.md) |
+| 1 Fotorechner und Zubehör | **abgenommen** (Handtest bestanden 2026-12-16), committet und gepusht; [ADR-0018](adr/0018-fotorechner.md) freigegeben (2026-12-16) | [p3-etappe1-bericht.md](p3-etappe1-bericht.md) |
 | 2–6 | offen, nur auf Auftrag | – |
 
 ## 3. Entscheide

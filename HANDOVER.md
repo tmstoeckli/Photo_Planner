@@ -70,10 +70,10 @@ Stand: 2026-12-15 · Branch `main`
   Bildfeldrotation; Panorama, Zeitraffer, Speicher), Befehl `photo_calc` für alle Kombinationen in einem Aufruf,
   Vertrag `PhotoCalcSettings` v1 (`Project.photoCalc`), Zubehör und Aufnahmeprofile als neue Profilarten
   (`CameraRig.accessoryIds`/`shootingProfileId`), Kombinationen und Vergleich im Kamera-Panel, Panel «Fotorechner».
-  Bericht: [docs/p3-etappe1-bericht.md](docs/p3-etappe1-bericht.md), [ADR-0018](docs/adr/0018-fotorechner.md) (vorgeschlagen).
+  Bericht: [docs/p3-etappe1-bericht.md](docs/p3-etappe1-bericht.md), [ADR-0018](docs/adr/0018-fotorechner.md) (akzeptiert).
   Nachbesserung nach dem ersten Handtest: Zubehör-Liste lesbar, NPF ohne Pixelzahl mit angenommenen 24 MP.
   Handtest bestanden (2026-12-16), committet und gepusht (mit `docs/p3-uebersicht.md` und `docs/p3-lizenzvergleich.md`).
-  Offen: Freigabe von ADR-0018.
+  ADR-0018 freigegeben (2026-12-16).
 
 ## Arbeitsweise
 Entwickelt wird **nur auf diesem Rechner** (ADR-0012). Massgebend ist `main` im lokalen Repository;

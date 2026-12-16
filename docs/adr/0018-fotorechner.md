@@ -1,6 +1,6 @@
 # ADR-0018: Fotorechner – gemeinsame Rechenbasis, Formeln und Zubehörprofile
 
-Status: **Vorgeschlagen** (P3 Etappe 1, 2026-12-15; Freigabe durch den Auftraggeber ausstehend)
+Status: **Akzeptiert** (P3 Etappe 1, Freigabe durch den Auftraggeber 2026-12-16)
 
 Bezug: CAL-001…005, CAM-002; baut auf [ADR-0014](0014-kamera-objektivprofile.md) auf.
 
