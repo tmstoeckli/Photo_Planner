@@ -228,6 +228,21 @@ button.danger {
 .vf-sun {
   fill: #ffd166;
 }
+/* Finsternisse und Sternspuren (VIS-004, P3 Etappe 7) */
+.vf-moon-eclipse {
+  fill: #1d1f26;
+}
+.vf-penumbra {
+  fill: rgba(40, 30, 30, 0.35);
+}
+.vf-umbra {
+  fill: rgba(150, 45, 25, 0.82);
+}
+.vf-star-trail {
+  fill: none;
+  stroke-linecap: round;
+  opacity: 0.85;
+}
 .vf-target line {
   stroke: #ff6b6b;
   stroke-width: 2;

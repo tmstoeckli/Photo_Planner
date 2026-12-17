@@ -5,6 +5,8 @@
  * (AST-005): Sterne nach Helligkeit und Farbe, Sternbildlinien, Grenzen, Namen und ein gesuchtes Objekt.
  * Seit P3 Etappe 4 Deep-Sky-Objekte (AST-006): Umriss als Ellipse oder Zeichen je Typ, Objektbahn des Ziels.
  * Seit P3 Etappe 5 Gebäude und Bewuchs (TER-004) als Silhouetten vor dem Gelände.
+ * Seit P3 Etappe 7 (VIS-004) Sternspuren, der Erdschatten auf dem Mond bei Mondfinsternissen und eine dunkle
+ * Mondscheibe vor der Sonne. Die Darstellung ändert keine berechneten Lagen.
  */
 import type { ImagePoint, Scene, StarView } from "./api.ts";
 import { DISPLAY_TIME_ZONE } from "./project.ts";
@@ -30,6 +32,14 @@ export function Viewfinder({ scene }: { scene: Scene }) {
       : "";
 
   const sky = scene.sky;
+  // Finsternisse (VIS-004): nur Darstellung aus den berechneten Lagen.
+  const moon = scene.bodies.find((b) => b.body === "moon");
+  const sun = scene.bodies.find((b) => b.body === "sun");
+  const solarEclipse =
+    !!moon?.image &&
+    !!sun?.image &&
+    Math.hypot(moon.image.xMm - sun.image.xMm, moon.image.yMm - sun.image.yMm) < moon.radiusMm + sun.radiusMm;
+  const shadow = scene.lunarShadow;
   const poly = (l: ImagePoint[]) => l.map((p, i) => `${i === 0 ? "M" : "L"} ${toX(p.u).toFixed(1)},${toY(p.v).toFixed(1)}`).join(" ");
   // Namen: benannte Sterne bis 2,5 mag, höchstens 12 (hellste zuerst).
   const named: StarView[] = sky?.options.labels ? sky.stars.filter((st) => st.name && st.mag <= 2.5).slice(0, 12) : [];
@@ -55,6 +65,11 @@ export function Viewfinder({ scene }: { scene: Scene }) {
         <clipPath id="frame">
           <rect x={0} y={0} width={WIDTH} height={height} />
         </clipPath>
+        {moon?.image && (
+          <clipPath id="moon-disc">
+            <circle cx={toX(moon.image.u)} cy={toY(moon.image.v)} r={Math.max(moon.radiusMm * pxPerMm, 1.5)} />
+          </clipPath>
+        )}
       </defs>
       <rect x={0} y={0} width={WIDTH} height={height} className="vf-sky" />
       <g clipPath="url(#frame)">
@@ -76,6 +91,17 @@ export function Viewfinder({ scene }: { scene: Scene }) {
             {sky.lines.map((l, i) => (
               <path key={`l${i}`} d={poly(l)} className="vf-con-line" />
             ))}
+            {sky.stars
+              .filter((st) => (st.trail?.length ?? 0) > 1)
+              .map((st) => (
+                <polyline
+                  key={`t${st.hip}-${st.name ?? ""}`}
+                  points={st.trail!.map((p) => `${toX(p.u).toFixed(1)},${toY(p.v).toFixed(1)}`).join(" ")}
+                  stroke={starColor(st.bv)}
+                  strokeWidth={Math.max(0.6, starRadius(st.mag) * 0.9)}
+                  className="vf-star-trail"
+                />
+              ))}
             {sky.stars.map((st) => (
               <circle
                 key={`${st.hip}-${st.name ?? ""}`}
@@ -89,6 +115,7 @@ export function Viewfinder({ scene }: { scene: Scene }) {
                   {st.name ? `${st.name} · ` : ""}
                   {st.hip > 0 ? `HIP ${st.hip} · ` : ""}
                   {st.mag.toFixed(2)} mag · Az {st.azimuthDeg.toFixed(2)}° · Höhe {st.elevationDeg.toFixed(2)}°
+                  {st.trailEndDeg ? ` · Spur endet bei Az ${st.trailEndDeg[0].toFixed(2)}° · Höhe ${st.trailEndDeg[1].toFixed(2)}°` : ""}
                 </title>
               </circle>
             ))}
@@ -189,9 +216,15 @@ export function Viewfinder({ scene }: { scene: Scene }) {
               cx={toX(b.image.u)}
               cy={toY(b.image.v)}
               r={Math.max(b.radiusMm * pxPerMm, 1.5)}
-              className={b.body === "sun" ? "vf-sun" : "vf-moon"}
+              className={b.body === "sun" ? "vf-sun" : solarEclipse ? "vf-moon vf-moon-eclipse" : "vf-moon"}
             />
           ) : null,
+        )}
+        {shadow?.image && moon?.image && (
+          <g className="vf-lunar-shadow" clipPath="url(#moon-disc)">
+            <circle cx={toX(shadow.image.u)} cy={toY(shadow.image.v)} r={shadow.penumbraRadiusMm * pxPerMm} className="vf-penumbra" />
+            <circle cx={toX(shadow.image.u)} cy={toY(shadow.image.v)} r={shadow.umbraRadiusMm * pxPerMm} className="vf-umbra" />
+          </g>
         )}
         {terrain && <path d={terrain} className="vf-terrain" />}
         {scene.obstacles &&

@@ -57,6 +57,9 @@ pub struct SkyOptions {
     /// Grenzhelligkeit der Deep-Sky-Objekte [mag], −2 … 16; fehlt das Feld, gilt 10.
     #[serde(default = "default_deep_sky_magnitude")]
     pub deep_sky_magnitude: f64,
+    /// Sternspuren: Belichtungsdauer ab dem Zeitpunkt [min], 0 … 720; 0 = keine (VIS-004, seit P3 Etappe 7).
+    #[serde(default)]
+    pub trail_minutes: f64,
 }
 
 fn yes() -> bool {
@@ -78,6 +81,7 @@ impl Default for SkyOptions {
             milky_way: true,
             deep_sky: true,
             deep_sky_magnitude: DEFAULT_DEEP_SKY_MAGNITUDE,
+            trail_minutes: 0.0,
         }
     }
 }
@@ -100,6 +104,41 @@ pub struct StarView {
     pub elevation_deg: f64,
     /// Lage im Bild.
     pub image: ImagePoint,
+    /// Sternspur über die eingestellte Dauer (erster Punkt = `image`); leer ohne Spuren.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub trail: Vec<ImagePoint>,
+    /// Lage am Ende der Spur: Azimut und beobachtete Höhe [°] (auch wenn die Spur das Bild verlässt).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub trail_end_deg: Option<[f64; 2]>,
+}
+
+/// Höchstens so viele Sterne erhalten eine Spur (hellste zuerst).
+pub const MAX_TRAIL_STARS: usize = 1500;
+/// Längste Sternspur [min].
+pub const MAX_TRAIL_MINUTES: f64 = 720.0;
+/// Siderische Rotationsrate der Erde [rad/s].
+const SIDEREAL_RATE_RAD_S: f64 = 7.292_115e-5;
+
+/// Lage eines Sterns nach `dt` Sekunden: Drehung um die Himmelsachse in Horizontkoordinaten (Azimut von Nord
+/// über Ost, Höhe ohne Refraktion) [°]. Präzession, Nutation und Aberration ändern sich in Stunden um weniger als
+/// 0,1″ und bleiben weg.
+pub fn rotate_sky(latitude_deg: f64, azimuth_deg: f64, elevation_deg: f64, dt_s: f64) -> (f64, f64) {
+    let (sp, cp) = latitude_deg.to_radians().sin_cos();
+    let (sa, ca) = azimuth_deg.to_radians().sin_cos();
+    let (se, ce) = elevation_deg.to_radians().sin_cos();
+    let sd = sp * se + cp * ce * ca;
+    let cd_sh = -ce * sa;
+    let cd_ch = cp * se - sp * ce * ca;
+    let h = cd_sh.atan2(cd_ch) + SIDEREAL_RATE_RAD_S * dt_s;
+    let cd = cd_sh.hypot(cd_ch);
+    let (sh, ch) = h.sin_cos();
+    let se2 = sp * sd + cp * cd * ch;
+    let ce_sa = -cd * sh;
+    let ce_ca = cp * sd - sp * cd * ch;
+    (
+        ce_sa.atan2(ce_ca).to_degrees().rem_euclid(360.0),
+        se2.clamp(-1.0, 1.0).asin().to_degrees(),
+    )
 }
 
 /// Beschriftung eines Sternbilds.
@@ -357,6 +396,12 @@ pub fn compose_sky(input: &SceneInput, scene: &Scene, dem: &dyn ElevationModel, 
             reason: "zulässig: −2 bis 12 mag",
         });
     }
+    if !o.trail_minutes.is_finite() || !(0.0..=MAX_TRAIL_MINUTES).contains(&o.trail_minutes) {
+        return Err(CoreError::ValueOutOfRange {
+            field: "sky.trailMinutes",
+            reason: "zulässig: 0 bis 720 min",
+        });
+    }
     if !o.deep_sky_magnitude.is_finite() || !(-2.0..=16.0).contains(&o.deep_sky_magnitude) {
         return Err(CoreError::ValueOutOfRange {
             field: "sky.deepSkyMagnitude",
@@ -384,15 +429,36 @@ pub fn compose_sky(input: &SceneInput, scene: &Scene, dem: &dyn ElevationModel, 
     // Sterne
     let mut stars = Vec::new();
     if o.stars {
+        let latitude_deg = input.camera.latitude().degrees();
+        let trail_s = o.trail_minutes * 60.0;
+        let trail_steps = ((o.trail_minutes / 2.0).ceil() as usize).clamp(8, 64);
+        let mut trails = 0usize;
         let mut push = |hip: u32, mag: f64, bv: Option<f64>, star: &pp_astro::CatalogStar, name: Option<String>| {
-            let (az, el) = frame.horizontal(star);
-            let (az, el) = observed(az, el);
+            let (az_true, el_true) = frame.horizontal(star);
+            let (az, el) = observed(az_true, el_true);
             if el < -1.0 {
                 return;
             }
             let Some(image) = project(az, el) else { return };
             if !near_frame(&image) || el < terrain_at(scene, az) {
                 return;
+            }
+            let mut trail = Vec::new();
+            let mut trail_end_deg = None;
+            if trail_s > 0.0 && trails < MAX_TRAIL_STARS {
+                trails += 1;
+                let (a, e) = rotate_sky(latitude_deg, az_true.degrees(), el_true.degrees(), trail_s);
+                trail_end_deg = Some([a, atm.apparent_elevation_deg(e)]);
+                trail.push(image);
+                for i in 1..=trail_steps {
+                    let dt = trail_s * i as f64 / trail_steps as f64;
+                    let (a, e) = rotate_sky(latitude_deg, az_true.degrees(), el_true.degrees(), dt);
+                    let e = atm.apparent_elevation_deg(e);
+                    match project(a, e) {
+                        Some(p) => trail.push(p),
+                        None => break,
+                    }
+                }
             }
             stars.push(StarView {
                 hip,
@@ -402,6 +468,8 @@ pub fn compose_sky(input: &SceneInput, scene: &Scene, dem: &dyn ElevationModel, 
                 azimuth_deg: az,
                 elevation_deg: el,
                 image,
+                trail,
+                trail_end_deg,
             });
         };
         match sky.catalog {

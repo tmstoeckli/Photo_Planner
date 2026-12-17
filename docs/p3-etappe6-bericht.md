@@ -90,7 +90,7 @@ cargo run -p pp-photo --example testfotos -- data/testfotos
 | `E_ohne_exif.jpg` | JPEG ohne EXIF |
 
 Die Sollwerte der Abweichungen sind mit `sessions.ts` gerechnet und mit einer unabhängigen Rechnung (Python,
-Kugelformeln) bestätigt. Zahlen erscheinen in der App mit Komma.
+Kugelformeln) bestätigt. Zahlen erscheinen in der App mit Dezimalpunkt (Schweizer Schreibweise).
 
 1. **Projektfelder:** «Neu», Titel **Mond am Eiger**. Ordner ` Landschaft / Berner Oberland /` eingeben und das Feld
    verlassen → «Landschaft/Berner Oberland». Kategorie **Mond**, Tags `mond, Eiger, MOND` → nach Verlassen

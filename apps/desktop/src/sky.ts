@@ -1,4 +1,5 @@
 /** Darstellung des Sternhimmels im Sucher (AST-005): Punktgrösse nach Helligkeit, Farbe nach B−V. */
+import type { Astro } from "./photoCalc.ts";
 
 /** Radius in px: hell = gross; −1,5 mag → 4,5 px, 6 mag → 0,7 px. */
 export function starRadius(mag: number): number {
@@ -71,6 +72,23 @@ export const RATING_TEXT: Record<"GOOD" | "FAIR" | "POOR" | "UNKNOWN", [string, 
 // ---- Deep-Sky (AST-006, P3 Etappe 4) ----
 
 /** Grenzhelligkeit Deep-Sky prüfen und auf eine Stelle runden (−2 … 16 mag). */
+/**
+ * Sternspuren aus dem Astro-Rechner: Dauer der Sequenz (erste Aufnahme bis Ende der letzten) in ganzen Minuten,
+ * mindestens 1; mit Startracker keine Spuren (0).
+ */
+export function trailFromAstro(a: Astro | null): { minutes: number; text: string } | null {
+  if (!a) return null;
+  if (a.tracker) return { minutes: 0, text: `Startracker «${a.tracker.label}»: keine Spuren` };
+  const minutes = clampTrailMinutes(Math.max(1, a.sequence.totalS / 60));
+  return { minutes, text: `Sequenz ${a.sequence.frames} × ${a.sequence.exposureS} s: ${minutes} min` };
+}
+
+/** Dauer der Sternspuren [min]: 0 … 720, ganze Minuten; ungültig → 0. */
+export function clampTrailMinutes(v: number): number {
+  if (!Number.isFinite(v)) return 0;
+  return Math.round(Math.min(720, Math.max(0, v)));
+}
+
 export function clampDeepSkyMagnitude(v: number): number {
   if (!Number.isFinite(v)) return 10;
   return Math.round(Math.min(16, Math.max(-2, v)) * 10) / 10;

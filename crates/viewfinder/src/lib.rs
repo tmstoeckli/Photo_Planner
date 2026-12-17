@@ -195,6 +195,29 @@ pub struct Scene {
     /// Hindernis-Ebenen Gebäude und Bewuchs (TER-004), wenn angefordert; ergänzt mit [`obstacles::obstacle_view`].
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub obstacles: Option<obstacles::ObstacleSceneView>,
+    /// Erdschatten am Ort des Mondes, wenn der Mond im Halbschatten steht (Mondfinsternis, VIS-004).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lunar_shadow: Option<LunarShadowView>,
+}
+
+/// Erdschatten im Sucher (Mondfinsternis): Mitte, Radien von Kern- und Halbschatten.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LunarShadowView {
+    /// Azimut der Schattenmitte [°].
+    pub azimuth_deg: f64,
+    /// Beobachtete Höhe der Schattenmitte [°].
+    pub elevation_deg: f64,
+    /// Lage der Schattenmitte im Bild (`None`, wenn hinter der Kamera).
+    pub image: Option<ImagePoint>,
+    /// Radius des Kernschattens auf dem Sensor [mm].
+    pub umbra_radius_mm: f64,
+    /// Radius des Halbschattens auf dem Sensor [mm].
+    pub penumbra_radius_mm: f64,
+    /// Grösse im Kernschatten (> 0: Mond teilweise im Kernschatten, ≥ 1: total).
+    pub umbral_magnitude: f64,
+    /// Grösse im Halbschatten.
+    pub penumbral_magnitude: f64,
 }
 
 fn gaussian_radius(lat_rad: f64) -> f64 {
@@ -453,6 +476,19 @@ pub fn compose(input: &SceneInput, dem: &dyn ElevationModel) -> CoreResult<Calcu
         });
     }
 
+    let lunar_shadow = pp_astro::eclipses::lunar_shadow(&SofaEphemeris, &input.camera, input.instant)?.map(|sh| {
+        let e = atm.apparent_elevation_deg(sh.elevation_airless_deg);
+        LunarShadowView {
+            azimuth_deg: sh.azimuth_deg,
+            elevation_deg: e,
+            image: pointing.project(&frame, Angle::from_degrees(sh.azimuth_deg), Angle::from_degrees(e)),
+            umbra_radius_mm: image_size_mm(&frame, Angle::from_degrees(2.0 * sh.umbra_radius_deg)) / 2.0,
+            penumbra_radius_mm: image_size_mm(&frame, Angle::from_degrees(2.0 * sh.penumbra_radius_deg)) / 2.0,
+            umbral_magnitude: sh.umbral_magnitude,
+            penumbral_magnitude: sh.penumbral_magnitude,
+        }
+    });
+
     let target = target_dir.map(|(az, el, d)| TargetView {
         azimuth_deg: az,
         elevation_deg: el,
@@ -477,6 +513,7 @@ pub fn compose(input: &SceneInput, dem: &dyn ElevationModel) -> CoreResult<Calcu
             refraction: model,
             sky: None,
             obstacles: None,
+            lunar_shadow,
         },
         units: units_map(&[
             ("pointing.azimuthDeg", "deg"),

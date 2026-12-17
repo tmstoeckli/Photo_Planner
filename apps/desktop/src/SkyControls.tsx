@@ -7,7 +7,7 @@
 import { useEffect, useState } from "react";
 import { describeError, type ObjectWindow, type SkyHit, type SkyOptions, type SkyView, skySearch } from "./api.ts";
 import { ObjectWindowPanel } from "./ObjectWindowPanel.tsx";
-import { clampDeepSkyMagnitude, clampLimitingMagnitude, formatSize, framingText } from "./sky.ts";
+import { clampDeepSkyMagnitude, clampLimitingMagnitude, clampTrailMinutes, formatSize, framingText } from "./sky.ts";
 
 interface Props {
   options: SkyOptions;
@@ -27,6 +27,8 @@ interface Props {
   onPick: (utc: string) => void;
   /** Bezeichnung des Kameraprofils (für den Bildausschnitt). */
   rigLabel: string;
+  /** Sternspuren aus dem Astro-Rechner (null = kein Ergebnis). */
+  astroTrail: { minutes: number; text: string } | null;
 }
 
 const fmt = (v: number, d = 1) => v.toLocaleString("de-CH", { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -40,6 +42,8 @@ export function SkyControls(p: Props) {
   useEffect(() => setMagText(String(o.limitingMagnitude)), [o.limitingMagnitude]);
   const [dsoText, setDsoText] = useState(String(o.deepSkyMagnitude));
   useEffect(() => setDsoText(String(o.deepSkyMagnitude)), [o.deepSkyMagnitude]);
+  const [trailText, setTrailText] = useState(String(o.trailMinutes ?? 0));
+  useEffect(() => setTrailText(String(o.trailMinutes ?? 0)), [o.trailMinutes]);
 
   useEffect(() => {
     const q = query.trim();
@@ -109,7 +113,40 @@ export function SkyControls(p: Props) {
             onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
           />
         </label>
+        <label title="Sternspuren für eine Belichtung ab der eingestellten Zeit; 0 = aus. Mit Startracker gibt es keine Spuren.">
+          Sternspuren [min]
+          <input
+            type="text"
+            inputMode="numeric"
+            value={trailText}
+            style={{ width: "4em" }}
+            disabled={!o.stars}
+            onChange={(e) => setTrailText(e.target.value)}
+            onBlur={() => {
+              const v = clampTrailMinutes(Number(trailText.replace(",", ".")));
+              setTrailText(String(v));
+              if (v !== (o.trailMinutes ?? 0)) p.onOptions({ ...o, trailMinutes: v });
+            }}
+            onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
+          />
+        </label>
+        {p.astroTrail && (
+          <button
+            type="button"
+            disabled={!o.stars || p.astroTrail.minutes === (o.trailMinutes ?? 0)}
+            title={p.astroTrail.text}
+            onClick={() => p.onOptions({ ...o, trailMinutes: p.astroTrail!.minutes })}
+          >
+            aus Astro-Rechner ({p.astroTrail.minutes} min)
+          </button>
+        )}
       </div>
+      {p.view && (o.trailMinutes ?? 0) > 0 && (
+        <p className="muted">
+          Sternspuren für {o.trailMinutes} min ab der eingestellten Zeit (Drehung um den Himmelspol, Refraktion je Punkt),
+          für die bis zu {(1500).toLocaleString("de-CH")} hellsten Sterne im Bild.
+        </p>
+      )}
       {p.view && (
         <p className="muted">
           {p.view.stars.length.toLocaleString("de-CH")} Sterne im Bild bis {fmt(p.view.options.limitingMagnitude)} mag

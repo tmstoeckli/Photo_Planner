@@ -59,13 +59,14 @@ import {
 } from "./api.ts";
 import { SkyControls } from "./SkyControls.tsx";
 import { ObstaclePanel } from "./ObstaclePanel.tsx";
+import { EclipsePanel } from "./EclipsePanel.tsx";
 import { ProjectBrowser } from "./ProjectBrowser.tsx";
 import { ScenarioPanel } from "./ScenarioPanel.tsx";
 import { SessionsPanel } from "./SessionsPanel.tsx";
 import { parseFolder, parseTags } from "./sessions.ts";
 import { BLOCKER_TEXT, parseObstacleOptions } from "./obstacles.ts";
 import { SkyQualityPanel } from "./SkyQualityPanel.tsx";
-import { nightDate, offsetFor } from "./sky.ts";
+import { nightDate, offsetFor, trailFromAstro } from "./sky.ts";
 import { MapView, MAP_STYLE_URL, type MapPoint, type SightLine } from "./MapView.tsx";
 import { SearchPanel } from "./SearchPanel.tsx";
 import { OfflinePanel } from "./OfflinePanel.tsx";
@@ -76,7 +77,7 @@ import { buildQuery, defaultForm, formFromQuery, toSearchJob, type SearchForm } 
 import { HorizonPanorama, type PanoramaTarget } from "./HorizonPanorama.tsx";
 import { CameraPanel } from "./CameraPanel.tsx";
 import { PhotoCalcPanel } from "./PhotoCalcPanel.tsx";
-import type { PhotoCalcReport } from "./photoCalc.ts";
+import { type PhotoCalcReport, sectionValue } from "./photoCalc.ts";
 import { EquipmentManager } from "./EquipmentManager.tsx";
 import { lookupIn, usedProfiles } from "./equipment.ts";
 import { Profile } from "./Profile.tsx";
@@ -1374,6 +1375,9 @@ export function App() {
                   onMinElevation={changeObjectMinElevation}
                   onPick={setUtc}
                   rigLabel={plan.rig.label}
+                  astroTrail={trailFromAstro(
+                    sectionValue((calcRes?.value.combos.find((x) => x.rigId === plan.rig.id) ?? calcRes?.value.combos[0])?.astro),
+                  )}
                 />
                 <ObstaclePanel options={obstacleOptions} onOptions={changeObstacleOptions} view={s.obstacles ?? null} />
                 {sceneRes && <ResultDetails result={sceneRes} />}
@@ -1504,6 +1508,16 @@ export function App() {
             </>
           ) : (
             <p className="muted">Standort und Höhenkachel setzen.</p>
+          )}
+        </section>
+
+        <section className="panel" {...fold("eclipses")}>
+          <h2>
+            <FoldToggle id="eclipses" label="Finsternisse" />
+            Finsternisse{obs ? ` · ${obs.label}` : ""}
+          </h2>
+          {!layout.isFolded("eclipses") && (
+            <EclipsePanel camera={obs ? groundPoint(obs, obs.cameraHeightM) : null} fromUtc={plan.utc} onPick={setUtc} />
           )}
         </section>
 

@@ -47,6 +47,7 @@ Desktop-Shell (`apps/desktop/src-tauri`):
 |---|---|
 | `E_EQUIPMENT_FILE` | Profil-Austauschdatei nicht lesbar/schreibbar, grösser als 10 MB oder keine Profile gewählt (CAM-001) |
 | `E_PHOTO` | Foto nicht lesbar (Datei fehlt, kein Zugriff) beim Einlesen der EXIF-Daten (PRJ-001); eine Datei ohne EXIF ist kein Fehler |
+| `E_INTERNAL` | Hintergrundrechnung unerwartet abgebrochen (z. B. Finsternissuche); erneut versuchen |
 
 Warnungscodes (`WarningCode`): `HEIGHT_NOT_TRANSFORMED`, `UNKNOWN_HEIGHT_REFERENCE`,
 `LEAP_SECOND_TABLE_EXPIRED`, `APPROXIMATE_MODEL`, `OUTSIDE_PRIMARY_DOMAIN`, `UT1_ASSUMED`,

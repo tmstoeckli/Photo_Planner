@@ -112,6 +112,14 @@ Stand: 2026-12-15 · Branch `main`
   von Hand). Befehle `photo_read` und Vorlagen. Testfotos: `cargo run -p pp-photo --example testfotos`. Bericht:
   [docs/p3-etappe6-bericht.md](docs/p3-etappe6-bericht.md), [ADR-0023](docs/adr/0023-projektorganisation-einsaetze.md)
   (akzeptiert, Freigabe 2026-12-17). Handtest bestanden (2026-12-17), committet und gepusht.
+- **P3-Nachtrag geplant (2026-12-17):** VIS-002, VIS-004, VIS-007, Rest CAM-003 und Abnahme UC-02 als Etappen 7–10,
+  siehe [docs/p3-uebersicht.md](docs/p3-uebersicht.md) Abschnitt 5. P3 ist erst danach abgeschlossen.
+- **P3 Etappe 7 umgesetzt (Sternspuren und Finsternisse, VIS-004):** `pp-astro::eclipses` (Sonnenfinsternisse am
+  Standort, Mondfinsternisse mit Erdschatten nach Danjon, Suche bis 30 Jahre, Sichtbarkeit), Sternspuren im Sucher
+  (`SkyOptions.trailMinutes`, Dauer auch aus dem Astro-Rechner), Erdschatten und dunkle Mondscheibe im Sucher, Panel
+  «Finsternisse», Befehl `eclipses`. Abnahmetest «Darstellung ändert keine Koordinaten». Bericht:
+  [docs/p3-etappe7-bericht.md](docs/p3-etappe7-bericht.md), [ADR-0024](docs/adr/0024-finsternisse-sternspuren.md)
+  (akzeptiert, Freigabe 2026-12-17). Handtest bestanden (2026-12-17), committet und gepusht.
 
 ## Arbeitsweise
 Entwickelt wird **nur auf diesem Rechner** (ADR-0012). Massgebend ist `main` im lokalen Repository;

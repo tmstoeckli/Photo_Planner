@@ -791,6 +791,71 @@ fn moon_now(state: tauri::State<'_, AppState>, request: MoonRequest) -> CmdResul
     )?)
 }
 
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct EclipseRequest {
+    camera: GroundPoint,
+    /// Beginn der Suche (UTC).
+    from_utc: String,
+    /// Dauer der Suche [Jahre], 1 … 30.
+    years: f64,
+}
+
+/// Finsternisse am Standort (VIS-004, P3 Etappe 7).
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct EclipseReport {
+    solar: Vec<pp_astro::eclipses::SolarEclipse>,
+    lunar: Vec<pp_astro::eclipses::LunarEclipse>,
+    notes: Vec<String>,
+}
+
+/// Sonnen- und Mondfinsternisse im Zeitraum, selbst gerechnet aus der Ephemeride (ADR-0024).
+#[tauri::command]
+async fn eclipses(app: tauri::AppHandle, request: EclipseRequest) -> CmdResult<EclipseReport> {
+    tauri::async_runtime::spawn_blocking(move || {
+        if !request.years.is_finite() || !(1.0..=pp_astro::eclipses::MAX_SEARCH_YEARS).contains(&request.years) {
+            return Err(CommandError::new("E_OUT_OF_RANGE", "Zeitraum: 1 bis 30 Jahre"));
+        }
+        let from = UtcInstant::parse_iso8601(&request.from_utc)?;
+        let to = from.plus_seconds(request.years * 365.25 * 86_400.0)?;
+        let mut notes = Vec::new();
+        let camera = {
+            let state = app.state::<AppState>();
+            let dem = dem_read(&state)?;
+            match on_ground(dem.set(), request.camera) {
+                Ok(c) => c,
+                Err(_) => {
+                    notes.push(
+                        "Keine Höhendaten am Standort: Höhe 0 m angenommen (Einfluss auf die Zeiten unter 1 s).".into(),
+                    );
+                    GeodeticPosition::from_degrees(
+                        request.camera.latitude_deg,
+                        request.camera.longitude_deg,
+                        Height::new(0.0, pp_core::coords::VerticalReference::EllipsoidWgs84)?,
+                    )?
+                }
+            }
+        };
+        notes.push(
+            "Selbst gerechnet (SOFA-Ephemeride). Abgleich mit veröffentlichten NASA-Werten: Sonnenfinsternis-Kontakte \
+             ± 15 s, Mondfinsternis-Kontakte ± 45 s (Schattenmodell nach Danjon)."
+                .into(),
+        );
+        notes.push(
+            "Sichtbarkeit: über dem mathematischen Horizont (mit Refraktion); Berge und Hindernisse zeigt der Sucher."
+                .into(),
+        );
+        Ok(EclipseReport {
+            solar: pp_astro::eclipses::solar_eclipses(&SofaEphemeris, &camera, from, to)?,
+            lunar: pp_astro::eclipses::lunar_eclipses(&SofaEphemeris, &camera, from, to)?,
+            notes,
+        })
+    })
+    .await
+    .map_err(|e| CommandError::new("E_INTERNAL", e.to_string()))?
+}
+
 fn main() {
     let result = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
@@ -820,6 +885,7 @@ fn main() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            eclipses,
             photo_read,
             list_checklist_templates,
             save_checklist_template,

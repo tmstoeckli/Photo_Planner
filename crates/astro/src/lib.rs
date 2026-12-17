@@ -9,11 +9,13 @@
 //!   Perigäum/Apogäum und Bahn (AST-001, Referenz T-06).
 //! * [`twilight`]: Dämmerung, goldene/blaue Stunde, frei gewählte Sonnenhöhen (AST-002, Referenz T-06b).
 //! * [`stars`]: scheinbare Örter von Sternen und festen Richtungen (AST-005, ADR-0019).
+//! * [`eclipses`]: Sonnenfinsternisse am Standort und Mondfinsternisse (VIS-004, ADR-0024).
 //! * [`refraction`]: Näherung der astronomischen Refraktion (Standardatmosphäre) für den Sucher.
 //!
 //! `apparent_topocentric` liefert «airless»-Elevationen; Refraktion wird separat angewendet.
 //! Das vollständige Atmosphärenmodell folgt mit TER-005 (P2).
 
+pub mod eclipses;
 pub mod ephemeris;
 pub mod events;
 pub mod galactic;

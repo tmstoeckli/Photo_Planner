@@ -401,7 +401,67 @@ export interface Scene {
   sky?: SkyView;
   /** Gebäude und Bewuchs (TER-004), nur wenn mit `obstacles` angefordert. */
   obstacles?: ObstacleSceneView;
+  /** Erdschatten am Ort des Mondes während einer Mondfinsternis (VIS-004). */
+  lunarShadow?: LunarShadowView;
 }
+
+/** Erdschatten im Sucher (Mondfinsternis). */
+export interface LunarShadowView {
+  azimuthDeg: number;
+  elevationDeg: number;
+  image: ImagePoint | null;
+  umbraRadiusMm: number;
+  penumbraRadiusMm: number;
+  umbralMagnitude: number;
+  penumbralMagnitude: number;
+}
+
+// ---- Finsternisse (VIS-004, P3 Etappe 7) ----
+
+export interface EclipseContact {
+  utc: string;
+  azimuthDeg: number;
+  elevationAirlessDeg: number;
+  elevationObservedDeg: number;
+}
+
+export type EclipseVisibility = "FULL" | "PARTLY_VISIBLE" | "NOT_VISIBLE";
+
+export interface SolarEclipse {
+  kind: "PARTIAL" | "ANNULAR" | "TOTAL";
+  c1: EclipseContact;
+  c2: EclipseContact | null;
+  max: EclipseContact;
+  c3: EclipseContact | null;
+  c4: EclipseContact;
+  magnitude: number;
+  obscuration: number;
+  centralDurationS: number | null;
+  visibility: EclipseVisibility;
+}
+
+export interface LunarEclipse {
+  kind: "PENUMBRAL" | "PARTIAL" | "TOTAL";
+  p1: EclipseContact;
+  u1: EclipseContact | null;
+  u2: EclipseContact | null;
+  max: EclipseContact;
+  u3: EclipseContact | null;
+  u4: EclipseContact | null;
+  p4: EclipseContact;
+  umbralMagnitude: number;
+  penumbralMagnitude: number;
+  visibility: EclipseVisibility;
+}
+
+export interface EclipseReport {
+  solar: SolarEclipse[];
+  lunar: LunarEclipse[];
+  notes: string[];
+}
+
+export const eclipses = (camera: GroundPoint, fromUtc: string, years: number) =>
+  invoke<EclipseReport>("eclipses", { request: { camera, fromUtc, years } });
 
 // ---- Sternhimmel (AST-005, P3 Etappe 2) ----
 
@@ -418,6 +478,8 @@ export interface SkyOptions {
   deepSky: boolean;
   /** Grenzhelligkeit der Deep-Sky-Objekte [mag], −2 … 16. */
   deepSkyMagnitude: number;
+  /** Sternspuren: Belichtungsdauer ab dem Zeitpunkt [min], 0 … 720; 0 = keine (VIS-004). */
+  trailMinutes: number;
 }
 
 export const DEFAULT_SKY_OPTIONS: SkyOptions = {
@@ -429,6 +491,7 @@ export const DEFAULT_SKY_OPTIONS: SkyOptions = {
   milkyWay: true,
   deepSky: true,
   deepSkyMagnitude: 10,
+  trailMinutes: 0,
 };
 
 export interface MilkyWayView {
@@ -446,6 +509,10 @@ export interface StarView {
   azimuthDeg: number;
   elevationDeg: number;
   image: ImagePoint;
+  /** Sternspur (erster Punkt = image), nur mit trailMinutes > 0. */
+  trail?: ImagePoint[];
+  /** Ende der Spur: [Azimut, beobachtete Höhe] in Grad. */
+  trailEndDeg?: [number, number];
 }
 
 export type SkyHitKind = "STAR" | "CONSTELLATION" | "DEEP_SKY";

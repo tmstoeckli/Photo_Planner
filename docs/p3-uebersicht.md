@@ -19,6 +19,13 @@ Pflichtenheft (Zielphase P3, alle MUSS). Lizenzgrundlage: [p3-lizenzvergleich.md
 | AST-006 | Deep-Sky: Messier, NGC/IC, Bildfeld, Sichtbarkeitsfenster | UC-03 liefert Objektposition und Bildausschnitt aus dem Kameraprofil |
 | TER-004 | Gebäude und Vegetation als getrennte Hindernis-Ebenen | ohne Ebene keine Behauptung freier Sicht |
 | PRJ-001 | Projektorganisation: Ordner, Tags, Favoriten, Varianten, Notizen, Checklisten, Einsätze | Checkliste, Varianten und EXIF-Daten bleiben pro Einsatz zugeordnet |
+| VIS-002 | Optische Profile: Verzeichnung, Fokus-Breathing, tatsächlicher Bildwinkel über optionale Kalibrierungsprofile; fehlende Daten nicht ohne Kennzeichnung schätzen | Profil ein/aus zeigt erwartete, reproduzierbare Projektion |
+| VIS-004 | Himmelsprojektion: Sterne, Milchstrasse, Deep-Sky, Sternenspuren und Finsternisse im Sucher; Darstellungsparameter steuern nur die Helligkeit | Umschalten der Visualisierung verändert keine berechneten Koordinaten |
+| VIS-007 | Komposition und Export: Drittelregel, Goldener Schnitt, Hilfslinien, Zielpositionen, Vorlagen, Hoch-/Querformat, Vorschau mit optionalen Metadaten | PNG/JPEG-Ausgabe stimmt mit dem Sucherframing überein |
+| CAM-003 | EXIF und Kalibrierung: Import mit Zeit-, Zeitzonen- und Objektivkonflikten, Ergänzen von Hand, eigene Korrekturprofile | importiertes Foto erstellt eine bearbeitbare Planung ohne stilles Überschreiben |
+
+VIS-002, VIS-004, VIS-007 und CAM-003 fehlten im ursprünglichen Etappenplan; sie folgen im Nachtrag (Etappen 7–10,
+Abschnitt 5). Ausgangskriterium P3 laut Pflichtenheft: **UC-02 und UC-03 abgenommen**.
 
 ## 2. Etappenplan
 
@@ -43,6 +50,7 @@ Jeder Download wird zu Beginn der jeweiligen Etappe einzeln beim Auftraggeber an
 | 4 Deep-Sky (UC-03) | **abgenommen** (Handtest bestanden 2026-12-17), committet und gepusht; [ADR-0021](adr/0021-deep-sky.md) freigegeben (2026-12-17) | [p3-etappe4-bericht.md](p3-etappe4-bericht.md) |
 | 5 Gebäude und Vegetation | **abgenommen** (Handtest bestanden 2026-12-17), committet und gepusht; [ADR-0022](adr/0022-gebaeude-vegetation.md) freigegeben (2026-12-17) | [p3-etappe5-bericht.md](p3-etappe5-bericht.md) |
 | 6 Projektorganisation und Einsätze | **abgenommen** (Handtest bestanden 2026-12-17), committet und gepusht; [ADR-0023](adr/0023-projektorganisation-einsaetze.md) freigegeben (2026-12-17) | [p3-etappe6-bericht.md](p3-etappe6-bericht.md) |
+| 7 Sternspuren und Finsternisse (VIS-004) | **abgenommen** (Handtest bestanden 2026-12-17), committet und gepusht; [ADR-0024](adr/0024-finsternisse-sternspuren.md) freigegeben (2026-12-17) | [p3-etappe7-bericht.md](p3-etappe7-bericht.md) |
 
 ## 3. Entscheide
 
@@ -84,3 +92,27 @@ Jeder Download wird zu Beginn der jeweiligen Etappe einzeln beim Auftraggeber an
 - **Zurückgestellt:** Sichtkegel und Kartenrotation, zweite Karte als eigenes Fenster, Favoriten und Notizen
   (Favoriten und Notizen in Etappe 6 umgesetzt), GPS.
 - **swisstopo:** Lizenz der freien Daten vom Auftraggeber am 2026-12-17 bestätigt (erledigt); echte Daten brauchen eine eigene Download-Freigabe.
+
+## 5. Nachtrag (Etappen 7–10)
+
+Abgleich mit dem Pflichtenheft am 2026-12-17: Die Etappen 1–6 sind abgenommen, P3 aber noch nicht. Offen sind VIS-002,
+VIS-004 (Sternspuren, Finsternisse), VIS-007 und der Rest von CAM-003 (EXIF-Import in Einsätze gibt es seit
+Etappe 6) sowie die Abnahme von UC-02. Keine neuen Daten und keine neuen Bibliotheken geplant.
+
+| Etappe | Inhalt | Anforderungen | Abnahme |
+|---|---|---|---|
+| 7 | **Himmelsprojektion vervollständigen:** Sternspuren im Sucher (Bögen für die Belichtungsdauer aus dem Astro-Rechner, Startracker berücksichtigt); Sonnen- und Mondfinsternisse selbst berechnet (Suche über Jahre, Kontaktzeiten, Bedeckungsgrad bzw. Kern-/Halbschatten am Standort, Höhe/Azimut), in Ereignisliste und Sucher; Test, dass Darstellungsschalter keine Koordinaten ändern | VIS-004 | Umschalten der Darstellung ändert keine berechneten Koordinaten; Finsternisse gegen veröffentlichte NASA-Werte (nur Testsollwerte) |
+| 8 | **Komposition und Export:** Hilfslinien Drittel, Goldener Schnitt, Diagonalen, Mitte, Horizont-Waage; Zielposition (Ziel auf Drittelpunkt o. Ä. legen, Ausrichtung wird berechnet); Vorlagen; Hoch-/Querformat; Export PNG und JPEG genau im Sucherformat (wählbare Breite), optional Infozeile im Bild und Angaben als Metadaten in der Datei | VIS-007 | Exportiertes Bild stimmt mit dem Sucherframing überein (Pixelvergleich der Lage von Ziel, Horizont und Rahmen) |
+| 9 | **Optische Profile und Foto-Kalibrierung:** Verzeichnung im Objektivprofil (radial k1–k3 oder % am Rand, eigene Werte; ohne Werte «keine Angabe»), Profil ein/aus im Sucher; Planung aus einem Foto (Standort, Zeit, Kamera/Objektiv, Richtung aus EXIF, fehlende Felder von Hand); Objektivkonflikt EXIF ↔ Profil sichtbar; eigene Korrekturprofile (Zeitversatz der Kamera, Richtungskorrektur) | VIS-002, CAM-003 | Profil ein/aus zeigt erwartete, reproduzierbare Projektion; importiertes Foto erstellt eine bearbeitbare Planung ohne stilles Überschreiben |
+| 10 | **UC-02 Milchstrassenbogen:** Band und galaktisches Zentrum im 360°-Horizont, Panorama-Raster des Rechners als Kacheln darüber, Dunkelheitsfenster und Kameraeinstellungen daneben; Abnahme UC-02 an festem Standort mit Sollwerten | UC-02 (AST-004, CAL-003, CAL-004) | UC-02 abgenommen; danach Abschluss P3 |
+
+Entscheide des Auftraggebers vom 2026-12-17:
+
+| Thema | Entscheid |
+|---|---|
+| Finsternisse | **selbst berechnen** aus den vorhandenen Ephemeriden (Sonnen- und Mondfinsternisse), geprüft gegen veröffentlichte NASA-Werte |
+| Verzeichnung | **eigene Werte eingeben** im Objektivprofil; keine Datenbank, keine Kalibrierung aus Fotos |
+| Export | **PNG und JPEG mit Infozeile** (optional) und Metadaten in der Datei |
+| UC-02 | Planung **im 360°-Horizont** mit Panorama-Raster |
+
+Jede Etappe beginnt nur auf Auftrag; Commit und Push nur auf Anweisung.
