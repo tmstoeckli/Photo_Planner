@@ -1212,3 +1212,63 @@ details.accessories summary {
   fill: transparent;
   cursor: pointer;
 }
+
+/* Projektorganisation und Fotoeinsätze (PRJ-001, P3 Etappe 6) */
+.project-browser input[type="search"] {
+  flex: 1;
+  min-width: 0;
+}
+.projects li {
+  align-items: baseline;
+  gap: 0.25rem;
+}
+.projects li > .muted {
+  flex: 1;
+  font-size: 0.85em;
+}
+.projects li.active > button:first-child {
+  font-weight: 600;
+}
+.projects .folder > summary {
+  cursor: pointer;
+}
+.projects .folder > .projects {
+  margin: 0 0 0 1rem;
+}
+table.scenarios tr.active td,
+table.photos tr td {
+  vertical-align: top;
+}
+table.scenarios tr.active td:first-child {
+  font-weight: 600;
+}
+table.scenarios td.actions,
+table.photos td:last-child {
+  white-space: nowrap;
+}
+.sessions fieldset {
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  margin: 0.5rem 0;
+}
+.sessions h3 {
+  margin: 1rem 0 0.25rem;
+  font-size: 1rem;
+}
+.sessions textarea {
+  width: 100%;
+  box-sizing: border-box;
+}
+.checklist {
+  list-style: none;
+  padding: 0;
+  margin: 0.25rem 0 0.5rem;
+}
+.checklist li {
+  display: flex;
+  justify-content: space-between;
+}
+.read-notes {
+  margin: 0.25rem 0;
+  padding-left: 1.25rem;
+}

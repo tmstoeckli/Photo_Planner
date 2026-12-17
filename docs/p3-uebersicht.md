@@ -42,7 +42,7 @@ Jeder Download wird zu Beginn der jeweiligen Etappe einzeln beim Auftraggeber an
 | 3 Milchstrasse und Himmelsqualität | **abgenommen** (Handtest bestanden 2026-12-17, ohne Atlas-Import), committet und gepusht; [ADR-0020](adr/0020-milchstrasse-himmelsqualitaet.md) freigegeben (2026-12-17); Falchi-Atlas folgt (Anfrage durch den Auftraggeber) | [p3-etappe3-bericht.md](p3-etappe3-bericht.md) |
 | 4 Deep-Sky (UC-03) | **abgenommen** (Handtest bestanden 2026-12-17), committet und gepusht; [ADR-0021](adr/0021-deep-sky.md) freigegeben (2026-12-17) | [p3-etappe4-bericht.md](p3-etappe4-bericht.md) |
 | 5 Gebäude und Vegetation | **abgenommen** (Handtest bestanden 2026-12-17), committet und gepusht; [ADR-0022](adr/0022-gebaeude-vegetation.md) freigegeben (2026-12-17) | [p3-etappe5-bericht.md](p3-etappe5-bericht.md) |
-| 6 | offen, nur auf Auftrag | – |
+| 6 Projektorganisation und Einsätze | **abgenommen** (Handtest bestanden 2026-12-17), committet und gepusht; [ADR-0023](adr/0023-projektorganisation-einsaetze.md) freigegeben (2026-12-17) | [p3-etappe6-bericht.md](p3-etappe6-bericht.md) |
 
 ## 3. Entscheide
 
@@ -69,6 +69,10 @@ Jeder Download wird zu Beginn der jeweiligen Etappe einzeln beim Auftraggeber an
 | 2026-12-17 | Protomaps-Lizenz | Grundkarte (`protomaps-basemap`) und Schriften (`protomaps-fonts`) **bestätigt**; weiterhin als Paket geladen, nicht mitgeliefert |
 | 2026-12-17 | Gebäude und Vegetation | Gebäude **OSM aus der Grundkarte** (Höhe aus OSM, sonst 10 m «geschätzt»); Vegetation als **Paket per Download**; Reichweite **Gebäude 2 km, Bewuchs 1 km** |
 | 2026-12-15 | Projektorganisation | Ordner, Tags, Favoriten, Varianten, Notizen, Checklisten und Einsätze; **EXIF aus eigenen Fotos einlesen** (freizügig lizenzierte Rust-Bibliothek, Eintrag ins Register) |
+| 2026-12-17 | EXIF-Bibliothek | **kamadak-exif 0.6.2** mit mutate_once 0.1.2 (beide BSD-2-Clause) freigegeben |
+| 2026-12-17 | Fotos im Einsatz | **nur EXIF-Werte und Dateipfad**; kein Bild, keine Vorschau |
+| 2026-12-17 | Projektgliederung | **Ordnerpfad je Projekt** (beliebig tief) mit Kategorie, Tags und Favorit; Projektliste als Ordnerbaum mit Suchfilter; keine Unterprojekte |
+| 2026-12-17 | Einsätze | **Einsatz im Projekt** mit Datum, Status, Varianten, Checkliste, Zeitablauf, Notizen und Fotos; dazu Checklisten-Vorlagen |
 
 ## 4. Offen aus P2
 
@@ -78,5 +82,5 @@ Jeder Download wird zu Beginn der jeweiligen Etappe einzeln beim Auftraggeber an
 - **Sony-Profile:** Die Werte werden später zusammen mit weiteren Daten geprüft.
 - **Geoidgitter:** Der Entscheid lautet weiterhin «später».
 - **Zurückgestellt:** Sichtkegel und Kartenrotation, zweite Karte als eigenes Fenster, Favoriten und Notizen
-  (teilweise in Etappe 6), GPS.
+  (Favoriten und Notizen in Etappe 6 umgesetzt), GPS.
 - **swisstopo:** Lizenz der freien Daten vom Auftraggeber am 2026-12-17 bestätigt (erledigt); echte Daten brauchen eine eigene Download-Freigabe.

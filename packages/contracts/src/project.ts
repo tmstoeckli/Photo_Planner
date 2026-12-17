@@ -1,6 +1,7 @@
 /**
  * Projekt – Vertrag `Project` v1 (FR-001): enthält Standorte, Ziele, Kameras,
  * Varianten und Suchaufträge. Prüft zusätzlich die Referenzen zwischen den Teilen.
+ * Seit P3 Etappe 6 (PRJ-001, optional): Ordner, Kategorie, Favorit und Fotoeinsätze.
  */
 import { z } from "zod";
 import { CameraRig } from "./camera-rig.ts";
@@ -10,6 +11,7 @@ import { Label, LatitudeDeg, LongitudeDeg, UtcTimestamp, Uuid } from "./common.t
 import { Observer } from "./observer.ts";
 import { Scenario } from "./scenario.ts";
 import { SearchJob } from "./search-job.ts";
+import { FolderPath, Session } from "./session.ts";
 import { Target } from "./target.ts";
 
 export const PROJECT_SCHEMA_VERSION = 1 as const;
@@ -53,11 +55,29 @@ export const Project = z
     equipment: z.array(EquipmentProfile).max(1000).optional(),
     /** Einstellungen der Fotorechner (CAL-001…005, seit P3 Etappe 1, optional; gelten für alle Kombinationen). */
     photoCalc: PhotoCalcSettings.optional(),
+    /** Ordnerpfad (PRJ-001, seit P3 Etappe 6, optional), z. B. «Landschaft/Berner Oberland». */
+    folder: FolderPath.optional(),
+    /** Kategorie (PRJ-001, seit P3 Etappe 6, optional), z. B. «Mond», «Astro». */
+    category: Label.optional(),
+    /** Favorit (PRJ-001, seit P3 Etappe 6, optional). */
+    favorite: z.boolean().optional(),
+    /** Fotoeinsätze (PRJ-001, seit P3 Etappe 6, optional). */
+    sessions: z.array(Session).max(200).optional(),
   })
   .superRefine((p, ctx) => {
     const ids = new Set<string>();
     const equipment = p.equipment ?? [];
-    const all = [...p.observers, ...p.targets, ...p.cameraRigs, ...p.scenarios, ...p.searchJobs, ...equipment];
+    const sessions = p.sessions ?? [];
+    const all = [
+      ...p.observers,
+      ...p.targets,
+      ...p.cameraRigs,
+      ...p.scenarios,
+      ...p.searchJobs,
+      ...equipment,
+      ...sessions,
+      ...sessions.flatMap((s) => [...s.checklist, ...s.timeline, ...s.photos]),
+    ];
     for (const item of all) {
       if (ids.has(item.id)) ctx.addIssue({ code: "custom", message: `Doppelte ID ${item.id}` });
       ids.add(item.id);
@@ -106,6 +126,21 @@ export const Project = z
         });
       if (s.cameraRigId !== null && !rigIds.has(s.cameraRigId))
         ctx.addIssue({ code: "custom", path: ["scenarios", i, "cameraRigId"], message: "Unbekanntes CameraRig" });
+    });
+    const scenarioIds = new Set(p.scenarios.map((s) => s.id));
+    sessions.forEach((s, i) => {
+      s.scenarioIds.forEach((id, j) => {
+        if (!scenarioIds.has(id))
+          ctx.addIssue({ code: "custom", path: ["sessions", i, "scenarioIds", j], message: "Unbekannte Variante" });
+      });
+      s.photos.forEach((ph, j) => {
+        if (ph.scenarioId !== null && !s.scenarioIds.includes(ph.scenarioId))
+          ctx.addIssue({
+            code: "custom",
+            path: ["sessions", i, "photos", j, "scenarioId"],
+            message: "Variante des Fotos ist dem Einsatz nicht zugeordnet",
+          });
+      });
     });
     if (p.activeScenarioId !== null && !p.scenarios.some((s) => s.id === p.activeScenarioId))
       ctx.addIssue({ code: "custom", path: ["activeScenarioId"], message: "Unbekanntes aktives Szenario" });

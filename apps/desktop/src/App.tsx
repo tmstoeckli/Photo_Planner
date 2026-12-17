@@ -59,6 +59,10 @@ import {
 } from "./api.ts";
 import { SkyControls } from "./SkyControls.tsx";
 import { ObstaclePanel } from "./ObstaclePanel.tsx";
+import { ProjectBrowser } from "./ProjectBrowser.tsx";
+import { ScenarioPanel } from "./ScenarioPanel.tsx";
+import { SessionsPanel } from "./SessionsPanel.tsx";
+import { parseFolder, parseTags } from "./sessions.ts";
 import { BLOCKER_TEXT, parseObstacleOptions } from "./obstacles.ts";
 import { SkyQualityPanel } from "./SkyQualityPanel.tsx";
 import { nightDate, offsetFor } from "./sky.ts";
@@ -82,6 +86,11 @@ import { Timeline } from "./Timeline.tsx";
 import { parseLevels, shiftCalendar, shiftUtc, STEP_SECONDS, utcToLocalSeconds, type Step } from "./timeline.ts";
 import { Viewfinder } from "./Viewfinder.tsx";
 import {
+  buildProject,
+  deleteScenario,
+  duplicateScenario,
+  renameScenario,
+  switchScenario,
   activeObserver,
   DISPLAY_TIME_ZONE,
   fromProjectJson,
@@ -213,6 +222,9 @@ export function App() {
   };
   const [obstacleHor, setObstacleHor] = useState<Result<ObstacleHorizon> | null>(null);
   const [projects, setProjects] = useState<ProjectSummary[]>([]);
+  // Projektorganisation (PRJ-001): Eingabetexte für Ordner und Tags (geprüft beim Verlassen des Felds).
+  const [folderText, setFolderText] = useState("");
+  const [tagsText, setTagsText] = useState("");
   const [status, setStatus] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -730,6 +742,8 @@ export function App() {
       if (!doc) return;
       const p = fromProjectJson(doc);
       setPlan(p);
+      setFolderText(p.folder ?? "");
+      setTagsText(p.tags.join(", "));
       setSunLevelsText(levelsText(p.sunLevels));
       setLocalTime(utcToLocalSeconds(p.utc));
       setRestore((r) => ({ key: r.key + 1, view: p.map }));
@@ -751,6 +765,19 @@ export function App() {
     }
   }
 
+  /** Wechsel der aktiven Variante o. Ä.: Arbeitszustand übernehmen, Zeitfelder nachführen. */
+  function applyScenarioChange(change: (p: typeof plan) => typeof plan) {
+    try {
+      const next = change({ ...plan, demVersion });
+      setPlan(next);
+      setSunLevelsText(levelsText(next.sunLevels));
+      setLocalTime(utcToLocalSeconds(next.utc));
+      setError(null);
+    } catch (e) {
+      setError(describeError(e));
+    }
+  }
+
   async function removeProject(id: string) {
     try {
       await deleteProject(id);
@@ -759,6 +786,15 @@ export function App() {
       setError(describeError(e));
     }
   }
+
+  // Geprüftes Projekt aus dem Arbeitszustand (Varianten, Einsätze); null, solange es ungültig ist.
+  const project = useMemo(() => {
+    try {
+      return buildProject({ ...plan, demVersion });
+    } catch {
+      return null;
+    }
+  }, [plan, demVersion]);
 
   const s = sceneRes?.value;
   const obs = activeObserver(plan);
@@ -819,6 +855,55 @@ export function App() {
             <input value={plan.title} onChange={(e) => setPlan({ ...plan, title: e.target.value })} />
           </label>
           <div className="row">
+            <label>
+              Ordner
+              <input
+                value={folderText}
+                placeholder="z. B. Landschaft/Berner Oberland"
+                onChange={(e) => setFolderText(e.target.value)}
+                onBlur={() => {
+                  const r = parseFolder(folderText);
+                  if (r.error) setError(r.error);
+                  else {
+                    setPlan((cur) => ({ ...cur, folder: r.folder }));
+                    setFolderText(r.folder ?? "");
+                  }
+                }}
+              />
+            </label>
+            <label className="check" title="Favorit">
+              <input type="checkbox" checked={plan.favorite} onChange={(e) => setPlan({ ...plan, favorite: e.target.checked })} /> ★ Favorit
+            </label>
+          </div>
+          <div className="row">
+            <label>
+              Kategorie
+              <input
+                value={plan.category ?? ""}
+                placeholder="z. B. Mond, Astro"
+                maxLength={200}
+                onChange={(e) => setPlan({ ...plan, category: e.target.value.trim() ? e.target.value : null })}
+              />
+            </label>
+            <label>
+              Tags
+              <input
+                value={tagsText}
+                placeholder="mit Komma getrennt"
+                onChange={(e) => setTagsText(e.target.value)}
+                onBlur={() => {
+                  const tags = parseTags(tagsText);
+                  setPlan((cur) => ({ ...cur, tags }));
+                  setTagsText(tags.join(", "));
+                }}
+              />
+            </label>
+          </div>
+          <label>
+            Notizen
+            <textarea rows={2} value={plan.description} maxLength={20000} onChange={(e) => setPlan({ ...plan, description: e.target.value })} />
+          </label>
+          <div className="row">
             <button type="button" onClick={() => void save()}>
               Speichern
             </button>
@@ -827,6 +912,8 @@ export function App() {
               onClick={() => {
                 const p = newPlan();
                 setPlan({ ...p, map: plan.map, layers: plan.layers });
+                setFolderText("");
+                setTagsText("");
                 setSunLevelsText("");
                 setLocalTime(utcToLocalSeconds(p.utc));
                 setSearchForm(defaultForm(utcToLocalSeconds(p.utc).slice(0, 10)));
@@ -837,18 +924,28 @@ export function App() {
               Neu
             </button>
           </div>
-          <ul className="projects">
-            {projects.map((p) => (
-              <li key={p.id}>
-                <button type="button" className="link" onClick={() => void openProject(p.id)}>
-                  {p.title}
-                </button>
-                <button type="button" className="link danger" aria-label={`${p.title} löschen`} onClick={() => void removeProject(p.id)}>
-                  ×
-                </button>
-              </li>
-            ))}
-          </ul>
+          <ProjectBrowser
+            projects={projects}
+            activeId={plan.projectId}
+            onOpen={(id) => void openProject(id)}
+            onDelete={(p) =>
+              void layout
+                .confirm({
+                  title: "Projekt löschen?",
+                  ok: "Projekt löschen",
+                  danger: true,
+                  body: (
+                    <p>
+                      «{p.title}»{p.sessions ? ` mit ${p.sessions === 1 ? "einem Einsatz" : `${p.sessions} Einsätzen`}` : ""} wird aus der Projektdatenbank gelöscht. Fotodateien bleiben
+                      unberührt.
+                    </p>
+                  ),
+                })
+                .then((ok) => {
+                  if (ok) void removeProject(p.id);
+                })
+            }
+          />
         </section>
 
         <section {...fold("points")}>
@@ -1424,6 +1521,36 @@ export function App() {
           ) : (
             <p className="muted">Standort und Höhenkachel setzen.</p>
           )}
+        </section>
+
+        <section className="panel" {...fold("scenarios")}>
+          <h2>
+            <FoldToggle id="scenarios" label="Varianten" />
+            Varianten {project ? <span className="muted">· {project.scenarios.length}</span> : null}
+          </h2>
+          <ScenarioPanel
+            project={project}
+            onActivate={(id) => applyScenarioChange((p) => switchScenario(p, id))}
+            onDuplicate={(label) => applyScenarioChange((p) => duplicateScenario(p, label))}
+            onRename={(id, label) => applyScenarioChange((p) => renameScenario(p, id, label))}
+            onDelete={(id) => applyScenarioChange((p) => deleteScenario(p, id))}
+          />
+        </section>
+
+        <section className="panel" {...fold("sessions")}>
+          <h2>
+            <FoldToggle id="sessions" label="Einsätze" />
+            Fotoeinsätze {plan.sessions.length > 0 && <span className="muted">· {plan.sessions.length}</span>}
+          </h2>
+          <SessionsPanel
+            project={project}
+            sessions={plan.sessions}
+            onChange={(sessions) => setPlan((cur) => ({ ...cur, sessions }))}
+            activeScenarioId={project?.activeScenarioId ?? null}
+            activePosition={obs ? { latitudeDeg: obs.latitudeDeg, longitudeDeg: obs.longitudeDeg } : null}
+            onPick={setUtc}
+            onError={setError}
+          />
         </section>
 
         <section className="panel" {...fold("compare")}>

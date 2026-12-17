@@ -3,7 +3,7 @@
  * Eingaben werden vorher mit den Zod-Verträgen geprüft; die Oberfläche rechnet nichts Fachliches selbst.
  */
 import { invoke } from "@tauri-apps/api/core";
-import { CameraRig, EquipmentProfile, PhotoCalcSettings, RefractionModel, SearchQuery } from "@photoplanner/contracts";
+import { CameraRig, EquipmentProfile, PhotoCalcSettings, RefractionModel, SearchQuery, type PhotoExif } from "@photoplanner/contracts";
 import type { PhotoCalcReport } from "./photoCalc.ts";
 import type { BBox } from "./offline.ts";
 
@@ -44,6 +44,35 @@ export interface ProjectSummary {
   title: string;
   schemaVersion: number;
   updatedAt: string;
+  /** Ordnerpfad, Kategorie, Favorit, Tags, Anzahl Einsätze (PRJ-001, seit P3 Etappe 6). */
+  folder?: string;
+  category?: string;
+  favorite?: boolean;
+  tags?: string[];
+  sessions?: number;
+}
+
+/** Ein eingelesenes Foto (Kern `pp_photo::exif::PhotoFile`, PRJ-001). */
+export interface PhotoFile {
+  fileName: string;
+  path: string;
+  sizeBytes: number;
+  exif: PhotoExif;
+  captureUtc: string | null;
+  captureTimeSource: "EXIF_OFFSET" | "GPS" | "TIME_ZONE" | "NONE";
+  notes: string[];
+}
+
+export interface PhotoReadItem {
+  path: string;
+  photo: PhotoFile | null;
+  error: string | null;
+}
+
+export interface ChecklistTemplateInfo {
+  id: string;
+  label: string;
+  document: string;
 }
 
 export interface TileInfo {
@@ -702,6 +731,12 @@ export const listProjects = () => invoke<ProjectSummary[]>("list_projects");
 export const saveProject = (document: string) => invoke<ProjectSummary>("save_project", { document });
 export const loadProject = (id: string) => invoke<string | null>("load_project", { id });
 export const deleteProject = (id: string) => invoke<boolean>("delete_project", { id });
+
+/** EXIF aus eigenen Fotos lesen (PRJ-001); `timeZone` gilt für Kamerazeiten ohne Zeitversatz. */
+export const photoRead = (paths: string[], timeZone: string) => invoke<PhotoReadItem[]>("photo_read", { paths, timeZone });
+export const listChecklistTemplates = () => invoke<ChecklistTemplateInfo[]>("list_checklist_templates");
+export const saveChecklistTemplate = (document: string) => invoke<ChecklistTemplateInfo>("save_checklist_template", { document });
+export const deleteChecklistTemplate = (id: string) => invoke<boolean>("delete_checklist_template", { id });
 
 export const localToUtc = (local: string, timeZone: string, policy?: "reject" | "earlier" | "later") =>
   invoke<{ utc: string }>("local_to_utc_cmd", { local, timeZone, policy: policy ?? null });

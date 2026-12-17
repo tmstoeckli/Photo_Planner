@@ -7,6 +7,9 @@
 //! Seit P2 Etappe 2 (Datenbankversion 2) liegt hier auch die Profilbibliothek (CAM-001): eigene und
 //! importierte Kamera-, Objektiv- und Konverterprofile, vollständig geprüft (`pp_photo::equipment`).
 //! Mitgelieferte Profile stehen im Programm, nicht in der Datenbank.
+//!
+//! Seit P3 Etappe 6 (Datenbankversion 3, PRJ-001): Die Projektliste nennt Ordner, Kategorie, Tags, Favorit und
+//! die Zahl der Einsätze (aus dem Dokument gelesen); dazu die Bibliothek der Checklisten-Vorlagen.
 
 use pp_photo::equipment::{is_builtin, EquipmentLibrary, EquipmentProfile, SourceKind};
 use rusqlite::{params, Connection, OptionalExtension};
@@ -33,6 +36,12 @@ const MIGRATIONS: &[&str] = &[
     "CREATE TABLE equipment (
         id       TEXT PRIMARY KEY NOT NULL,
         kind     TEXT NOT NULL,
+        label    TEXT NOT NULL,
+        document TEXT NOT NULL
+    ) STRICT;",
+    // 3: Checklisten-Vorlagen (PRJ-001, P3 Etappe 6).
+    "CREATE TABLE checklist_templates (
+        id       TEXT PRIMARY KEY NOT NULL,
         label    TEXT NOT NULL,
         document TEXT NOT NULL
     ) STRICT;",
@@ -90,6 +99,21 @@ pub struct ProjectSummary {
     pub schema_version: u64,
     /// Letzte Änderung (aus dem Dokument).
     pub updated_at: String,
+    /// Ordnerpfad (PRJ-001), z. B. «Landschaft/Berner Oberland».
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub folder: Option<String>,
+    /// Kategorie (PRJ-001).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub category: Option<String>,
+    /// Favorit (PRJ-001).
+    #[serde(default)]
+    pub favorite: bool,
+    /// Tags.
+    #[serde(default)]
+    pub tags: Vec<String>,
+    /// Anzahl Fotoeinsätze (PRJ-001).
+    #[serde(default)]
+    pub sessions: u32,
 }
 
 fn invalid(reason: impl Into<String>) -> StorageError {
@@ -130,11 +154,33 @@ pub fn inspect_project(json: &str) -> StorageResult<ProjectSummary> {
         .get("updatedAt")
         .and_then(serde_json::Value::as_str)
         .ok_or_else(|| invalid("updatedAt fehlt"))?;
+    let text = |k: &str| {
+        obj.get(k)
+            .and_then(serde_json::Value::as_str)
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(str::to_owned)
+    };
     Ok(ProjectSummary {
         id: id.hyphenated().to_string(),
         title: title.to_owned(),
         schema_version,
         updated_at: updated_at.to_owned(),
+        folder: text("folder"),
+        category: text("category"),
+        favorite: obj
+            .get("favorite")
+            .and_then(serde_json::Value::as_bool)
+            .unwrap_or(false),
+        tags: obj
+            .get("tags")
+            .and_then(serde_json::Value::as_array)
+            .map(|a| a.iter().filter_map(|t| t.as_str().map(str::to_owned)).collect())
+            .unwrap_or_default(),
+        sessions: obj
+            .get("sessions")
+            .and_then(serde_json::Value::as_array)
+            .map_or(0, |a| u32::try_from(a.len()).unwrap_or(u32::MAX)),
     })
 }
 
@@ -209,17 +255,35 @@ impl ProjectStore {
             .optional()?)
     }
 
-    /// Alle Projekte, zuletzt geänderte zuerst.
+    /// Alle Projekte, zuletzt geänderte zuerst. Ordner, Kategorie, Tags, Favorit und Einsätze stammen aus
+    /// dem Dokument; ein Dokument, das sich nicht mehr lesen lässt, erscheint mit den Grunddaten.
     pub fn list_projects(&self) -> StorageResult<Vec<ProjectSummary>> {
-        let mut stmt = self
-            .conn
-            .prepare("SELECT id, title, schema_version, updated_at FROM projects ORDER BY updated_at DESC, id")?;
+        let mut stmt = self.conn.prepare(
+            "SELECT id, title, schema_version, updated_at, document FROM projects ORDER BY updated_at DESC, id",
+        )?;
         let rows = stmt.query_map([], |r| {
-            Ok(ProjectSummary {
+            let base = ProjectSummary {
                 id: r.get(0)?,
                 title: r.get(1)?,
                 schema_version: r.get::<_, i64>(2)? as u64,
                 updated_at: r.get(3)?,
+                folder: None,
+                category: None,
+                favorite: false,
+                tags: Vec::new(),
+                sessions: 0,
+            };
+            let doc: String = r.get(4)?;
+            Ok(match inspect_project(&doc) {
+                Ok(s) => ProjectSummary {
+                    folder: s.folder,
+                    category: s.category,
+                    favorite: s.favorite,
+                    tags: s.tags,
+                    sessions: s.sessions,
+                    ..base
+                },
+                Err(_) => base,
             })
         })?;
         Ok(rows.collect::<Result<Vec<_>, _>>()?)
@@ -306,6 +370,92 @@ impl ProjectStore {
         }
         tx.commit()?;
         Ok(report)
+    }
+}
+
+/// Kurzinfo zu einer Checklisten-Vorlage.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ChecklistTemplateInfo {
+    /// ID.
+    pub id: String,
+    /// Name.
+    pub label: String,
+    /// Dokument (Vertrag `ChecklistTemplate`, unverändert).
+    pub document: String,
+}
+
+/// Prüft die Hülle einer Checklisten-Vorlage (die vollständige Prüfung macht Zod).
+fn inspect_template(json: &str) -> StorageResult<(String, String)> {
+    let bad = |r: &str| {
+        StorageError::Core(pp_core::CoreError::InvalidContract {
+            contract: "ChecklistTemplate",
+            reason: r.to_owned(),
+        })
+    };
+    let v: serde_json::Value = serde_json::from_str(json).map_err(|e| bad(&e.to_string()))?;
+    if v.get("schemaVersion").and_then(serde_json::Value::as_u64) != Some(1) {
+        return Err(bad("schemaVersion muss 1 sein"));
+    }
+    let id = v
+        .get("id")
+        .and_then(serde_json::Value::as_str)
+        .and_then(|s| Uuid::parse_str(s).ok())
+        .ok_or_else(|| bad("id ist keine UUID"))?;
+    let label = v
+        .get("label")
+        .and_then(serde_json::Value::as_str)
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .ok_or_else(|| bad("label fehlt"))?;
+    let items = v
+        .get("items")
+        .and_then(serde_json::Value::as_array)
+        .ok_or_else(|| bad("items fehlt"))?;
+    if items.is_empty() {
+        return Err(bad("items ist leer"));
+    }
+    Ok((id.hyphenated().to_string(), label.to_owned()))
+}
+
+impl ProjectStore {
+    /// Speichert eine Checklisten-Vorlage (neu oder Überschreiben derselben ID).
+    pub fn save_checklist_template(&mut self, json: &str) -> StorageResult<ChecklistTemplateInfo> {
+        let (id, label) = inspect_template(json)?;
+        self.conn.execute(
+            "INSERT INTO checklist_templates (id, label, document) VALUES (?1, ?2, ?3)
+             ON CONFLICT(id) DO UPDATE SET label = excluded.label, document = excluded.document",
+            params![id, label, json],
+        )?;
+        Ok(ChecklistTemplateInfo {
+            id,
+            label,
+            document: json.to_owned(),
+        })
+    }
+
+    /// Alle Checklisten-Vorlagen nach Name.
+    pub fn list_checklist_templates(&self) -> StorageResult<Vec<ChecklistTemplateInfo>> {
+        let mut stmt = self
+            .conn
+            .prepare("SELECT id, label, document FROM checklist_templates ORDER BY label COLLATE NOCASE, id")?;
+        let rows = stmt.query_map([], |r| {
+            Ok(ChecklistTemplateInfo {
+                id: r.get(0)?,
+                label: r.get(1)?,
+                document: r.get(2)?,
+            })
+        })?;
+        Ok(rows.collect::<Result<Vec<_>, _>>()?)
+    }
+
+    /// Löscht eine Checklisten-Vorlage. `true`, wenn es sie gab.
+    pub fn delete_checklist_template(&mut self, id: &str) -> StorageResult<bool> {
+        let id = normalize_id(id)?;
+        Ok(self
+            .conn
+            .execute("DELETE FROM checklist_templates WHERE id = ?1", [id])?
+            > 0)
     }
 }
 

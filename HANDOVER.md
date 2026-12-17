@@ -104,6 +104,14 @@ Stand: 2026-12-15 · Branch `main`
   `cargo run -p pp-offline --example canopy_extract`). Bericht: [docs/p3-etappe5-bericht.md](docs/p3-etappe5-bericht.md),
   [ADR-0022](docs/adr/0022-gebaeude-vegetation.md) (akzeptiert, Freigabe 2026-12-17). Lizenzen ETH CC BY 4.0 und Protomaps bestätigt.
   Handtest bestanden (2026-12-17), committet und gepusht.
+- **P3 Etappe 6 umgesetzt (Projektorganisation und Fotoeinsätze, PRJ-001, CAM-003):** Projektfelder Ordnerpfad,
+  Kategorie, Favorit (Vertrag v1, optional); Projektliste als Ordnerbaum mit Suche und «nur ★»; Varianten wechseln,
+  kopieren, umbenennen, löschen, vergleichen; Einsätze (`sessions`) mit Status, Zeitfenster, Varianten, Checkliste,
+  Zeitablauf, Notizen und Fotos; Checklisten-Vorlagen (SQLite-Migration 3, Vertrag `ChecklistTemplate`).
+  EXIF-Leser `pp-photo::exif` (kamadak-exif, BSD-2-Clause; nur Werte und Pfad; Aufnahmezeit Versatz > GPS > Zeitzone >
+  von Hand). Befehle `photo_read` und Vorlagen. Testfotos: `cargo run -p pp-photo --example testfotos`. Bericht:
+  [docs/p3-etappe6-bericht.md](docs/p3-etappe6-bericht.md), [ADR-0023](docs/adr/0023-projektorganisation-einsaetze.md)
+  (akzeptiert, Freigabe 2026-12-17). Handtest bestanden (2026-12-17), committet und gepusht.
 
 ## Arbeitsweise
 Entwickelt wird **nur auf diesem Rechner** (ADR-0012). Massgebend ist `main` im lokalen Repository;

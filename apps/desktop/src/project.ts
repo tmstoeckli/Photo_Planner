@@ -15,6 +15,7 @@ import {
   type RefractionModel,
   type Scenario,
   type SearchJob,
+  type Session,
   type Target,
 } from "@photoplanner/contracts";
 import { defaultPhotoCalc } from "./photoCalc.ts";
@@ -86,6 +87,14 @@ export interface PlanState {
   sunLevels: number[];
   /** Suchauftrag der Rückwärtssuche (SRCH-001, seit P2 Etappe 3); `null` = keiner. */
   searchJob: SearchJob | null;
+  /** Projektorganisation (PRJ-001, seit P3 Etappe 6): Ordner, Kategorie, Favorit, Tags, Notizen. */
+  folder: string | null;
+  category: string | null;
+  favorite: boolean;
+  tags: string[];
+  description: string;
+  /** Fotoeinsätze (PRJ-001). */
+  sessions: Session[];
   /** Zuletzt geladenes Dokument, für Felder ausserhalb der Oberfläche. */
   base: Project | null;
 }
@@ -132,6 +141,12 @@ export function newPlan(): PlanState {
     refraction: { kind: "STANDARD" },
     sunLevels: [],
     searchJob: null,
+    folder: null,
+    category: null,
+    favorite: false,
+    tags: [],
+    description: "",
+    sessions: [],
     base: null,
   };
 }
@@ -172,6 +187,11 @@ function toTarget(t: TargetState, previous: Target | undefined): Target {
 
 /** Projektdokument aus dem Arbeitszustand; wirft bei Vertragsverletzung (Zod). */
 export function toProjectJson(plan: PlanState): string {
+  return JSON.stringify(buildProject(plan), null, 2);
+}
+
+/** Projekt aus dem Arbeitszustand (geprüft); wirft bei Vertragsverletzung (Zod). */
+export function buildProject(plan: PlanState): Project {
   const now = nowUtc();
   const base = plan.base;
   const observers = plan.observers.map(toObserver);
@@ -231,25 +251,84 @@ export function toProjectJson(plan: PlanState): string {
   // Unbekannte Ebenen aus dem Dokument bleiben erhalten; fehlende ergänzt die Oberfläche mit Standardwerten.
   const view: ProjectView = { map: plan.map, layers: { ...(base?.view?.layers ?? {}), ...plan.layers } };
 
-  const project = Project.parse({
+  const scenarios = activeScenario ? [activeScenario, ...others] : others;
+  const sessions = pruneSessionRefs(plan.sessions, new Set(scenarios.map((s) => s.id)));
+  return Project.parse({
     schemaVersion: 1,
     id: plan.projectId,
     title: plan.title,
-    ...(base?.description !== undefined ? { description: base.description } : {}),
-    tags: base?.tags ?? [],
+    ...(plan.description.trim() ? { description: plan.description } : {}),
+    tags: plan.tags,
     createdAt: plan.createdAt,
     updatedAt: now < plan.createdAt ? plan.createdAt : now,
     activeScenarioId: activeScenario ? activeScenario.id : null,
     observers,
     targets,
     cameraRigs: rigs,
-    scenarios: activeScenario ? [activeScenario, ...others] : others,
+    scenarios,
     searchJobs: [...(plan.searchJob ? [plan.searchJob] : []), ...(base?.searchJobs ?? []).filter((j) => j.id !== plan.searchJob?.id)],
     view,
     ...(equipment.length > 0 ? { equipment } : {}),
     photoCalc: plan.photoCalc,
+    ...(plan.folder ? { folder: plan.folder } : {}),
+    ...(plan.category ? { category: plan.category } : {}),
+    ...(plan.favorite ? { favorite: true } : {}),
+    ...(sessions.length > 0 ? { sessions } : {}),
   });
-  return JSON.stringify(project, null, 2);
+}
+
+/**
+ * Bezüge der Einsätze auf vorhandene Varianten beschränken (gelöschte Variante): Zuordnung entfernen, Fotos
+ * verlieren ihre Variante, statt das Projekt ungültig zu machen.
+ */
+export function pruneSessionRefs(sessions: Session[], scenarioIds: Set<string>): Session[] {
+  return sessions.map((s) => {
+    const ids = s.scenarioIds.filter((id) => scenarioIds.has(id));
+    return {
+      ...s,
+      scenarioIds: ids,
+      photos: s.photos.map((p) => (p.scenarioId !== null && !ids.includes(p.scenarioId) ? { ...p, scenarioId: null } : p)),
+    };
+  });
+}
+
+// ---------- Varianten (PRJ-001 Variantenvergleich, seit P3 Etappe 6) ----------
+
+/** Arbeitszustand nach Änderung des Projekts; Kartenansicht und Ebenen der Oberfläche bleiben. */
+function reload(plan: PlanState, project: Project): PlanState {
+  const next = fromProjectJson(JSON.stringify(project));
+  return { ...next, map: plan.map, layers: plan.layers, demVersion: plan.demVersion ?? next.demVersion };
+}
+
+/** Macht eine andere Variante zur aktiven (die aktuelle wird vorher übernommen). */
+export function switchScenario(plan: PlanState, id: string): PlanState {
+  const p = buildProject(plan);
+  if (!p.scenarios.some((s) => s.id === id)) return plan;
+  return reload(plan, { ...p, activeScenarioId: id });
+}
+
+/** Kopiert die aktive Variante unter neuem Namen und macht die Kopie aktiv. */
+export function duplicateScenario(plan: PlanState, label: string): PlanState {
+  const p = buildProject(plan);
+  const active = p.scenarios.find((s) => s.id === p.activeScenarioId);
+  if (!active) return plan;
+  const copy: Scenario = { ...structuredClone(active), id: crypto.randomUUID(), label };
+  return reload(plan, { ...p, scenarios: [...p.scenarios, copy], activeScenarioId: copy.id });
+}
+
+/** Benennt eine Variante um. */
+export function renameScenario(plan: PlanState, id: string, label: string): PlanState {
+  const p = buildProject(plan);
+  return reload(plan, { ...p, scenarios: p.scenarios.map((s) => (s.id === id ? { ...s, label } : s)) });
+}
+
+/** Löscht eine nicht aktive Variante; Einsätze verlieren die Zuordnung. */
+export function deleteScenario(plan: PlanState, id: string): PlanState {
+  const p = buildProject(plan);
+  if (id === p.activeScenarioId) return plan;
+  const scenarios = p.scenarios.filter((s) => s.id !== id);
+  const sessions = pruneSessionRefs(p.sessions ?? [], new Set(scenarios.map((s) => s.id)));
+  return reload(plan, { ...p, scenarios, ...(p.sessions ? { sessions } : {}) });
 }
 
 /** Arbeitszustand aus einem gespeicherten Projekt (aktive Variante). */
@@ -296,6 +375,12 @@ export function fromProjectJson(json: string): PlanState {
     refraction: scenario?.refraction ?? { kind: "STANDARD" },
     sunLevels: scenario?.sunElevationsDeg ?? [],
     searchJob: p.searchJobs.find((j) => j.query !== undefined) ?? null,
+    folder: p.folder ?? null,
+    category: p.category ?? null,
+    favorite: p.favorite ?? false,
+    tags: p.tags,
+    description: p.description ?? "",
+    sessions: p.sessions ?? [],
     base: p,
   };
 }

@@ -8,6 +8,10 @@ publish.workspace = true
 
 [dependencies]
 pp-core = { path = "../core" }
+chrono = { version = "0.4", default-features = false, features = ["std"] }
+# EXIF aus eigenen Fotos (PRJ-001, P3 Etappe 6; Freigabe Auftraggeber 2026-12-17), BSD-2-Clause
+kamadak-exif = "0.6.2"
+thiserror = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 uuid = { version = "1", features = ["serde"] }

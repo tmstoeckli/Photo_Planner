@@ -1,0 +1,160 @@
+{
+  "schemaVersion": 1,
+  "id": "0d2b6a0e-5a7c-4f1e-8b3a-9c4d2e1f0a01",
+  "title": "Vollmond hinter Eiger (SYNTHETISCHES BEISPIEL)",
+  "description": "Beispielprojekt für Vertragstests. Koordinaten gerundet, keine geprüften Planungsdaten.",
+  "tags": [
+    "mond",
+    "eiger"
+  ],
+  "createdAt": "2026-12-14T10:00:00Z",
+  "updatedAt": "2026-12-14T10:05:00Z",
+  "activeScenarioId": "0d2b6a0e-5a7c-4f1e-8b3a-9c4d2e1f0a05",
+  "observers": [
+    {
+      "schemaVersion": 1,
+      "id": "0d2b6a0e-5a7c-4f1e-8b3a-9c4d2e1f0a02",
+      "label": "Standort A",
+      "latitudeDeg": 46.585,
+      "longitudeDeg": 7.9614,
+      "groundHeightM": 2061.0,
+      "verticalReference": "LN02",
+      "cameraHeightAboveGroundM": 1.6
+    }
+  ],
+  "targets": [
+    {
+      "schemaVersion": 1,
+      "id": "0d2b6a0e-5a7c-4f1e-8b3a-9c4d2e1f0a03",
+      "label": "Eiger Gipfel",
+      "geometry": {
+        "type": "Point",
+        "latitudeDeg": 46.5776,
+        "longitudeDeg": 8.0053
+      },
+      "elevation": null,
+      "provenance": {
+        "source": "manuell",
+        "note": "gerundet, ungeprüft"
+      }
+    }
+  ],
+  "cameraRigs": [
+    {
+      "schemaVersion": 1,
+      "id": "0d2b6a0e-5a7c-4f1e-8b3a-9c4d2e1f0a04",
+      "label": "Vollformat 36×24 mm, 600 mm",
+      "sensorWidthMm": 36,
+      "sensorHeightMm": 24,
+      "focalLengthMm": 600,
+      "cropMode": "FULL_SENSOR",
+      "orientation": "LANDSCAPE",
+      "rollDeg": 0,
+      "distortionProfileId": null
+    }
+  ],
+  "scenarios": [
+    {
+      "schemaVersion": 1,
+      "id": "0d2b6a0e-5a7c-4f1e-8b3a-9c4d2e1f0a05",
+      "label": "Herbst 2027",
+      "observerId": "0d2b6a0e-5a7c-4f1e-8b3a-9c4d2e1f0a02",
+      "targetIds": [
+        "0d2b6a0e-5a7c-4f1e-8b3a-9c4d2e1f0a03"
+      ],
+      "cameraRigId": "0d2b6a0e-5a7c-4f1e-8b3a-9c4d2e1f0a04",
+      "timeWindow": {
+        "startUtc": "2027-09-01T00:00:00Z",
+        "endUtc": "2027-11-30T23:59:59Z",
+        "displayTimeZone": "Europe/Zurich"
+      },
+      "composition": {
+        "targetImagePosition": {
+          "x": 0.5,
+          "y": 0.4
+        }
+      },
+      "sourceVersions": {}
+    }
+  ],
+  "searchJobs": [],
+  "folder": "Landschaft/Berner Oberland",
+  "category": "Mond",
+  "favorite": true,
+  "sessions": [
+    {
+      "id": "3a7d1c20-0000-4000-8000-0000000000b1",
+      "label": "Einsatz 24.12. (SYNTHETISCH)",
+      "status": "DONE",
+      "startUtc": "2026-12-24T15:00:00Z",
+      "endUtc": "2026-12-24T18:00:00Z",
+      "displayTimeZone": "Europe/Zurich",
+      "scenarioIds": [
+        "3a7d1c20-0000-4000-8000-0000000000ff"
+      ],
+      "checklist": [
+        {
+          "id": "3a7d1c20-0000-4000-8000-0000000000d1",
+          "text": "Akkus geladen",
+          "done": true,
+          "group": "Kamera"
+        },
+        {
+          "id": "3a7d1c20-0000-4000-8000-0000000000d2",
+          "text": "Stirnlampe mit Rotlicht",
+          "done": false
+        }
+      ],
+      "timeline": [
+        {
+          "id": "3a7d1c20-0000-4000-8000-0000000000e1",
+          "utc": "2026-12-24T15:30:00Z",
+          "label": "Ankunft am Standort",
+          "done": true
+        },
+        {
+          "id": "3a7d1c20-0000-4000-8000-0000000000e2",
+          "utc": "2026-12-24T16:10:00Z",
+          "label": "Mondaufgang hinter dem Eiger",
+          "note": "600 mm, Stativ"
+        }
+      ],
+      "notes": "Beispiel für Vertragstests.",
+      "photos": [
+        {
+          "id": "3a7d1c20-0000-4000-8000-0000000000c1",
+          "fileName": "DSC01234.ARW",
+          "path": "D:/Fotos/2026/DSC01234.ARW",
+          "sizeBytes": 61234567,
+          "exif": {
+            "make": "SONY",
+            "model": "ILCE-7RM5",
+            "lensModel": "FE 200-600mm F5.6-6.3 G OSS",
+            "focalLengthMm": 560,
+            "focalLength35mmMm": 560,
+            "fNumber": 8,
+            "exposureTimeS": 0.004,
+            "iso": 400,
+            "dateTimeOriginal": "2026-12-24T17:12:30",
+            "offsetTimeOriginal": "+01:00",
+            "widthPx": 9504,
+            "heightPx": 6336,
+            "orientation": 1,
+            "gps": {
+              "latitudeDeg": 46.585,
+              "longitudeDeg": 7.9614,
+              "altitudeM": 2061.4,
+              "imgDirectionDeg": 105.2,
+              "directionRef": "TRUE",
+              "gpsUtc": "2026-12-24T16:12:29Z"
+            }
+          },
+          "captureUtc": "2026-12-24T16:12:30Z",
+          "captureTimeSource": "EXIF_OFFSET",
+          "scenarioId": null,
+          "note": "SYNTHETISCH"
+        }
+      ]
+    }
+  ]
+}

@@ -124,12 +124,13 @@ fn version_1_database_is_migrated_without_loss() {
         .expect("einfügen");
     }
     let store = ProjectStore::open(&path).expect("öffnen");
-    assert_eq!(store.database_version().expect("Version"), 2);
+    assert_eq!(store.database_version().expect("Version"), DATABASE_VERSION);
     assert_eq!(
         store.load_project(FIXTURE_ID).expect("laden").as_deref(),
         Some(original.as_str())
     );
     assert!(store.list_equipment().expect("Liste").is_empty());
+    assert!(store.list_checklist_templates().expect("Vorlagen").is_empty());
 }
 
 #[test]
@@ -179,4 +180,58 @@ fn equipment_import_save_delete() {
     assert!(store.delete_equipment(&edited.id().to_string()).expect("löschen"));
     assert!(!store.delete_equipment(&edited.id().to_string()).expect("löschen"));
     assert_eq!(store.list_equipment().expect("Liste").len(), 2);
+}
+
+/// PRJ-001: Projektliste mit Ordner, Kategorie, Tags, Favorit und Einsätzen; ältere Projekte ohne diese Felder.
+#[test]
+fn project_list_shows_organisation() {
+    let mut store = ProjectStore::open_in_memory().expect("Speicher");
+    let with = std::fs::read_to_string(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../tests/contracts/valid/project.with-sessions.v1.json"
+    ))
+    .expect("Fixture");
+    let saved = store.save_project(&with).expect("speichern");
+    assert_eq!(saved.folder.as_deref(), Some("Landschaft/Berner Oberland"));
+    assert_eq!(saved.category.as_deref(), Some("Mond"));
+    assert!(saved.favorite);
+    assert_eq!(saved.sessions, 1);
+    assert_eq!(saved.tags, ["mond", "eiger"]);
+    let list = store.list_projects().expect("Liste");
+    assert_eq!(list, vec![saved]);
+    // Ohne die neuen Felder (P1-Fixture): leer, kein Fehler; der Text bleibt unverändert.
+    let old = fixture();
+    let mut store = ProjectStore::open_in_memory().expect("Speicher");
+    let s = store.save_project(&old).expect("speichern");
+    assert_eq!((s.folder, s.category, s.favorite, s.sessions), (None, None, false, 0));
+    assert_eq!(
+        store.load_project(FIXTURE_ID).expect("laden").as_deref(),
+        Some(old.as_str())
+    );
+}
+
+/// PRJ-001: Checklisten-Vorlagen speichern, ersetzen, auflisten, löschen; ungültige abweisen.
+#[test]
+fn checklist_templates() {
+    let mut store = ProjectStore::open_in_memory().expect("Speicher");
+    let doc = std::fs::read_to_string(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../tests/contracts/valid/checklist-template.v1.json"
+    ))
+    .expect("Fixture");
+    let t = store.save_checklist_template(&doc).expect("speichern");
+    assert_eq!(t.label, "Mond mit Teleobjektiv");
+    let renamed = doc.replace("Mond mit Teleobjektiv", "Mond und Tele");
+    store.save_checklist_template(&renamed).expect("ersetzen");
+    let list = store.list_checklist_templates().expect("Liste");
+    assert_eq!(list.len(), 1);
+    assert_eq!(list[0].label, "Mond und Tele");
+    assert_eq!(list[0].document, renamed);
+    let bad = doc.replace("\"items\"", "\"x\"");
+    assert_eq!(
+        store.save_checklist_template(&bad).expect_err("ungültig").code(),
+        "E_INVALID_CONTRACT"
+    );
+    assert!(store.delete_checklist_template(&t.id).expect("löschen"));
+    assert!(!store.delete_checklist_template(&t.id).expect("löschen"));
 }

@@ -5,6 +5,7 @@
 //! * [`projection`]: Ausrichtung der Kamera (Azimut, Elevation, Roll) und Projektion einer
 //!   Richtung in das Bildfeld – Grundlage des 2D-Suchers (ADR-0009).
 //!
+//! * [`exif`]: EXIF aus eigenen Fotos (PRJ-001, CAM-003, P3 Etappe 6) mit Aufnahmezeit in UTC.
 //! * [`equipment`]: Kamera-, Objektiv- und Konverterprofile (CAM-001), Zubehör und Aufnahmeprofile
 //!   (CAM-002, P3 Etappe 1), Austauschdatei und mitgelieferte Profile.
 //!
@@ -13,6 +14,7 @@
 
 pub mod camera;
 pub mod equipment;
+pub mod exif;
 pub mod projection;
 
 pub use camera::{

@@ -14,6 +14,7 @@ export * from "./search-job.ts";
 export * from "./calculation-result.ts";
 export * from "./data-package.ts";
 export * from "./provider-credential.ts";
+export * from "./session.ts";
 export * from "./project.ts";
 export * from "./migrations.ts";
 
@@ -24,6 +25,7 @@ import { EquipmentLibrary, EquipmentProfile } from "./equipment.ts";
 import { Observer } from "./observer.ts";
 import { PhotoCalcSettings } from "./photo-calc.ts";
 import { Project } from "./project.ts";
+import { ChecklistTemplate } from "./session.ts";
 import { ProviderCredential } from "./provider-credential.ts";
 import { Scenario } from "./scenario.ts";
 import { SearchJob } from "./search-job.ts";
@@ -45,5 +47,6 @@ export const CONTRACTS = {
   CalculationResult,
   DataPackage,
   ProviderCredential,
+  ChecklistTemplate,
 } as const;
 export type ContractName = keyof typeof CONTRACTS;

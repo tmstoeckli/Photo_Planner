@@ -27,7 +27,7 @@ use pp_geo::{
 use pp_photo::equipment::{builtin_profiles, EQUIPMENT_FORMAT, EQUIPMENT_SCHEMA_VERSION};
 use pp_photo::{camera::field_of_view as fov, CameraRigV1, EquipmentLibrary, EquipmentProfile, FieldOfView};
 use pp_search::{run_search, SearchReport, SearchRequest};
-use pp_storage::{ImportReport, ProjectStore, ProjectSummary};
+use pp_storage::{ChecklistTemplateInfo, ImportReport, ProjectStore, ProjectSummary};
 use pp_viewfinder::{compose, day_events, DayEvents, Scene, SceneInput};
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
@@ -156,6 +156,68 @@ fn load_project(state: tauri::State<'_, AppState>, id: String) -> CmdResult<Opti
 #[tauri::command]
 fn delete_project(state: tauri::State<'_, AppState>, id: String) -> CmdResult<bool> {
     Ok(lock(&state)?.delete_project(&id)?)
+}
+
+// ---------- Fotoeinsätze (PRJ-001, P3 Etappe 6) ----------
+
+/// Höchstens so viele Fotos je Aufruf.
+const MAX_PHOTOS_PER_READ: usize = 500;
+
+/// Ergebnis je Datei: Foto oder Fehlertext.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct PhotoReadItem {
+    path: String,
+    photo: Option<pp_photo::exif::PhotoFile>,
+    error: Option<String>,
+}
+
+/// Liest EXIF aus eigenen Fotos (nur lesen, nichts kopieren). `time_zone` gilt für Kamerazeiten ohne Versatz.
+#[tauri::command]
+async fn photo_read(paths: Vec<String>, time_zone: Option<String>) -> CmdResult<Vec<PhotoReadItem>> {
+    if paths.len() > MAX_PHOTOS_PER_READ {
+        return Err(CommandError::new(
+            "E_OUT_OF_RANGE",
+            format!("Höchstens {MAX_PHOTOS_PER_READ} Fotos auf einmal einlesen"),
+        ));
+    }
+    let zone = time_zone.as_deref().map(pp_core::time::TimeZoneId::parse).transpose()?;
+    tauri::async_runtime::spawn_blocking(move || {
+        paths
+            .into_iter()
+            .map(
+                |path| match pp_photo::exif::read_photo(std::path::Path::new(&path), zone) {
+                    Ok(photo) => PhotoReadItem {
+                        path,
+                        photo: Some(photo),
+                        error: None,
+                    },
+                    Err(e) => PhotoReadItem {
+                        path,
+                        photo: None,
+                        error: Some(e.to_string()),
+                    },
+                },
+            )
+            .collect()
+    })
+    .await
+    .map_err(|e| CommandError::new("E_PHOTO", e.to_string()))
+}
+
+#[tauri::command]
+fn list_checklist_templates(state: tauri::State<'_, AppState>) -> CmdResult<Vec<ChecklistTemplateInfo>> {
+    Ok(lock(&state)?.list_checklist_templates()?)
+}
+
+#[tauri::command]
+fn save_checklist_template(state: tauri::State<'_, AppState>, document: String) -> CmdResult<ChecklistTemplateInfo> {
+    Ok(lock(&state)?.save_checklist_template(&document)?)
+}
+
+#[tauri::command]
+fn delete_checklist_template(state: tauri::State<'_, AppState>, id: String) -> CmdResult<bool> {
+    Ok(lock(&state)?.delete_checklist_template(&id)?)
 }
 
 // ---------- Kamera- und Objektivprofile (CAM-001) ----------
@@ -758,6 +820,10 @@ fn main() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            photo_read,
+            list_checklist_templates,
+            save_checklist_template,
+            delete_checklist_template,
             photo_calc,
             engine_info,
             moon_now,
