@@ -384,6 +384,27 @@
         "apps/desktop/src-tauri/src/main.rs"
       ],
       "notes": "Download-Freigabe des Auftraggebers 2026-12-16 unter der Bedingung einer klaren Lizenz; Lizenz im Dateikopf geprüft (CC BY, Quelle nennen). Mit der App ausgeliefert (eingebettet). Lizenz CC BY vom Auftraggeber am 2026-12-17 bestätigt."
+    },
+    {
+      "id": "falchi-atlas",
+      "name": "New World Atlas of Artificial Night Sky Brightness (Falchi et al. 2016)",
+      "kind": "dataset",
+      "origin": "ISTIL / GFZ Data Services, https://doi.org/10.5880/GFZ.1.4.2016.001",
+      "version": "Supplement 2016 (GeoTIFF 2,9 GB, 30″, künstliche Zenit-Leuchtdichte in mcd/m²; Lizenz seit 2019-11-13 CC BY-NC 4.0)",
+      "licence": "CC BY-NC 4.0 (laut Datensatz bei GFZ Data Services)",
+      "attribution": "Falchi, F.; Cinzano, P.; Duriscoe, D.; Kyba, C. C. M.; Elvidge, C. D.; Baugh, K.; Portnov, B.; Rybnikova, N. A.; Furgoni, R. (2016): Supplement to: The New World Atlas of Artificial Night Sky Brightness. GFZ Data Services. https://doi.org/10.5880/GFZ.1.4.2016.001",
+      "offlineCaching": "yes",
+      "redistribution": "yes",
+      "commercialUse": "no",
+      "status": "cleared",
+      "bundledInRelease": false,
+      "usedIn": [
+        "crates/skyquality/src/light.rs",
+        "crates/offline/src/lightpollution.rs",
+        "apps/desktop/src-tauri/src/skyquality.rs",
+        "apps/desktop/src/OfflinePanel.tsx"
+      ],
+      "notes": "Entscheid Auftraggeber 2026-12-15 (Falchi-Atlas, regionale Ausschnitte, NC). 2026-12-17: Die GFZ gibt den FTP-Zugang nur über ein Anfrageformular mit Personendaten frei; der Auftraggeber stellt die Anfrage selbst («Import, Datei folgt»). Die App lädt nichts herunter: Der Benutzer importiert aus seiner GeoTIFF-Datei ein Gebiet als Paket falchi.lightpollution.<hash> (lightpollution.bin, Kennzeichnung NC); die grosse Datei wird nicht kopiert. Bis zur Lieferung nur mit synthetischen Testdaten geprüft; Georeferenz (WGS 84, PixelIsArea) und Datentyp der echten Datei sind nach Erhalt zu bestätigen."
     }
   ],
   "softwareDependencies": [

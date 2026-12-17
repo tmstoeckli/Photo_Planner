@@ -10,6 +10,7 @@
 mod dem_store;
 mod offline;
 mod sky;
+mod skyquality;
 
 use pp_astro::{moon_illumination, Illumination, SofaEphemeris};
 use pp_core::atmosphere::RefractionModel;
@@ -746,7 +747,9 @@ fn main() {
             offline::offline_set_quota,
             offline::place_search,
             sky::sky_search,
-            sky::sky_import
+            sky::sky_import,
+            skyquality::sky_quality,
+            skyquality::lightpollution_import
         ])
         .run(tauri::generate_context!());
     if let Err(e) = result {

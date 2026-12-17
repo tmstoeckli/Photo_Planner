@@ -1,0 +1,16 @@
+[package]
+name = "pp-skyquality"
+description = "PhotoPlanner Pro – Himmelsqualität (AST-008) und Milchstrassen-Fenster (AST-004): Dunkelheit, Mond, Lichtverschmutzung (Falchi-Atlas), Bortle-Schätzung"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+pp-core = { path = "../core" }
+pp-astro = { path = "../astro" }
+pp-geo = { path = "../geo" }
+serde = { version = "1", features = ["derive"] }
+
+[lints]
+workspace = true

@@ -19,6 +19,7 @@ pp-geo = { path = "../../../crates/geo" }
 pp-viewfinder = { path = "../../../crates/viewfinder" }
 pp-search = { path = "../../../crates/search" }
 pp-offline = { path = "../../../crates/offline" }
+pp-skyquality = { path = "../../../crates/skyquality" }
 pp-places = { path = "../../../crates/places" }
 pp-sky = { path = "../../../crates/sky" }
 chrono = { version = "0.4", default-features = false, features = ["std"] }

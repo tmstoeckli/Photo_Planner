@@ -81,6 +81,13 @@ Stand: 2026-12-15 · Branch `main`
   Vertrag `DataPackage.crs` erlaubt `ICRS`. Bericht: [docs/p3-etappe2-bericht.md](docs/p3-etappe2-bericht.md),
   [ADR-0019](docs/adr/0019-sternhimmel.md) (akzeptiert). Handtest bestanden (2026-12-16), committet und gepusht.
   ADR-0019 freigegeben (2026-12-16).
+- **P3 Etappe 3 umgesetzt (Milchstrasse und Himmelsqualität, AST-004, AST-008):** galaktische Koordinaten in
+  `pp-astro::galactic` (SOFA g2icrs, Sgr A*), schematische Milchstrasse im Sucher (Band ±10°, Äquator, Zentrum),
+  neuer Crate `pp-skyquality` (Dunkelheit, Mond, Lichtverschmutzung → mag/″² → Bortle-Schätzung, galaktisches Zentrum,
+  Fenster der Nacht), Ausschnitt-Leser `pp-geo::read_geotiff_window`, Paket `falchi.lightpollution.*` per Import aus der
+  Atlasdatei des Benutzers, Befehle `sky_quality`/`lightpollution_import`, Panel «Himmelsqualität und Milchstrasse».
+  Bericht: [docs/p3-etappe3-bericht.md](docs/p3-etappe3-bericht.md), [ADR-0020](docs/adr/0020-milchstrasse-himmelsqualitaet.md)
+  (vorgeschlagen). Falchi-Atlas: Anfrage bei der GFZ durch den Auftraggeber, Prüfung mit echten Daten folgt. Handtest bestanden (2026-12-17, Schritt 10 mit Atlas offen), committet und gepusht.
 
 ## Arbeitsweise
 Entwickelt wird **nur auf diesem Rechner** (ADR-0012). Massgebend ist `main` im lokalen Repository;

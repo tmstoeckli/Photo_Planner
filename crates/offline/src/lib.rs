@@ -14,6 +14,7 @@
 pub mod copernicus;
 pub mod fetch;
 pub mod jobs;
+pub mod lightpollution;
 pub mod pmtiles;
 pub mod relief;
 pub mod stars;

@@ -2294,6 +2294,7 @@ dependencies = [
  "pp-places",
  "pp-search",
  "pp-sky",
+ "pp-skyquality",
  "pp-storage",
  "pp-viewfinder",
  "serde",
@@ -2424,9 +2425,11 @@ dependencies = [
  "pp-geo",
  "pp-search",
  "pp-sky",
+ "pp-skyquality",
  "serde",
  "serde_json",
  "sha2 0.10.9",
+ "tiff",
  "ureq",
 ]
 
@@ -2470,6 +2473,16 @@ dependencies = [
  "pp-astro",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "pp-skyquality"
+version = "0.1.0"
+dependencies = [
+ "pp-astro",
+ "pp-core",
+ "pp-geo",
+ "serde",
 ]
 
 [[package]]

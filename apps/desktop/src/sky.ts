@@ -48,3 +48,22 @@ export function offsetFor(
   const el = Math.min(89, Math.max(-89, aim.elevationDeg)) - baseEl;
   return { az: Math.round(az * 1000) / 1000, el: Math.round(el * 1000) / 1000 };
 }
+
+/**
+ * Datum der Nacht (lokal), zu der ein Zeitpunkt gehört: bis 12 Uhr mittags zählt er zur Nacht des Vortags.
+ * Die Himmelsqualität untersucht die Nacht von 12 Uhr dieses Datums bis 12 Uhr am Folgetag.
+ */
+export function nightDate(utc: string, timeZone: string): string {
+  const t = Date.parse(utc) - 12 * 3600 * 1000;
+  const parts = new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(t);
+  const get = (k: string) => parts.find((p) => p.type === k)?.value ?? "";
+  return `${get("year")}-${get("month")}-${get("day")}`;
+}
+
+/** Text und CSS-Klasse einer Bewertung. */
+export const RATING_TEXT: Record<"GOOD" | "FAIR" | "POOR" | "UNKNOWN", [string, string]> = {
+  GOOD: ["gut", "rating-good"],
+  FAIR: ["mittel", "rating-fair"],
+  POOR: ["schlecht", "rating-poor"],
+  UNKNOWN: ["unbekannt", "rating-unknown"],
+};

@@ -5,7 +5,7 @@
  */
 import { open } from "@tauri-apps/plugin-dialog";
 import { useEffect, useState } from "react";
-import { skyImport } from "./api.ts";
+import { lightPollutionImport, skyImport } from "./api.ts";
 import { FoldToggle, useFold, useLayout } from "./layout.tsx";
 import {
   actionText,
@@ -46,7 +46,13 @@ interface Props {
 
 const errText = (e: unknown) => (typeof e === "object" && e && "message" in e ? String((e as { message: unknown }).message) : String(e));
 const date = (iso: string) => iso.slice(0, 10).split("-").reverse().join(".");
-const KIND_TEXT: Record<string, string> = { dem: "Höhenmodell", basemap: "Grundkarte", glyphs: "Schriften", stars: "Sternkatalog" };
+const KIND_TEXT: Record<string, string> = {
+  dem: "Höhenmodell",
+  basemap: "Grundkarte",
+  glyphs: "Schriften",
+  stars: "Sternkatalog",
+  lightpollution: "Lichtverschmutzung",
+};
 
 export function OfflinePanel(p: Props) {
   const { confirm } = useLayout();
@@ -61,6 +67,7 @@ export function OfflinePanel(p: Props) {
   const [maxZoom, setMaxZoom] = useState(14);
   const [stars, setStars] = useState(false);
   const [starImport, setStarImport] = useState<string | null>(null);
+  const [lightImport, setLightImport] = useState<string | null>(null);
   const [plan, setPlan] = useState<DownloadPlan | null>(null);
   const [planning, setPlanning] = useState(false);
   const [progress, setProgress] = useState<DownloadProgress | null>(null);
@@ -302,6 +309,39 @@ export function OfflinePanel(p: Props) {
         hip_main.dat importieren …
       </button>{" "}
       {starImport && <span className={starImport === "läuft" ? "muted" : "ok"}>{starImport === "läuft" ? "wandelt um …" : starImport}</span>}
+
+      <h3>Lichtverschmutzung (Falchi-Atlas)</h3>
+      <p className="muted">
+        «New World Atlas of Artificial Night Sky Brightness» (Falchi et al. 2016, GFZ; Lizenz CC BY-NC 4.0 – nur nicht kommerziell).
+        Die GFZ gibt die GeoTIFF-Datei (2,9 GB) nach einer Anfrage frei; sie wird nicht mit der App geladen. Importiert wird nur das
+        Gebiet unten (Felder Nord/Süd/West/Ost, höchstens etwa 10° × 10°); die grosse Datei bleibt, wo sie ist.
+      </p>
+      <button
+        type="button"
+        disabled={running || !!problem || lightImport === "läuft"}
+        onClick={() =>
+          void (async () => {
+            const file = await open({ multiple: false, filters: [{ name: "Falchi-Atlas (GeoTIFF)", extensions: ["tif", "tiff"] }] });
+            if (typeof file !== "string") return;
+            setLightImport("läuft");
+            setError(null);
+            try {
+              const r = await lightPollutionImport(file, bbox, regionName.trim() || "Gebiet");
+              setLightImport(
+                `${(r.rows * r.cols).toLocaleString("de-CH")} Zellen übernommen (Paket ${formatBytes(r.sizeBytes)}; ` +
+                  `${r.minMcdM2.toLocaleString("de-CH", { maximumFractionDigits: 3 })} … ${r.maxMcdM2.toLocaleString("de-CH", { maximumFractionDigits: 2 })} mcd/m²).`,
+              );
+              await refresh();
+            } catch (e) {
+              setLightImport(null);
+              setError(errText(e));
+            }
+          })()
+        }
+      >
+        Gebiet aus Atlas importieren …
+      </button>{" "}
+      {lightImport && <span className={lightImport === "läuft" ? "muted" : "ok"}>{lightImport === "läuft" ? "liest Ausschnitt …" : lightImport}</span>}
 
       <h3>Gebiet herunterladen</h3>
       <div className="row">

@@ -1056,3 +1056,44 @@ details.accessories summary {
   width: 100%;
   text-align: left;
 }
+
+/* ---- Milchstrasse und Himmelsqualität (AST-004, AST-008, P3 Etappe 3) ---- */
+.vf-mw-band {
+  fill: rgba(200, 210, 255, 0.1);
+  stroke: none;
+}
+.vf-mw-equator {
+  fill: none;
+  stroke: rgba(210, 215, 255, 0.45);
+  stroke-width: 0.8;
+  stroke-dasharray: 6 4;
+}
+.vf-gc path,
+.vf-gc circle {
+  fill: none;
+  stroke: #e7b8ff;
+  stroke-width: 1.4;
+}
+.vf-gc text {
+  fill: #e7b8ff;
+  font-size: 11px;
+}
+.rating-good {
+  color: #2e8b57;
+  font-weight: 600;
+}
+.rating-fair {
+  color: #b8860b;
+  font-weight: 600;
+}
+.rating-poor {
+  color: #c0392b;
+  font-weight: 600;
+}
+.rating-unknown {
+  color: #888;
+}
+.sky-quality ul.windows {
+  margin: 0.2rem 0;
+  padding-left: 1.2rem;
+}

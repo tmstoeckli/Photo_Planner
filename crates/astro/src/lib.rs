@@ -16,6 +16,7 @@
 
 pub mod ephemeris;
 pub mod events;
+pub mod galactic;
 pub mod refraction;
 pub mod stars;
 pub mod topocentric;

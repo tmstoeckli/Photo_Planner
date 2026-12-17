@@ -49,9 +49,12 @@ import {
   DEFAULT_SKY_OPTIONS,
   type SkyHit,
   type SkyOptions,
+  skyQuality,
+  type SkyQualityReport,
 } from "./api.ts";
 import { SkyControls } from "./SkyControls.tsx";
-import { offsetFor } from "./sky.ts";
+import { SkyQualityPanel } from "./SkyQualityPanel.tsx";
+import { nightDate, offsetFor } from "./sky.ts";
 import { MapView, MAP_STYLE_URL, type MapPoint, type SightLine } from "./MapView.tsx";
 import { SearchPanel } from "./SearchPanel.tsx";
 import { OfflinePanel } from "./OfflinePanel.tsx";
@@ -143,6 +146,9 @@ export function App() {
   const [comparison, setComparison] = useState<Comparison | null>(null);
   const [events, setEvents] = useState<Result<DayEvents> | null>(null);
   const [eventsBusy, setEventsBusy] = useState(false);
+  // Himmelsqualität und Milchstrasse (AST-008, AST-004)
+  const [quality, setQuality] = useState<Result<SkyQualityReport> | null>(null);
+  const [qualityBusy, setQualityBusy] = useState(false);
   const [mapConsent, setMapConsent] = useState(() => localStorage.getItem(MAP_CONSENT_KEY) === "yes");
   const [dem, setDem] = useState<DemStatus | null>(null);
   const [basemapMode, setBasemapMode] = useState<BasemapMode>(loadBasemapMode);
@@ -348,6 +354,29 @@ export function App() {
     // ändert nur die Beleuchtung des Mondes (eigene, leichte Abfrage unten), damit die Wiedergabe flüssig bleibt.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [eventObserver?.id, eventObserver?.latitudeDeg, eventObserver?.longitudeDeg, eventObserver?.cameraHeightM, eventDate, dem, sunLevelsKey, plan.refraction]);
+
+  // Himmelsqualität zum gewählten Zeitpunkt und Fenster der zugehörigen Nacht (AST-008, AST-004).
+  const qualityNight = nightDate(plan.utc, DISPLAY_TIME_ZONE);
+  useEffect(() => {
+    const obs = eventObserver;
+    if (!obs || !dem || dem.tiles.length === 0 || dem.loading) {
+      setQuality(null);
+      return;
+    }
+    let cancelled = false;
+    const t = setTimeout(() => {
+      setQualityBusy(true);
+      skyQuality(groundPoint(obs, obs.cameraHeightM), plan.utc, qualityNight, DISPLAY_TIME_ZONE, plan.refraction)
+        .then((q) => !cancelled && setQuality(q))
+        .catch((e: unknown) => !cancelled && (setQuality(null), setError(explain(e))))
+        .finally(() => !cancelled && setQualityBusy(false));
+    }, 500);
+    return () => {
+      cancelled = true;
+      clearTimeout(t);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [eventObserver?.id, eventObserver?.latitudeDeg, eventObserver?.longitudeDeg, eventObserver?.cameraHeightM, plan.utc, qualityNight, dem, plan.refraction, offStatus]);
 
   // 360°-Horizontmaske am aktiven Standort (TER-003) im gewählten Refraktionsmodell.
   useEffect(() => {
@@ -1281,6 +1310,22 @@ export function App() {
             <>
               <SkyEvents events={events.value} moon={moon} onPick={setUtc} />
               <ResultDetails result={events} />
+            </>
+          ) : (
+            <p className="muted">Standort und Höhenkachel setzen.</p>
+          )}
+        </section>
+
+        <section className="panel" {...fold("skyquality")}>
+          <h2>
+            <FoldToggle id="skyquality" label="Himmelsqualität" />
+            Himmelsqualität und Milchstrasse
+            {obs ? ` · ${obs.label}` : ""} {qualityBusy && <span className="muted">· rechnet …</span>}
+          </h2>
+          {quality ? (
+            <>
+              <SkyQualityPanel report={quality.value} onPick={setUtc} />
+              <ResultDetails result={quality} />
             </>
           ) : (
             <p className="muted">Standort und Höhenkachel setzen.</p>

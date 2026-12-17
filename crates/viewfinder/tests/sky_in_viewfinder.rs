@@ -310,3 +310,101 @@ fn without_package_named_stars_from_iau_list() {
     let t = v.target.expect("Beteigeuze");
     assert!(!t.from_catalog && t.label.starts_with("Betelgeuse"));
 }
+
+/// Abnahme AST-004: «Referenzdaten ergeben eine stimmige galaktische Ausrichtung.»
+/// Galaktisches Zentrum (Sgr A*) gegen SOFA `atco13`; Ausrichtung zentriert es; Band und Äquator liegen im Bild.
+#[test]
+fn milky_way_centre_matches_sofa_and_band_is_drawn() {
+    let flat = Ground { wall_m: None };
+    let sky = SkyInput {
+        data: data(),
+        catalog: None,
+        options: SkyOptions::default(),
+        target_id: None,
+    };
+    let summer = |pointing: Option<(f64, f64)>, focal: f64| SceneInput {
+        instant: UtcInstant::parse_iso8601("2027-08-10T21:00:00Z").expect("Zeit"),
+        ..input(pointing, RefractionModel::Geometric, focal)
+    };
+    let i0 = summer(Some((180.0, 20.0)), 24.0);
+    let mw = compose_sky(&i0, &scene(&i0, &flat), &flat, &sky)
+        .expect("Himmel")
+        .milky_way
+        .expect("Milchstrasse");
+    let c = &mw.center;
+    // SOFA atco13 für Sgr A* (ICRS, ohne Eigenbewegung, ohne Refraktion).
+    let jd_utc = pp_core::time::time_scales(i0.instant, None).expect("t").value.jd_utc;
+    let (aob, zob, ..) = sofars::astro::atco13(
+        pp_astro::galactic::SGR_A_STAR_RA_DEG.to_radians(),
+        pp_astro::galactic::SGR_A_STAR_DEC_DEG.to_radians(),
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        2_451_545.0,
+        jd_utc - 2_451_545.0,
+        0.0,
+        LON.to_radians(),
+        LAT.to_radians(),
+        501.6,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+    )
+    .expect("atco13");
+    let (az_ref, el_ref) = (aob.to_degrees().rem_euclid(360.0), 90.0 - zob.to_degrees());
+    assert!(
+        ((c.azimuth_deg - az_ref + 540.0).rem_euclid(360.0) - 180.0).abs() * 3600.0 < 2.0,
+        "Az {:.5} vs {:.5}",
+        c.azimuth_deg,
+        az_ref
+    );
+    assert!(
+        (c.elevation_deg - el_ref).abs() * 3600.0 < 2.0,
+        "Höhe {:.5} vs {:.5}",
+        c.elevation_deg,
+        el_ref
+    );
+    // Im August um 23 Uhr MESZ steht das Zentrum tief im Süden (Breite 47°: höchstens 90 − 47 − 29 = 14°).
+    assert!(c.elevation_deg > 5.0 && c.elevation_deg < 14.1, "{c:?}");
+    assert!((170.0..230.0).contains(&c.azimuth_deg), "{c:?}");
+    // Ausrichten: Zentrum in der Bildmitte, Band und Äquator im Bild.
+    let i1 = summer(Some((c.azimuth_deg, c.elevation_deg)), 24.0);
+    let mw = compose_sky(&i1, &scene(&i1, &flat), &flat, &sky)
+        .expect("Himmel")
+        .milky_way
+        .expect("Milchstrasse");
+    let img = mw.center.image.expect("im Bild");
+    assert!(img.u.abs() < 1e-3 && img.v.abs() < 1e-3, "{img:?}");
+    assert!(mw.center.visible);
+    assert!(mw.band.len() >= 5, "Band: {} Vierecke", mw.band.len());
+    assert!(mw.equator.iter().map(Vec::len).sum::<usize>() >= 10, "Äquator");
+    // Der Äquator läuft durch das Zentrum: ein Äquatorpunkt liegt nahe der Bildmitte.
+    let nearest = mw
+        .equator
+        .iter()
+        .flatten()
+        .map(|p| p.u.hypot(p.v))
+        .fold(f64::MAX, f64::min);
+    assert!(nearest < 0.05, "Abstand Äquator–Mitte {nearest}");
+    // Ausgeschaltet
+    let off = SkyInput {
+        options: SkyOptions {
+            milky_way: false,
+            ..SkyOptions::default()
+        },
+        ..sky
+    };
+    assert!(compose_sky(&i1, &scene(&i1, &flat), &flat, &off)
+        .expect("Himmel")
+        .milky_way
+        .is_none());
+    // Fehlt das Feld in den Einstellungen, ist die Milchstrasse eingeschaltet.
+    let o: SkyOptions =
+        serde_json::from_str(r#"{"stars":true,"limitingMagnitude":6,"lines":true,"borders":false,"labels":true}"#)
+            .expect("JSON");
+    assert!(o.milky_way);
+}

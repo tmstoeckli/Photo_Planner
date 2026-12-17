@@ -10,6 +10,7 @@ publish.workspace = true
 pp-core = { path = "../core" }
 pp-geo = { path = "../geo" }
 pp-sky = { path = "../sky" }
+pp-skyquality = { path = "../skyquality" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 # HTTP mit Range-Anfragen (rustls, keine System-OpenSSL)
@@ -20,6 +21,7 @@ flate2 = "1"
 png = "0.17"
 
 [dev-dependencies]
+tiff = "0.11"
 pp-astro = { path = "../astro" }
 pp-search = { path = "../search" }
 

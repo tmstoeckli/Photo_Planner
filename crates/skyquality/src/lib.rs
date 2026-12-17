@@ -1,0 +1,12 @@
+//! Himmelsqualität (AST-008) und Fenster des galaktischen Zentrums (AST-004), ADR-0020.
+//!
+//! * [`light`]: Lichtverschmutzung aus dem Falchi-Atlas (künstliche Zenit-Leuchtdichte, mcd/m²) als regionales
+//!   Paket `lightpollution.bin`; Umrechnung in Himmelshelligkeit (mag/″²) und eine **geschätzte** Bortle-Klasse.
+//! * [`quality`]: Einzelkriterien Dunkelheit (Sonnenhöhe), Mondstörung, Lichtverschmutzung und galaktisches Zentrum
+//!   zu einem Zeitpunkt, dazu die Fenster der Nacht (astronomische Nacht, Zentrum sichtbar, ohne Mond).
+
+pub mod light;
+pub mod quality;
+
+pub use light::{LightGrid, LightPollution};
+pub use quality::{assess, Criterion, NightWindow, QualityInput, Rating, SkyQualityReport};

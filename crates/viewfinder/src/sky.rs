@@ -1,7 +1,10 @@
 //! Sternhimmel im Sucher (AST-005, ADR-0019): Sterne bis zur Grenzhelligkeit, Sternbildlinien, Grenzen,
 //! Beschriftungen und ein gesuchtes Ziel – mit derselben Refraktion und Projektion wie Sonne und Mond.
+//! Seit P3 Etappe 3 zusätzlich die schematische Milchstrasse (AST-004, ADR-0020): galaktischer Äquator, Band ±10°
+//! und galaktisches Zentrum.
 
 use crate::{edge, Scene, SceneInput};
+use pp_astro::galactic::{galactic_to_icrs, BAND_HALF_WIDTH_DEG, SGR_A_STAR_DEC_DEG, SGR_A_STAR_RA_DEG};
 use pp_astro::stars::StarFrame;
 use pp_astro::{EarthOrientation, SofaEphemeris};
 use pp_core::units::Angle;
@@ -32,6 +35,13 @@ pub struct SkyOptions {
     pub borders: bool,
     /// Namen (Sternbilder und helle Sterne).
     pub labels: bool,
+    /// Schematische Milchstrasse (Band, Äquator, Zentrum); fehlt das Feld, gilt «ja».
+    #[serde(default = "yes")]
+    pub milky_way: bool,
+}
+
+fn yes() -> bool {
+    true
 }
 
 impl Default for SkyOptions {
@@ -42,6 +52,7 @@ impl Default for SkyOptions {
             lines: true,
             borders: false,
             labels: true,
+            milky_way: true,
         }
     }
 }
@@ -112,6 +123,34 @@ pub struct SkyTargetView {
     pub from_catalog: bool,
 }
 
+/// Galaktisches Zentrum (Sgr A*) im Sucher.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GalacticCenterView {
+    /// Azimut [°].
+    pub azimuth_deg: f64,
+    /// Beobachtete Höhe [°].
+    pub elevation_deg: f64,
+    /// Geländekante in dieser Richtung [°].
+    pub terrain_elevation_deg: f64,
+    /// Über der Geländekante.
+    pub visible: bool,
+    /// Bildpunkt (None = hinter der Kamera).
+    pub image: Option<ImagePoint>,
+}
+
+/// Schematische Milchstrasse im Sucher.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MilkyWayView {
+    /// Band ±10° als Vierecke (Nordrand i, Nordrand i+1, Südrand i+1, Südrand i), 2° Schritt in galaktischer Länge.
+    pub band: Vec<[ImagePoint; 4]>,
+    /// Galaktischer Äquator (Polylinien, an Gelände und Kamerarückseite aufgetrennt).
+    pub equator: Vec<Vec<ImagePoint>>,
+    /// Galaktisches Zentrum.
+    pub center: GalacticCenterView,
+}
+
 /// Himmel im Sucher.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -132,6 +171,9 @@ pub struct SkyView {
     pub labels: Vec<ConstellationLabel>,
     /// Gesuchtes Objekt.
     pub target: Option<SkyTargetView>,
+    /// Schematische Milchstrasse (nur wenn eingeschaltet).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub milky_way: Option<MilkyWayView>,
     /// Hinweise.
     pub notes: Vec<String>,
 }
@@ -328,6 +370,65 @@ pub fn compose_sky(input: &SceneInput, scene: &Scene, dem: &dyn ElevationModel, 
         Vec::new()
     };
 
+    // Milchstrasse (schematisch)
+    let milky_way = if o.milky_way {
+        let corner = |l: f64, b: f64| {
+            let (ra, dec) = galactic_to_icrs(l, b);
+            let (az, el) = frame.horizontal_fixed(ra, dec);
+            let (az, el) = observed(az, el);
+            (el, project(az, el).filter(|q| q.u.abs() < 20.0 && q.v.abs() < 20.0))
+        };
+        let step = 2.0;
+        let edges: Vec<_> = (0..=180)
+            .map(|i| {
+                let l = f64::from(i) * step;
+                (corner(l, BAND_HALF_WIDTH_DEG), corner(l, -BAND_HALF_WIDTH_DEG))
+            })
+            .collect();
+        let mut band = Vec::new();
+        for w in edges.windows(2) {
+            let ((n0el, n0), (s0el, s0)) = w[0];
+            let ((n1el, n1), (s1el, s1)) = w[1];
+            if [n0el, s0el, n1el, s1el].iter().all(|&e| e < -1.0) {
+                continue;
+            }
+            if let (Some(a), Some(b), Some(c), Some(d)) = (n0, n1, s1, s0) {
+                let us = [a.u, b.u, c.u, d.u];
+                let vs = [a.v, b.v, c.v, d.v];
+                let overlaps = us.iter().cloned().fold(f64::MAX, f64::min) <= 1.0
+                    && us.iter().cloned().fold(f64::MIN, f64::max) >= -1.0
+                    && vs.iter().cloned().fold(f64::MAX, f64::min) <= 1.0
+                    && vs.iter().cloned().fold(f64::MIN, f64::max) >= -1.0;
+                if overlaps {
+                    band.push([a, b, c, d]);
+                }
+            }
+        }
+        let line: Vec<[f64; 2]> = (0..=360)
+            .map(|l| {
+                let (ra, dec) = galactic_to_icrs(f64::from(l), 0.0);
+                [ra.to_degrees(), dec.to_degrees()]
+            })
+            .collect();
+        let equator = polylines(&mut std::iter::once(&line));
+        let (az, el) = frame.horizontal_fixed(SGR_A_STAR_RA_DEG.to_radians(), SGR_A_STAR_DEC_DEG.to_radians());
+        let (az, el) = observed(az, el);
+        let terrain = edge(input, dem, az, atm.terrain_k)?.value;
+        Some(MilkyWayView {
+            band,
+            equator,
+            center: GalacticCenterView {
+                azimuth_deg: az,
+                elevation_deg: el,
+                terrain_elevation_deg: terrain,
+                visible: el >= terrain,
+                image: project(az, el),
+            },
+        })
+    } else {
+        None
+    };
+
     // Ziel
     let target = match &sky.target_id {
         Some(id) => {
@@ -381,6 +482,7 @@ pub fn compose_sky(input: &SceneInput, scene: &Scene, dem: &dyn ElevationModel, 
         borders,
         labels,
         target,
+        milky_way,
         notes,
     })
 }

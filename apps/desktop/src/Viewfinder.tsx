@@ -44,6 +44,16 @@ export function Viewfinder({ scene }: { scene: Scene }) {
       </defs>
       <rect x={0} y={0} width={WIDTH} height={height} className="vf-sky" />
       <g clipPath="url(#frame)">
+        {sky?.milkyWay && (
+          <g className="vf-milkyway">
+            {sky.milkyWay.band.map((q, i) => (
+              <path key={`mw${i}`} d={`${poly(q)} Z`} className="vf-mw-band" />
+            ))}
+            {sky.milkyWay.equator.map((l, i) => (
+              <path key={`me${i}`} d={poly(l)} className="vf-mw-equator" />
+            ))}
+          </g>
+        )}
         {sky && (
           <g className="vf-starsky">
             {sky.borders.map((l, i) => (
@@ -123,6 +133,15 @@ export function Viewfinder({ scene }: { scene: Scene }) {
           <g className="vf-target" transform={`translate(${toX(scene.target.image.u)},${toY(scene.target.image.v)})`}>
             <line x1={-10} y1={0} x2={10} y2={0} />
             <line x1={0} y1={-10} x2={0} y2={10} />
+          </g>
+        )}
+        {sky?.milkyWay?.center.image && sky.milkyWay.center.visible && (
+          <g className="vf-gc" transform={`translate(${toX(sky.milkyWay.center.image.u)},${toY(sky.milkyWay.center.image.v)})`}>
+            <path d="M -7 0 L 7 0 M 0 -7 L 0 7" />
+            <circle r={4} />
+            <text x={9} y={14}>
+              Galaktisches Zentrum
+            </text>
           </g>
         )}
         {sky?.target?.image && (

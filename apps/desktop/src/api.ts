@@ -5,6 +5,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { CameraRig, EquipmentProfile, PhotoCalcSettings, RefractionModel, SearchQuery } from "@photoplanner/contracts";
 import type { PhotoCalcReport } from "./photoCalc.ts";
+import type { BBox } from "./offline.ts";
 
 export { RefractionModel };
 /** Standardatmosphäre (k = 0,13; 1010 hPa; 10 °C) – wie P1. */
@@ -294,9 +295,25 @@ export interface SkyOptions {
   lines: boolean;
   borders: boolean;
   labels: boolean;
+  /** Schematische Milchstrasse (AST-004). */
+  milkyWay: boolean;
 }
 
-export const DEFAULT_SKY_OPTIONS: SkyOptions = { stars: true, limitingMagnitude: 6, lines: true, borders: false, labels: true };
+export const DEFAULT_SKY_OPTIONS: SkyOptions = {
+  stars: true,
+  limitingMagnitude: 6,
+  lines: true,
+  borders: false,
+  labels: true,
+  milkyWay: true,
+};
+
+export interface MilkyWayView {
+  /** Band ±10° als Vierecke. */
+  band: [ImagePoint, ImagePoint, ImagePoint, ImagePoint][];
+  equator: ImagePoint[][];
+  center: { azimuthDeg: number; elevationDeg: number; terrainElevationDeg: number; visible: boolean; image: ImagePoint | null };
+}
 
 export interface StarView {
   hip: number;
@@ -335,6 +352,7 @@ export interface SkyView {
   borders: ImagePoint[][];
   labels: { id: string; name: string; rank: number; image: ImagePoint }[];
   target: SkyTargetView | null;
+  milkyWay?: MilkyWayView;
   notes: string[];
 }
 
@@ -354,6 +372,78 @@ export interface StarImport {
   positionFromHms: number;
   sizeBytes: number;
 }
+
+// ---- Himmelsqualität und Milchstrasse (AST-008, AST-004, P3 Etappe 3) ----
+
+export type Rating = "GOOD" | "FAIR" | "POOR" | "UNKNOWN";
+
+export interface SkyCriterion {
+  id: "DARKNESS" | "MOON" | "LIGHT_POLLUTION" | "GALACTIC_CENTER";
+  label: string;
+  rating: Rating;
+  summary: string;
+  estimate: boolean;
+}
+
+export interface TimeInterval {
+  start: string;
+  end: string;
+}
+
+export interface SkyQualityReport {
+  utc: string;
+  sunElevationDeg: number;
+  sunBand: SunBand;
+  moonElevationDeg: number;
+  moonIlluminatedFraction: number;
+  moonGalacticCenterSeparationDeg: number;
+  galacticCenterAzimuthDeg: number;
+  galacticCenterElevationDeg: number;
+  lightPollution: {
+    artificialMcdM2: number;
+    ratioToNatural: number;
+    zenithSqm: number;
+    bortleEstimate: number;
+    sourceLabel: string;
+  } | null;
+  criteria: SkyCriterion[];
+  overall: Rating;
+  night: {
+    from: string;
+    to: string;
+    stepS: number;
+    gcMinElevationDeg: number;
+    dark: TimeInterval[];
+    galacticCenter: TimeInterval[];
+    galacticCenterMoonless: TimeInterval[];
+    galacticCenterPeak: { utc: string; azimuthDeg: number; elevationDeg: number } | null;
+  };
+  notes: string[];
+}
+
+export const skyQuality = (
+  camera: GroundPoint,
+  utc: string,
+  date: string,
+  timeZone: string,
+  refraction: RefractionModel = STANDARD_REFRACTION,
+  gcMinElevationDeg: number | null = null,
+) =>
+  invoke<Result<SkyQualityReport>>("sky_quality", {
+    request: { camera, utc, date, timeZone, refraction: RefractionModel.parse(refraction), gcMinElevationDeg },
+  });
+
+export interface LightImport {
+  id: string;
+  rows: number;
+  cols: number;
+  sizeBytes: number;
+  minMcdM2: number;
+  maxMcdM2: number;
+}
+
+export const lightPollutionImport = (path: string, bbox: BBox, regionName: string) =>
+  invoke<LightImport>("lightpollution_import", { path, bbox, regionName });
 
 export const skySearch = (query: string) => invoke<SkyHit[]>("sky_search", { query });
 export const skyImport = (path: string) => invoke<StarImport>("sky_import", { path });

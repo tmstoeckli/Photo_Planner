@@ -45,7 +45,7 @@ export function SkyControls(p: Props) {
     };
   }, [query]);
 
-  const toggle = (key: "stars" | "lines" | "borders" | "labels", label: string) => (
+  const toggle = (key: "stars" | "lines" | "borders" | "labels" | "milkyWay", label: string) => (
     <label className="check">
       <input type="checkbox" checked={o[key]} onChange={(e) => p.onOptions({ ...o, [key]: e.target.checked })} />
       {label}
@@ -76,6 +76,7 @@ export function SkyControls(p: Props) {
         {toggle("lines", "Sternbildlinien")}
         {toggle("borders", "Grenzen")}
         {toggle("labels", "Namen")}
+        {toggle("milkyWay", "Milchstrasse")}
       </div>
       {p.view && (
         <p className="muted">
@@ -83,6 +84,23 @@ export function SkyControls(p: Props) {
           {p.view.catalogLoaded
             ? ` · Hipparcos (${p.view.catalogStars.toLocaleString("de-CH")} Sterne, ESA, NC)`
             : " · ohne Sternkatalog (nur IAU-Namen)"}
+        </p>
+      )}
+      {p.view?.milkyWay && (
+        <p className="muted">
+          Galaktisches Zentrum: Az {fmt(p.view.milkyWay.center.azimuthDeg)}° · Höhe {fmt(p.view.milkyWay.center.elevationDeg)}°
+          {p.view.milkyWay.center.elevationDeg < 0
+            ? " · unter dem Horizont"
+            : p.view.milkyWay.center.visible
+              ? ""
+              : ` · hinter dem Gelände (Kante ${fmt(p.view.milkyWay.center.terrainElevationDeg)}°)`}{" "}
+          <button
+            type="button"
+            onClick={() => p.onAim(p.view!.milkyWay!.center.azimuthDeg, p.view!.milkyWay!.center.elevationDeg)}
+          >
+            Sucher ausrichten
+          </button>{" "}
+          <span className="badge">schematisch</span>
         </p>
       )}
       {p.view?.notes.map((n) => (

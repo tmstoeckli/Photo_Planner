@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "id": "falchi.lightpollution.3f2a9c1b7e04",
+  "label": "Lichtverschmutzung Falchi-Atlas (Bern, NC)",
+  "region": {
+    "name": "Bern",
+    "bbox": {
+      "minLatitudeDeg": 46.5,
+      "minLongitudeDeg": 7.0,
+      "maxLatitudeDeg": 47.2,
+      "maxLongitudeDeg": 8.0
+    }
+  },
+  "crs": "EPSG:4326",
+  "verticalReference": "UNKNOWN",
+  "resolutionM": 928,
+  "layers": [
+    "lightpollution"
+  ],
+  "licenceRegisterId": "falchi-atlas",
+  "checksum": {
+    "algorithm": "SHA-256",
+    "value": "349e4d0fa5149d9cb08feba459bd6488f3712167a9a79407655c35e845700ccd"
+  },
+  "sizeBytes": 40368,
+  "dataDate": "2016-06-10T00:00:00Z",
+  "expiresAt": null,
+  "files": [
+    {
+      "path": "lightpollution.bin",
+      "sizeBytes": 40368,
+      "sha256": "8f96115175332b11de60ab32f48d286c1de72a3aa048d2bbd20100e947576e94"
+    }
+  ],
+  "sourceUrl": "https://doi.org/10.5880/GFZ.1.4.2016.001"
+}

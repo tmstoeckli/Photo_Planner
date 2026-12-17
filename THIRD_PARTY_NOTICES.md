@@ -73,6 +73,17 @@ Creative Commons Attribution; mitgeliefert.
 (VizieR I/239), Lizenz CC BY-NC 3.0 IGO – **nur nicht kommerzielle Nutzung**. Der Katalog wird nicht
 ausgeliefert; die Anwendung lädt ihn auf Wunsch und erzeugt daraus ein lokales Paket.
 
+## Lichtverschmutzung und Milchstrasse (P3 Etappe 3)
+
+**Lichtverschmutzung**: Falchi, F.; Cinzano, P.; Duriscoe, D.; Kyba, C. C. M.; Elvidge, C. D.; Baugh, K.;
+Portnov, B.; Rybnikova, N. A.; Furgoni, R. (2016): Supplement to: The New World Atlas of Artificial Night Sky
+Brightness. GFZ Data Services, https://doi.org/10.5880/GFZ.1.4.2016.001 – Lizenz CC BY-NC 4.0,
+**nur nicht kommerzielle Nutzung**. Der Atlas wird nicht ausgeliefert; der Benutzer importiert Ausschnitte
+aus seiner eigenen Kopie.
+
+Die **Milchstrasse** ist schematisch aus den galaktischen Koordinaten berechnet (IAU 1958, Hipparcos-Realisierung,
+SOFA `g2icrs`); es werden keine Bilddaten verwendet.
+
 ## Referenzdaten
 
 Die Testreferenzen in `tests/reference/golden/T-03_sun_moon_horizons.json` stammen aus
