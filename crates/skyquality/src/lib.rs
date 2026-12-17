@@ -4,9 +4,12 @@
 //!   Paket `lightpollution.bin`; Umrechnung in Himmelshelligkeit (mag/″²) und eine **geschätzte** Bortle-Klasse.
 //! * [`quality`]: Einzelkriterien Dunkelheit (Sonnenhöhe), Mondstörung, Lichtverschmutzung und galaktisches Zentrum
 //!   zu einem Zeitpunkt, dazu die Fenster der Nacht (astronomische Nacht, Zentrum sichtbar, ohne Mond).
+//! * [`object`]: Objektbahn und Sichtbarkeitsfenster eines beliebigen Himmelsobjekts (Deep-Sky, AST-006).
 
 pub mod light;
+pub mod object;
 pub mod quality;
 
 pub use light::{LightGrid, LightPollution};
+pub use object::{object_window, ObjectWindow, ObjectWindowInput};
 pub use quality::{assess, Criterion, NightWindow, QualityInput, Rating, SkyQualityReport};

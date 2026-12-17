@@ -1097,3 +1097,87 @@ details.accessories summary {
   margin: 0.2rem 0;
   padding-left: 1.2rem;
 }
+
+/* ---- Deep-Sky (AST-006, P3 Etappe 4) ---- */
+.vf-dso {
+  fill: none;
+  stroke-width: 1.1;
+}
+.vf-dso-galaxy {
+  stroke: #ffb46b;
+}
+.vf-dso-nebula {
+  stroke: #7fe0c4;
+}
+.vf-dso-cluster {
+  stroke: #f3e27a;
+  stroke-dasharray: 3 2;
+}
+.vf-dso-other {
+  stroke: #b8c4d6;
+}
+.vf-dso-name {
+  fill: #d9c7a8;
+  font-size: 10px;
+}
+.vf-dso-target {
+  fill: rgba(255, 211, 106, 0.08);
+  stroke: #ffd36a;
+  stroke-width: 1.6;
+}
+.vf-object-path path {
+  fill: none;
+  stroke: #ffd36a;
+  stroke-width: 1;
+  stroke-dasharray: 4 3;
+  opacity: 0.8;
+}
+.vf-object-path circle {
+  fill: #ffd36a;
+}
+.vf-object-path text {
+  fill: #ffd36a;
+  font-size: 10px;
+}
+.object-window {
+  margin-top: 0.4rem;
+}
+.object-curve {
+  width: 100%;
+  max-width: 640px;
+  display: block;
+  background: #0d1424;
+  border-radius: 4px;
+  margin: 0.3rem 0;
+}
+.oc-night {
+  fill: #1d2a48;
+}
+.oc-moon {
+  fill: #f0a040;
+}
+.oc-horizon {
+  stroke: #6b7280;
+  stroke-width: 1;
+}
+.oc-min {
+  stroke: #9ca3af;
+  stroke-dasharray: 4 3;
+}
+.oc-track {
+  fill: none;
+  stroke: #ffd36a;
+  stroke-width: 1.6;
+}
+.oc-now {
+  stroke: #ff6b6b;
+  stroke-width: 1;
+}
+.oc-hour {
+  fill: #9ca3af;
+  font-size: 10px;
+}
+.oc-hit {
+  fill: transparent;
+  cursor: pointer;
+}

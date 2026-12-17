@@ -11,8 +11,11 @@ use pp_core::time::local::local_to_utc;
 use pp_core::time::{AmbiguityPolicy, TimeZoneId, UtcInstant};
 use pp_offline::lightpollution;
 use pp_offline::BBox;
+use pp_skyquality::object::DEFAULT_OBJECT_MIN_ELEVATION_DEG;
 use pp_skyquality::quality::DEFAULT_GC_MIN_ELEVATION_DEG;
-use pp_skyquality::{assess, LightPollution, QualityInput, SkyQualityReport};
+use pp_skyquality::{
+    assess, object_window, LightPollution, ObjectWindow, ObjectWindowInput, QualityInput, SkyQualityReport,
+};
 use serde::{Deserialize, Serialize};
 use tauri::Manager;
 
@@ -31,6 +34,118 @@ pub struct SkyQualityRequest {
     gc_min_elevation_deg: Option<f64>,
 }
 
+/// Zeitraum einer Nacht: 12 Uhr des lokalen Datums bis 12 Uhr am Folgetag.
+fn night_span(date: &str, time_zone: &str) -> CmdResult<(UtcInstant, UtcInstant)> {
+    let zone = TimeZoneId::parse(time_zone)?;
+    let day = chrono::NaiveDate::parse_from_str(date, "%Y-%m-%d")
+        .map_err(|_| CommandError::new("E_INVALID_TIMESTAMP", format!("Datum nicht lesbar: {date}")))?;
+    let noon = |d: chrono::NaiveDate| -> CmdResult<UtcInstant> {
+        let t = d
+            .and_hms_opt(12, 0, 0)
+            .ok_or_else(|| CommandError::new("E_INVALID_TIMESTAMP", "Datum ungültig"))?;
+        Ok(local_to_utc(t, zone, AmbiguityPolicy::Earlier)?)
+    };
+    let next = day
+        .succ_opt()
+        .ok_or_else(|| CommandError::new("E_INVALID_TIMESTAMP", "Datum ungültig"))?;
+    Ok((noon(day)?, noon(next)?))
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ObjectWindowRequest {
+    camera: GroundPoint,
+    /// Kennung aus der Himmelssuche (`DSO NGC0224`, `HIP 32349`, `IAU Sirius`, `CON Ori`).
+    target_id: String,
+    /// Zeitpunkt der Einzelwerte (Mondabstand).
+    utc: String,
+    /// Lokales Datum der Nacht `YYYY-MM-DD` (12 Uhr bis 12 Uhr).
+    date: String,
+    time_zone: String,
+    #[serde(default)]
+    refraction: RefractionModel,
+    /// Mindesthöhe [°] (Vorgabe 30°).
+    min_elevation_deg: Option<f64>,
+}
+
+/// Objektbahn und Sichtbarkeitsfenster eines Himmelsobjekts in einer Nacht (AST-006, UC-03).
+#[tauri::command]
+pub async fn sky_object_window(
+    app: tauri::AppHandle,
+    request: ObjectWindowRequest,
+) -> CmdResult<CalculationResult<ObjectWindow>> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let (from, to) = night_span(&request.date, &request.time_zone)?;
+        let state = app.state::<AppState>();
+        let camera = {
+            let dem = dem_read(&state)?;
+            on_ground(dem.set(), request.camera)?
+        };
+        let cat = crate::sky::catalog(&state);
+        let target = crate::sky::data()?
+            .resolve(cat.as_deref(), &request.target_id)
+            .map_err(|e| CommandError::new(e.code, e.message))?;
+        let mut sources = vec![DataSourceRef {
+            id: "sofa-ephemerides".into(),
+            version: "sofars 0.6.3 (IAU SOFA moon98/epv00, c2t06a, ab)".into(),
+        }];
+        if target.deep_sky.is_some() {
+            sources.push(DataSourceRef {
+                id: "openngc".into(),
+                version: pp_sky::deepsky::OPENNGC_VERSION.into(),
+            });
+        } else if request.target_id.starts_with("HIP ") && cat.is_some() {
+            sources.push(DataSourceRef {
+                id: "hipparcos".into(),
+                version: "ESA 1997 (CDS I/239)".into(),
+            });
+        }
+        let window = object_window(
+            &pp_astro::SofaEphemeris,
+            &ObjectWindowInput {
+                observer: &camera,
+                object: target.star,
+                instant: UtcInstant::parse_iso8601(&request.utc)?,
+                window_from: from,
+                window_to: to,
+                refraction: request.refraction,
+                min_elevation_deg: request.min_elevation_deg.unwrap_or(DEFAULT_OBJECT_MIN_ELEVATION_DEG),
+            },
+        )?;
+        Ok(stamp(CalculationResult {
+            schema_version: CALCULATION_RESULT_SCHEMA_VERSION,
+            value: window,
+            units: units_map(&[
+                ("elevationDeg", "deg"),
+                ("azimuthDeg", "deg"),
+                ("minElevationDeg", "deg"),
+                ("moonSeparationDeg", "deg"),
+            ]),
+            method: MethodInfo {
+                id: "object-window.v1".into(),
+                description:
+                    "Objektbahn in 5-Minuten-Schritten (scheinbarer Ort mit SOFA, gewähltes Refraktionsmodell); \
+                              Fenster = astronomische Nacht und Objekt über der Mindesthöhe, ohne störenden Mond \
+                              (Mond unter dem Horizont oder ≤ 10 % beleuchtet); AST-006/UC-03"
+                        .into(),
+                implementation_version: env!("CARGO_PKG_VERSION").into(),
+            },
+            sources,
+            uncertainty: Uncertainty::unknown(
+                "Örter auf Bogensekunden (gegen SOFA atco13 < 1″); Fenstergrenzen auf ±5 min; Refraktion in \
+                 Horizontnähe modellabhängig.",
+            ),
+            warnings: vec![Warning::new(
+                WarningCode::ApproximateModel,
+                "Fenster in 5-Minuten-Schritten; Grenzen auf ±5 min genau.",
+            )],
+            calculated_at: None,
+        }))
+    })
+    .await
+    .map_err(|e| CommandError::new("E_SKY_QUALITY", e.to_string()))?
+}
+
 /// Himmelsqualität am aktiven Standort.
 #[tauri::command]
 pub async fn sky_quality(
@@ -38,19 +153,7 @@ pub async fn sky_quality(
     request: SkyQualityRequest,
 ) -> CmdResult<CalculationResult<SkyQualityReport>> {
     tauri::async_runtime::spawn_blocking(move || {
-        let zone = TimeZoneId::parse(&request.time_zone)?;
-        let day = chrono::NaiveDate::parse_from_str(&request.date, "%Y-%m-%d")
-            .map_err(|_| CommandError::new("E_INVALID_TIMESTAMP", format!("Datum nicht lesbar: {}", request.date)))?;
-        let noon = |d: chrono::NaiveDate| -> CmdResult<UtcInstant> {
-            let t = d
-                .and_hms_opt(12, 0, 0)
-                .ok_or_else(|| CommandError::new("E_INVALID_TIMESTAMP", "Datum ungültig"))?;
-            Ok(local_to_utc(t, zone, AmbiguityPolicy::Earlier)?)
-        };
-        let next = day
-            .succ_opt()
-            .ok_or_else(|| CommandError::new("E_INVALID_TIMESTAMP", "Datum ungültig"))?;
-        let (from, to) = (noon(day)?, noon(next)?);
+        let (from, to) = night_span(&request.date, &request.time_zone)?;
         let state = app.state::<AppState>();
         let camera = {
             let dem = dem_read(&state)?;

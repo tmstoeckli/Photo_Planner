@@ -604,6 +604,12 @@ async fn scene(app: tauri::AppHandle, request: SceneRequest) -> CmdResult<Calcul
                 id: "iau-wgsn-star-names".into(),
                 version: "IAU-CSN 2022-04-04".into(),
             });
+            if view.options.deep_sky || view.target.as_ref().is_some_and(|t| t.deep_sky.is_some()) {
+                result.sources.push(pp_core::provenance::DataSourceRef {
+                    id: "openngc".into(),
+                    version: pp_sky::deepsky::OPENNGC_VERSION.into(),
+                });
+            }
             result.value.sky = Some(view);
         }
         Ok(stamp(result))
@@ -749,6 +755,7 @@ fn main() {
             sky::sky_search,
             sky::sky_import,
             skyquality::sky_quality,
+            skyquality::sky_object_window,
             skyquality::lightpollution_import
         ])
         .run(tauri::generate_context!());

@@ -3,16 +3,19 @@
 //! * [`hipparcos`]: Hipparcos-Hauptkatalog lesen, kompaktes Sternpaket (`stars.bin`) schreiben und laden.
 //! * [`constellations`]: Sternbildnamen, Linienfiguren und Grenzen aus d3-celestial (BSD-3, mitgeliefert).
 //! * [`names`]: IAU-Sternnamen (WGSN, CC BY, mitgeliefert).
-//! * [`search`]: Suche nach HIP-Nummer, Name, Bayer-Bezeichnung und Sternbild.
+//! * [`deepsky`]: Deep-Sky-Objekte aus OpenNGC (Messier, NGC, IC; CC BY-SA 4.0, mitgeliefert), AST-006.
+//! * [`search`]: Suche nach HIP-Nummer, Name, Bayer-Bezeichnung, Sternbild und Deep-Sky-Bezeichnung.
 //!
 //! Die Positionsrechnung (Eigenbewegung, Aberration, Erdrotation) liegt in `pp_astro::stars`.
 
 pub mod constellations;
+pub mod deepsky;
 pub mod hipparcos;
 pub mod names;
 pub mod search;
 
 pub use constellations::{Constellation, Constellations};
+pub use deepsky::{DeepSkyCatalog, DeepSkyObject};
 pub use hipparcos::{StarCatalog, StarRecord};
 pub use names::StarName;
 pub use search::{search, HitKind, SkyHit};
@@ -57,6 +60,8 @@ pub struct SkyData {
     pub constellations: Constellations,
     /// IAU-Sternnamen.
     pub names: Vec<StarName>,
+    /// Deep-Sky-Objekte (OpenNGC-Auszug).
+    pub deep_sky: DeepSkyCatalog,
 }
 
 /// Herkunft eines aufgelösten Sterns.
@@ -92,6 +97,8 @@ pub struct ResolvedTarget {
     pub mag: Option<f64>,
     /// Art.
     pub kind: HitKind,
+    /// Deep-Sky-Objekt (nur bei [`HitKind::DeepSky`]).
+    pub deep_sky: Option<DeepSkyObject>,
 }
 
 impl SkyData {
@@ -102,6 +109,7 @@ impl SkyData {
             Ok(SkyData {
                 constellations: Constellations::embedded()?,
                 names: names::embedded()?,
+                deep_sky: DeepSkyCatalog::embedded()?,
             })
         })
     }
@@ -139,7 +147,7 @@ impl SkyData {
         })
     }
 
-    /// Löst eine Kennung (`HIP 32349`, `IAU Sirius`, `CON Ori`) auf.
+    /// Löst eine Kennung (`HIP 32349`, `IAU Sirius`, `CON Ori`, `DSO NGC0224`) auf.
     pub fn resolve(&self, catalog: Option<&StarCatalog>, id: &str) -> SkyResult<ResolvedTarget> {
         let missing = || SkyError::new("E_NOT_FOUND", format!("Himmelsobjekt «{id}» nicht gefunden"));
         let (kind, key) = id.split_once(' ').ok_or_else(missing)?;
@@ -154,6 +162,7 @@ impl SkyData {
                     star: r.star,
                     mag: r.mag,
                     kind: HitKind::Star,
+                    deep_sky: None,
                 })
             }
             "IAU" => {
@@ -165,6 +174,7 @@ impl SkyData {
                     star: r.star,
                     mag: r.mag,
                     kind: HitKind::Star,
+                    deep_sky: None,
                 })
             }
             "CON" => {
@@ -181,6 +191,24 @@ impl SkyData {
                     },
                     mag: None,
                     kind: HitKind::Constellation,
+                    deep_sky: None,
+                })
+            }
+            "DSO" => {
+                let o = self.deep_sky.by_id(key).ok_or_else(missing)?;
+                Ok(ResolvedTarget {
+                    id: id.to_string(),
+                    label: o.label(),
+                    star: CatalogStar {
+                        ra_rad: o.ra_deg.to_radians(),
+                        dec_rad: o.dec_deg.to_radians(),
+                        pm_ra_cos_dec_rad_per_year: o.pm_ra_mas * MAS_TO_RAD,
+                        pm_dec_rad_per_year: o.pm_dec_mas * MAS_TO_RAD,
+                        epoch_jyear: 2000.0,
+                    },
+                    mag: o.mag(),
+                    kind: HitKind::DeepSky,
+                    deep_sky: Some(o.clone()),
                 })
             }
             _ => Err(missing()),

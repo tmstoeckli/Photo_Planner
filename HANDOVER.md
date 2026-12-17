@@ -88,6 +88,13 @@ Stand: 2026-12-15 · Branch `main`
   Atlasdatei des Benutzers, Befehle `sky_quality`/`lightpollution_import`, Panel «Himmelsqualität und Milchstrasse».
   Bericht: [docs/p3-etappe3-bericht.md](docs/p3-etappe3-bericht.md), [ADR-0020](docs/adr/0020-milchstrasse-himmelsqualitaet.md)
   (akzeptiert, Freigabe 2026-12-17). Falchi-Atlas: Anfrage bei der GFZ durch den Auftraggeber, Prüfung mit echten Daten folgt. Handtest bestanden (2026-12-17, Schritt 10 mit Atlas offen), committet und gepusht.
+- **P3 Etappe 4 umgesetzt (Deep-Sky, AST-006/UC-03):** OpenNGC v20260501 (CC BY-SA 4.0) als mitgelieferter Auszug
+  (`crates/sky/data/openngc/openngc-extract.csv`, 13 371 Objekte, erzeugt mit `cargo run -p pp-sky --example openngc_extract`
+  aus `data/openngc/`), Leser und Suche in `pp-sky::deepsky` (M/NGC/IC, Duplikate als Zweitnamen, deutsche Namen),
+  Deep-Sky-Ebene mit Ellipsen, Bildausschnitt aus dem Kameraprofil und Objektbahn in `compose_sky`, Sichtbarkeitsfenster
+  `pp-skyquality::object` und Befehl `sky_object_window`, Panel «Sichtbarkeitsfenster» mit Höhenkurve. Mindesthöhe 30°.
+  Bericht: [docs/p3-etappe4-bericht.md](docs/p3-etappe4-bericht.md), [ADR-0021](docs/adr/0021-deep-sky.md) (akzeptiert,
+  Freigabe 2026-12-17). Handtest bestanden (2026-12-17), committet und gepusht.
 
 ## Arbeitsweise
 Entwickelt wird **nur auf diesem Rechner** (ADR-0012). Massgebend ist `main` im lokalen Repository;

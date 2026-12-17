@@ -67,3 +67,49 @@ export const RATING_TEXT: Record<"GOOD" | "FAIR" | "POOR" | "UNKNOWN", [string, 
   POOR: ["schlecht", "rating-poor"],
   UNKNOWN: ["unbekannt", "rating-unknown"],
 };
+
+// ---- Deep-Sky (AST-006, P3 Etappe 4) ----
+
+/** Grenzhelligkeit Deep-Sky prüfen und auf eine Stelle runden (−2 … 16 mag). */
+export function clampDeepSkyMagnitude(v: number): number {
+  if (!Number.isFinite(v)) return 10;
+  return Math.round(Math.min(16, Math.max(-2, v)) * 10) / 10;
+}
+
+/** Mindesthöhe des Sichtbarkeitsfensters prüfen (−5 … 85°, ganze Grad). */
+export function clampMinElevation(v: number): number {
+  if (!Number.isFinite(v)) return 30;
+  return Math.round(Math.min(85, Math.max(-5, v)));
+}
+
+/** Zeichenklasse nach OpenNGC-Typ: Galaxien, Nebel, Sternhaufen, Sonstiges. */
+export function deepSkyClass(kind: string): "galaxy" | "nebula" | "cluster" | "other" {
+  if (kind === "G" || kind === "GPair" || kind === "GTrpl" || kind === "GGroup") return "galaxy";
+  if (["PN", "HII", "EmN", "Neb", "RfN", "SNR", "DrkN", "Cl+N"].includes(kind)) return "nebula";
+  if (kind === "OCl" || kind === "GCl" || kind === "*Ass") return "cluster";
+  return "other";
+}
+
+/** Grösse in Bogenminuten bzw. Grad als Text («178′ × 70′», «2,96° × 1,16°»). */
+export function formatSize(majorArcmin: number | null | undefined, minorArcmin?: number | null): string {
+  if (majorArcmin === null || majorArcmin === undefined) return "Grösse unbekannt";
+  const one = (a: number) =>
+    a >= 60
+      ? `${(a / 60).toLocaleString("de-CH", { maximumFractionDigits: 2 })}°`
+      : `${a.toLocaleString("de-CH", { maximumFractionDigits: a < 10 ? 1 : 0 })}′`;
+  return minorArcmin && minorArcmin !== majorArcmin ? `${one(majorArcmin)} × ${one(minorArcmin)}` : one(majorArcmin);
+}
+
+/** Urteil zum Bildausschnitt: Anteil am Bild und ob das Objekt hineinpasst. */
+export function framingText(f: {
+  widthFraction: number;
+  heightFraction: number;
+  fits: boolean;
+  focalForHalfHeightMm: number;
+}): string {
+  const pct = (x: number) => `${Math.round(x * 100).toLocaleString("de-CH")} %`;
+  const share = `${pct(f.widthFraction)} der Bildbreite, ${pct(f.heightFraction)} der Bildhöhe`;
+  const fill = Math.max(f.widthFraction, f.heightFraction);
+  const verdict = !f.fits ? "passt nicht ins Bild" : fill < 0.1 ? "sehr klein im Bild" : fill < 0.3 ? "klein im Bild" : "passt ins Bild";
+  return `${verdict} (${share}); grosse Achse = halbe Bildhöhe bei ${Math.round(f.focalForHalfHeightMm).toLocaleString("de-CH")} mm`;
+}

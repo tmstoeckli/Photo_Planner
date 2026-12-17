@@ -84,6 +84,22 @@ aus seiner eigenen Kopie.
 Die **Milchstrasse** ist schematisch aus den galaktischen Koordinaten berechnet (IAU 1958, Hipparcos-Realisierung,
 SOFA `g2icrs`); es werden keine Bilddaten verwendet.
 
+## Deep-Sky-Objekte (P3 Etappe 4)
+
+**Deep-Sky-Objekte** (Messier, NGC, IC und Ergänzungen) stammen aus **OpenNGC**, Credits: **Mattia Verga**,
+https://github.com/mattiaverga/OpenNGC, Release v20260501, Lizenz **CC BY-SA 4.0**
+(https://creativecommons.org/licenses/by-sa/4.0/). Mit der Anwendung wird ein Auszug ausgeliefert
+(`crates/sky/data/openngc/openngc-extract.csv`): nur die benötigten Spalten, ohne nicht existierende Objekte,
+Werte unverändert. Der Auszug steht unter derselben Lizenz (CC BY-SA 4.0); Quelle und Lizenz stehen im Dateikopf.
+Die deutschen Objektnamen sind eine eigene Zusammenstellung.
+
+OpenNGC beruht unter anderem auf diesen Quellen, deren Danksagungen hier weitergegeben werden:
+This research has made use of the NASA/IPAC Extragalactic Database (NED), which is operated by the Jet Propulsion
+Laboratory, California Institute of Technology, under contract with the National Aeronautics and Space
+Administration. This research has made use of the SIMBAD database, operated at CDS, Strasbourg, France.
+We acknowledge the usage of the HyperLeda database (http://leda.univ-lyon1.fr). Weitere Quellen: HEASARC und die
+NGC/IC-Notizen von Harold G. Corwin Jr.
+
 ## Referenzdaten
 
 Die Testreferenzen in `tests/reference/golden/T-03_sun_moon_horizons.json` stammen aus

@@ -2,16 +2,19 @@
 //! Beschriftungen und ein gesuchtes Ziel – mit derselben Refraktion und Projektion wie Sonne und Mond.
 //! Seit P3 Etappe 3 zusätzlich die schematische Milchstrasse (AST-004, ADR-0020): galaktischer Äquator, Band ±10°
 //! und galaktisches Zentrum.
+//! Seit P3 Etappe 4 Deep-Sky-Objekte aus OpenNGC (AST-006, ADR-0021): Umriss als Ellipse aus grosser/kleiner Achse und
+//! Positionswinkel, Objektbahn des gewählten Ziels und Bildausschnitt aus dem Kameraprofil (UC-03).
 
 use crate::{edge, Scene, SceneInput};
 use pp_astro::galactic::{galactic_to_icrs, BAND_HALF_WIDTH_DEG, SGR_A_STAR_DEC_DEG, SGR_A_STAR_RA_DEG};
 use pp_astro::stars::StarFrame;
 use pp_astro::{EarthOrientation, SofaEphemeris};
+use pp_core::time::UtcInstant;
 use pp_core::units::Angle;
 use pp_core::{CoreError, CoreResult};
 use pp_geo::ElevationModel;
 use pp_photo::{CameraPointing, ImagePoint};
-use pp_sky::{HitKind, SkyData, StarCatalog};
+use pp_sky::{DeepSkyObject, HitKind, SkyData, StarCatalog};
 use serde::{Deserialize, Serialize};
 
 /// Höchstens so viele Sterne im Bild (hellste zuerst); darüber Hinweis.
@@ -20,6 +23,16 @@ pub const MAX_STARS_IN_VIEW: usize = 6000;
 const FRAME_MARGIN: f64 = 0.03;
 /// Standard-Grenzhelligkeit [mag] (dunkler Himmel, blosses Auge).
 pub const DEFAULT_LIMITING_MAGNITUDE: f64 = 6.0;
+/// Standard-Grenzhelligkeit der Deep-Sky-Objekte [mag] (Messier und helle NGC/IC).
+pub const DEFAULT_DEEP_SKY_MAGNITUDE: f64 = 10.0;
+/// Höchstens so viele Deep-Sky-Objekte im Bild (hellste zuerst).
+pub const MAX_DEEP_SKY_IN_VIEW: usize = 1500;
+/// Punkte eines Ellipsenumrisses.
+pub const OUTLINE_POINTS: usize = 48;
+/// Objektbahn des Ziels: Zeitraum vor und nach dem Zeitpunkt [s] und Schritt [s].
+pub const PATH_HALF_SPAN_S: f64 = 6.0 * 3600.0;
+/// Schritt der Objektbahn [s].
+pub const PATH_STEP_S: f64 = 600.0;
 
 /// Einstellungen der Himmelsdarstellung.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
@@ -38,10 +51,20 @@ pub struct SkyOptions {
     /// Schematische Milchstrasse (Band, Äquator, Zentrum); fehlt das Feld, gilt «ja».
     #[serde(default = "yes")]
     pub milky_way: bool,
+    /// Deep-Sky-Objekte (OpenNGC); fehlt das Feld, gilt «ja».
+    #[serde(default = "yes")]
+    pub deep_sky: bool,
+    /// Grenzhelligkeit der Deep-Sky-Objekte [mag], −2 … 16; fehlt das Feld, gilt 10.
+    #[serde(default = "default_deep_sky_magnitude")]
+    pub deep_sky_magnitude: f64,
 }
 
 fn yes() -> bool {
     true
+}
+
+fn default_deep_sky_magnitude() -> f64 {
+    DEFAULT_DEEP_SKY_MAGNITUDE
 }
 
 impl Default for SkyOptions {
@@ -53,6 +76,8 @@ impl Default for SkyOptions {
             borders: false,
             labels: true,
             milky_way: true,
+            deep_sky: true,
+            deep_sky_magnitude: DEFAULT_DEEP_SKY_MAGNITUDE,
         }
     }
 }
@@ -91,6 +116,82 @@ pub struct ConstellationLabel {
     pub image: ImagePoint,
 }
 
+/// Deep-Sky-Objekt im Bild.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DeepSkyView {
+    /// Kennung wie in der Suche (`DSO NGC0224`).
+    pub id: String,
+    /// Kurzbezeichnung (`M 31`, `NGC 7000`).
+    pub designation: String,
+    /// Name (deutsch oder englisch), falls vorhanden.
+    pub name: Option<String>,
+    /// Typ-Code von OpenNGC (`G`, `OCl`, `GCl`, `PN`, …).
+    pub kind: String,
+    /// Messier-Objekt.
+    pub messier: bool,
+    /// Helligkeit [mag] (V, sonst B).
+    pub mag: Option<f64>,
+    /// Grosse Achse [′].
+    pub major_arcmin: Option<f64>,
+    /// Mittelpunkt im Bild.
+    pub image: ImagePoint,
+    /// Umriss (Ellipse, 48 Punkte); leer ohne Grössenangabe.
+    pub outline: Vec<ImagePoint>,
+}
+
+/// Bildausschnitt eines Deep-Sky-Objekts aus dem Kameraprofil (Sucher auf das Objekt ausgerichtet).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Framing {
+    /// Bildwinkel horizontal [°].
+    pub frame_width_deg: f64,
+    /// Bildwinkel vertikal [°].
+    pub frame_height_deg: f64,
+    /// Grosse Achse [°].
+    pub major_deg: f64,
+    /// Kleine Achse [°] (ohne Angabe = grosse Achse).
+    pub minor_deg: f64,
+    /// Anteil der Bildbreite, den der Umriss einnimmt (1 = ganze Breite).
+    pub width_fraction: f64,
+    /// Anteil der Bildhöhe.
+    pub height_fraction: f64,
+    /// Umriss passt ganz ins Bild.
+    pub fits: bool,
+    /// Lage der grossen Achse im Bild, gegen die Bildwaagrechte, Gegenuhrzeigersinn [°] (−90 … 90).
+    pub orientation_deg: f64,
+    /// Brennweite, bei der die grosse Achse die halbe Bildhöhe füllt [mm] (gleiches Aufnahmefenster).
+    pub focal_for_half_height_mm: f64,
+}
+
+/// Zusatzangaben eines Deep-Sky-Ziels.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DeepSkyTargetView {
+    /// Katalogdaten (OpenNGC).
+    pub object: DeepSkyObject,
+    /// Typ auf Deutsch.
+    pub kind_de: String,
+    /// Umriss in der aktuellen Ausrichtung (leer ohne Grösse oder wenn ein Punkt hinter der Kamera liegt).
+    pub outline: Vec<ImagePoint>,
+    /// Bildausschnitt bei Ausrichtung auf das Objekt (ohne Grösse: keiner).
+    pub framing: Option<Framing>,
+}
+
+/// Punkt der Objektbahn im Sucher.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PathPoint {
+    /// Zeitpunkt.
+    pub utc: UtcInstant,
+    /// Azimut [°].
+    pub azimuth_deg: f64,
+    /// Beobachtete Höhe [°].
+    pub elevation_deg: f64,
+    /// Lage im Bild (`None` = hinter der Kamera).
+    pub image: Option<ImagePoint>,
+}
+
 /// Gesuchtes Himmelsobjekt.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -121,6 +222,12 @@ pub struct SkyTargetView {
     pub image: Option<ImagePoint>,
     /// `true`, wenn der Ort aus dem Hipparcos-Paket stammt (mit Eigenbewegung).
     pub from_catalog: bool,
+    /// Deep-Sky-Angaben (Umriss, Bildausschnitt), nur bei Deep-Sky-Zielen.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub deep_sky: Option<DeepSkyTargetView>,
+    /// Objektbahn ± 6 h in 10-Minuten-Schritten.
+    #[serde(default)]
+    pub path: Vec<PathPoint>,
 }
 
 /// Galaktisches Zentrum (Sgr A*) im Sucher.
@@ -174,6 +281,9 @@ pub struct SkyView {
     /// Schematische Milchstrasse (nur wenn eingeschaltet).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub milky_way: Option<MilkyWayView>,
+    /// Deep-Sky-Objekte im Bild (hellste zuerst; nur wenn eingeschaltet).
+    #[serde(default)]
+    pub deep_sky: Vec<DeepSkyView>,
     /// Hinweise.
     pub notes: Vec<String>,
 }
@@ -207,6 +317,37 @@ fn terrain_at(scene: &Scene, az: f64) -> f64 {
     }
 }
 
+/// Punkt im Abstand `rho` und Positionswinkel `theta` (von Nord über Ost) um einen Mittelpunkt [rad].
+fn offset_point(ra0: f64, dec0: f64, rho: f64, theta: f64) -> (f64, f64) {
+    let (sd0, cd0) = dec0.sin_cos();
+    let (sr, cr) = rho.sin_cos();
+    let sd = (sd0 * cr + cd0 * sr * theta.cos()).clamp(-1.0, 1.0);
+    let dec = sd.asin();
+    let dra = (theta.sin() * sr * cd0).atan2(cr - sd0 * sd);
+    (ra0 + dra, dec)
+}
+
+/// Umriss eines Deep-Sky-Objekts als Ellipse (J2000-Örter [rad]); `None` ohne Grössenangabe.
+/// Punkt 0 und Punkt `OUTLINE_POINTS / 2` sind die Enden der grossen Achse.
+pub fn ellipse_outline(o: &DeepSkyObject) -> Option<Vec<(f64, f64)>> {
+    let maj = o.major_arcmin?;
+    let min = o.minor_arcmin.unwrap_or(maj).min(maj);
+    let (a, b) = ((maj / 120.0).to_radians(), (min / 120.0).to_radians());
+    let pa = o.position_angle_deg.unwrap_or(0.0).to_radians();
+    let (ra0, dec0) = (o.ra_deg.to_radians(), o.dec_deg.to_radians());
+    Some(
+        (0..OUTLINE_POINTS)
+            .map(|k| {
+                let t = std::f64::consts::TAU * k as f64 / OUTLINE_POINTS as f64;
+                let (x, y) = (a * t.cos(), b * t.sin());
+                let north = x * pa.cos() - y * pa.sin();
+                let east = x * pa.sin() + y * pa.cos();
+                offset_point(ra0, dec0, north.hypot(east), east.atan2(north))
+            })
+            .collect(),
+    )
+}
+
 /// Ergänzt die Szene um den Sternhimmel.
 pub fn compose_sky(input: &SceneInput, scene: &Scene, dem: &dyn ElevationModel, sky: &SkyInput) -> CoreResult<SkyView> {
     let o = sky.options;
@@ -214,6 +355,12 @@ pub fn compose_sky(input: &SceneInput, scene: &Scene, dem: &dyn ElevationModel, 
         return Err(CoreError::ValueOutOfRange {
             field: "sky.limitingMagnitude",
             reason: "zulässig: −2 bis 12 mag",
+        });
+    }
+    if !o.deep_sky_magnitude.is_finite() || !(-2.0..=16.0).contains(&o.deep_sky_magnitude) {
+        return Err(CoreError::ValueOutOfRange {
+            field: "sky.deepSkyMagnitude",
+            reason: "zulässig: −2 bis 16 mag",
         });
     }
     let atm = scene.refraction.atmosphere();
@@ -429,6 +576,72 @@ pub fn compose_sky(input: &SceneInput, scene: &Scene, dem: &dyn ElevationModel, 
         None
     };
 
+    // Deep-Sky-Objekte
+    let outline_in = |o: &DeepSkyObject, p: &CameraPointing| -> Vec<ImagePoint> {
+        let Some(points) = ellipse_outline(o) else {
+            return Vec::new();
+        };
+        let mut out = Vec::with_capacity(points.len());
+        for (ra, dec) in points {
+            let (az, el) = frame.horizontal_fixed(ra, dec);
+            let (az, el) = observed(az, el);
+            match p.project(fov, Angle::from_degrees(az), Angle::from_degrees(el)) {
+                Some(q) if q.u.abs() < 50.0 && q.v.abs() < 50.0 => out.push(q),
+                _ => return Vec::new(),
+            }
+        }
+        out
+    };
+    let mut deep_sky = Vec::new();
+    if o.deep_sky {
+        let mut candidates: Vec<&DeepSkyObject> = sky
+            .data
+            .deep_sky
+            .objects
+            .iter()
+            .filter(|d| !d.is_star_like())
+            .filter(|d| match d.mag() {
+                Some(m) => m <= o.deep_sky_magnitude,
+                None => d.messier.is_some() || d.display_name().is_some(),
+            })
+            .collect();
+        candidates.sort_by(|a, b| a.mag().unwrap_or(99.0).total_cmp(&b.mag().unwrap_or(99.0)));
+        for d in candidates {
+            if deep_sky.len() >= MAX_DEEP_SKY_IN_VIEW {
+                notes.push(format!(
+                    "Mehr als {MAX_DEEP_SKY_IN_VIEW} Deep-Sky-Objekte im Bild – gezeigt werden die hellsten; \
+                     Grenzhelligkeit Deep-Sky senken."
+                ));
+                break;
+            }
+            let (az, el) = frame.horizontal_fixed(d.ra_deg.to_radians(), d.dec_deg.to_radians());
+            let (az, el) = observed(az, el);
+            if el < -1.0 || el < terrain_at(scene, az) {
+                continue;
+            }
+            let Some(image) = project(az, el) else { continue };
+            // Mittelpunkt im Bild oder Objekt reicht hinein (Radius der grossen Achse, grob in Bildeinheiten)
+            let radius_u = d
+                .major_arcmin
+                .map_or(0.0, |m| m / 120.0 / scene.field_of_view.horizontal_deg * 2.0);
+            let reach = 1.0 + FRAME_MARGIN + 2.0 * radius_u;
+            if image.u.abs() > reach || image.v.abs() > reach * 1.5 {
+                continue;
+            }
+            deep_sky.push(DeepSkyView {
+                id: format!("DSO {}", d.id),
+                designation: d.primary(),
+                name: d.display_name().map(String::from),
+                kind: d.kind.clone(),
+                messier: d.messier.is_some(),
+                mag: d.mag(),
+                major_arcmin: d.major_arcmin,
+                image,
+                outline: outline_in(d, &pointing),
+            });
+        }
+    }
+
     // Ziel
     let target = match &sky.target_id {
         Some(id) => {
@@ -454,7 +667,72 @@ pub fn compose_sky(input: &SceneInput, scene: &Scene, dem: &dyn ElevationModel, 
                     t.label
                 ));
             }
+            let deep = t.deep_sky.as_ref().map(|d| {
+                let centred = CameraPointing {
+                    azimuth: Angle::from_degrees(az),
+                    elevation: Angle::from_degrees(el.clamp(-89.0, 89.0)),
+                    roll: pointing.roll,
+                };
+                let framing = d.major_arcmin.and_then(|maj| {
+                    let outline = outline_in(d, &centred);
+                    if outline.is_empty() {
+                        return None;
+                    }
+                    let (mut umin, mut umax, mut vmin, mut vmax) = (f64::MAX, f64::MIN, f64::MAX, f64::MIN);
+                    for p in &outline {
+                        umin = umin.min(p.u);
+                        umax = umax.max(p.u);
+                        vmin = vmin.min(p.v);
+                        vmax = vmax.max(p.v);
+                    }
+                    let (a, b) = (outline[0], outline[OUTLINE_POINTS / 2]);
+                    let mut orientation = (a.y_mm - b.y_mm).atan2(a.x_mm - b.x_mm).to_degrees();
+                    if orientation > 90.0 {
+                        orientation -= 180.0;
+                    } else if orientation <= -90.0 {
+                        orientation += 180.0;
+                    }
+                    let (w, h) = ((umax - umin) / 2.0, (vmax - vmin) / 2.0);
+                    Some(Framing {
+                        frame_width_deg: scene.field_of_view.horizontal_deg,
+                        frame_height_deg: scene.field_of_view.vertical_deg,
+                        major_deg: maj / 60.0,
+                        minor_deg: d.minor_arcmin.unwrap_or(maj).min(maj) / 60.0,
+                        width_fraction: w,
+                        height_fraction: h,
+                        fits: w <= 1.0 && h <= 1.0,
+                        orientation_deg: orientation,
+                        focal_for_half_height_mm: fov.height_mm / (4.0 * (maj / 120.0).to_radians().tan()),
+                    })
+                });
+                DeepSkyTargetView {
+                    object: d.clone(),
+                    kind_de: d.kind_de().to_string(),
+                    outline: outline_in(d, &pointing),
+                    framing,
+                }
+            });
+            // Objektbahn ± 6 h (Schritte auf volle 10 Minuten)
+            let t0 = input.instant.unix_seconds();
+            let first = ((t0 - PATH_HALF_SPAN_S) / PATH_STEP_S).ceil() * PATH_STEP_S;
+            let mut path = Vec::new();
+            let mut ts = first;
+            while ts <= t0 + PATH_HALF_SPAN_S {
+                let utc = UtcInstant::from_unix_seconds(ts)?;
+                let (f, _) = StarFrame::topocentric(&SofaEphemeris, &input.camera, utc, EarthOrientation::default())?;
+                let (paz, pel) = f.horizontal(&t.star);
+                let (paz, pel) = observed(paz, pel);
+                path.push(PathPoint {
+                    utc,
+                    azimuth_deg: paz,
+                    elevation_deg: pel,
+                    image: project(paz, pel),
+                });
+                ts += PATH_STEP_S;
+            }
             Some(SkyTargetView {
+                deep_sky: deep,
+                path,
                 id: t.id,
                 label: t.label,
                 kind: t.kind,
@@ -483,6 +761,7 @@ pub fn compose_sky(input: &SceneInput, scene: &Scene, dem: &dyn ElevationModel, 
         labels,
         target,
         milky_way,
+        deep_sky,
         notes,
     })
 }

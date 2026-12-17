@@ -1,5 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { clampLimitingMagnitude, nightDate, offsetFor, RATING_TEXT, starColor, starRadius } from "./sky.ts";
+import {
+  clampDeepSkyMagnitude,
+  clampLimitingMagnitude,
+  clampMinElevation,
+  deepSkyClass,
+  formatSize,
+  framingText,
+  nightDate,
+  offsetFor,
+  RATING_TEXT,
+  starColor,
+  starRadius,
+} from "./sky.ts";
 
 describe("Sternhimmel im Sucher (AST-005)", () => {
   it("Punktgrösse nach Helligkeit, begrenzt", () => {
@@ -51,5 +63,42 @@ describe("Himmelsqualität (AST-008)", () => {
   it("Bewertungen haben Text und Klasse", () => {
     expect(RATING_TEXT.GOOD[0]).toBe("gut");
     expect(RATING_TEXT.UNKNOWN[1]).toBe("rating-unknown");
+  });
+});
+
+describe("Deep-Sky (AST-006)", () => {
+  it("Grenzen der Eingaben", () => {
+    expect(clampDeepSkyMagnitude(20)).toBe(16);
+    expect(clampDeepSkyMagnitude(Number.NaN)).toBe(10);
+    expect(clampDeepSkyMagnitude(9.96)).toBe(10);
+    expect(clampMinElevation(30.4)).toBe(30);
+    expect(clampMinElevation(-20)).toBe(-5);
+    expect(clampMinElevation(Number.NaN)).toBe(30);
+  });
+
+  it("Zeichenklasse nach Typ", () => {
+    expect(deepSkyClass("G")).toBe("galaxy");
+    expect(deepSkyClass("Cl+N")).toBe("nebula");
+    expect(deepSkyClass("PN")).toBe("nebula");
+    expect(deepSkyClass("GCl")).toBe("cluster");
+    expect(deepSkyClass("Other")).toBe("other");
+  });
+
+  it("Grösse als Text", () => {
+    // Dezimaltrennzeichen nach Gebietsschema (de-CH: Punkt)
+    expect(formatSize(177.83, 69.66)).toMatch(/^2[.,]96° × 1[.,]16°$/);
+    expect(formatSize(6, 4)).toBe("6′ × 4′");
+    expect(formatSize(13.71, 11.67)).toBe("14′ × 12′");
+    expect(formatSize(1.27, 1.27)).toMatch(/^1[.,]3′$/);
+    expect(formatSize(null)).toBe("Grösse unbekannt");
+  });
+
+  it("Urteil zum Bildausschnitt", () => {
+    const base = { focalForHalfHeightMm: 231.9 };
+    expect(framingText({ ...base, widthFraction: 0.25, heightFraction: 0.58, fits: true })).toBe(
+      "passt ins Bild (25 % der Bildbreite, 58 % der Bildhöhe); grosse Achse = halbe Bildhöhe bei 232 mm",
+    );
+    expect(framingText({ ...base, widthFraction: 0.5, heightFraction: 1.17, fits: false })).toMatch(/^passt nicht ins Bild/);
+    expect(framingText({ ...base, widthFraction: 0.04, heightFraction: 0.09, fits: true })).toMatch(/^sehr klein/);
   });
 });

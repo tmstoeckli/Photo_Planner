@@ -1,4 +1,4 @@
-//! Suche nach Himmelsobjekten: HIP-Nummer, IAU-Name, Bayer-Bezeichnung, Sternbild.
+//! Suche nach Himmelsobjekten: HIP-Nummer, IAU-Name, Bayer-Bezeichnung, Sternbild, Deep-Sky (M/NGC/IC und Namen).
 
 use crate::hipparcos::StarCatalog;
 use crate::{SkyData, StarRef};
@@ -12,6 +12,8 @@ pub enum HitKind {
     Star,
     /// Sternbild (Ort der Beschriftung).
     Constellation,
+    /// Deep-Sky-Objekt (OpenNGC).
+    DeepSky,
 }
 
 /// Treffer.
@@ -30,6 +32,30 @@ pub struct SkyHit {
     pub constellation: Option<String>,
     /// `true`, wenn der Stern im geladenen Hipparcos-Paket steht (sonst Ort aus der IAU-Liste, ohne Eigenbewegung).
     pub in_catalog: bool,
+    /// Typ des Deep-Sky-Objekts (deutsch).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub object_type: Option<String>,
+    /// Grosse Achse [′] (Deep-Sky).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub major_arcmin: Option<f64>,
+    /// Kleine Achse [′] (Deep-Sky).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub minor_arcmin: Option<f64>,
+}
+
+/// Treffer zu einem Deep-Sky-Objekt.
+pub fn deep_sky_hit(o: &crate::DeepSkyObject) -> SkyHit {
+    SkyHit {
+        kind: HitKind::DeepSky,
+        id: format!("DSO {}", o.id),
+        label: o.label(),
+        mag: o.mag(),
+        constellation: Some(o.constellation.clone()),
+        in_catalog: true,
+        object_type: Some(o.kind_de().to_string()),
+        major_arcmin: o.major_arcmin,
+        minor_arcmin: o.minor_arcmin,
+    }
 }
 
 const GREEK: &[(&str, &str, &str)] = &[
@@ -59,7 +85,8 @@ const GREEK: &[(&str, &str, &str)] = &[
     ("ome", "ω", "omega"),
 ];
 
-fn fold(s: &str) -> String {
+/// Text für den Vergleich: Kleinbuchstaben, ohne Diakritika, Apostrophe, Bindestriche und Punkte.
+pub(crate) fn fold(s: &str) -> String {
     s.chars()
         .map(|c| match c {
             'á' | 'à' | 'â' | 'ä' | 'ā' | 'ã' => 'a',
@@ -134,6 +161,9 @@ pub fn search(data: &SkyData, catalog: Option<&StarCatalog>, query: &str, limit:
             mag: r.mag,
             constellation: name.map(|n| n.constellation.clone()),
             in_catalog: matches!(r.source, StarRef::Catalog(_)),
+            object_type: None,
+            major_arcmin: None,
+            minor_arcmin: None,
         })
     };
 
@@ -145,6 +175,18 @@ pub fn search(data: &SkyData, catalog: Option<&StarCatalog>, query: &str, limit:
             hits.push(h);
         }
         return hits;
+    }
+
+    // Deep-Sky-Bezeichnung: «M 31», «NGC 7000», «IC 434», «Mel 22»
+    let dso_key = crate::deepsky::key(query);
+    if dso_key.starts_with(|c: char| c.is_ascii_alphabetic())
+        && dso_key.chars().any(|c| c.is_ascii_digit())
+        && !q.starts_with("hip")
+    {
+        let found = data.deep_sky.search(query, &q, limit);
+        if !found.is_empty() {
+            return found.into_iter().map(deep_sky_hit).collect();
+        }
     }
 
     // Bayer: «α CMa», «alf cma», «alpha ori»
@@ -195,15 +237,26 @@ pub fn search(data: &SkyData, catalog: Option<&StarCatalog>, query: &str, limit:
                 mag: None,
                 constellation: Some(c.id.clone()),
                 in_catalog: true,
+                object_type: None,
+                major_arcmin: None,
+                minor_arcmin: None,
             });
         }
     }
+    // Deep-Sky-Namen (Teilwort, deutsch oder englisch); nach Sternen und Sternbildern
+    let named: Vec<SkyHit> = data
+        .deep_sky
+        .search(query, &q, limit)
+        .into_iter()
+        .map(deep_sky_hit)
+        .collect();
     hits.sort_by(|a, b| {
         let exact = |h: &SkyHit| !fold(&h.label).starts_with(&format!("{q} ")) && fold(&h.label) != q;
         exact(a)
             .cmp(&exact(b))
             .then(a.mag.unwrap_or(99.0).total_cmp(&b.mag.unwrap_or(99.0)))
     });
+    hits.extend(named);
     hits.truncate(limit);
     hits
 }

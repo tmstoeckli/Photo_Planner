@@ -1,10 +1,13 @@
 /**
  * Sternhimmel im Sucher (AST-005): Einstellungen (Sterne, Grenzhelligkeit, Linien, Grenzen, Namen), Suche nach
  * Sternen und Sternbildern und das gewählte Objekt mit «Sucher ausrichten».
+ * Seit P3 Etappe 4 Deep-Sky (AST-006, UC-03): Ebene mit eigener Grenzhelligkeit, Suche nach M/NGC/IC und Namen,
+ * Typ, Grösse, Bildausschnitt aus dem Kameraprofil und Sichtbarkeitsfenster des gewählten Objekts.
  */
 import { useEffect, useState } from "react";
-import { describeError, type SkyHit, type SkyOptions, type SkyView, skySearch } from "./api.ts";
-import { clampLimitingMagnitude } from "./sky.ts";
+import { describeError, type ObjectWindow, type SkyHit, type SkyOptions, type SkyView, skySearch } from "./api.ts";
+import { ObjectWindowPanel } from "./ObjectWindowPanel.tsx";
+import { clampDeepSkyMagnitude, clampLimitingMagnitude, formatSize, framingText } from "./sky.ts";
 
 interface Props {
   options: SkyOptions;
@@ -15,6 +18,15 @@ interface Props {
   view: SkyView | null;
   /** Sucher auf Azimut/Höhe ausrichten. */
   onAim: (azimuthDeg: number, elevationDeg: number) => void;
+  /** Sichtbarkeitsfenster des gewählten Objekts (null = noch nicht gerechnet). */
+  objectWindow: ObjectWindow | null;
+  windowBusy: boolean;
+  minElevationDeg: number;
+  onMinElevation: (deg: number) => void;
+  /** Zeit auf einen Zeitpunkt stellen. */
+  onPick: (utc: string) => void;
+  /** Bezeichnung des Kameraprofils (für den Bildausschnitt). */
+  rigLabel: string;
 }
 
 const fmt = (v: number, d = 1) => v.toLocaleString("de-CH", { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -26,6 +38,8 @@ export function SkyControls(p: Props) {
   const [error, setError] = useState<string | null>(null);
   const [magText, setMagText] = useState(String(o.limitingMagnitude));
   useEffect(() => setMagText(String(o.limitingMagnitude)), [o.limitingMagnitude]);
+  const [dsoText, setDsoText] = useState(String(o.deepSkyMagnitude));
+  useEffect(() => setDsoText(String(o.deepSkyMagnitude)), [o.deepSkyMagnitude]);
 
   useEffect(() => {
     const q = query.trim();
@@ -45,7 +59,7 @@ export function SkyControls(p: Props) {
     };
   }, [query]);
 
-  const toggle = (key: "stars" | "lines" | "borders" | "labels" | "milkyWay", label: string) => (
+  const toggle = (key: "stars" | "lines" | "borders" | "labels" | "milkyWay" | "deepSky", label: string) => (
     <label className="check">
       <input type="checkbox" checked={o[key]} onChange={(e) => p.onOptions({ ...o, [key]: e.target.checked })} />
       {label}
@@ -77,6 +91,24 @@ export function SkyControls(p: Props) {
         {toggle("borders", "Grenzen")}
         {toggle("labels", "Namen")}
         {toggle("milkyWay", "Milchstrasse")}
+        {toggle("deepSky", "Deep-Sky")}
+        <label>
+          bis [mag]
+          <input
+            type="text"
+            inputMode="decimal"
+            value={dsoText}
+            style={{ width: "4em" }}
+            disabled={!o.deepSky}
+            onChange={(e) => setDsoText(e.target.value)}
+            onBlur={() => {
+              const v = clampDeepSkyMagnitude(Number(dsoText.replace(",", ".")));
+              setDsoText(String(v));
+              if (v !== o.deepSkyMagnitude) p.onOptions({ ...o, deepSkyMagnitude: v });
+            }}
+            onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
+          />
+        </label>
       </div>
       {p.view && (
         <p className="muted">
@@ -84,6 +116,8 @@ export function SkyControls(p: Props) {
           {p.view.catalogLoaded
             ? ` · Hipparcos (${p.view.catalogStars.toLocaleString("de-CH")} Sterne, ESA, NC)`
             : " · ohne Sternkatalog (nur IAU-Namen)"}
+          {p.view.options.deepSky &&
+            ` · ${(p.view.deepSky ?? []).length.toLocaleString("de-CH")} Deep-Sky-Objekte bis ${fmt(p.view.options.deepSkyMagnitude)} mag (OpenNGC, CC BY-SA)`}
         </p>
       )}
       {p.view?.milkyWay && (
@@ -113,7 +147,7 @@ export function SkyControls(p: Props) {
           Himmelsobjekt suchen
           <input
             type="search"
-            placeholder="Sirius, HIP 32349, α Ori, Orion"
+            placeholder="M 31, NGC 7000, Orionnebel, Sirius, α Ori"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             style={{ width: "16em" }}
@@ -136,6 +170,7 @@ export function SkyControls(p: Props) {
                 {h.label}
                 {h.mag !== null && ` · ${fmt(h.mag, 2)} mag`}
                 {h.kind === "STAR" && !h.inCatalog && " · Ort aus IAU-Liste"}
+                {h.kind === "DEEP_SKY" && ` · ${h.objectType ?? ""} · ${formatSize(h.majorArcmin, h.minorArcmin)}`}
               </button>
             </li>
           ))}
@@ -167,6 +202,33 @@ export function SkyControls(p: Props) {
             Objekt entfernen
           </button>
         </div>
+      )}
+      {t?.deepSky && (
+        <p>
+          {t.deepSky.kindDe} im Sternbild {t.deepSky.object.constellation} ·{" "}
+          {formatSize(t.deepSky.object.majorArcmin, t.deepSky.object.minorArcmin)}
+          {t.deepSky.object.positionAngleDeg !== null && ` · Positionswinkel ${fmt(t.deepSky.object.positionAngleDeg, 0)}°`}
+          {t.deepSky.object.vmag !== null
+            ? ` · V ${fmt(t.deepSky.object.vmag, 1)} mag`
+            : t.deepSky.object.bmag !== null && ` · B ${fmt(t.deepSky.object.bmag, 1)} mag`}
+          {t.deepSky.object.surfaceBrightness !== null && ` · Flächenhelligkeit ${fmt(t.deepSky.object.surfaceBrightness, 1)} mag/″²`}
+          {t.deepSky.object.aliases.length > 0 && ` · auch ${t.deepSky.object.aliases.join(", ")}`}
+          {t.deepSky.object.commonNames.length > 0 && ` · ${t.deepSky.object.commonNames.join(", ")}`}
+          <br />
+          <strong>Bildausschnitt</strong> ({p.rigLabel}, Bildfeld{" "}
+          {t.deepSky.framing
+            ? `${fmt(t.deepSky.framing.frameWidthDeg, 2)}° × ${fmt(t.deepSky.framing.frameHeightDeg, 2)}°): ${framingText(t.deepSky.framing)}; grosse Achse ${fmt(t.deepSky.framing.orientationDeg, 0)}° gegen die Bildwaagrechte`
+            : "): ohne Grössenangabe kein Umriss"}
+        </p>
+      )}
+      {p.target && (
+        <ObjectWindowPanel
+          window={p.objectWindow}
+          busy={p.windowBusy}
+          minElevationDeg={p.minElevationDeg}
+          onMinElevation={p.onMinElevation}
+          onPick={p.onPick}
+        />
       )}
     </div>
   );

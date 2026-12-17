@@ -12,5 +12,10 @@ pp-astro = { path = "../astro" }
 pp-geo = { path = "../geo" }
 serde = { version = "1", features = ["derive"] }
 
+[dev-dependencies]
+pp-sky = { path = "../sky" }
+# Referenz für die Objektbahn im Test (SOFA atco13), gleiche Version wie pp-astro
+sofars = "=0.6.3"
+
 [lints]
 workspace = true

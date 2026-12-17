@@ -297,6 +297,10 @@ export interface SkyOptions {
   labels: boolean;
   /** Schematische Milchstrasse (AST-004). */
   milkyWay: boolean;
+  /** Deep-Sky-Objekte aus OpenNGC (AST-006). */
+  deepSky: boolean;
+  /** Grenzhelligkeit der Deep-Sky-Objekte [mag], −2 … 16. */
+  deepSkyMagnitude: number;
 }
 
 export const DEFAULT_SKY_OPTIONS: SkyOptions = {
@@ -306,6 +310,8 @@ export const DEFAULT_SKY_OPTIONS: SkyOptions = {
   borders: false,
   labels: true,
   milkyWay: true,
+  deepSky: true,
+  deepSkyMagnitude: 10,
 };
 
 export interface MilkyWayView {
@@ -325,7 +331,64 @@ export interface StarView {
   image: ImagePoint;
 }
 
-export type SkyHitKind = "STAR" | "CONSTELLATION";
+export type SkyHitKind = "STAR" | "CONSTELLATION" | "DEEP_SKY";
+
+/** Deep-Sky-Objekt aus OpenNGC (AST-006). */
+export interface DeepSkyObject {
+  id: string;
+  designation: string;
+  /** Typ-Code von OpenNGC (`G`, `OCl`, `GCl`, `PN`, …). */
+  kind: string;
+  raDeg: number;
+  decDeg: number;
+  pmRaMas: number;
+  pmDecMas: number;
+  constellation: string;
+  majorArcmin: number | null;
+  minorArcmin: number | null;
+  positionAngleDeg: number | null;
+  vmag: number | null;
+  bmag: number | null;
+  surfaceBrightness: number | null;
+  messier: number | null;
+  commonNames: string[];
+  nameDe: string | null;
+  aliases: string[];
+}
+
+/** Deep-Sky-Objekt im Sucher. */
+export interface DeepSkyView {
+  id: string;
+  designation: string;
+  name: string | null;
+  kind: string;
+  messier: boolean;
+  mag: number | null;
+  majorArcmin: number | null;
+  image: ImagePoint;
+  /** Ellipse (48 Punkte); leer ohne Grösse. */
+  outline: ImagePoint[];
+}
+
+/** Bildausschnitt aus dem Kameraprofil (Sucher auf das Objekt ausgerichtet). */
+export interface Framing {
+  frameWidthDeg: number;
+  frameHeightDeg: number;
+  majorDeg: number;
+  minorDeg: number;
+  widthFraction: number;
+  heightFraction: number;
+  fits: boolean;
+  orientationDeg: number;
+  focalForHalfHeightMm: number;
+}
+
+export interface PathPoint {
+  utc: string;
+  azimuthDeg: number;
+  elevationDeg: number;
+  image: ImagePoint | null;
+}
 
 export interface SkyTargetView {
   id: string;
@@ -341,6 +404,10 @@ export interface SkyTargetView {
   visible: boolean;
   image: ImagePoint | null;
   fromCatalog: boolean;
+  /** Nur bei Deep-Sky-Zielen. */
+  deepSky?: { object: DeepSkyObject; kindDe: string; outline: ImagePoint[]; framing: Framing | null };
+  /** Objektbahn ± 6 h (10-Minuten-Schritte). */
+  path: PathPoint[];
 }
 
 export interface SkyView {
@@ -353,6 +420,8 @@ export interface SkyView {
   labels: { id: string; name: string; rank: number; image: ImagePoint }[];
   target: SkyTargetView | null;
   milkyWay?: MilkyWayView;
+  /** Deep-Sky-Objekte im Bild (AST-006). */
+  deepSky: DeepSkyView[];
   notes: string[];
 }
 
@@ -364,6 +433,10 @@ export interface SkyHit {
   mag: number | null;
   constellation: string | null;
   inCatalog: boolean;
+  /** Deep-Sky: Typ (deutsch) und Grösse [′]. */
+  objectType?: string;
+  majorArcmin?: number;
+  minorArcmin?: number;
 }
 
 export interface StarImport {
@@ -444,6 +517,57 @@ export interface LightImport {
 
 export const lightPollutionImport = (path: string, bbox: BBox, regionName: string) =>
   invoke<LightImport>("lightpollution_import", { path, bbox, regionName });
+
+// ---- Sichtbarkeitsfenster eines Himmelsobjekts (AST-006, UC-03, P3 Etappe 4) ----
+
+export interface ObjectTrackPoint {
+  utc: string;
+  azimuthDeg: number;
+  elevationDeg: number;
+  dark: boolean;
+  moonDisturbs: boolean;
+}
+
+export interface ObjectPeak {
+  utc: string;
+  azimuthDeg: number;
+  elevationDeg: number;
+}
+
+export interface ObjectWindow {
+  from: string;
+  to: string;
+  stepS: number;
+  minElevationDeg: number;
+  dark: TimeInterval[];
+  visible: TimeInterval[];
+  visibleMoonless: TimeInterval[];
+  culmination: ObjectPeak;
+  bestInNight: ObjectPeak | null;
+  utc: string;
+  azimuthDeg: number;
+  elevationDeg: number;
+  moonSeparationDeg: number;
+  moonIlluminatedFraction: number;
+  minMoonSeparationInWindowDeg: number | null;
+  alwaysAbove: boolean;
+  neverAbove: boolean;
+  track: ObjectTrackPoint[];
+  notes: string[];
+}
+
+export const skyObjectWindow = (
+  camera: GroundPoint,
+  targetId: string,
+  utc: string,
+  date: string,
+  timeZone: string,
+  refraction: RefractionModel = STANDARD_REFRACTION,
+  minElevationDeg: number | null = null,
+) =>
+  invoke<Result<ObjectWindow>>("sky_object_window", {
+    request: { camera, targetId, utc, date, timeZone, refraction: RefractionModel.parse(refraction), minElevationDeg },
+  });
 
 export const skySearch = (query: string) => invoke<SkyHit[]>("sky_search", { query });
 export const skyImport = (path: string) => invoke<StarImport>("sky_import", { path });

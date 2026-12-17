@@ -40,7 +40,8 @@ Jeder Download wird zu Beginn der jeweiligen Etappe einzeln beim Auftraggeber an
 | 1 Fotorechner und Zubehör | **abgenommen** (Handtest bestanden 2026-12-16), committet und gepusht; [ADR-0018](adr/0018-fotorechner.md) freigegeben (2026-12-16) | [p3-etappe1-bericht.md](p3-etappe1-bericht.md) |
 | 2 Sterne und Sternbilder im Sucher | **abgenommen** (Handtest bestanden 2026-12-16), committet und gepusht; [ADR-0019](adr/0019-sternhimmel.md) freigegeben (2026-12-16) | [p3-etappe2-bericht.md](p3-etappe2-bericht.md) |
 | 3 Milchstrasse und Himmelsqualität | **abgenommen** (Handtest bestanden 2026-12-17, ohne Atlas-Import), committet und gepusht; [ADR-0020](adr/0020-milchstrasse-himmelsqualitaet.md) freigegeben (2026-12-17); Falchi-Atlas folgt (Anfrage durch den Auftraggeber) | [p3-etappe3-bericht.md](p3-etappe3-bericht.md) |
-| 4–6 | offen, nur auf Auftrag | – |
+| 4 Deep-Sky (UC-03) | **abgenommen** (Handtest bestanden 2026-12-17), committet und gepusht; [ADR-0021](adr/0021-deep-sky.md) freigegeben (2026-12-17) | [p3-etappe4-bericht.md](p3-etappe4-bericht.md) |
+| 5–6 | offen, nur auf Auftrag | – |
 
 ## 3. Entscheide
 
@@ -61,6 +62,8 @@ Jeder Download wird zu Beginn der jeweiligen Etappe einzeln beim Auftraggeber an
 | 2026-12-16 | Sternnamen | **IAU-Namensliste** (WGSN, CC BY; Lizenz im Dateikopf geprüft, vom Auftraggeber am 2026-12-17 bestätigt) |
 | 2026-12-17 | Falchi-Atlas beschaffen | GFZ gibt den Atlas nur über ein Anfrageformular frei: **Auftraggeber stellt die Anfrage**, die App **importiert Gebiete aus seiner Datei** (kein Download durch die App) |
 | 2026-12-17 | Milchstrasse im Sucher | **Band ±10° und Zentrum** (Sgr A*), dazu Höhe/Azimut und Fenster der Nacht |
+| 2026-12-17 | Downloads Etappe 4 | **freigegeben**: OpenNGC v20260501 (GitHub mattiaverga/OpenNGC): NGC.csv, addendum.csv, NGC_guide.txt (zusammen ≈ 3,9 MB); Lizenz CC BY-SA 4.0 an der Quelle geprüft |
+| 2026-12-17 | Deep-Sky in der App | **mitliefern** (Auszug); **alle** echten Objekte, Umriss als **Ellipse**; Mindesthöhe im Sichtbarkeitsfenster **30°** (einstellbar) |
 | 2026-12-15 | Projektorganisation | Ordner, Tags, Favoriten, Varianten, Notizen, Checklisten und Einsätze; **EXIF aus eigenen Fotos einlesen** (freizügig lizenzierte Rust-Bibliothek, Eintrag ins Register) |
 
 ## 4. Offen aus P2

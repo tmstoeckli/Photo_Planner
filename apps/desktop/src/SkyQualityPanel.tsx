@@ -15,7 +15,7 @@ interface Props {
   onPick: (utc: string) => void;
 }
 
-function Windows({ list, onPick, empty }: { list: TimeInterval[]; onPick: (utc: string) => void; empty: string }) {
+export function Windows({ list, onPick, empty }: { list: TimeInterval[]; onPick: (utc: string) => void; empty: string }) {
   if (list.length === 0) return <span className="muted">{empty}</span>;
   return (
     <>

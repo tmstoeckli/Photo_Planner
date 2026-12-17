@@ -49,7 +49,9 @@ import {
   DEFAULT_SKY_OPTIONS,
   type SkyHit,
   type SkyOptions,
+  skyObjectWindow,
   skyQuality,
+  type ObjectWindow,
   type SkyQualityReport,
 } from "./api.ts";
 import { SkyControls } from "./SkyControls.tsx";
@@ -89,6 +91,7 @@ import {
 
 const MAP_CONSENT_KEY = "photoplanner.onlineMapConsent";
 const SKY_OPTIONS_KEY = "photoplanner.skyOptions";
+const OBJECT_MIN_ELEVATION_KEY = "photoplanner.objectMinElevationDeg";
 const fmt = (v: number, d = 2) => v.toLocaleString("de-CH", { minimumFractionDigits: d, maximumFractionDigits: d });
 
 type PickMode = "observer" | "target" | "none" | "area" | "exclusion";
@@ -167,6 +170,17 @@ export function App() {
   const changeSkyOptions = (o: SkyOptions) => {
     setSkyOptions(o);
     localStorage.setItem(SKY_OPTIONS_KEY, JSON.stringify(o));
+  };
+  // Sichtbarkeitsfenster des gewählten Himmelsobjekts (AST-006, UC-03); Mindesthöhe lokal gespeichert (Vorgabe 30°).
+  const [objectWindow, setObjectWindow] = useState<ObjectWindow | null>(null);
+  const [objectWindowBusy, setObjectWindowBusy] = useState(false);
+  const [objectMinElevation, setObjectMinElevation] = useState<number>(() => {
+    const v = Number(localStorage.getItem(OBJECT_MIN_ELEVATION_KEY) ?? "30");
+    return Number.isFinite(v) ? v : 30;
+  });
+  const changeObjectMinElevation = (v: number) => {
+    setObjectMinElevation(v);
+    localStorage.setItem(OBJECT_MIN_ELEVATION_KEY, String(v));
   };
   const [los, setLos] = useState<Result<LineOfSightReport> | null>(null);
   const [projects, setProjects] = useState<ProjectSummary[]>([]);
@@ -354,6 +368,37 @@ export function App() {
     // ändert nur die Beleuchtung des Mondes (eigene, leichte Abfrage unten), damit die Wiedergabe flüssig bleibt.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [eventObserver?.id, eventObserver?.latitudeDeg, eventObserver?.longitudeDeg, eventObserver?.cameraHeightM, eventDate, dem, sunLevelsKey, plan.refraction]);
+
+  // Sichtbarkeitsfenster des gewählten Himmelsobjekts in der Nacht des Zeitpunkts (AST-006, UC-03).
+  const windowNight = nightDate(plan.utc, DISPLAY_TIME_ZONE);
+  useEffect(() => {
+    const obs = eventObserver;
+    if (!skyTarget || !obs || !dem || dem.tiles.length === 0 || dem.loading) {
+      setObjectWindow(null);
+      return;
+    }
+    let cancelled = false;
+    const t = setTimeout(() => {
+      setObjectWindowBusy(true);
+      skyObjectWindow(
+        groundPoint(obs, obs.cameraHeightM),
+        skyTarget.id,
+        plan.utc,
+        windowNight,
+        DISPLAY_TIME_ZONE,
+        plan.refraction,
+        objectMinElevation,
+      )
+        .then((r) => !cancelled && setObjectWindow(r.value))
+        .catch((e: unknown) => !cancelled && (setObjectWindow(null), setError(explain(e))))
+        .finally(() => !cancelled && setObjectWindowBusy(false));
+    }, 500);
+    return () => {
+      cancelled = true;
+      clearTimeout(t);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [skyTarget?.id, eventObserver?.id, eventObserver?.latitudeDeg, eventObserver?.longitudeDeg, eventObserver?.cameraHeightM, plan.utc, windowNight, dem, plan.refraction, objectMinElevation]);
 
   // Himmelsqualität zum gewählten Zeitpunkt und Fenster der zugehörigen Nacht (AST-008, AST-004).
   const qualityNight = nightDate(plan.utc, DISPLAY_TIME_ZONE);
@@ -1191,6 +1236,12 @@ export function App() {
                   onAim={(azimuthDeg, elevationDeg) =>
                     setPlan((cur) => ({ ...cur, offset: offsetFor(s.pointing, cur.offset, { azimuthDeg, elevationDeg }) }))
                   }
+                  objectWindow={objectWindow}
+                  windowBusy={objectWindowBusy}
+                  minElevationDeg={objectMinElevation}
+                  onMinElevation={changeObjectMinElevation}
+                  onPick={setUtc}
+                  rigLabel={plan.rig.label}
                 />
                 {sceneRes && <ResultDetails result={sceneRes} />}
                 <p className="muted">

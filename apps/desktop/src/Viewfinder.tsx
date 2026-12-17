@@ -3,9 +3,11 @@
  * Bildfeld, Geländehorizont, Sonne/Mond massstabsgetreu (vom Gelände verdeckt), ihre Bahnen ± 3 h
  * (Punkte alle 10 min, Beschriftung je Stunde) und das Ziel. Seit P3 Etappe 2 zusätzlich den Sternhimmel
  * (AST-005): Sterne nach Helligkeit und Farbe, Sternbildlinien, Grenzen, Namen und ein gesuchtes Objekt.
+ * Seit P3 Etappe 4 Deep-Sky-Objekte (AST-006): Umriss als Ellipse oder Zeichen je Typ, Objektbahn des Ziels.
  */
 import type { ImagePoint, Scene, StarView } from "./api.ts";
-import { starColor, starRadius } from "./sky.ts";
+import { DISPLAY_TIME_ZONE } from "./project.ts";
+import { deepSkyClass, starColor, starRadius } from "./sky.ts";
 
 const WIDTH = 720;
 
@@ -29,6 +31,16 @@ export function Viewfinder({ scene }: { scene: Scene }) {
   const poly = (l: ImagePoint[]) => l.map((p, i) => `${i === 0 ? "M" : "L"} ${toX(p.u).toFixed(1)},${toY(p.v).toFixed(1)}`).join(" ");
   // Namen: benannte Sterne bis 2,5 mag, höchstens 12 (hellste zuerst).
   const named: StarView[] = sky?.options.labels ? sky.stars.filter((st) => st.name && st.mag <= 2.5).slice(0, 12) : [];
+  // Umriss nur, wenn er grösser als 6 px ist; sonst ein Zeichen je Typ.
+  const outlineSize = (l: ImagePoint[]) => {
+    const xs = l.map((p) => toX(p.u));
+    const ys = l.map((p) => toY(p.v));
+    return Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
+  };
+  // Beschriftung: Messier-Objekte und benannte Objekte, höchstens 30 (hellste zuerst).
+  const dsoLabels = sky?.options.labels ? (sky.deepSky ?? []).filter((d) => d.messier || d.name).slice(0, 30) : [];
+  const target = sky?.target ?? null;
+  const path = target?.path.filter((p) => p.image && Math.abs(p.image.u) < 4 && Math.abs(p.image.v) < 4) ?? [];
 
   return (
     <svg
@@ -90,6 +102,57 @@ export function Viewfinder({ scene }: { scene: Scene }) {
             ))}
           </g>
         )}
+        {sky && (sky.deepSky ?? []).length > 0 && (
+          <g className="vf-deepsky">
+            {(sky.deepSky ?? []).map((d) => {
+              const cls = `vf-dso vf-dso-${deepSkyClass(d.kind)}`;
+              const title = (
+                <title>
+                  {d.designation}
+                  {d.name ? ` · ${d.name}` : ""}
+                  {d.mag !== null ? ` · ${d.mag.toFixed(1)} mag` : ""}
+                  {d.majorArcmin !== null ? ` · ${d.majorArcmin.toFixed(1)}′` : ""}
+                </title>
+              );
+              return d.outline.length > 2 && outlineSize(d.outline) > 6 ? (
+                <path key={d.id} d={`${poly(d.outline)} Z`} className={cls}>
+                  {title}
+                </path>
+              ) : (
+                <rect key={d.id} x={toX(d.image.u) - 3} y={toY(d.image.v) - 3} width={6} height={6} className={cls}>
+                  {title}
+                </rect>
+              );
+            })}
+            {dsoLabels.map((d) => (
+              <text key={`t${d.id}`} x={toX(d.image.u) + 6} y={toY(d.image.v) + 12} className="vf-dso-name">
+                {d.designation}
+              </text>
+            ))}
+          </g>
+        )}
+        {path.length > 1 && (
+          <g className="vf-object-path">
+            <path
+              d={path
+                .map((p, i) => {
+                  const gap = i > 0 && Date.parse(p.utc) - Date.parse(path[i - 1]!.utc) > 600_000;
+                  return `${i === 0 || gap ? "M" : "L"} ${toX(p.image!.u).toFixed(1)},${toY(p.image!.v).toFixed(1)}`;
+                })
+                .join(" ")}
+            />
+            {path
+              .filter((p) => new Date(p.utc).getUTCMinutes() === 0 && p.elevationDeg > -2)
+              .map((p) => (
+                <g key={p.utc}>
+                  <circle cx={toX(p.image!.u)} cy={toY(p.image!.v)} r={2.5} />
+                  <text x={toX(p.image!.u) + 5} y={toY(p.image!.v) - 5}>
+                    {new Date(p.utc).toLocaleTimeString("de-CH", { timeZone: DISPLAY_TIME_ZONE, hour: "2-digit", minute: "2-digit" })}
+                  </text>
+                </g>
+              ))}
+          </g>
+        )}
         {scene.tracks.map((t) => {
           // Nur Punkte nahe dem Bildfeld; bei Lücken (hinter der Kamera) neu ansetzen.
           const near = t.points.filter((p) => Math.abs(p.image.u) < 4 && Math.abs(p.image.v) < 4);
@@ -143,6 +206,9 @@ export function Viewfinder({ scene }: { scene: Scene }) {
               Galaktisches Zentrum
             </text>
           </g>
+        )}
+        {target?.deepSky && target.deepSky.outline.length > 2 && (
+          <path d={`${poly(target.deepSky.outline)} Z`} className="vf-dso-target" />
         )}
         {sky?.target?.image && (
           <g className="vf-sky-target" transform={`translate(${toX(sky.target.image.u)},${toY(sky.target.image.v)})`}>

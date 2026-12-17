@@ -222,13 +222,14 @@ fn band_text(b: SunBand) -> &'static str {
 }
 
 /// Winkelabstand zweier Richtungen (Azimut/Höhe) [°].
-fn separation_deg(az1: f64, el1: f64, az2: f64, el2: f64) -> f64 {
+pub(crate) fn separation_deg(az1: f64, el1: f64, az2: f64, el2: f64) -> f64 {
     let (a1, e1, a2, e2) = (az1.to_radians(), el1.to_radians(), az2.to_radians(), el2.to_radians());
     let c = e1.sin() * e2.sin() + e1.cos() * e2.cos() * (a1 - a2).cos();
     c.clamp(-1.0, 1.0).acos().to_degrees()
 }
 
-fn runs(times: &[UtcInstant], flags: &[bool]) -> Vec<Interval> {
+/// Zusammenhängende Läufe erfüllter Schritte als Zeiträume.
+pub(crate) fn runs(times: &[UtcInstant], flags: &[bool]) -> Vec<Interval> {
     let mut out = Vec::new();
     let mut start: Option<usize> = None;
     for i in 0..=flags.len() {

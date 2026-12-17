@@ -2482,7 +2482,9 @@ dependencies = [
  "pp-astro",
  "pp-core",
  "pp-geo",
+ "pp-sky",
  "serde",
+ "sofars",
 ]
 
 [[package]]
