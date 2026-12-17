@@ -62,7 +62,7 @@ Jeder Download wird zu Beginn der jeweiligen Etappe einzeln beim Auftraggeber an
 | 2026-12-16 | Sternnamen | **IAU-Namensliste** (WGSN, CC BY; Lizenz im Dateikopf geprüft, vom Auftraggeber am 2026-12-17 bestätigt) |
 | 2026-12-17 | Falchi-Atlas beschaffen | GFZ gibt den Atlas nur über ein Anfrageformular frei: **Auftraggeber stellt die Anfrage**, die App **importiert Gebiete aus seiner Datei** (kein Download durch die App) |
 | 2026-12-17 | Milchstrasse im Sucher | **Band ±10° und Zentrum** (Sgr A*), dazu Höhe/Azimut und Fenster der Nacht |
-| 2026-12-17 | Downloads Etappe 4 | **freigegeben**: OpenNGC v20260501 (GitHub mattiaverga/OpenNGC): NGC.csv, addendum.csv, NGC_guide.txt (zusammen ≈ 3,9 MB); Lizenz CC BY-SA 4.0 an der Quelle geprüft |
+| 2026-12-17 | Downloads Etappe 4 | **freigegeben**: OpenNGC v20260501 (GitHub mattiaverga/OpenNGC): NGC.csv, addendum.csv, NGC_guide.txt (zusammen ≈ 3,9 MB); Lizenz CC BY-SA 4.0 an der Quelle geprüft, vom Auftraggeber bestätigt (2026-12-17) |
 | 2026-12-17 | Deep-Sky in der App | **mitliefern** (Auszug); **alle** echten Objekte, Umriss als **Ellipse**; Mindesthöhe im Sichtbarkeitsfenster **30°** (einstellbar) |
 | 2026-12-15 | Projektorganisation | Ordner, Tags, Favoriten, Varianten, Notizen, Checklisten und Einsätze; **EXIF aus eigenen Fotos einlesen** (freizügig lizenzierte Rust-Bibliothek, Eintrag ins Register) |
 

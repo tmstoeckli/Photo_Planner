@@ -133,5 +133,5 @@ etwa 0,1° (Ort) und ±5 min (Fenster) sind je nach Gelände normal.
 1. **Handtest** gemäss obiger Liste: bestanden (2026-12-17).
 2. **ADR-0021** freigeben (Auszug, Darstellung, Bildausschnitt, Fensterregeln): freigegeben (2026-12-17).
 3. **Lizenz bestätigen:** OpenNGC CC BY-SA 4.0 als mitgelieferter Auszug (Register `openngc`, Status `cleared` nach
-   Entscheid vom 2026-12-15; Share-Alike gilt nur für die Datendatei).
+   Entscheid vom 2026-12-15; Share-Alike gilt nur für die Datendatei): vom Auftraggeber bestätigt (2026-12-17).
 4. **Commit und Push:** auf Anweisung vom 2026-12-17 erledigt.

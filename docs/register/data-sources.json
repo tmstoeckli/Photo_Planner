@@ -428,7 +428,7 @@
         "apps/desktop/src-tauri/src/main.rs",
         "apps/desktop/src-tauri/src/skyquality.rs"
       ],
-      "notes": "Entscheid Auftraggeber 2026-12-15 (OpenNGC, CC BY-SA 4.0). Download-Freigabe und Entscheid «mitliefern», «alle Objekte, Umriss als Ellipse», Mindesthöhe 30° am 2026-12-17. Share-Alike: Der Auszug (abgeleitete Datenbank) steht unter CC BY-SA 4.0 und trägt Quelle und Lizenz im Dateikopf; der übrige Code der App ist davon nicht betroffen (getrennte Datendatei). OpenNGC beruht auf NED, HyperLeda, SIMBAD, HEASARC und den NGC/IC-Notizen von Harold Corwin; deren Danksagungen stehen in THIRD_PARTY_NOTICES.md. Deutsche Objektnamen sind eine eigene Liste (crates/sky/src/deepsky.rs)."
+      "notes": "Entscheid Auftraggeber 2026-12-15 (OpenNGC, CC BY-SA 4.0). Download-Freigabe und Entscheid «mitliefern», «alle Objekte, Umriss als Ellipse», Mindesthöhe 30° am 2026-12-17. Share-Alike: Der Auszug (abgeleitete Datenbank) steht unter CC BY-SA 4.0 und trägt Quelle und Lizenz im Dateikopf; der übrige Code der App ist davon nicht betroffen (getrennte Datendatei). OpenNGC beruht auf NED, HyperLeda, SIMBAD, HEASARC und den NGC/IC-Notizen von Harold Corwin; deren Danksagungen stehen in THIRD_PARTY_NOTICES.md. Deutsche Objektnamen sind eine eigene Liste (crates/sky/src/deepsky.rs). Lizenz CC BY-SA 4.0 (mitgelieferter Auszug) vom Auftraggeber am 2026-12-17 bestätigt."
     }
   ],
   "softwareDependencies": [
