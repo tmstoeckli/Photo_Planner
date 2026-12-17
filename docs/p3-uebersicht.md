@@ -79,4 +79,4 @@ Jeder Download wird zu Beginn der jeweiligen Etappe einzeln beim Auftraggeber an
 - **Geoidgitter:** Der Entscheid lautet weiterhin «später».
 - **Zurückgestellt:** Sichtkegel und Kartenrotation, zweite Karte als eigenes Fenster, Favoriten und Notizen
   (teilweise in Etappe 6), GPS.
-- **swisstopo:** Die Lizenzprüfung ist für die freien Daten erledigt; siehe Nebenbefund im Lizenzvergleich.
+- **swisstopo:** Lizenz der freien Daten vom Auftraggeber am 2026-12-17 bestätigt (erledigt); echte Daten brauchen eine eigene Download-Freigabe.

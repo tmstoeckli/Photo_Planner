@@ -118,7 +118,7 @@ Etappen 2 bis 5 ebenfalls (App `target/p2/debug/photoplanner-desktop.exe`). Cope
 
 ## Offene Punkte
 1. **Gate A:** Windows-Spike erledigt (ADR-0008); zwei synchronisierte Fenster und Mobile offen.
-2. **Gate D:** Lizenzen OSM/OpenFreeMap/Copernicus am 2026-12-15 bestätigt; swisstopo vor Integration zu prüfen (Status `open`).
+2. **Gate D:** Lizenzen OSM/OpenFreeMap/Copernicus am 2026-12-15 bestätigt; swisstopo (freie Geodaten, «© swisstopo») am 2026-12-17 bestätigt (Status `cleared`, nicht ausgeliefert).
 3. **Schaltsekundentabelle** nur bis 2026-06-28 bestätigt → aktuelles IERS Bulletin C nachtragen.
 4. Refraktion (TER-005) und eigene Sonnenhöhen im Projekt: P2 Etappe 1 umgesetzt. Geoidgitter: Entscheid «später» (mit Etappe 4).
 5. LV95 gegen amtliche Kontrollpunkte (mm-Niveau) prüfen; bisher nur gegen Näherungsformeln (≈ 1 m).
