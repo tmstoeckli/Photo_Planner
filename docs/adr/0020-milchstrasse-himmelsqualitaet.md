@@ -1,6 +1,6 @@
 # ADR-0020: Milchstrasse schematisch, Himmelsqualität mit Einzelkriterien, Falchi-Atlas als importierter Ausschnitt
 
-Status: **Vorgeschlagen** (P3 Etappe 3, 2026-12-17; Freigabe durch den Auftraggeber ausstehend)
+Status: **Akzeptiert** (P3 Etappe 3, Freigabe durch den Auftraggeber 2026-12-17)
 
 Bezug: AST-004, AST-008; baut auf [ADR-0016](0016-offline-pakete.md) (Pakete) und
 [ADR-0019](0019-sternhimmel.md) (Sternörter im Sucher) auf.

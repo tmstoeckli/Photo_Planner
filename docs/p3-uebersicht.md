@@ -39,7 +39,7 @@ Jeder Download wird zu Beginn der jeweiligen Etappe einzeln beim Auftraggeber an
 |---|---|---|
 | 1 Fotorechner und Zubehör | **abgenommen** (Handtest bestanden 2026-12-16), committet und gepusht; [ADR-0018](adr/0018-fotorechner.md) freigegeben (2026-12-16) | [p3-etappe1-bericht.md](p3-etappe1-bericht.md) |
 | 2 Sterne und Sternbilder im Sucher | **abgenommen** (Handtest bestanden 2026-12-16), committet und gepusht; [ADR-0019](adr/0019-sternhimmel.md) freigegeben (2026-12-16) | [p3-etappe2-bericht.md](p3-etappe2-bericht.md) |
-| 3 Milchstrasse und Himmelsqualität | **abgenommen** (Handtest bestanden 2026-12-17, ohne Atlas-Import), committet und gepusht; [ADR-0020](adr/0020-milchstrasse-himmelsqualitaet.md) vorgeschlagen; Falchi-Atlas folgt (Anfrage durch den Auftraggeber) | [p3-etappe3-bericht.md](p3-etappe3-bericht.md) |
+| 3 Milchstrasse und Himmelsqualität | **abgenommen** (Handtest bestanden 2026-12-17, ohne Atlas-Import), committet und gepusht; [ADR-0020](adr/0020-milchstrasse-himmelsqualitaet.md) freigegeben (2026-12-17); Falchi-Atlas folgt (Anfrage durch den Auftraggeber) | [p3-etappe3-bericht.md](p3-etappe3-bericht.md) |
 | 4–6 | offen, nur auf Auftrag | – |
 
 ## 3. Entscheide

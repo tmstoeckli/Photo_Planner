@@ -1,7 +1,7 @@
 # P3 Etappe 3 – Bericht (Milchstrasse und Himmelsqualität)
 
 Auftrag: «Starte P3 Etappe 3» (2026-12-17). Etappenplan und Entscheide: [p3-uebersicht.md](p3-uebersicht.md).
-Methode: [ADR-0020](adr/0020-milchstrasse-himmelsqualitaet.md) (vorgeschlagen).
+Methode: [ADR-0020](adr/0020-milchstrasse-himmelsqualitaet.md) (akzeptiert, Freigabe 2026-12-17).
 
 Entscheide des Auftraggebers vom 2026-12-17:
 
@@ -108,5 +108,5 @@ auf ±5 min genau. Die Sollwerte gelten für 800 m Höhe; je nach Gelände sind 
 2. **Anfrage bei der GFZ** für den Falchi-Atlas (Formular auf der Datensatzseite
    https://doi.org/10.5880/GFZ.1.4.2016.001); die Datei danach unter `data\lightpollution\` ablegen, damit ich den
    Import mit echten Daten prüfe.
-3. **ADR-0020** freigeben (Kriterien, Bortle-Näherung, Paketformat).
-4. **Commit und Push:** auf Anweisung vom 2026-12-17 erledigt.
+3. **ADR-0020** freigeben (Kriterien, Bortle-Näherung, Paketformat): freigegeben (2026-12-17).
+4. **Commit und Push:** auf Anweisung vom 2026-12-17 erledigt (Commit `0dab555`).

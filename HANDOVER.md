@@ -87,7 +87,7 @@ Stand: 2026-12-15 · Branch `main`
   Fenster der Nacht), Ausschnitt-Leser `pp-geo::read_geotiff_window`, Paket `falchi.lightpollution.*` per Import aus der
   Atlasdatei des Benutzers, Befehle `sky_quality`/`lightpollution_import`, Panel «Himmelsqualität und Milchstrasse».
   Bericht: [docs/p3-etappe3-bericht.md](docs/p3-etappe3-bericht.md), [ADR-0020](docs/adr/0020-milchstrasse-himmelsqualitaet.md)
-  (vorgeschlagen). Falchi-Atlas: Anfrage bei der GFZ durch den Auftraggeber, Prüfung mit echten Daten folgt. Handtest bestanden (2026-12-17, Schritt 10 mit Atlas offen), committet und gepusht.
+  (akzeptiert, Freigabe 2026-12-17). Falchi-Atlas: Anfrage bei der GFZ durch den Auftraggeber, Prüfung mit echten Daten folgt. Handtest bestanden (2026-12-17, Schritt 10 mit Atlas offen), committet und gepusht.
 
 ## Arbeitsweise
 Entwickelt wird **nur auf diesem Rechner** (ADR-0012). Massgebend ist `main` im lokalen Repository;
