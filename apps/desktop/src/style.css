@@ -210,6 +210,18 @@ button.danger {
   stroke: #c9d7b8;
   stroke-width: 1;
 }
+/* Hindernis-Ebenen (TER-004) */
+.vf-obstacle {
+  stroke-width: 1;
+}
+.vf-obstacle-buildings {
+  fill: #4d4f57;
+  stroke: #b9bcc6;
+}
+.vf-obstacle-vegetation {
+  fill: #2c4a2a;
+  stroke: #8fc27f;
+}
 .vf-moon {
   fill: #eeeadf;
 }
@@ -569,6 +581,25 @@ label.check input {
   stroke: #3f4d33;
   stroke-width: 1;
   vector-effect: non-scaling-stroke;
+}
+.pn-obstacle {
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+  opacity: 0.85;
+}
+.pn-obstacle-buildings {
+  fill: #8d9099;
+  stroke: #50535b;
+}
+.pn-obstacle-vegetation {
+  fill: #4f7a3f;
+  stroke: #2d4a23;
+}
+.obstacle-layers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  align-items: baseline;
 }
 .pn-band {
   fill: #f6e7a6;

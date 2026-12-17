@@ -88,6 +88,9 @@ pub struct DownloadRequest {
     /// Sternkatalog (Hipparcos) laden (seit P3 Etappe 2; unabhängig vom Gebiet).
     #[serde(default)]
     pub stars: bool,
+    /// Vegetationshöhe (ETH Global Canopy Height) für das Gebiet laden (seit P3 Etappe 5; Gebiet ≤ 0,5°).
+    #[serde(default)]
+    pub canopy: bool,
 }
 
 /// Art eines Plan-Eintrags.
@@ -102,6 +105,8 @@ pub enum ItemKind {
     Glyphs,
     /// Sternkatalog (Hipparcos).
     Stars,
+    /// Vegetationshöhe (ETH, Gebietsauszug).
+    Canopy,
 }
 
 /// Was mit einem Eintrag geschieht.
@@ -166,6 +171,9 @@ pub struct DownloadPlan {
     /// Kopfdaten der Höhenkacheln (intern).
     #[serde(skip)]
     pub dem_info: Vec<(String, RemoteInfo)>,
+    /// Kacheln der Vegetationshöhe: (Dateiname, Adresse, Grösse, Änderungsdatum) (intern).
+    #[serde(skip)]
+    pub canopy_tiles: Vec<(String, String, u64, Option<String>)>,
 }
 
 /// Ergebnis eines Laufs.
@@ -233,11 +241,14 @@ pub fn plan_with_imports(
     imported: &[String],
 ) -> OfflineResult<DownloadPlan> {
     request.bbox.validate(MAX_EXTENT_DEG)?;
-    if !request.dem && !request.basemap && !request.stars {
+    if !request.dem && !request.basemap && !request.stars && !request.canopy {
         return Err(OfflineError::new(
             "E_OUT_OF_RANGE",
-            "nichts gewählt (Höhenmodell, Grundkarte oder Sternkatalog)",
+            "nichts gewählt (Höhenmodell, Grundkarte, Sternkatalog oder Vegetationshöhe)",
         ));
+    }
+    if request.canopy {
+        crate::canopy::check_extent(&request.bbox)?;
     }
     if !(10..=15).contains(&request.max_zoom) {
         return Err(OfflineError::new("E_OUT_OF_RANGE", "Zoomstufe 10 bis 15"));
@@ -248,6 +259,7 @@ pub fn plan_with_imports(
     let mut replacing = 0u64;
     let mut build = None;
     let mut basemap_plan = None;
+    let mut canopy_tiles = Vec::new();
     if request.dem {
         hosts.push(host(copernicus::BASE_URL));
         for (lat, lon) in copernicus::tiles_for(&request.bbox) {
@@ -388,6 +400,58 @@ pub fn plan_with_imports(
             dem_info.push((url, info));
         }
     }
+    if request.canopy {
+        let id = crate::canopy::package_id(&request.bbox);
+        let label = format!("Vegetationshöhe {} (ETH 2020, 10 m)", region_text(&request.bbox));
+        let first_url = crate::canopy::tile_url(&crate::canopy::tile_name(
+            crate::canopy::tile_corner(request.bbox.min_latitude_deg, request.bbox.min_longitude_deg).0,
+            crate::canopy::tile_corner(request.bbox.min_latitude_deg, request.bbox.min_longitude_deg).1,
+        ));
+        hosts.push(host(&first_url));
+        if store.get(&id).is_some() {
+            items.push(PlanItem {
+                id,
+                label,
+                kind: ItemKind::Canopy,
+                action: Action::Installed,
+                download_bytes: 0,
+                disk_bytes: 0,
+                url: first_url,
+            });
+        } else {
+            let mut sources: Vec<(String, Box<dyn RangeSource>, u64)> = Vec::new();
+            for (lat, lon) in crate::canopy::tiles_for(&request.bbox) {
+                let name = crate::canopy::tile_name(lat, lon);
+                let url = crate::canopy::tile_url(&name);
+                if let Some(info) = net.head(&url)? {
+                    sources.push((name.clone(), net.source(&url), info.size_bytes));
+                    canopy_tiles.push((name, url, info.size_bytes, info.last_modified));
+                }
+            }
+            if sources.is_empty() {
+                items.push(PlanItem {
+                    id,
+                    label,
+                    kind: ItemKind::Canopy,
+                    action: Action::Missing,
+                    download_bytes: 0,
+                    disk_bytes: 0,
+                    url: first_url,
+                });
+            } else {
+                let bytes = crate::canopy::plan_bytes(sources, &request.bbox)?;
+                items.push(PlanItem {
+                    id,
+                    label,
+                    kind: ItemKind::Canopy,
+                    action: Action::New,
+                    download_bytes: bytes,
+                    disk_bytes: crate::canopy::disk_bytes(&request.bbox),
+                    url: first_url,
+                });
+            }
+        }
+    }
     hosts.dedup();
     let download_bytes = items.iter().map(|i| i.download_bytes).sum();
     let disk: u64 = items.iter().map(|i| i.disk_bytes).sum();
@@ -404,6 +468,7 @@ pub fn plan_with_imports(
         quota_bytes: usage.quota_bytes,
         basemap_plan,
         dem_info,
+        canopy_tiles,
     })
 }
 
@@ -464,6 +529,7 @@ pub fn run(store: &PackageStore, net: &dyn Net, plan: &DownloadPlan, progress: P
             ItemKind::Dem => run_dem(store, net, plan, item, done, total, progress),
             ItemKind::Basemap => run_basemap(store, net, plan, item, done, total, progress),
             ItemKind::Stars => run_stars(store, net, plan, item, done, total, progress),
+            ItemKind::Canopy => run_canopy(store, net, plan, item, done, total, progress),
         };
         match r {
             Ok(()) => {
@@ -629,5 +695,64 @@ fn run_basemap(
     m.max_zoom = Some(p.max_zoom);
     store.install(&staging, m)?;
     let _ = std::fs::remove_dir_all(&work);
+    Ok(())
+}
+
+fn run_canopy(
+    store: &PackageStore,
+    net: &dyn Net,
+    plan: &DownloadPlan,
+    item: &PlanItem,
+    done: u64,
+    total: u64,
+    progress: Progress,
+) -> OfflineResult<()> {
+    if plan.canopy_tiles.is_empty() {
+        return Err(OfflineError::package("Plan unvollständig"));
+    }
+    // Fortschritt: geladene Bytes (Blöcke) über Atomics an den Rückruf dieses Threads weiterreichen.
+    let loaded = std::sync::Arc::new(std::sync::atomic::AtomicU64::new(0));
+    let stop = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let (l2, s2) = (loaded.clone(), stop.clone());
+    let cb: std::sync::Arc<dyn Fn(u64) -> bool + Send + Sync> = std::sync::Arc::new(move |n| {
+        l2.store(n, std::sync::atomic::Ordering::Relaxed);
+        !s2.load(std::sync::atomic::Ordering::Relaxed)
+    });
+    let bbox = plan.request.bbox;
+    let result = std::thread::scope(|scope| {
+        let tiles = &plan.canopy_tiles;
+        let worker = scope.spawn(move || {
+            let sources: Vec<(String, Box<dyn RangeSource>, u64)> = tiles
+                .iter()
+                .map(|(name, url, size, _)| (name.clone(), net.source(url), *size))
+                .collect();
+            crate::canopy::extract(sources, &bbox, cb)
+        });
+        while !worker.is_finished() {
+            let n = loaded.load(std::sync::atomic::Ordering::Relaxed);
+            if !progress(done + n.min(item.download_bytes), total, "Vegetationshöhe") {
+                stop.store(true, std::sync::atomic::Ordering::Relaxed);
+            }
+            std::thread::sleep(std::time::Duration::from_millis(100));
+        }
+        worker
+            .join()
+            .unwrap_or_else(|_| Err(OfflineError::package("Auszug abgebrochen (interner Fehler)")))
+    })?;
+    let date = plan
+        .canopy_tiles
+        .iter()
+        .filter_map(|t| t.3.clone())
+        .max()
+        .unwrap_or_else(now_iso);
+    crate::canopy::install(
+        store,
+        &result,
+        bbox,
+        plan.request.region_name.clone(),
+        item.label.clone(),
+        date,
+        item.url.clone(),
+    )?;
     Ok(())
 }

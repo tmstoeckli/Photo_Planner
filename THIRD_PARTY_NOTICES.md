@@ -100,6 +100,18 @@ Administration. This research has made use of the SIMBAD database, operated at C
 We acknowledge the usage of the HyperLeda database (http://leda.univ-lyon1.fr). Weitere Quellen: HEASARC und die
 NGC/IC-Notizen von Harold G. Corwin Jr.
 
+## Gebäude und Bewuchs (P3 Etappe 5)
+
+**Vegetationshöhe:** ETH Global Canopy Height 2020 (10 m), ETH Zürich, Lizenz **CC BY 4.0**
+(https://creativecommons.org/licenses/by/4.0/). Zitat: Lang, N., Jetz, W., Schindler, K. & Wegner, J. D. (2023).
+A high-resolution canopy height model of the Earth. *Nature Ecology & Evolution*.
+https://doi.org/10.1038/s41559-023-02206-6 – Daten: https://langnico.github.io/globalcanopyheight.
+Die App lädt auf Wunsch einen Gebietsauszug (Paket `canopy.bin`, Werte unverändert in ganzen Metern); nichts davon
+wird mit der Anwendung ausgeliefert.
+
+**Gebäude:** Grundrisse und Höhen aus OpenStreetMap (© OpenStreetMap-Mitwirkende, ODbL 1.0), gelesen aus der
+lokalen Grundkarte (Protomaps); nur lokal ausgewertet.
+
 ## Referenzdaten
 
 Die Testreferenzen in `tests/reference/golden/T-03_sun_moon_horizons.json` stammen aus

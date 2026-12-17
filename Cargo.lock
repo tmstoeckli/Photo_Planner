@@ -2448,6 +2448,7 @@ name = "pp-places"
 version = "0.1.0"
 dependencies = [
  "pp-core",
+ "pp-geo",
  "pp-offline",
  "serde",
  "serde_json",

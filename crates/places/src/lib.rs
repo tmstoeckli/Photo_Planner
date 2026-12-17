@@ -4,8 +4,10 @@
 //!   heruntergeladenen Grundkarten-Paketen (Protomaps, © OpenStreetMap). Entscheid Auftraggeber
 //!   2026-12-15: offline aus den Paketen, kein Geocoding-Dienst.
 //! * [`coords`]: Koordinateneingabe WGS84 dezimal, Grad/Minuten/Sekunden, LV95 und LV03.
-//! * [`mvt`]: minimaler Leser für Punktobjekte in Vektorkacheln.
+//! * [`mvt`]: minimaler Leser für Punkte und Flächen in Vektorkacheln.
+//! * [`buildings`]: Gebäude-Ebene (OSM-Grundrisse mit Höhe) für die Hindernisprüfung (TER-004).
 
+pub mod buildings;
 pub mod coords;
 pub mod index;
 pub mod mvt;

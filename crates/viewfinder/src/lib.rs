@@ -2,7 +2,8 @@
 //!
 //! Setzt die Ergebnisse der Fach-Crates zu einer Szene zusammen, die die Oberfläche nur noch
 //! zeichnet: Bildfeld der Kamera, Geländehorizont im Bild, Sonne und Mond massstabsgetreu mit
-//! Verdeckung durch das Gelände, Zielpunkt.
+//! Verdeckung durch das Gelände, Zielpunkt; optional Sternhimmel ([`sky`]) und Hindernis-Ebenen
+//! Gebäude/Bewuchs ([`obstacles`], TER-004).
 //!
 //! Konventionen: Gelände-Höhenwinkel mit terrestrischer Refraktion k, Sonne/Mond mit astronomischer
 //! Refraktion nach Sæmundsson – beides aus dem gewählten Refraktionsmodell (`pp_core::atmosphere`,
@@ -10,6 +11,7 @@
 //! Sichtbarkeit in den beiden Grenzfällen angegeben.
 
 pub mod events;
+pub mod obstacles;
 pub mod sky;
 
 pub use events::{day_events, BodyEvents, DayEvents, TerrainContact};
@@ -190,6 +192,9 @@ pub struct Scene {
     /// Sternhimmel (AST-005), wenn angefordert; ergänzt mit [`sky::compose_sky`].
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sky: Option<sky::SkyView>,
+    /// Hindernis-Ebenen Gebäude und Bewuchs (TER-004), wenn angefordert; ergänzt mit [`obstacles::obstacle_view`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub obstacles: Option<obstacles::ObstacleSceneView>,
 }
 
 fn gaussian_radius(lat_rad: f64) -> f64 {
@@ -471,6 +476,7 @@ pub fn compose(input: &SceneInput, dem: &dyn ElevationModel) -> CoreResult<Calcu
             tracks,
             refraction: model,
             sky: None,
+            obstacles: None,
         },
         units: units_map(&[
             ("pointing.azimuthDeg", "deg"),

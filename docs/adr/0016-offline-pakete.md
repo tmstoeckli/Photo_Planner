@@ -77,7 +77,8 @@ Entscheide des Auftraggebers vom 2026-12-15: Offline-Grundkarte als **Protomaps-
   CDLA-Permissive-2.0 für die Stammzertifikate), die im Register stehen.
 - **Lizenzen offen:** Die Nutzungsbedingungen der Protomaps-Build-Ablage (`protomaps-basemap`) und der Schriften
   (`protomaps-fonts`) sind nicht abschliessend geprüft. Beide stehen auf «open» und werden nicht ausgeliefert, bis
-  der Auftraggeber entscheidet.
+  der Auftraggeber entscheidet. Nachtrag: Lizenzentscheid für beide am 2026-12-17 vom Auftraggeber bestätigt (Register
+  «cleared»; weiterhin nur als Paket geladen, nicht mitgeliefert).
 - Grosse Gebiete brauchen Zeit: Die Grundkarte bis Zoom 15 ist etwa viermal so gross wie bis Zoom 14. Die Prognose
   zeigt die Grösse vor dem Download.
 - Ein Copernicus-Paket umfasst immer eine ganze 1°-Kachel (etwa 40 MB), auch für ein kleines Gebiet.

@@ -4,9 +4,11 @@
  * (Punkte alle 10 min, Beschriftung je Stunde) und das Ziel. Seit P3 Etappe 2 zusätzlich den Sternhimmel
  * (AST-005): Sterne nach Helligkeit und Farbe, Sternbildlinien, Grenzen, Namen und ein gesuchtes Objekt.
  * Seit P3 Etappe 4 Deep-Sky-Objekte (AST-006): Umriss als Ellipse oder Zeichen je Typ, Objektbahn des Ziels.
+ * Seit P3 Etappe 5 Gebäude und Bewuchs (TER-004) als Silhouetten vor dem Gelände.
  */
 import type { ImagePoint, Scene, StarView } from "./api.ts";
 import { DISPLAY_TIME_ZONE } from "./project.ts";
+import { obstacleRuns } from "./obstacles.ts";
 import { deepSkyClass, starColor, starRadius } from "./sky.ts";
 
 const WIDTH = 720;
@@ -192,6 +194,21 @@ export function Viewfinder({ scene }: { scene: Scene }) {
           ) : null,
         )}
         {terrain && <path d={terrain} className="vf-terrain" />}
+        {scene.obstacles &&
+          (["vegetation", "buildings"] as const).map((kind) =>
+            obstacleRuns(scene.obstacles![kind], scene.obstacles!.stepDeg).map((run, i) => {
+              const a = run[0]!;
+              const b = run[run.length - 1]!;
+              const d = `M ${toX(a.image.u).toFixed(1)},${height * 4} ${run
+                .map((p) => `L ${toX(p.image.u).toFixed(1)},${toY(p.image.v).toFixed(1)}`)
+                .join(" ")} L ${toX(b.image.u).toFixed(1)},${height * 4} Z`;
+              return (
+                <path key={`${kind}${i}`} d={d} className={`vf-obstacle vf-obstacle-${kind}`}>
+                  <title>{kind === "buildings" ? "Gebäude" : "Bewuchs"}</title>
+                </path>
+              );
+            }),
+          )}
         {scene.target?.image && (
           <g className="vf-target" transform={`translate(${toX(scene.target.image.u)},${toY(scene.target.image.v)})`}>
             <line x1={-10} y1={0} x2={10} y2={0} />

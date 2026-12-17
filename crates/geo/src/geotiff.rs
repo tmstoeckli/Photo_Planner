@@ -3,7 +3,8 @@
 //! Unterstützt, was Copernicus DEM GLO-30 liefert (ADR-0010): ein Kanal Float32, gekachelt,
 //! DEFLATE mit Fliesskomma-Prädiktor, `ModelPixelScale` + `ModelTiepoint`, Rastertyp
 //! «PixelIsPoint» oder «PixelIsArea». Rotierte oder projizierte Raster werden abgewiesen.
-//! [`read_geotiff_window`] liest aus grossen Rastern (Lichtverschmutzungsatlas, AST-008) nur einen Ausschnitt.
+//! [`read_geotiff_window`] liest aus grossen Rastern (Lichtverschmutzungsatlas, AST-008; Vegetationshöhe, TER-004)
+//! nur einen Ausschnitt; [`window_bytes`] schätzt vorher, wie viele Bytes dafür gelesen werden.
 
 use crate::dem::GridDem;
 use pp_core::coords::VerticalReference;
@@ -107,8 +108,9 @@ fn to_f32(data: DecodingResult) -> CoreResult<Vec<f32>> {
         DecodingResult::F32(v) => Ok(v),
         DecodingResult::I16(v) => Ok(v.into_iter().map(f32::from).collect()),
         DecodingResult::U16(v) => Ok(v.into_iter().map(f32::from).collect()),
+        DecodingResult::U8(v) => Ok(v.into_iter().map(f32::from).collect()),
         _ => Err(invalid(
-            "Datentyp nicht unterstützt (erwartet Float32, Int16 oder UInt16)",
+            "Datentyp nicht unterstützt (erwartet Float32, Int16, UInt16 oder UInt8)",
         )),
     }
 }
@@ -242,6 +244,46 @@ pub fn read_geotiff_window<R: Read + Seek>(
         cols,
         values: out,
     })
+}
+
+/// Bytes der Streifen bzw. Kacheln, die [`read_geotiff_window`] für das Rechteck liest (ohne Kopf).
+/// Grundlage der Download-Prognose, wenn die Datei per Range-Anfragen gelesen wird.
+pub fn window_bytes<R: Read + Seek>(
+    reader: R,
+    min_lat: f64,
+    min_lon: f64,
+    max_lat: f64,
+    max_lon: f64,
+) -> CoreResult<u64> {
+    let mut dec = Decoder::new(reader)
+        .map_err(|e| invalid(format!("keine lesbare TIFF-Datei: {e}")))?
+        .with_limits(Limits::unlimited());
+    let h = read_header(&mut dec)?;
+    let r0 = ((h.north - max_lat) / h.step_lat).ceil().max(0.0) as usize;
+    let r1 = (((h.north - min_lat) / h.step_lat).floor() as i64).min(h.rows as i64 - 1);
+    let c0 = ((min_lon - h.west) / h.step_lon).ceil().max(0.0) as usize;
+    let c1 = (((max_lon - h.west) / h.step_lon).floor() as i64).min(h.cols as i64 - 1);
+    if r1 < r0 as i64 || c1 < c0 as i64 {
+        return Err(invalid("Ausschnitt liegt ausserhalb des Rasters"));
+    }
+    let (r1, c1) = (r1 as usize, c1 as usize);
+    let (cw, ch) = dec.chunk_dimensions();
+    let (cw, ch) = (cw as usize, ch as usize);
+    if cw == 0 || ch == 0 {
+        return Err(invalid("ungültige Streifen-/Kachelgrösse"));
+    }
+    let counts = dec
+        .get_tag_u64_vec(Tag::TileByteCounts)
+        .or_else(|_| dec.get_tag_u64_vec(Tag::StripByteCounts))
+        .map_err(|_| invalid("Kachel- bzw. Streifenlängen fehlen"))?;
+    let across = h.cols.div_ceil(cw);
+    let mut total = 0u64;
+    for band in r0 / ch..=r1 / ch {
+        for col_chunk in c0 / cw..=c1 / cw {
+            total += counts.get(band * across + col_chunk).copied().unwrap_or(0);
+        }
+    }
+    Ok(total)
 }
 
 #[cfg(test)]

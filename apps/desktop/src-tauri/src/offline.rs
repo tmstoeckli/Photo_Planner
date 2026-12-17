@@ -89,19 +89,7 @@ impl OfflineState {
         if let Some(i) = self.places.read().ok().and_then(|p| p.clone()) {
             return i;
         }
-        let sources: Vec<pp_places::Source> = self
-            .store
-            .list()
-            .0
-            .into_iter()
-            .filter(|p| p.manifest.layers.iter().any(|l| l == "basemap"))
-            .map(|p| pp_places::Source {
-                package_id: p.manifest.id.clone(),
-                bbox: p.manifest.region.bbox,
-                max_zoom: p.manifest.max_zoom.unwrap_or(14),
-                path: p.dir.join("basemap.pmtiles"),
-            })
-            .collect();
+        let sources = self.basemap_sources();
         let idx = std::sync::Arc::new(pp_places::PlaceIndex::build(&sources));
         if let Ok(mut p) = self.places.write() {
             *p = Some(idx.clone());
@@ -112,6 +100,22 @@ impl OfflineState {
     /// Paketspeicher (für den Sternhimmel).
     pub fn store(&self) -> &PackageStore {
         &self.store
+    }
+
+    /// Grundkarten-Pakete als Quellen (Ortssuche, Gebäude-Ebene).
+    pub fn basemap_sources(&self) -> Vec<pp_places::Source> {
+        self.store
+            .list()
+            .0
+            .into_iter()
+            .filter(|p| p.manifest.layers.iter().any(|l| l == "basemap"))
+            .map(|p| pp_places::Source {
+                package_id: p.manifest.id.clone(),
+                bbox: p.manifest.region.bbox,
+                max_zoom: p.manifest.max_zoom.unwrap_or(14),
+                path: p.dir.join("basemap.pmtiles"),
+            })
+            .collect()
     }
 
     fn glyph_dir(&self) -> Option<PathBuf> {

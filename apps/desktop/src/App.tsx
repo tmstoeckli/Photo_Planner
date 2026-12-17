@@ -17,6 +17,9 @@ import {
   type FieldOfView,
   engineInfo,
   lineOfSight,
+  obstacleHorizon,
+  type ObstacleHorizon,
+  type ObstacleOptions,
   listProjects,
   loadProject,
   localToUtc,
@@ -55,6 +58,8 @@ import {
   type SkyQualityReport,
 } from "./api.ts";
 import { SkyControls } from "./SkyControls.tsx";
+import { ObstaclePanel } from "./ObstaclePanel.tsx";
+import { BLOCKER_TEXT, parseObstacleOptions } from "./obstacles.ts";
 import { SkyQualityPanel } from "./SkyQualityPanel.tsx";
 import { nightDate, offsetFor } from "./sky.ts";
 import { MapView, MAP_STYLE_URL, type MapPoint, type SightLine } from "./MapView.tsx";
@@ -92,6 +97,7 @@ import {
 const MAP_CONSENT_KEY = "photoplanner.onlineMapConsent";
 const SKY_OPTIONS_KEY = "photoplanner.skyOptions";
 const OBJECT_MIN_ELEVATION_KEY = "photoplanner.objectMinElevationDeg";
+const OBSTACLE_OPTIONS_KEY = "photoplanner.obstacleLayers";
 const fmt = (v: number, d = 2) => v.toLocaleString("de-CH", { minimumFractionDigits: d, maximumFractionDigits: d });
 
 type PickMode = "observer" | "target" | "none" | "area" | "exclusion";
@@ -122,6 +128,20 @@ function explain(e: unknown): string {
 const levelsText = (levels: number[]) => levels.map((v) => v.toLocaleString("de-CH")).join("; ");
 
 const VIS_TEXT: Record<Visibility, string> = { VISIBLE: "frei", PARTLY_HIDDEN: "teilweise verdeckt", HIDDEN: "verdeckt" };
+
+type BodyObstacle = NonNullable<Scene["obstacles"]>["bodies"][number];
+
+/** Höhenwinkel der Hinderniskante in Richtung des Körpers (Gebäude oder Bewuchs, TER-004). */
+function obstacleCell(o: BodyObstacle | undefined): string {
+  if (!o) return "–";
+  return o.obstacleElevationDeg > -89 ? `${fmt(o.obstacleElevationDeg)}° (${fmt(o.obstacleDistanceM, 0)} m)` : "keine";
+}
+
+/** Sicht gegen Gelände und, wenn berechnet, Hindernisse. */
+function visibilityCell(terrain: Visibility, o: BodyObstacle | undefined): string {
+  if (!o) return VIS_TEXT[terrain];
+  return o.blockedBy ? `${VIS_TEXT[o.visibility]} (${BLOCKER_TEXT[o.blockedBy]})` : VIS_TEXT[o.visibility];
+}
 
 /** Sichtbarkeit im Band: «sicher», sonst die Spanne der Grenzfälle. */
 function bandText(nominal: Visibility, band: [Visibility, Visibility] | null): string {
@@ -183,6 +203,15 @@ export function App() {
     localStorage.setItem(OBJECT_MIN_ELEVATION_KEY, String(v));
   };
   const [los, setLos] = useState<Result<LineOfSightReport> | null>(null);
+  // Hindernis-Ebenen Gebäude und Bewuchs (TER-004): Auswahl lokal gespeichert, beide Vorgabe ein.
+  const [obstacleOptions, setObstacleOptions] = useState<ObstacleOptions>(() =>
+    parseObstacleOptions(localStorage.getItem(OBSTACLE_OPTIONS_KEY)),
+  );
+  const changeObstacleOptions = (o: ObstacleOptions) => {
+    setObstacleOptions(o);
+    localStorage.setItem(OBSTACLE_OPTIONS_KEY, JSON.stringify(o));
+  };
+  const [obstacleHor, setObstacleHor] = useState<Result<ObstacleHorizon> | null>(null);
   const [projects, setProjects] = useState<ProjectSummary[]>([]);
   const [status, setStatus] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -304,10 +333,11 @@ export function App() {
     const utc = plan.utc;
     const refraction = plan.refraction;
     const sky = { options: skyOptions, targetId: skyTarget?.id ?? null };
+    const obstacles = obstacleOptions;
     let cancelled = false;
     const t = setTimeout(() => {
       setBusy(true);
-      computeScene({ camera, target, cameraRig: plan.rig, pointing: null, utc: plan.utc, refraction, sky })
+      computeScene({ camera, target, cameraRig: plan.rig, pointing: null, utc: plan.utc, refraction, sky, obstacles })
         .then(async (s) => {
           let res = s;
           if (offset.az !== 0 || offset.el !== 0) {
@@ -319,6 +349,7 @@ export function App() {
               utc: plan.utc,
               refraction,
               sky,
+              obstacles,
             });
           }
           if (!cancelled) {
@@ -330,7 +361,7 @@ export function App() {
         .catch((e: unknown) => !cancelled && (setSceneRes(null), setError(explain(e))))
         .finally(() => !cancelled && setBusy(false));
       if (target) {
-        lineOfSight(camera, target, refraction)
+        lineOfSight(camera, target, refraction, obstacles)
           .then((l) => !cancelled && setLos(l))
           .catch((e: unknown) => !cancelled && (setLos(null), setError(explain(e))));
       } else setLos(null);
@@ -341,7 +372,7 @@ export function App() {
     };
     // Absichtlich nur die Felder, die die Rechnung beeinflussen (nicht Kartenausschnitt/Ebenen).
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [plan.observers, plan.targets, plan.activeObserverId, plan.viewTargetId, plan.offset, plan.rig, plan.utc, plan.refraction, dem, skyOptions, skyTarget]);
+  }, [plan.observers, plan.targets, plan.activeObserverId, plan.viewTargetId, plan.offset, plan.rig, plan.utc, plan.refraction, dem, skyOptions, skyTarget, obstacleOptions, offStatus]);
 
   // Tagesereignisse von Sonne und Mond am aktiven Standort (AST-001).
   const eventDate = localTime.slice(0, 10);
@@ -437,13 +468,16 @@ export function App() {
         .then((m) => !cancelled && setMask(m))
         .catch((e: unknown) => !cancelled && (setMask(null), setError(explain(e))))
         .finally(() => !cancelled && setMaskBusy(false));
+      obstacleHorizon(groundPoint(obs, obs.cameraHeightM), plan.refraction, obstacleOptions)
+        .then((h) => !cancelled && setObstacleHor(h))
+        .catch((e: unknown) => !cancelled && (setObstacleHor(null), setError(explain(e))));
     }, 400);
     return () => {
       cancelled = true;
       clearTimeout(t);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [eventObserver?.id, eventObserver?.latitudeDeg, eventObserver?.longitudeDeg, eventObserver?.cameraHeightM, dem, plan.refraction]);
+  }, [eventObserver?.id, eventObserver?.latitudeDeg, eventObserver?.longitudeDeg, eventObserver?.cameraHeightM, dem, plan.refraction, obstacleOptions, offStatus]);
 
   // Beleuchtung des Mondes zum gewählten Zeitpunkt.
   useEffect(() => {
@@ -1175,6 +1209,7 @@ export function App() {
             <>
               <HorizonPanorama
                 mask={mask.value}
+                obstacles={obstacleHor?.value ?? null}
                 events={events?.value ?? null}
                 bodies={s && sceneUtc === plan.utc ? s.bodies : null}
                 targets={panoramaTargets}
@@ -1243,6 +1278,7 @@ export function App() {
                   onPick={setUtc}
                   rigLabel={plan.rig.label}
                 />
+                <ObstaclePanel options={obstacleOptions} onOptions={changeObstacleOptions} view={s.obstacles ?? null} />
                 {sceneRes && <ResultDetails result={sceneRes} />}
                 <p className="muted">
                   Blick {fmt(s.pointing.azimuthDeg)}° / {fmt(s.pointing.elevationDeg)}°{!s.horizonComplete && " · Horizont unvollständig (Höhendaten fehlen)"}
@@ -1274,6 +1310,7 @@ export function App() {
                       <th>Azimut</th>
                       <th>Höhe (scheinbar)</th>
                       <th>Gelände</th>
+                      <th>Hindernis</th>
                       <th>Sicht</th>
                       <th>Refraktionsband</th>
                     </tr>
@@ -1285,7 +1322,8 @@ export function App() {
                         <td>{fmt(b.azimuthDeg)}°</td>
                         <td>{fmt(b.elevationApparentDeg)}°</td>
                         <td>{fmt(b.terrainElevationDeg)}°</td>
-                        <td>{VIS_TEXT[b.visibility]}</td>
+                        <td>{obstacleCell(s.obstacles?.bodies.find((o) => o.body === b.body))}</td>
+                        <td>{visibilityCell(b.visibility, s.obstacles?.bodies.find((o) => o.body === b.body))}</td>
                         <td className={bandText(b.visibility, b.visibilityBand).startsWith("unsicher") ? "warn" : ""}>
                           {bandText(b.visibility, b.visibilityBand)}
                         </td>
@@ -1309,6 +1347,11 @@ export function App() {
                   {fmt(los.value.azimuthDeg)}° · Höhenwinkel {fmt(los.value.elevationApparentDeg)}°
                 </p>
                 <Profile los={los.value} />
+                {los.value.obstacles && (
+                  <p className={los.value.obstacles.blocked ? "error" : "notice"}>
+                    Gebäude/Bewuchs: {los.value.obstacles.statement}
+                  </p>
+                )}
                 <p className="muted">
                   Kleinste Freiheit {fmt(los.value.minClearanceM, 1)} m bei {fmt(los.value.minClearanceDistanceM / 1000)} km
                   {los.value.firstObstruction && ` · erste Abschattung bei ${fmt(los.value.firstObstruction.distanceM / 1000)} km`} · Refraktion

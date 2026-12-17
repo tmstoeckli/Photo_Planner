@@ -98,6 +98,106 @@ impl RangeSource for Box<dyn RangeSource> {
     }
 }
 
+/// `Read + Seek` über eine [`RangeSource`] mit Blockpuffer: Damit lesen Dateileser (z. B. TIFF) entfernte
+/// Dateien in Blöcken von [`RangeReader::BLOCK`] Bytes, ohne die ganze Datei zu laden.
+pub struct RangeReader<S: RangeSource> {
+    source: S,
+    size: u64,
+    pos: u64,
+    blocks: std::collections::HashMap<u64, Vec<u8>>,
+    fetched: std::sync::Arc<std::sync::atomic::AtomicU64>,
+    cancel: Option<Box<dyn Fn(u64) -> bool + Send>>,
+}
+
+impl<S: RangeSource> RangeReader<S> {
+    /// Blockgrösse [Byte].
+    pub const BLOCK: u64 = 256 * 1024;
+
+    /// Neuer Leser; `size` = Dateigrösse [Byte].
+    pub fn new(source: S, size: u64) -> Self {
+        RangeReader {
+            source,
+            size,
+            pos: 0,
+            blocks: std::collections::HashMap::new(),
+            fetched: std::sync::Arc::new(std::sync::atomic::AtomicU64::new(0)),
+            cancel: None,
+        }
+    }
+
+    /// Zähler der bisher geladenen Bytes (für Fortschritt und Prognose).
+    pub fn fetched(&self) -> std::sync::Arc<std::sync::atomic::AtomicU64> {
+        self.fetched.clone()
+    }
+
+    /// Rückruf nach jedem geladenen Block mit der Summe der geladenen Bytes; `false` bricht ab.
+    pub fn with_progress(mut self, f: impl Fn(u64) -> bool + Send + 'static) -> Self {
+        self.cancel = Some(Box::new(f));
+        self
+    }
+
+    fn block(&mut self, index: u64) -> std::io::Result<&[u8]> {
+        if !self.blocks.contains_key(&index) {
+            let start = index * Self::BLOCK;
+            let len = Self::BLOCK.min(self.size.saturating_sub(start));
+            let data = self
+                .source
+                .read(start, len)
+                .map_err(|e| std::io::Error::other(e.to_string()))?;
+            let total = self
+                .fetched
+                .fetch_add(data.len() as u64, std::sync::atomic::Ordering::Relaxed)
+                + data.len() as u64;
+            if let Some(f) = &self.cancel {
+                if !f(total) {
+                    return Err(std::io::Error::new(std::io::ErrorKind::Interrupted, "abgebrochen"));
+                }
+            }
+            if self.blocks.len() > 512 {
+                self.blocks.clear();
+            }
+            self.blocks.insert(index, data);
+        }
+        Ok(self.blocks.get(&index).map(Vec::as_slice).unwrap_or(&[]))
+    }
+}
+
+impl<S: RangeSource> Read for RangeReader<S> {
+    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+        if self.pos >= self.size || buf.is_empty() {
+            return Ok(0);
+        }
+        let index = self.pos / Self::BLOCK;
+        let offset = (self.pos % Self::BLOCK) as usize;
+        let block = self.block(index)?;
+        if offset >= block.len() {
+            return Ok(0);
+        }
+        let n = buf.len().min(block.len() - offset);
+        buf[..n].copy_from_slice(&block[offset..offset + n]);
+        self.pos += n as u64;
+        Ok(n)
+    }
+}
+
+impl<S: RangeSource> Seek for RangeReader<S> {
+    fn seek(&mut self, to: SeekFrom) -> std::io::Result<u64> {
+        let p = match to {
+            SeekFrom::Start(p) => p as i128,
+            SeekFrom::End(d) => self.size as i128 + d as i128,
+            SeekFrom::Current(d) => self.pos as i128 + d as i128,
+        };
+        if p < 0 {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::InvalidInput,
+                "Position vor Dateianfang",
+            ));
+        }
+        self.pos = p as u64;
+        Ok(self.pos)
+    }
+}
+
 /// Ganze (kleine) Datei laden.
 pub fn get(url: &str) -> OfflineResult<Vec<u8>> {
     let r = agent().get(url).call().map_err(net)?;

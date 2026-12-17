@@ -62,9 +62,11 @@ export interface DownloadRequest {
   maxZoom: number;
   /** Sternkatalog Hipparcos (AST-005), unabhängig vom Gebiet. */
   stars: boolean;
+  /** Vegetationshöhe (ETH, TER-004) für das Gebiet; höchstens 0,5° × 0,5°. */
+  canopy: boolean;
 }
 
-export type ItemKind = "DEM" | "BASEMAP" | "GLYPHS" | "STARS";
+export type ItemKind = "DEM" | "BASEMAP" | "GLYPHS" | "STARS" | "CANOPY";
 export type ItemAction = "NEW" | "REPLACE" | "INSTALLED" | "MISSING";
 
 export interface PlanItem {

@@ -89,6 +89,7 @@ fn star_catalogue_is_planned_downloaded_converted_and_installed() {
         basemap: false,
         max_zoom: 12,
         stars: true,
+        canopy: false,
     };
     let p = plan(&store, &net, request.clone()).expect("Plan");
     assert_eq!(p.items.len(), 1);

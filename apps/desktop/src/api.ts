@@ -109,6 +109,92 @@ export interface RefractionVariant {
 export interface LineOfSightReport extends LineOfSight {
   refraction: RefractionModel;
   variants: RefractionVariant[];
+  /** Prüfung gegen Gebäude und Bewuchs (TER-004), wenn angefordert. */
+  obstacles?: SightObstacles;
+}
+
+// ---- Hindernis-Ebenen Gebäude und Bewuchs (TER-004, P3 Etappe 5) ----
+
+/** Welche Hindernis-Ebenen verwendet werden. */
+export interface ObstacleOptions {
+  buildings: boolean;
+  vegetation: boolean;
+}
+
+export const DEFAULT_OBSTACLE_OPTIONS: ObstacleOptions = { buildings: true, vegetation: true };
+
+export type Coverage = "NONE" | "PARTIAL" | "COMPLETE";
+export type ObstacleKind = "BUILDING" | "VEGETATION";
+
+export interface ObstaclePoint {
+  azimuthDeg: number;
+  /** −90, wenn in dieser Richtung kein Hindernis bekannt ist. */
+  elevationDeg: number;
+  distanceM: number;
+  heightM: number;
+  estimated: boolean;
+}
+
+export interface ObstacleLayer {
+  kind: ObstacleKind;
+  coverage: Coverage;
+  coveredFraction: number;
+  radiusM: number;
+  points: ObstaclePoint[];
+  objects: number;
+  estimated: number;
+  source: { id: string; version: string } | null;
+  note: string;
+}
+
+export interface ObstacleHorizon {
+  stepDeg: number;
+  buildings: ObstacleLayer;
+  vegetation: ObstacleLayer;
+  statement: string;
+}
+
+export interface ObstacleHit {
+  distanceM: number;
+  heightM: number;
+  aboveLineM: number;
+  estimated: boolean;
+}
+
+export interface LineCheck {
+  kind: ObstacleKind;
+  coverage: Coverage;
+  checkedToM: number;
+  blocked: ObstacleHit | null;
+  minClearanceM: number | null;
+}
+
+export interface SightObstacles {
+  buildings: LineCheck;
+  vegetation: LineCheck;
+  blocked: boolean;
+  statement: string;
+}
+
+export type Blocker = "TERRAIN" | "BUILDING" | "VEGETATION";
+
+export interface ObstacleSceneView {
+  buildings: { azimuthDeg: number; elevationDeg: number; distanceM: number; image: ImagePoint }[];
+  vegetation: { azimuthDeg: number; elevationDeg: number; distanceM: number; image: ImagePoint }[];
+  stepDeg: number;
+  buildingsCoverage: Coverage;
+  vegetationCoverage: Coverage;
+  buildingsNote: string;
+  vegetationNote: string;
+  statement: string;
+  bodies: {
+    body: "sun" | "moon";
+    obstacleElevationDeg: number;
+    obstacleDistanceM: number;
+    visibility: Visibility;
+    blockedBy: Blocker | null;
+  }[];
+  target: SightObstacles | null;
 }
 
 export interface HorizonMaskPoint {
@@ -284,6 +370,8 @@ export interface Scene {
   refraction: RefractionModel;
   /** Sternhimmel (AST-005), nur wenn mit `sky` angefordert. */
   sky?: SkyView;
+  /** Gebäude und Bewuchs (TER-004), nur wenn mit `obstacles` angefordert. */
+  obstacles?: ObstacleSceneView;
 }
 
 // ---- Sternhimmel (AST-005, P3 Etappe 2) ----
@@ -623,8 +711,18 @@ export const demImport = (path: string) => invoke<DemStatus>("dem_import", { pat
 export const terrainHeight = (latitudeDeg: number, longitudeDeg: number) =>
   invoke<number | null>("terrain_height", { latitudeDeg, longitudeDeg });
 
-export const lineOfSight = (camera: GroundPoint, target: GroundPoint, refraction: RefractionModel = STANDARD_REFRACTION) =>
-  invoke<Result<LineOfSightReport>>("line_of_sight", { camera, target, refraction: RefractionModel.parse(refraction) });
+export const lineOfSight = (
+  camera: GroundPoint,
+  target: GroundPoint,
+  refraction: RefractionModel = STANDARD_REFRACTION,
+  obstacles: ObstacleOptions | null = null,
+) => invoke<Result<LineOfSightReport>>("line_of_sight", { camera, target, refraction: RefractionModel.parse(refraction), obstacles });
+
+/** 360°-Silhouetten von Gebäuden und Bewuchs am Standort (TER-004). */
+export const obstacleHorizon = (camera: GroundPoint, refraction: RefractionModel, options: ObstacleOptions) =>
+  invoke<Result<ObstacleHorizon>>("obstacle_horizon", {
+    request: { camera, refraction: RefractionModel.parse(refraction), options },
+  });
 
 export const compare = (observers: GroundPoint[], targets: GroundPoint[], refraction: RefractionModel = STANDARD_REFRACTION) =>
   invoke<Comparison>("compare", { observers, targets, refraction: RefractionModel.parse(refraction) });
@@ -645,6 +743,8 @@ export interface SceneRequest {
   refraction?: RefractionModel;
   /** Sternhimmel: Einstellungen und gesuchtes Objekt. */
   sky?: { options: SkyOptions; targetId: string | null };
+  /** Hindernis-Ebenen (TER-004). */
+  obstacles?: ObstacleOptions | null;
 }
 
 export async function scene(request: SceneRequest): Promise<Result<Scene>> {
@@ -655,6 +755,7 @@ export async function scene(request: SceneRequest): Promise<Result<Scene>> {
       maxDistanceM: request.maxDistanceM ?? null,
       refraction: RefractionModel.parse(request.refraction ?? STANDARD_REFRACTION),
       sky: request.sky ?? null,
+      obstacles: request.obstacles ?? null,
     },
   });
 }

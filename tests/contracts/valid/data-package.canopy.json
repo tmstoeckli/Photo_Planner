@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "id": "eth.canopy.9979ca204186",
+  "label": "Vegetationshöhe 46,52–46,58° N, 8,95–9,05° O (ETH 2020, 10 m)",
+  "region": {
+    "name": "Testgebiet (synthetische Kacheln)",
+    "bbox": {
+      "minLatitudeDeg": 46.52,
+      "minLongitudeDeg": 8.95,
+      "maxLatitudeDeg": 46.58,
+      "maxLongitudeDeg": 9.05
+    }
+  },
+  "crs": "EPSG:4326",
+  "verticalReference": "UNKNOWN",
+  "resolutionM": 10.0,
+  "layers": [
+    "canopy"
+  ],
+  "licenceRegisterId": "eth-canopy-height",
+  "checksum": {
+    "algorithm": "SHA-256",
+    "value": "4f8fc6452edbe2b95e6d0f305280a160ec635e7ae36313f28d67ecdd0b3d319c"
+  },
+  "sizeBytes": 864056,
+  "dataDate": "2022-01-20T20:31:27Z",
+  "expiresAt": null,
+  "files": [
+    {
+      "path": "canopy.bin",
+      "sizeBytes": 864056,
+      "sha256": "83678257f257cfe320b944c3f0368eb6b850dc99280c3482adb8f7535fc88cc1"
+    }
+  ],
+  "sourceUrl": "https://libdrive.ethz.ch/public.php/dav/files/cO8or7iOe5dT2Rt/3deg_cogs/ETH_GlobalCanopyHeight_10m_2020_N45E006_Map.tif"
+}

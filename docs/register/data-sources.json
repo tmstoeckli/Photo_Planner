@@ -152,7 +152,9 @@
       "usedIn": [
         "tests/",
         "crates/geo/tests/",
-        "crates/storage/tests/"
+        "crates/storage/tests/",
+        "crates/viewfinder/tests/",
+        "crates/offline/tests/"
       ],
       "notes": "Alle Fixtures sind als SYNTHETISCH gekennzeichnet."
     },
@@ -217,9 +219,11 @@
       "usedIn": [
         "apps/desktop/src/MapView.tsx",
         "apps/desktop/src/offline.ts",
-        "crates/offline/src/jobs.rs"
+        "crates/offline/src/jobs.rs",
+        "crates/places/src/buildings.rs",
+        "apps/desktop/src-tauri/src/obstacles.rs"
       ],
-      "notes": "Lizenz vom Auftraggeber am 2026-12-15 bestätigt (Gate D, P1-Abschluss). Kostenlos, kommerziell nutzbar. Weitergabe veränderter Datenbanken nur unter ODbL (Share-Alike). Kartenkacheln kommen nicht von OSM, sondern von OpenFreeMap (eigener Eintrag). P1: nur online nach Zustimmung, Namensnennung in der Karte. P2 Etappe 4: Offline-Grundkarte aus Protomaps-Builds (eigener Eintrag protomaps-basemap); Namensnennung im Kartenstil."
+      "notes": "Lizenz vom Auftraggeber am 2026-12-15 bestätigt (Gate D, P1-Abschluss). Kostenlos, kommerziell nutzbar. Weitergabe veränderter Datenbanken nur unter ODbL (Share-Alike). Kartenkacheln kommen nicht von OSM, sondern von OpenFreeMap (eigener Eintrag). P1: nur online nach Zustimmung, Namensnennung in der Karte. P2 Etappe 4: Offline-Grundkarte aus Protomaps-Builds (eigener Eintrag protomaps-basemap); Namensnennung im Kartenstil. P3 Etappe 5 (TER-004): Gebäudegrundrisse und -höhen (Ebene buildings der Protomaps-Grundkarte, Zoom 14) als Hindernis-Ebene; nur lokal ausgewertet, nicht weitergegeben. Im Testgebiet Interlaken haben rund 6 % der Gebäude eine Höhenangabe; die übrigen gelten mit 10 m als geschätzt."
     },
     {
       "id": "openfreemap-tiles",
@@ -289,7 +293,7 @@
       "offlineCaching": "yes",
       "redistribution": "unknown",
       "commercialUse": "yes",
-      "status": "open",
+      "status": "cleared",
       "bundledInRelease": false,
       "usedIn": [
         "crates/offline/src/jobs.rs",
@@ -298,7 +302,7 @@
         "apps/desktop/src/offline.ts",
         "crates/offline/tests/offline_uc01.rs"
       ],
-      "notes": "Auftraggeber 2026-12-15: «Protomaps-Auszug» als Offline-Grundkarte gewählt. Die App lädt nur einen Gebietsauszug (HTTP-Range-Anfragen auf die Build-Datei, wie «pmtiles extract»), nach Prognose und Bestätigung. Nutzungsbedingungen der Build-Ablage (Abrufmenge, kommerzielle Nutzung, Verfügbarkeit) sind von der Entwicklung nicht abschliessend geprüft: Lizenzentscheid beim Auftraggeber, bis dahin «open» und nicht ausgeliefert. Online-Kacheln von Protomaps (API-Schlüssel) werden nicht verwendet. Testauszug Berner Oberland bis Zoom 14 (8,7 MB) in data/offline-test/ (git-ignoriert)."
+      "notes": "Auftraggeber 2026-12-15: «Protomaps-Auszug» als Offline-Grundkarte gewählt. Die App lädt nur einen Gebietsauszug (HTTP-Range-Anfragen auf die Build-Datei, wie «pmtiles extract»), nach Prognose und Bestätigung. Nutzungsbedingungen der Build-Ablage (Abrufmenge, kommerzielle Nutzung, Verfügbarkeit) sind von der Entwicklung nicht abschliessend geprüft: Lizenzentscheid beim Auftraggeber, bis dahin «open» und nicht ausgeliefert. Online-Kacheln von Protomaps (API-Schlüssel) werden nicht verwendet. Testauszug Berner Oberland bis Zoom 14 (8,7 MB) in data/offline-test/ (git-ignoriert). Lizenzentscheid: vom Auftraggeber am 2026-12-17 bestätigt (P3 Etappe 5); weiterhin nicht mitgeliefert, nur als Paket geladen."
     },
     {
       "id": "protomaps-fonts",
@@ -311,14 +315,14 @@
       "offlineCaching": "yes",
       "redistribution": "yes",
       "commercialUse": "yes",
-      "status": "open",
+      "status": "cleared",
       "bundledInRelease": false,
       "usedIn": [
         "crates/offline/src/jobs.rs",
         "apps/desktop/src-tauri/src/offline.rs",
         "apps/desktop/src/offline.ts"
       ],
-      "notes": "Wird mit der ersten Grundkarte als eigenes Paket (protomaps.glyphs, ≈ 0,7 MB) geladen. OFL erlaubt Weitergabe mit Lizenztext; Bestätigung durch den Auftraggeber offen."
+      "notes": "Wird mit der ersten Grundkarte als eigenes Paket (protomaps.glyphs, ≈ 0,7 MB) geladen. OFL erlaubt Weitergabe mit Lizenztext; Bestätigung durch den Auftraggeber offen. Lizenz OFL 1.1 vom Auftraggeber am 2026-12-17 bestätigt."
     },
     {
       "id": "hipparcos",
@@ -429,6 +433,29 @@
         "apps/desktop/src-tauri/src/skyquality.rs"
       ],
       "notes": "Entscheid Auftraggeber 2026-12-15 (OpenNGC, CC BY-SA 4.0). Download-Freigabe und Entscheid «mitliefern», «alle Objekte, Umriss als Ellipse», Mindesthöhe 30° am 2026-12-17. Share-Alike: Der Auszug (abgeleitete Datenbank) steht unter CC BY-SA 4.0 und trägt Quelle und Lizenz im Dateikopf; der übrige Code der App ist davon nicht betroffen (getrennte Datendatei). OpenNGC beruht auf NED, HyperLeda, SIMBAD, HEASARC und den NGC/IC-Notizen von Harold Corwin; deren Danksagungen stehen in THIRD_PARTY_NOTICES.md. Deutsche Objektnamen sind eine eigene Liste (crates/sky/src/deepsky.rs). Lizenz CC BY-SA 4.0 (mitgelieferter Auszug) vom Auftraggeber am 2026-12-17 bestätigt."
+    },
+    {
+      "id": "eth-canopy-height",
+      "name": "ETH Global Canopy Height 2020 – Vegetationshöhe weltweit, 10 m (Lang, Jetz, Schindler & Wegner 2023)",
+      "kind": "dataset",
+      "origin": "ETH Zürich, EcoVision Lab; Projektseite https://langnico.github.io/globalcanopyheight; Kacheln 3° × 3° (Cloud-optimiertes GeoTIFF) in der öffentlichen Freigabe https://libdrive.ethz.ch/public.php/dav/files/cO8or7iOe5dT2Rt/3deg_cogs",
+      "version": "ETH Global Canopy Height 2020 v1 (10 m); Kachel N45E006 Stand 2022-01-20 (Last-Modified), 407 025 206 Byte; UInt8 in Metern, 255 = keine Daten, LZW",
+      "licence": "CC BY 4.0 (Projektseite: «provided free of charge, without restriction of use», Creative Commons Attribution 4.0 International)",
+      "attribution": "Vegetationshöhe: ETH Global Canopy Height 2020 – Lang, N., Jetz, W., Schindler, K. & Wegner, J. D. (2023). A high-resolution canopy height model of the Earth. Nature Ecology & Evolution. https://doi.org/10.1038/s41559-023-02206-6 (CC BY 4.0)",
+      "offlineCaching": "yes",
+      "redistribution": "yes",
+      "commercialUse": "yes",
+      "status": "cleared",
+      "bundledInRelease": false,
+      "usedIn": [
+        "crates/offline/src/canopy.rs",
+        "crates/offline/src/jobs.rs",
+        "crates/offline/examples/canopy_extract.rs",
+        "crates/geo/src/obstacles.rs",
+        "apps/desktop/src-tauri/src/obstacles.rs",
+        "apps/desktop/src/OfflinePanel.tsx"
+      ],
+      "notes": "Lizenz im Lizenzvergleich P3 als «bestätigt CC BY 4.0» geführt; Download-Freigabe des Auftraggebers am 2026-12-17 («Nur Ausschnitt»: Gebiet 46,55–46,85° N, 7,70–8,00° O aus N45E006 per Range-Anfragen, 5,5 MB geladen, nach data/canopy/, git-ignoriert). Lieferung als Paket über den Download-Manager (Entscheid 2026-12-17): Gebietsauszug bis 0,5° × 0,5° per Range-Anfragen, nur nach Prognose und Bestätigung. Zitierpflicht: Datensatz und Artikel (Projektseite). Stand der Vegetation 2020; Fehler einige Meter; im Testgebiet sind Seen und Ortskerne ohne Wert (255). Nicht mitgeliefert. Lizenz CC BY 4.0 (Paket, nicht mitgeliefert) vom Auftraggeber am 2026-12-17 bestätigt."
     }
   ],
   "softwareDependencies": [

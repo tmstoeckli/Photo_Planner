@@ -55,7 +55,7 @@ Stand: 2026-12-15 · Branch `main`
   `DataPackage` additiv erweitert. Testpakete in `data/offline-test/` (git-ignoriert, neu laden mit
   `cargo run -p pp-offline --example offline_testdata -- run`). Bericht: [docs/p2-etappe4-bericht.md](docs/p2-etappe4-bericht.md),
   [ADR-0016](docs/adr/0016-offline-pakete.md) (akzeptiert). Handtest bestanden (2026-12-15), committet und gepusht.
-  Offen: Lizenzentscheid `protomaps-basemap`/`protomaps-fonts` (Register **open**, nicht ausgeliefert). **Nächste Etappe nur auf Auftrag**
+  Lizenzentscheid `protomaps-basemap`/`protomaps-fonts`: am 2026-12-17 bestätigt (Register **cleared**, nicht ausgeliefert). **Nächste Etappe nur auf Auftrag**
   (Vorschlag: Etappe 5 Oberfläche, braucht Geocoding-Entscheid).
 - **P2 Etappe 5 umgesetzt (Ortssuche offline, Nachtmodus, Layouts; GEO-002, UX-001/002):** neuer Crate `pp-places`
   (Namensindex aus den Grundkarten-Paketen, Koordinatenparser WGS84/Grad-Minuten-Sekunden/LV95/LV03), Befehl
@@ -95,6 +95,15 @@ Stand: 2026-12-15 · Branch `main`
   `pp-skyquality::object` und Befehl `sky_object_window`, Panel «Sichtbarkeitsfenster» mit Höhenkurve. Mindesthöhe 30°.
   Bericht: [docs/p3-etappe4-bericht.md](docs/p3-etappe4-bericht.md), [ADR-0021](docs/adr/0021-deep-sky.md) (akzeptiert,
   Freigabe 2026-12-17). Handtest bestanden (2026-12-17), committet und gepusht.
+- **P3 Etappe 5 umgesetzt (Gebäude und Bewuchs, TER-004):** `pp-geo::obstacles` (Hinderniskante je Azimut und
+  Sichtlinienprüfung je Ebene, Abdeckung, Aussage nie «garantiert frei»), Gebäude aus der Grundkarte
+  (`pp-places::buildings`, Zoom 14, Höhe sonst 10 m «geschätzt», 2 km), Bewuchs als Paket `eth.canopy.*`
+  (`pp-offline::canopy`, Gebietsauszug ≤ 0,5° per Range-Anfragen aus den ETH-Kacheln, Bewuchs ab 10 m, 1 km),
+  Silhouetten im Sucher (`pp-viewfinder::obstacles`) und im 360°-Horizont, Befehl `obstacle_horizon`, Schalter unter
+  dem Sucher, Option im Download-Manager. Testausschnitt `data/canopy/canopy-interlaken.bin` (aus
+  `cargo run -p pp-offline --example canopy_extract`). Bericht: [docs/p3-etappe5-bericht.md](docs/p3-etappe5-bericht.md),
+  [ADR-0022](docs/adr/0022-gebaeude-vegetation.md) (akzeptiert, Freigabe 2026-12-17). Lizenzen ETH CC BY 4.0 und Protomaps bestätigt.
+  Handtest bestanden (2026-12-17), committet und gepusht.
 
 ## Arbeitsweise
 Entwickelt wird **nur auf diesem Rechner** (ADR-0012). Massgebend ist `main` im lokalen Repository;

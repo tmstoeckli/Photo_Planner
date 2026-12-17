@@ -2,14 +2,15 @@
  * 360°-Horizont (TER-003): Geländekante rund um den Standort aus der Horizontmaske des Kerns, mit dem
  * Unsicherheitsband der Refraktion (TER-005), den Tagesbahnen von Sonne und Mond (dieselben Bahnpunkte
  * wie die Zeitleiste), den Zielen und dem Bildfeld des Suchers. Ein Klick richtet den Sucher auf diesen
- * Azimut aus.
+ * Azimut aus. Seit P3 Etappe 5 zusätzlich die Silhouetten von Gebäuden (grau) und Bewuchs (grün, TER-004).
  *
  * Gerechnet wird im Kern; hier wird nur gezeichnet. Ob ein Bahnpunkt vor oder hinter dem Gelände liegt,
  * wird für die Darstellung zwischen zwei Maskenpunkten linear interpoliert – massgebend für Zeiten sind
  * die Kontakte in «Sonne und Mond» (Kern, feineres Raster).
  */
 import { useRef, useState } from "react";
-import type { BodyView, DayEvents, HorizonMask, TrackPoint } from "./api.ts";
+import type { BodyView, DayEvents, HorizonMask, ObstacleHorizon, TrackPoint } from "./api.ts";
+import { edgeText, obstacleAt, obstacleRuns } from "./obstacles.ts";
 import { localTime } from "./SkyEvents.tsx";
 
 const W = 1000;
@@ -66,6 +67,8 @@ export interface PanoramaTarget {
 
 interface Props {
   mask: HorizonMask;
+  /** Silhouetten von Gebäuden und Bewuchs (TER-004), falls berechnet. */
+  obstacles?: ObstacleHorizon | null;
   events: DayEvents | null;
   bodies: BodyView[] | null;
   targets: PanoramaTarget[];
@@ -76,11 +79,20 @@ interface Props {
 
 const COMPASS = ["N", "NO", "O", "SO", "S", "SW", "W", "NW"];
 
-export function HorizonPanorama({ mask, events, bodies, targets, view, onAim }: Props) {
+export function HorizonPanorama({ mask, obstacles = null, events, bodies, targets, view, onAim }: Props) {
   const svg = useRef<SVGSVGElement>(null);
   const [hover, setHover] = useState<number | null>(null);
   const pts = mask.points.filter((p) => p.elevationDeg > -89);
-  const maxH = Math.max(0, ...pts.map((p) => p.elevationBandDeg?.[1] ?? p.elevationDeg), ...targets.map((t) => t.elevationDeg));
+  // Nahe Hindernisse können sehr hoch stehen; die Skala reicht für sie höchstens bis 45°.
+  const obstacleMax = obstacles
+    ? Math.min(45, Math.max(-90, ...obstacles.buildings.points.map((p) => p.elevationDeg), ...obstacles.vegetation.points.map((p) => p.elevationDeg)))
+    : -90;
+  const maxH = Math.max(
+    0,
+    obstacleMax,
+    ...pts.map((p) => p.elevationBandDeg?.[1] ?? p.elevationDeg),
+    ...targets.map((t) => t.elevationDeg),
+  );
   const minH = Math.min(-1, ...pts.map((p) => p.elevationDeg));
   const lo = Math.floor(minH) - 1;
   const hi = Math.max(10, Math.ceil(maxH + 8));
@@ -136,6 +148,20 @@ export function HorizonPanorama({ mask, events, bodies, targets, view, onAim }: 
         <line className="pn-zero" x1={0} x2={W} y1={y(0)} y2={y(0)} />
         {band && <path className="pn-band" d={band} />}
         <path className="pn-terrain" d={terrain} />
+        {obstacles &&
+          (["vegetation", "buildings"] as const).map((kind) =>
+            obstacleRuns(obstacles[kind].points, obstacles.stepDeg).map((run, i) => {
+              const a = run[0]!;
+              const b = run[run.length - 1]!;
+              const d = `M${x(a.azimuthDeg).toFixed(1)},${BOTTOM} ${run
+                .map((p) => `L${x(p.azimuthDeg).toFixed(1)},${y(p.elevationDeg).toFixed(1)}`)
+                .join(" ")} L${(x(b.azimuthDeg) + (obstacles.stepDeg / 360) * W).toFixed(1)},${y(b.elevationDeg).toFixed(1)} L${(
+                x(b.azimuthDeg) +
+                (obstacles.stepDeg / 360) * W
+              ).toFixed(1)},${BOTTOM} Z`;
+              return <path key={`${kind}${i}`} className={`pn-obstacle pn-obstacle-${kind}`} d={d} />;
+            }),
+          )}
         {gaps.map((p) => (
           <rect key={p.azimuthDeg} className="pn-gap" x={x(p.azimuthDeg)} y={BOTTOM - 4} width={Math.max(1, (mask.stepDeg / 360) * W)} height={4} />
         ))}
@@ -184,13 +210,17 @@ export function HorizonPanorama({ mask, events, bodies, targets, view, onAim }: 
             Azimut {fmt(hover)}° · Geländekante {hoverEdge > -89 ? `${fmt(hoverEdge, 2)}°` : "keine (Kimm)"}
             {hoverPoint.elevationDeg > -89 && ` · ${fmt(hoverPoint.distanceM / 1000)} km entfernt`}
             {hoverPoint.elevationBandDeg && ` · Band ${fmt(hoverPoint.elevationBandDeg[0], 2)}° … ${fmt(hoverPoint.elevationBandDeg[1], 2)}°`}
-            {hoverPoint.coverageM < mask.maxDistanceM && ` · Höhendaten nur bis ${fmt(hoverPoint.coverageM / 1000)} km`} · Klick richtet den Sucher aus
+            {hoverPoint.coverageM < mask.maxDistanceM && ` · Höhendaten nur bis ${fmt(hoverPoint.coverageM / 1000)} km`}
+            {obstacles && ` · ${edgeText("Gebäude", obstacleAt(obstacles.buildings.points, obstacles.stepDeg, hover))}`}
+            {obstacles && ` · ${edgeText("Bewuchs", obstacleAt(obstacles.vegetation.points, obstacles.stepDeg, hover), "Lage unsicher")}`} · Klick richtet
+            den Sucher aus
           </>
         ) : (
           <>
             Gelände bis {fmt(mask.maxDistanceM / 1000, 0)} km, Schritt {fmt(mask.stepDeg, 2)}°
             {band ? ", heller Saum = Refraktionsband" : ""}; Bahnen: durchgezogen vor, gestrichelt hinter dem Gelände; Punkte = volle Stunden
             {!mask.complete && " · rote Marken unten: Höhendaten fehlen vor der Suchdistanz"}
+            {obstacles && " · grau: Gebäude, grün: Bewuchs"}
           </>
         )}
       </p>

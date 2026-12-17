@@ -52,6 +52,7 @@ const KIND_TEXT: Record<string, string> = {
   glyphs: "Schriften",
   stars: "Sternkatalog",
   lightpollution: "Lichtverschmutzung",
+  canopy: "Vegetationshöhe",
 };
 
 export function OfflinePanel(p: Props) {
@@ -66,6 +67,7 @@ export function OfflinePanel(p: Props) {
   const [basemap, setBasemap] = useState(true);
   const [maxZoom, setMaxZoom] = useState(14);
   const [stars, setStars] = useState(false);
+  const [canopy, setCanopy] = useState(false);
   const [starImport, setStarImport] = useState<string | null>(null);
   const [lightImport, setLightImport] = useState<string | null>(null);
   const [plan, setPlan] = useState<DownloadPlan | null>(null);
@@ -105,7 +107,7 @@ export function OfflinePanel(p: Props) {
     setPlan(null);
     setPlanning(true);
     try {
-      setPlan(await offlinePlan({ bbox, regionName: regionName.trim() || "Gebiet", dem, basemap, maxZoom, stars }));
+      setPlan(await offlinePlan({ bbox, regionName: regionName.trim() || "Gebiet", dem, basemap, maxZoom, stars, canopy }));
     } catch (e) {
       setError(errText(e));
     } finally {
@@ -385,15 +387,20 @@ export function OfflinePanel(p: Props) {
           <input type="checkbox" checked={stars} onChange={(e) => setStars(e.target.checked)} />
           Sternkatalog (Hipparcos, ESA; 53 MB laden, 4.7 MB Paket; nur nicht kommerziell)
         </label>
+        <label className="check">
+          <input type="checkbox" checked={canopy} onChange={(e) => setCanopy(e.target.checked)} />
+          Vegetationshöhe (ETH Global Canopy Height 2020, 10 m; Gebiet höchstens 0,5° × 0,5°)
+        </label>
       </div>
       {problem && <p className="warn">{problem}</p>}
       <p className="muted">
         Die Prognose fragt nur Kopfdaten ab (Grössen, Verzeichnis der Grundkarte) bei
         {dem && " copernicus-dem-30m.s3.amazonaws.com"}
         {basemap && " build-metadata.protomaps.dev, build.protomaps.com"}
-        {stars && " vizier.cfa.harvard.edu"}. Heruntergeladen wird erst nach deiner Bestätigung.
+        {stars && " vizier.cfa.harvard.edu"}
+        {canopy && " libdrive.ethz.ch"}. Heruntergeladen wird erst nach deiner Bestätigung.
       </p>
-      <button type="button" disabled={!!problem || planning || running || (!dem && !basemap && !stars)} onClick={() => void makePlan()}>
+      <button type="button" disabled={!!problem || planning || running || (!dem && !basemap && !stars && !canopy)} onClick={() => void makePlan()}>
         {planning ? "Prognose läuft …" : "Prognose abrufen"} <span className="badge online">online</span>
       </button>
 

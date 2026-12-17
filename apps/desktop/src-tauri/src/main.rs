@@ -8,6 +8,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod dem_store;
+mod obstacles;
 mod offline;
 mod sky;
 mod skyquality;
@@ -71,6 +72,7 @@ pub(crate) struct AppState {
     search: SearchControl,
     offline: offline::OfflineState,
     sky: sky::SkyCache,
+    obstacles: obstacles::ObstacleCache,
 }
 
 /// Zustand der laufenden Rückwärtssuche (höchstens eine gleichzeitig).
@@ -90,7 +92,7 @@ fn lock(state: &AppState) -> CmdResult<std::sync::MutexGuard<'_, ProjectStore>> 
     })
 }
 
-fn dem_read(state: &AppState) -> CmdResult<std::sync::RwLockReadGuard<'_, dem_store::DemStore>> {
+pub(crate) fn dem_read(state: &AppState) -> CmdResult<std::sync::RwLockReadGuard<'_, dem_store::DemStore>> {
     state
         .dem
         .read()
@@ -125,7 +127,7 @@ fn photo_calc(request: pp_calc::PhotoCalcRequest) -> CmdResult<CalculationResult
 }
 
 /// Setzt den Rechenzeitpunkt (FR-003). Der Kern liest keine Systemuhr; das macht die Anwendungsschicht.
-fn stamp<T>(mut result: CalculationResult<T>) -> CalculationResult<T> {
+pub(crate) fn stamp<T>(mut result: CalculationResult<T>) -> CalculationResult<T> {
     result.calculated_at = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .ok()
@@ -284,13 +286,13 @@ fn terrain_height(state: tauri::State<'_, AppState>, latitude_deg: f64, longitud
 /// Punkt auf dem Gelände plus Höhe darüber.
 #[derive(Debug, Clone, Copy, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct GroundPoint {
+pub(crate) struct GroundPoint {
     latitude_deg: f64,
     longitude_deg: f64,
     height_above_ground_m: f64,
 }
 
-fn on_ground(dem: &dyn ElevationModel, p: GroundPoint) -> CmdResult<GeodeticPosition> {
+pub(crate) fn on_ground(dem: &dyn ElevationModel, p: GroundPoint) -> CmdResult<GeodeticPosition> {
     if !p.height_above_ground_m.is_finite() || !(0.0..=500.0).contains(&p.height_above_ground_m) {
         return Err(CommandError::new("E_OUT_OF_RANGE", "Höhe über Grund: 0 m bis 500 m"));
     }
@@ -315,6 +317,9 @@ struct LineOfSightReport {
     line: LineOfSight,
     refraction: RefractionModel,
     variants: Vec<RefractionVariant>,
+    /// Prüfung gegen Gebäude und Bewuchs (TER-004), wenn angefordert.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    obstacles: Option<pp_geo::obstacles::SightObstacles>,
 }
 
 #[tauri::command]
@@ -323,6 +328,7 @@ fn line_of_sight(
     camera: GroundPoint,
     target: GroundPoint,
     refraction: Option<RefractionModel>,
+    obstacles: Option<obstacles::ObstacleOptions>,
 ) -> CmdResult<CalculationResult<LineOfSightReport>> {
     let model = refraction.unwrap_or_default().validate()?;
     let dem = dem_read(&state)?;
@@ -331,14 +337,20 @@ fn line_of_sight(
         refraction_coefficient: model.atmosphere().terrain_k,
         ..LineOfSightSettings::default()
     };
-    let r = los(&on_ground(set, camera)?, &on_ground(set, target)?, set, settings)?;
+    let (cam, tgt) = (on_ground(set, camera)?, on_ground(set, target)?);
+    let r = los(&cam, &tgt, set, settings)?;
     let variants = refraction_variants(&r.value, model);
+    let obstacle_check = match obstacles {
+        Some(o) => Some(obstacles::line_check(&state, &cam, &tgt, set, o, model)?),
+        None => None,
+    };
     let mut result = CalculationResult {
         schema_version: r.schema_version,
         value: LineOfSightReport {
             line: r.value,
             refraction: model,
             variants,
+            obstacles: obstacle_check,
         },
         units: r.units,
         method: r.method,
@@ -551,6 +563,9 @@ struct SceneRequest {
     /// Sternhimmel (AST-005); fehlt er, zeigt der Sucher keine Sterne.
     #[serde(default)]
     sky: Option<SceneSky>,
+    /// Hindernis-Ebenen (TER-004); fehlt das Feld, zeigt der Sucher keine.
+    #[serde(default)]
+    obstacles: Option<obstacles::ObstacleOptions>,
 }
 
 /// Himmel im Sucher: Einstellungen und gesuchtes Objekt.
@@ -611,6 +626,31 @@ async fn scene(app: tauri::AppHandle, request: SceneRequest) -> CmdResult<Calcul
                 });
             }
             result.value.sky = Some(view);
+        }
+        if let Some(options) = request.obstacles {
+            let h = obstacles::horizon_at(&state, &input.camera, set, options, input.refraction)?;
+            let target = match &input.target {
+                Some(t) => Some(obstacles::line_check(
+                    &state,
+                    &input.camera,
+                    t,
+                    set,
+                    options,
+                    input.refraction,
+                )?),
+                None => None,
+            };
+            for s in &h.sources {
+                if !result.sources.contains(s) {
+                    result.sources.push(s.clone());
+                }
+            }
+            for w in &h.warnings {
+                if !result.warnings.iter().any(|x| x.message == w.message) {
+                    result.warnings.push(w.clone());
+                }
+            }
+            result.value.obstacles = Some(pp_viewfinder::obstacles::obstacle_view(&result.value, &h.value, target));
         }
         Ok(stamp(result))
     })
@@ -710,6 +750,7 @@ fn main() {
                 search: SearchControl::default(),
                 offline: offline::OfflineState::open(&dir)?,
                 sky: sky::SkyCache::default(),
+                obstacles: obstacles::ObstacleCache::default(),
             });
             // Bereits importierte Kacheln im Hintergrund laden (Start nicht blockieren).
             let handle = app.handle().clone();
@@ -754,6 +795,7 @@ fn main() {
             offline::place_search,
             sky::sky_search,
             sky::sky_import,
+            obstacles::obstacle_horizon,
             skyquality::sky_quality,
             skyquality::sky_object_window,
             skyquality::lightpollution_import

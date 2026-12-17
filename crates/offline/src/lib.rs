@@ -8,9 +8,11 @@
 //! * [`pmtiles`]: PMTiles v3 lesen, Gebietsauszug planen und schreiben (Grundkarte Protomaps, ODbL).
 //! * [`copernicus`]: Kachelnamen und Adressen des Copernicus DEM GLO-30 (AWS Open Data).
 //! * [`relief`]: Schummerung und Höhenlinien als PNG-Kacheln aus dem lokalen Höhenmodell.
+//! * [`canopy`]: Gebietsauszug der Vegetationshöhe (ETH Global Canopy Height, Range-Anfragen, TER-004).
 //!
 //! Netzwerk wird nur in [`fetch`] benutzt und nur, wenn die Oberfläche einen Download auslöst.
 
+pub mod canopy;
 pub mod copernicus;
 pub mod fetch;
 pub mod jobs;

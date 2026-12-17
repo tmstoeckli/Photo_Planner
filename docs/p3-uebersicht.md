@@ -41,7 +41,8 @@ Jeder Download wird zu Beginn der jeweiligen Etappe einzeln beim Auftraggeber an
 | 2 Sterne und Sternbilder im Sucher | **abgenommen** (Handtest bestanden 2026-12-16), committet und gepusht; [ADR-0019](adr/0019-sternhimmel.md) freigegeben (2026-12-16) | [p3-etappe2-bericht.md](p3-etappe2-bericht.md) |
 | 3 Milchstrasse und Himmelsqualität | **abgenommen** (Handtest bestanden 2026-12-17, ohne Atlas-Import), committet und gepusht; [ADR-0020](adr/0020-milchstrasse-himmelsqualitaet.md) freigegeben (2026-12-17); Falchi-Atlas folgt (Anfrage durch den Auftraggeber) | [p3-etappe3-bericht.md](p3-etappe3-bericht.md) |
 | 4 Deep-Sky (UC-03) | **abgenommen** (Handtest bestanden 2026-12-17), committet und gepusht; [ADR-0021](adr/0021-deep-sky.md) freigegeben (2026-12-17) | [p3-etappe4-bericht.md](p3-etappe4-bericht.md) |
-| 5–6 | offen, nur auf Auftrag | – |
+| 5 Gebäude und Vegetation | **abgenommen** (Handtest bestanden 2026-12-17), committet und gepusht; [ADR-0022](adr/0022-gebaeude-vegetation.md) freigegeben (2026-12-17) | [p3-etappe5-bericht.md](p3-etappe5-bericht.md) |
+| 6 | offen, nur auf Auftrag | – |
 
 ## 3. Entscheide
 
@@ -64,12 +65,14 @@ Jeder Download wird zu Beginn der jeweiligen Etappe einzeln beim Auftraggeber an
 | 2026-12-17 | Milchstrasse im Sucher | **Band ±10° und Zentrum** (Sgr A*), dazu Höhe/Azimut und Fenster der Nacht |
 | 2026-12-17 | Downloads Etappe 4 | **freigegeben**: OpenNGC v20260501 (GitHub mattiaverga/OpenNGC): NGC.csv, addendum.csv, NGC_guide.txt (zusammen ≈ 3,9 MB); Lizenz CC BY-SA 4.0 an der Quelle geprüft, vom Auftraggeber bestätigt (2026-12-17) |
 | 2026-12-17 | Deep-Sky in der App | **mitliefern** (Auszug); **alle** echten Objekte, Umriss als **Ellipse**; Mindesthöhe im Sichtbarkeitsfenster **30°** (einstellbar) |
+| 2026-12-17 | Downloads Etappe 5 | **freigegeben («Nur Ausschnitt»)**: ETH Global Canopy Height 2020, Kachel N45E006, nur 46,55–46,85° N / 7,70–8,00° O per Range-Anfragen (5,5 MB geladen); Lizenz CC BY 4.0, vom Auftraggeber bestätigt (2026-12-17) |
+| 2026-12-17 | Protomaps-Lizenz | Grundkarte (`protomaps-basemap`) und Schriften (`protomaps-fonts`) **bestätigt**; weiterhin als Paket geladen, nicht mitgeliefert |
+| 2026-12-17 | Gebäude und Vegetation | Gebäude **OSM aus der Grundkarte** (Höhe aus OSM, sonst 10 m «geschätzt»); Vegetation als **Paket per Download**; Reichweite **Gebäude 2 km, Bewuchs 1 km** |
 | 2026-12-15 | Projektorganisation | Ordner, Tags, Favoriten, Varianten, Notizen, Checklisten und Einsätze; **EXIF aus eigenen Fotos einlesen** (freizügig lizenzierte Rust-Bibliothek, Eintrag ins Register) |
 
 ## 4. Offen aus P2
 
-- **Protomaps:** Der Lizenzentscheid zu Grundkarte und Schriften steht aus. Er betrifft auch die Ortsnamen und die
-  OSM-Gebäude in Etappe 5.
+- **Protomaps:** Lizenzentscheid zu Grundkarte und Schriften am 2026-12-17 bestätigt (erledigt).
 - **HTTPS-Bibliotheken:** Die Bestätigung der neuen freizügigen Lizenzen (ISC, BSD-3, Zlib, CDLA-Permissive-2.0)
   steht aus.
 - **Sony-Profile:** Die Werte werden später zusammen mit weiteren Daten geprüft.
