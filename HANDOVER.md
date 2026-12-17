@@ -141,7 +141,10 @@ Stand: 2026-12-15 · Branch `main`
   `crates/skyquality/tests/uc02_milky_way.rs` gegen `tests/reference/tools/make_milkyway_uc02.py`. Bericht:
   [docs/p3-etappe10-bericht.md](docs/p3-etappe10-bericht.md), [ADR-0027](docs/adr/0027-milchstrassenbogen-panorama-raster.md)
   (akzeptiert, Freigabe 2026-12-17). Gerade Rahmen im Horizont nach dem ersten Handtest. Handtest bestanden
-  (2026-12-17), committet und gepusht. Damit sind UC-02 und UC-03 abgenommen; offen ist der Abschluss von P3.
+  (2026-12-17), committet und gepusht. Damit sind UC-02 und UC-03 abgenommen.
+- **P3 abgeschlossen und abgenommen (2026-12-17):** Abnahmematrix aller 16 P3-Anforderungen, Abweichungen als
+  P4-Backlog, HTTPS-Lizenzen bestätigt. Bericht: [docs/p3-abschlussbericht.md](docs/p3-abschlussbericht.md).
+  P4 erst nach ausdrücklichem Auftrag.
 
 ## Arbeitsweise
 Entwickelt wird **nur auf diesem Rechner** (ADR-0012). Massgebend ist `main` im lokalen Repository;
@@ -149,9 +152,9 @@ keine Pull Requests, keine GitHub-CI. Vor jedem Commit `npm run verify` (alle Pr
 GitHub (`origin`) dient nur als Sicherungskopie (`git push origin main`). P1 Etappe 1+2 liegen auf `main`
 (Commit `2d6dbda`); PR #1 wurde ohne Merge geschlossen.
 
-## Prüfstand (zuletzt lokal ausgeführt 2026-12-15)
-`npm run verify`: Format, Clippy, `cargo test` (205/205), `npm run check`
-(Vitest 75/75 + 54/54, Schema-Drift, Lizenzregister), `npm audit` – alles grün (Stand P3 Etappe 1). P2 Etappe 1 vom Auftraggeber von Hand geprüft;
+## Prüfstand (zuletzt lokal ausgeführt 2026-12-17)
+`npm run verify`: Format, Clippy, `cargo test` (306/306), `npm run check`
+(Vitest 94/94 + 108/108, Schema-Drift, Lizenzregister), `npm audit` – alles grün (Stand Abschluss P3). P2 Etappe 1 vom Auftraggeber von Hand geprüft;
 Etappen 2 bis 5 ebenfalls (App `target/p2/debug/photoplanner-desktop.exe`). Copernicus-Testkacheln liegen lokal in `data/dem/` (git-ignoriert).
 
 ## Offene Punkte
@@ -165,6 +168,9 @@ Etappen 2 bis 5 ebenfalls (App `target/p2/debug/photoplanner-desktop.exe`). Cope
    (siehe README, Abschnitt Datensicherung). Startet bisher nur von Hand; kein Zeitplan.
 8. **P2-Backlog aus dem P1-Abschluss:** Topo-/Satelliten-/Reliefkarte, Orts-/Gipfelsuche, GPS, Favoriten, Höhenlinien/Schummerung,
    wählbare Refraktion, swisstopo-Daten, eigene Sonnenhöhen im Projekt, Geoidmodell (Liste im Abschlussbericht).
+9. **P4-Backlog aus dem P3-Abschluss:** Gaia-Sterne, «Objekt folgen», echte Nebelumrisse, Deep-Sky-Objekt im
+   Projekt, swisstopo-Gebäude, Falchi-Atlas mit echter Datei prüfen; dazu Geoidgitter, Sichtkegel/Kartenrotation,
+   zweites Fenster, GPS (Liste im [P3-Abschlussbericht](docs/p3-abschlussbericht.md)).
 
 ## Einstieg
 - Überblick: [README.md](README.md) · Entscheidungen: [docs/adr](docs/adr/README.md)

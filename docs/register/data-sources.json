@@ -728,6 +728,6 @@
       "Unicode-3.0",
       "BSD-2-Clause"
     ],
-    "note": "Stand cargo metadata vom 2026-12-14. Automatische Prüfung (z. B. cargo-deny) ist offener Punkt. P2 Etappe 4 (pp-offline, HTTPS über ureq/rustls): neu ISC (ring, untrusted, rustls-webpki), BSD-3-Clause (subtle), Zlib (zlib-rs), CDLA-Permissive-2.0 (webpki-roots: Mozilla-Liste der Stammzertifikate als Daten), Unicode-3.0 (ICU-Daten für URLs). Alle freizügig; Hinweistexte gehören in THIRD_PARTY_NOTICES. Bestätigung durch den Auftraggeber offen. P3 Etappe 6 (pp-photo, EXIF): neu BSD-2-Clause (kamadak-exif, mutate_once), vom Auftraggeber am 2026-12-17 freigegeben."
+    "note": "Stand cargo metadata vom 2026-12-14. Automatische Prüfung (z. B. cargo-deny) ist offener Punkt. P2 Etappe 4 (pp-offline, HTTPS über ureq/rustls): neu ISC (ring, untrusted, rustls-webpki), BSD-3-Clause (subtle), Zlib (zlib-rs), CDLA-Permissive-2.0 (webpki-roots: Mozilla-Liste der Stammzertifikate als Daten), Unicode-3.0 (ICU-Daten für URLs). Alle freizügig; Hinweistexte gehören in THIRD_PARTY_NOTICES. Vom Auftraggeber am 2026-12-17 bestätigt (Abschluss P3). P3 Etappe 6 (pp-photo, EXIF): neu BSD-2-Clause (kamadak-exif, mutate_once), vom Auftraggeber am 2026-12-17 freigegeben."
   }
 }

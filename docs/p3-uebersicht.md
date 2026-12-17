@@ -1,5 +1,7 @@
 # P3 – Übersicht: Astrofotografie und Fotorechner
 
+**P3 abgeschlossen und abgenommen (2026-12-17):** [p3-abschlussbericht.md](p3-abschlussbericht.md).
+
 Stand: 2026-12-15. P2 ist abgeschlossen (Etappen 1–5, Commit `64b1753`, gepusht). Quelle der Anforderungen:
 Pflichtenheft (Zielphase P3, alle MUSS). Lizenzgrundlage: [p3-lizenzvergleich.md](p3-lizenzvergleich.md).
 
@@ -90,12 +92,13 @@ Jeder Download wird zu Beginn der jeweiligen Etappe einzeln beim Auftraggeber an
 | 2026-12-17 | Korrekturprofile | **Profile in der App** (lokale Datenbank), im Einsatz gewählt, Kopie der Werte im Einsatz |
 | 2026-12-17 | UC-02: Raster-Ausschnitt | **Vorschlag aus der Bogenlage**, von Hand änderbar |
 | 2026-12-17 | UC-02: Abnahmefall | **Kleine Scheidegg**, mondlose Nacht im **April 2027** (Neumond 7.4.2027; Nacht 6./7. April, 04:30 MESZ) |
+| 2026-12-17 | Abschluss P3 | **abgenommen**; Abweichungen in den **P4-Backlog**; HTTPS-Lizenzen **bestätigt** |
 
 ## 4. Offen aus P2
 
 - **Protomaps:** Lizenzentscheid zu Grundkarte und Schriften am 2026-12-17 bestätigt (erledigt).
-- **HTTPS-Bibliotheken:** Die Bestätigung der neuen freizügigen Lizenzen (ISC, BSD-3, Zlib, CDLA-Permissive-2.0)
-  steht aus.
+- **HTTPS-Bibliotheken:** neue freizügige Lizenzen (ISC, BSD-3, Zlib, CDLA-Permissive-2.0, Unicode-3.0) vom
+  Auftraggeber am 2026-12-17 bestätigt (erledigt).
 - **Sony-Profile:** Die Werte werden später zusammen mit weiteren Daten geprüft.
 - **Geoidgitter:** Der Entscheid lautet weiterhin «später».
 - **Zurückgestellt:** Sichtkegel und Kartenrotation, zweite Karte als eigenes Fenster, Favoriten und Notizen
