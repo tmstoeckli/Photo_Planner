@@ -57,7 +57,7 @@ Jeder Download wird zu Beginn der jeweiligen Etappe einzeln beim Auftraggeber an
 | 2026-12-15 | Rechner-Konventionen | Zerstreuungskreis **Sensordiagonale ÷ 1500** (einstellbar); **vollständige NPF-Regel** (Pixelgrösse, Blende, Brennweite, Deklination) als Vorgabe, 500er-Regel zum Vergleich; Sternpunkt-Toleranz einstellbar |
 | 2026-12-16 | Downloads Etappe 2 | **freigegeben**: hip_main.dat + ReadMe (53,3 MB, CDS-Spiegel vizier.cfa.harvard.edu), d3-celestial-Sternbilder (3 Dateien, 125 KB), IAU-Namensliste IAU-CSN.txt (72 KB) |
 | 2026-12-16 | Sternkatalog in der App | **Paket in der App** wie Karten und Höhenmodell: Download nach Bestätigung oder Import, Umwandlung in ein kompaktes Paket (NC); Sternbilder und Namen mitgeliefert |
-| 2026-12-16 | Sternnamen | **IAU-Namensliste** (WGSN, CC BY; Lizenz im Dateikopf geprüft) |
+| 2026-12-16 | Sternnamen | **IAU-Namensliste** (WGSN, CC BY; Lizenz im Dateikopf geprüft, vom Auftraggeber am 2026-12-17 bestätigt) |
 | 2026-12-15 | Projektorganisation | Ordner, Tags, Favoriten, Varianten, Notizen, Checklisten und Einsätze; **EXIF aus eigenen Fotos einlesen** (freizügig lizenzierte Rust-Bibliothek, Eintrag ins Register) |
 
 ## 4. Offen aus P2

@@ -118,5 +118,5 @@ Ort und Zeit für die Sollwerte: Standort **46,60° N, 7,90° O** (bei Interlake
 
 1. **Handtest** gemäss obiger Liste: bestanden (2026-12-16).
 2. **ADR-0019** freigeben (Methode, Paketformat, Darstellung): freigegeben (2026-12-16).
-3. **Lizenzeinschätzung IAU-CSN** (CC BY laut Dateikopf) bestätigen.
+3. **Lizenzeinschätzung IAU-CSN** (CC BY laut Dateikopf) bestätigen: bestätigt (2026-12-17).
 4. **Commit und Push:** auf Anweisung vom 2026-12-16 erledigt (Commit `a4663db`).

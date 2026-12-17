@@ -383,7 +383,7 @@
         "crates/sky/src/search.rs",
         "apps/desktop/src-tauri/src/main.rs"
       ],
-      "notes": "Download-Freigabe des Auftraggebers 2026-12-16 unter der Bedingung einer klaren Lizenz; Lizenz im Dateikopf geprüft (CC BY, Quelle nennen). Mit der App ausgeliefert (eingebettet). Bestätigung der Lizenzeinschätzung im Bericht P3 Etappe 2 erbeten."
+      "notes": "Download-Freigabe des Auftraggebers 2026-12-16 unter der Bedingung einer klaren Lizenz; Lizenz im Dateikopf geprüft (CC BY, Quelle nennen). Mit der App ausgeliefert (eingebettet). Lizenz CC BY vom Auftraggeber am 2026-12-17 bestätigt."
     }
   ],
   "softwareDependencies": [
