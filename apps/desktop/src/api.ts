@@ -403,6 +403,8 @@ export interface Scene {
   obstacles?: ObstacleSceneView;
   /** Erdschatten am Ort des Mondes während einer Mondfinsternis (VIS-004). */
   lunarShadow?: LunarShadowView;
+  /** Waage (VIS-007): zwei Punkte des mathematischen Horizonts. */
+  levelLine?: [ImagePoint, ImagePoint];
 }
 
 /** Erdschatten im Sucher (Mondfinsternis). */
@@ -459,6 +461,28 @@ export interface EclipseReport {
   lunar: LunarEclipse[];
   notes: string[];
 }
+
+// ---- Komposition und Export (VIS-007, P3 Etappe 8) ----
+
+export const aimImagePoint = (
+  cameraRig: CameraRig,
+  pointing: { azimuthDeg: number; elevationDeg: number },
+  from: { u: number; v: number },
+  to: { u: number; v: number },
+  targetRig: CameraRig | null,
+) =>
+  invoke<{ azimuthDeg: number; elevationDeg: number }>("aim_image_point", {
+    request: { cameraRig, pointing, from, to, targetRig },
+  });
+
+export interface ExportMetadata {
+  title: string;
+  description: string;
+  fields: [string, string][];
+}
+
+export const exportImage = (path: string, format: "PNG" | "JPEG", dataBase64: string, metadata: ExportMetadata | null) =>
+  invoke<number>("export_image", { request: { path, format, dataBase64, metadata } });
 
 export const eclipses = (camera: GroundPoint, fromUtc: string, years: number) =>
   invoke<EclipseReport>("eclipses", { request: { camera, fromUtc, years } });

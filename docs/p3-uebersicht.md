@@ -51,6 +51,7 @@ Jeder Download wird zu Beginn der jeweiligen Etappe einzeln beim Auftraggeber an
 | 5 Gebäude und Vegetation | **abgenommen** (Handtest bestanden 2026-12-17), committet und gepusht; [ADR-0022](adr/0022-gebaeude-vegetation.md) freigegeben (2026-12-17) | [p3-etappe5-bericht.md](p3-etappe5-bericht.md) |
 | 6 Projektorganisation und Einsätze | **abgenommen** (Handtest bestanden 2026-12-17), committet und gepusht; [ADR-0023](adr/0023-projektorganisation-einsaetze.md) freigegeben (2026-12-17) | [p3-etappe6-bericht.md](p3-etappe6-bericht.md) |
 | 7 Sternspuren und Finsternisse (VIS-004) | **abgenommen** (Handtest bestanden 2026-12-17), committet und gepusht; [ADR-0024](adr/0024-finsternisse-sternspuren.md) freigegeben (2026-12-17) | [p3-etappe7-bericht.md](p3-etappe7-bericht.md) |
+| 8 Komposition und Export (VIS-007) | **abgenommen** (Handtest bestanden 2026-12-17), committet und gepusht; [ADR-0025](adr/0025-komposition-export.md) freigegeben (2026-12-17) | [p3-etappe8-bericht.md](p3-etappe8-bericht.md) |
 
 ## 3. Entscheide
 

@@ -791,6 +791,163 @@ fn moon_now(state: tauri::State<'_, AppState>, request: MoonRequest) -> CmdResul
     )?)
 }
 
+// ---- Komposition und Export (VIS-007, P3 Etappe 8) ----
+
+#[derive(Debug, Clone, Copy, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct ImageUv {
+    u: f64,
+    v: f64,
+}
+
+#[derive(Debug, Clone, Copy, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct AimDirection {
+    azimuth_deg: f64,
+    elevation_deg: f64,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct AimRequest {
+    camera_rig: CameraRigV1,
+    /// Aktuelle Ausrichtung der Szene.
+    pointing: AimDirection,
+    /// Wo das Ziel jetzt im Bild liegt (normiert, −1 … 1).
+    from: ImageUv,
+    /// Wohin es soll.
+    to: ImageUv,
+    /// Kameraprofil nach dem Ausrichten, wenn es sich ändert (z. B. Hochformat); sonst wie `camera_rig`.
+    #[serde(default)]
+    target_rig: Option<CameraRigV1>,
+}
+
+/// Ausrichtung, bei der das Ziel vom Bildpunkt `from` auf `to` rückt (Roll bleibt).
+#[tauri::command]
+fn aim_image_point(request: AimRequest) -> CmdResult<AimDirection> {
+    let rig = request.camera_rig.validate()?;
+    let frame = rig.active_frame();
+    for v in [request.from.u, request.from.v, request.to.u, request.to.v] {
+        if !v.is_finite() || v.abs() > 1.5 {
+            return Err(CommandError::new("E_OUT_OF_RANGE", "Bildpunkt: −1,5 bis 1,5"));
+        }
+    }
+    let roll = pp_core::units::Angle::from_degrees(rig.roll_deg);
+    let now = pp_photo::CameraPointing {
+        azimuth: pp_core::units::Angle::from_degrees(request.pointing.azimuth_deg),
+        elevation: pp_core::units::Angle::from_degrees(request.pointing.elevation_deg),
+        roll,
+    };
+    let (hw, hh) = (frame.width_mm / 2.0, frame.height_mm / 2.0);
+    let (az, el) = now.unproject(&frame, request.from.u * hw, request.from.v * hh);
+    let target = match request.target_rig {
+        Some(r) => r.validate()?,
+        None => rig,
+    };
+    let (tframe, troll) = (
+        target.active_frame(),
+        pp_core::units::Angle::from_degrees(target.roll_deg),
+    );
+    let (thw, thh) = (tframe.width_mm / 2.0, tframe.height_mm / 2.0);
+    let p = pp_photo::aim_for_image_point(&tframe, troll, az, el, request.to.u * thw, request.to.v * thh).ok_or_else(
+        || {
+            CommandError::new(
+                "E_OUT_OF_RANGE",
+                "Bildpunkt nicht erreichbar: die Kamera müsste steiler als 89° nach oben oder unten zeigen",
+            )
+        },
+    )?;
+    Ok(AimDirection {
+        azimuth_deg: p.azimuth.degrees(),
+        elevation_deg: p.elevation.degrees(),
+    })
+}
+
+/// Base64 (Standardalphabet, mit «=») in Bytes.
+fn decode_base64(s: &str) -> Option<Vec<u8>> {
+    let val = |c: u8| -> Option<u32> {
+        Some(match c {
+            b'A'..=b'Z' => c - b'A',
+            b'a'..=b'z' => c - b'a' + 26,
+            b'0'..=b'9' => c - b'0' + 52,
+            b'+' => 62,
+            b'/' => 63,
+            _ => return None,
+        } as u32)
+    };
+    let b = s.trim_end_matches('=').as_bytes();
+    if b.len() % 4 == 1 {
+        return None;
+    }
+    let mut out = Vec::with_capacity(b.len() * 3 / 4);
+    for chunk in b.chunks(4) {
+        let mut n = 0u32;
+        for (i, &c) in chunk.iter().enumerate() {
+            n |= val(c)? << (18 - 6 * i);
+        }
+        let bytes = n.to_be_bytes();
+        out.extend_from_slice(&bytes[1..chunk.len()]);
+    }
+    Some(out)
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct ExportRequest {
+    path: String,
+    format: pp_photo::export::ExportFormat,
+    /// Bild aus dem Sucher (Base64).
+    data_base64: String,
+    /// Angaben in der Datei (`null` = keine).
+    metadata: Option<pp_photo::export::ExportMetadata>,
+}
+
+/// Speichert das Sucherbild, auf Wunsch mit den Angaben zur Planung in der Datei. Gibt die Dateigrösse zurück.
+#[tauri::command]
+async fn export_image(request: ExportRequest) -> CmdResult<usize> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let data = decode_base64(&request.data_base64)
+            .ok_or_else(|| CommandError::new("E_EXPORT", "Bilddaten nicht lesbar (Base64)"))?;
+        let bytes = match &request.metadata {
+            Some(m) => pp_photo::export::embed(&data, request.format, m)
+                .map_err(|e| CommandError::new(e.code(), e.to_string()))?,
+            None => {
+                // Auch ohne Angaben prüfen, dass es das gewählte Format ist.
+                match request.format {
+                    pp_photo::export::ExportFormat::Png => pp_photo::export::png_chunks(&data).map(|_| ()),
+                    pp_photo::export::ExportFormat::Jpeg => pp_photo::export::jpeg_segments(&data).map(|_| ()),
+                }
+                .map_err(|e| CommandError::new(e.code(), e.to_string()))?;
+                data
+            }
+        };
+        std::fs::write(&request.path, &bytes)
+            .map_err(|e| CommandError::new("E_EXPORT", format!("{}: {e}", request.path)))?;
+        Ok(bytes.len())
+    })
+    .await
+    .map_err(|e| CommandError::new("E_INTERNAL", e.to_string()))?
+}
+
+#[cfg(test)]
+mod export_tests {
+    use super::decode_base64;
+
+    #[test]
+    fn base64_round_trip() {
+        assert_eq!(decode_base64("TWFu").as_deref(), Some(&b"Man"[..]));
+        assert_eq!(decode_base64("TWE=").as_deref(), Some(&b"Ma"[..]));
+        assert_eq!(decode_base64("TQ==").as_deref(), Some(&b"M"[..]));
+        assert_eq!(decode_base64("").as_deref(), Some(&b""[..]));
+        assert_eq!(
+            decode_base64("iVBORw0KGgo=").as_deref(),
+            Some(&[0x89, b'P', b'N', b'G', 13, 10, 26, 10][..])
+        );
+        assert!(decode_base64("T").is_none());
+        assert!(decode_base64("TW!u").is_none());
+    }
+}
+
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct EclipseRequest {
@@ -886,6 +1043,8 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![
             eclipses,
+            aim_image_point,
+            export_image,
             photo_read,
             list_checklist_templates,
             save_checklist_template,

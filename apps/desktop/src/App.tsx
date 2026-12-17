@@ -86,6 +86,8 @@ import { SkyEvents } from "./SkyEvents.tsx";
 import { Timeline } from "./Timeline.tsx";
 import { parseLevels, shiftCalendar, shiftUtc, STEP_SECONDS, utcToLocalSeconds, type Step } from "./timeline.ts";
 import { Viewfinder } from "./Viewfinder.tsx";
+import { CompositionSection } from "./CompositionPanel.tsx";
+import { DEFAULT_GUIDES, type GuideOptions } from "./composition.ts";
 import {
   buildProject,
   deleteScenario,
@@ -197,6 +199,18 @@ export function App() {
     }
   });
   const [skyTarget, setSkyTarget] = useState<SkyHit | null>(null);
+  // Hilfslinien im Sucher (VIS-007), lokal gespeichert.
+  const [guides, setGuides] = useState<GuideOptions>(() => {
+    try {
+      return { ...DEFAULT_GUIDES, ...(JSON.parse(localStorage.getItem("photoplanner.guides") ?? "{}") as Partial<GuideOptions>) };
+    } catch {
+      return DEFAULT_GUIDES;
+    }
+  });
+  const changeGuides = (g: GuideOptions) => {
+    setGuides(g);
+    localStorage.setItem("photoplanner.guides", JSON.stringify(g));
+  };
   const changeSkyOptions = (o: SkyOptions) => {
     setSkyOptions(o);
     localStorage.setItem(SKY_OPTIONS_KEY, JSON.stringify(o));
@@ -1359,7 +1373,22 @@ export function App() {
             )}
             {s && (
               <>
-                <Viewfinder scene={s} />
+                <Viewfinder scene={s} guides={guides} />
+                <CompositionSection
+                  scene={s}
+                  rig={plan.rig}
+                  onRig={(rig) => setPlan((cur) => ({ ...cur, rig }))}
+                  guides={guides}
+                  onGuides={changeGuides}
+                  onAim={(azimuthDeg, elevationDeg) =>
+                    setPlan((cur) => ({ ...cur, offset: offsetFor(s.pointing, cur.offset, { azimuthDeg, elevationDeg }, 6) }))
+                  }
+                  targetLabel={vt?.label ?? null}
+                  title={plan.title}
+                  utc={plan.utc}
+                  latitudeDeg={obs?.latitudeDeg ?? null}
+                  longitudeDeg={obs?.longitudeDeg ?? null}
+                />
                 <SkyControls
                   options={skyOptions}
                   onOptions={changeSkyOptions}
@@ -1401,6 +1430,20 @@ export function App() {
                       step={0.1}
                       value={plan.offset.el}
                       onChange={(e) => setPlan({ ...plan, offset: { ...plan.offset, el: Number(e.target.value) } })}
+                    />
+                  </label>
+                  <label title="Drehung der Kamera um die optische Achse, von hinten gesehen; positiv = im Uhrzeigersinn (der Horizont erscheint dann rechts höher). −180° bis 180°.">
+                    Drehung (Roll) [°]
+                    <input
+                      type="number"
+                      step={0.5}
+                      min={-180}
+                      max={180}
+                      value={plan.rig.rollDeg}
+                      onChange={(e) => {
+                        const v = Number(e.target.value);
+                        if (Number.isFinite(v) && v >= -180 && v <= 180) setPlan((cur) => ({ ...cur, rig: { ...cur.rig, rollDeg: v } }));
+                      }}
                     />
                   </label>
                 </div>

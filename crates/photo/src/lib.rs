@@ -15,13 +15,14 @@
 pub mod camera;
 pub mod equipment;
 pub mod exif;
+pub mod export;
 pub mod projection;
 
 pub use camera::{
     field_of_view, ActiveFrame, AspectRatio, CameraRig, CameraRigV1, CropMode, FieldOfView, FocusBreathing, Orientation,
 };
 pub use equipment::{builtin_profiles, EquipmentLibrary, EquipmentProfile, FileFormat, ProfileSource, SourceKind};
-pub use projection::{CameraPointing, ImagePoint};
+pub use projection::{aim_for_image_point, CameraPointing, ImagePoint};
 
 /// Version dieses Crates für die Provenienz.
 pub const IMPLEMENTATION_VERSION: &str = env!("CARGO_PKG_VERSION");

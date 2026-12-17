@@ -42,12 +42,14 @@ export function offsetFor(
   current: { azimuthDeg: number; elevationDeg: number },
   offset: { az: number; el: number },
   aim: { azimuthDeg: number; elevationDeg: number },
+  digits = 3,
 ): { az: number; el: number } {
   const baseAz = current.azimuthDeg - offset.az;
   const baseEl = current.elevationDeg - offset.el;
   const az = ((((aim.azimuthDeg - baseAz) % 360) + 540) % 360) - 180;
   const el = Math.min(89, Math.max(-89, aim.elevationDeg)) - baseEl;
-  return { az: Math.round(az * 1000) / 1000, el: Math.round(el * 1000) / 1000 };
+  const k = 10 ** digits;
+  return { az: Math.round(az * k) / k, el: Math.round(el * k) / k };
 }
 
 /**

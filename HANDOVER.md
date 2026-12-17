@@ -120,6 +120,12 @@ Stand: 2026-12-15 · Branch `main`
   «Finsternisse», Befehl `eclipses`. Abnahmetest «Darstellung ändert keine Koordinaten». Bericht:
   [docs/p3-etappe7-bericht.md](docs/p3-etappe7-bericht.md), [ADR-0024](docs/adr/0024-finsternisse-sternspuren.md)
   (akzeptiert, Freigabe 2026-12-17). Handtest bestanden (2026-12-17), committet und gepusht.
+- **P3 Etappe 8 umgesetzt (Komposition und Export, VIS-007):** Hilfslinien (Drittel, Goldener Schnitt, Diagonalen,
+  Mitte, Waage = `Scene.levelLine`), Ziel auf Bildpunkt legen (`pp_photo::aim_for_image_point`, Befehl
+  `aim_image_point`), Vorlagen (lokal), Hoch-/Querformat, Export PNG/JPEG aus dem Sucher-SVG mit Infozeile und XMP
+  (`pp_photo::export`, Befehl `export_image`). Bericht: [docs/p3-etappe8-bericht.md](docs/p3-etappe8-bericht.md),
+  [ADR-0025](docs/adr/0025-komposition-export.md) (akzeptiert, Freigabe 2026-12-17). Feld «Drehung (Roll)» unter dem Sucher.
+  Handtest bestanden (2026-12-17), committet und gepusht.
 
 ## Arbeitsweise
 Entwickelt wird **nur auf diesem Rechner** (ADR-0012). Massgebend ist `main` im lokalen Repository;

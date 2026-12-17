@@ -96,6 +96,65 @@ impl CameraPointing {
     }
 }
 
+impl CameraPointing {
+    /// Richtung (Azimut, Elevation) zum Bildpunkt (`x_mm`, `y_mm`); Umkehrung von [`CameraPointing::project`].
+    pub fn unproject(&self, frame: &ActiveFrame, x_mm: f64, y_mm: f64) -> (Angle, Angle) {
+        let (forward, right, up) = self.axes();
+        let f = frame.focal_length_mm;
+        let d: V3 = std::array::from_fn(|i| f * forward[i] + x_mm * right[i] + y_mm * up[i]);
+        let n = dot(d, d).sqrt();
+        let (e, nn, z) = (d[0] / n, d[1] / n, d[2] / n);
+        (
+            Angle::from_degrees(e.atan2(nn).to_degrees().rem_euclid(360.0)),
+            Angle::from_degrees(z.clamp(-1.0, 1.0).asin().to_degrees()),
+        )
+    }
+}
+
+/// Ausrichtung (Roll bleibt), bei der die Richtung (`azimuth`, `elevation`) im Bild bei (`x_mm`, `y_mm`) liegt
+/// (VIS-007, «Ziel auf Bildpunkt legen»). Newton-Verfahren auf die Lage im Bild; `None`, wenn es nicht auf
+/// 10⁻⁹ mm konvergiert oder die Achse steiler als ±89° stünde.
+pub fn aim_for_image_point(
+    frame: &ActiveFrame,
+    roll: Angle,
+    azimuth: Angle,
+    elevation: Angle,
+    x_mm: f64,
+    y_mm: f64,
+) -> Option<CameraPointing> {
+    let at = |a: f64, e: f64| CameraPointing {
+        azimuth: Angle::from_degrees(a),
+        elevation: Angle::from_degrees(e),
+        roll,
+    };
+    let err = |a: f64, e: f64| -> Option<(f64, f64)> {
+        let p = at(a, e).project(frame, azimuth, elevation)?;
+        Some((p.x_mm - x_mm, p.y_mm - y_mm))
+    };
+    let (mut a, mut e) = (azimuth.degrees(), elevation.degrees().clamp(-89.0, 89.0));
+    const H: f64 = 1e-5;
+    for _ in 0..50 {
+        let (fx, fy) = err(a, e)?;
+        if fx.hypot(fy) < 1e-9 {
+            return (e.abs() <= 89.0).then(|| at(a.rem_euclid(360.0), e));
+        }
+        let (ax, ay) = err(a + H, e)?;
+        let (ex, ey) = err(a, e + H)?;
+        let (j11, j21, j12, j22) = ((ax - fx) / H, (ay - fy) / H, (ex - fx) / H, (ey - fy) / H);
+        let det = j11 * j22 - j12 * j21;
+        if det.abs() < 1e-12 {
+            return None;
+        }
+        let da = (j22 * fx - j12 * fy) / det;
+        let de = (-j21 * fx + j11 * fy) / det;
+        // Schritt begrenzen (stabil auch weit vom Ziel)
+        let s = (20.0 / da.hypot(de)).min(1.0);
+        a -= s * da;
+        e = (e - s * de).clamp(-89.5, 89.5);
+    }
+    None
+}
+
 /// Grösse eines Objekts mit Winkeldurchmesser `diameter` auf dem Sensor (in Bildmitte) [mm].
 pub fn image_size_mm(frame: &ActiveFrame, diameter: Angle) -> f64 {
     2.0 * frame.focal_length_mm * (diameter.radians() / 2.0).tan()

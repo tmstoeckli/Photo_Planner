@@ -7,19 +7,26 @@
  * Seit P3 Etappe 5 Gebäude und Bewuchs (TER-004) als Silhouetten vor dem Gelände.
  * Seit P3 Etappe 7 (VIS-004) Sternspuren, der Erdschatten auf dem Mond bei Mondfinsternissen und eine dunkle
  * Mondscheibe vor der Sonne. Die Darstellung ändert keine berechneten Lagen.
+ * Seit P3 Etappe 8 (VIS-007) wählbare Hilfslinien (Drittel, Goldener Schnitt, Diagonalen, Mitte) und die Waage
+ * (mathematischer Horizont); der Export rendert genau dieses SVG.
  */
 import type { ImagePoint, Scene, StarView } from "./api.ts";
 import { DISPLAY_TIME_ZONE } from "./project.ts";
 import { obstacleRuns } from "./obstacles.ts";
 import { deepSkyClass, starColor, starRadius } from "./sky.ts";
+import { DEFAULT_GUIDES, type GuideOptions, guideLines, imageX, imageY } from "./composition.ts";
 
-const WIDTH = 720;
+/** Breite des Suchers in SVG-Einheiten (Export skaliert davon). */
+export const VIEWFINDER_WIDTH = 720;
+const WIDTH = VIEWFINDER_WIDTH;
+/** Id des Sucher-SVG (für den Export). */
+export const VIEWFINDER_ID = "viewfinder-svg";
 
-export function Viewfinder({ scene }: { scene: Scene }) {
+export function Viewfinder({ scene, guides = DEFAULT_GUIDES }: { scene: Scene; guides?: GuideOptions }) {
   const frame = scene.fieldOfView.frame;
   const height = (WIDTH * frame.heightMm) / frame.widthMm;
-  const toX = (u: number) => ((u + 1) / 2) * WIDTH;
-  const toY = (v: number) => ((1 - v) / 2) * height;
+  const toX = (u: number) => imageX(u, WIDTH);
+  const toY = (v: number) => imageY(v, height);
   const pxPerMm = WIDTH / frame.widthMm;
 
   // Horizont als gefüllte Fläche bis zum unteren Rand (Punkte ausserhalb dürfen über den Rand ragen).
@@ -56,6 +63,8 @@ export function Viewfinder({ scene }: { scene: Scene }) {
 
   return (
     <svg
+      id={VIEWFINDER_ID}
+      xmlns="http://www.w3.org/2000/svg"
       className="viewfinder"
       viewBox={`0 0 ${WIDTH} ${height}`}
       role="img"
@@ -268,15 +277,51 @@ export function Viewfinder({ scene }: { scene: Scene }) {
             </text>
           </g>
         )}
-        {/* Drittellinien */}
-        {[1, 2].map((i) => (
-          <g key={i} className="vf-grid">
-            <line x1={(WIDTH * i) / 3} y1={0} x2={(WIDTH * i) / 3} y2={height} />
-            <line x1={0} y1={(height * i) / 3} x2={WIDTH} y2={(height * i) / 3} />
+        {/* Hilfslinien (VIS-007) */}
+        <g className="vf-grid">
+          {guideLines(guides).map((l, i) => (
+            <line key={i} x1={toX(l.a[0])} y1={toY(l.a[1])} x2={toX(l.b[0])} y2={toY(l.b[1])} className={`vf-guide-${l.kind}`} />
+          ))}
+        </g>
+        {guides.level && scene.levelLine && (
+          <g className="vf-level">
+            {/* Waage wie in der Kamera: Linie durch die Bildmitte, parallel zum Horizont (kippt mit Roll). */}
+            <line className="vf-level-center" {...levelEnds(scene.levelLine, toX, toY, WIDTH, height / 2)}>
+              <title>Waage: parallel zum Horizont durch die Bildmitte</title>
+            </line>
+            <text x={WIDTH - 8} y={height / 2 - 6} textAnchor="end" className="vf-level-label">
+              Roll {fmtDeg(scene.pointing.rollDeg)}° · Neigung {fmtDeg(scene.pointing.elevationDeg)}°
+            </text>
+            {/* Mathematischer Horizont (Höhe 0°), wenn er im Bild liegt. */}
+            <line className="vf-level-horizon" {...levelEnds(scene.levelLine, toX, toY, WIDTH)}>
+              <title>Mathematischer Horizont (Höhe 0°)</title>
+            </line>
           </g>
-        ))}
+        )}
       </g>
       <rect x={0.5} y={0.5} width={WIDTH - 1} height={height - 1} className="vf-border" />
     </svg>
   );
+}
+
+const fmtDeg = (v: number) => v.toLocaleString("de-CH", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+
+/**
+ * Gerade über die ganze Bildbreite mit der Richtung des mathematischen Horizonts: durch dessen Punkte oder,
+ * mit `centerY`, parallel dazu durch die Bildmitte.
+ */
+function levelEnds(
+  l: [ImagePoint, ImagePoint],
+  toX: (u: number) => number,
+  toY: (v: number) => number,
+  width: number,
+  centerY?: number,
+) {
+  const [a, b] = l;
+  let [x1, y1] = [toX(a.u), toY(a.v)];
+  const [x2, y2] = [toX(b.u), toY(b.v)];
+  if (Math.abs(x2 - x1) < 1e-9) return { x1, y1: -10, x2: x1, y2: 10_000 };
+  const k = (y2 - y1) / (x2 - x1);
+  if (centerY !== undefined) [x1, y1] = [width / 2, centerY];
+  return { x1: -10, y1: y1 + k * (-10 - x1), x2: width + 10, y2: y1 + k * (width + 10 - x1) };
 }

@@ -248,8 +248,33 @@ button.danger {
   stroke-width: 2;
 }
 .vf-grid line {
-  stroke: rgba(255, 255, 255, 0.18);
+  stroke: rgba(255, 255, 255, 0.28);
   stroke-width: 1;
+}
+/* Hilfslinien und Waage (VIS-007, P3 Etappe 8) */
+.vf-grid line.vf-guide-golden {
+  stroke: rgba(255, 214, 102, 0.45);
+  stroke-dasharray: 6 4;
+}
+.vf-grid line.vf-guide-diagonals {
+  stroke: rgba(160, 200, 255, 0.35);
+}
+.vf-grid line.vf-guide-center {
+  stroke: rgba(255, 255, 255, 0.7);
+  stroke-width: 1.5;
+}
+.vf-level-center {
+  stroke: #7fd1ff;
+  stroke-width: 1.2;
+}
+.vf-level-horizon {
+  stroke: #7fd1ff;
+  stroke-width: 1.2;
+  stroke-dasharray: 10 5;
+}
+.vf-level-label {
+  fill: #7fd1ff;
+  font-size: 11px;
 }
 .vf-border {
   fill: none;

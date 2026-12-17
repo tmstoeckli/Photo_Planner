@@ -366,3 +366,14 @@ fn solar_eclipse_discs_overlap_in_viewfinder() {
         moon.1
     );
 }
+
+#[test]
+fn level_line_is_the_mathematical_horizon() {
+    // VIS-007 (P3 Etappe 8): Waage. Blick 10° nach oben, 24 mm, ohne Roll: waagrechte Linie bei y = −f·tan 10°.
+    let i = input(LAT, LON, (100.0, 10.0), 24.0, "2026-12-20T22:00:00Z");
+    let s = scene(&i, &Ground { wall_m: None });
+    let [a, b] = s.level_line.expect("Waage");
+    let y = -24.0 * 10f64.to_radians().tan();
+    assert!((a.y_mm - y).abs() < 1e-9 && (b.y_mm - y).abs() < 1e-9, "{a:?} {b:?}");
+    assert!(a.x_mm < 0.0 && b.x_mm > 0.0);
+}

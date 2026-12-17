@@ -16,5 +16,9 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 uuid = { version = "1", features = ["serde"] }
 
+[dev-dependencies]
+# PNG-Prüfung im Test (wie in pp-offline, gleiche Version)
+png = "0.17"
+
 [lints]
 workspace = true

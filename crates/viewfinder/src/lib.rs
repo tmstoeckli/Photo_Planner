@@ -198,6 +198,10 @@ pub struct Scene {
     /// Erdschatten am Ort des Mondes, wenn der Mond im Halbschatten steht (Mondfinsternis, VIS-004).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub lunar_shadow: Option<LunarShadowView>,
+    /// Waage (VIS-007): zwei Punkte des mathematischen Horizonts (Höhe 0°, ±45° Azimut um die Blickrichtung);
+    /// die Gerade durch sie ist im Bild der Horizont einer waagrechten Kamera.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub level_line: Option<[ImagePoint; 2]>,
 }
 
 /// Erdschatten im Sucher (Mondfinsternis): Mitte, Radien von Kern- und Halbschatten.
@@ -476,6 +480,8 @@ pub fn compose(input: &SceneInput, dem: &dyn ElevationModel) -> CoreResult<Calcu
         });
     }
 
+    let level_at = |d: f64| pointing.project(&frame, Angle::from_degrees(az0 + d), Angle::from_degrees(0.0));
+    let level_line = level_at(-45.0).zip(level_at(45.0)).map(|(a, b)| [a, b]);
     let lunar_shadow = pp_astro::eclipses::lunar_shadow(&SofaEphemeris, &input.camera, input.instant)?.map(|sh| {
         let e = atm.apparent_elevation_deg(sh.elevation_airless_deg);
         LunarShadowView {
@@ -514,6 +520,7 @@ pub fn compose(input: &SceneInput, dem: &dyn ElevationModel) -> CoreResult<Calcu
             sky: None,
             obstacles: None,
             lunar_shadow,
+            level_line,
         },
         units: units_map(&[
             ("pointing.azimuthDeg", "deg"),

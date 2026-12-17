@@ -2454,6 +2454,7 @@ version = "0.1.0"
 dependencies = [
  "chrono",
  "kamadak-exif",
+ "png 0.17.16",
  "pp-core",
  "serde",
  "serde_json",
