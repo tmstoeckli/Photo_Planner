@@ -3,20 +3,26 @@
  * Unsicherheitsband der Refraktion (TER-005), den Tagesbahnen von Sonne und Mond (dieselben Bahnpunkte
  * wie die Zeitleiste), den Zielen und dem Bildfeld des Suchers. Ein Klick richtet den Sucher auf diesen
  * Azimut aus. Seit P3 Etappe 5 zusätzlich die Silhouetten von Gebäuden (grau) und Bewuchs (grün, TER-004).
+ * Seit P3 Etappe 10 (UC-02): Milchstrassenband ±10°, galaktischer Äquator, Zentrum, Scheitel und Fusspunkte des
+ * Bogens sowie das Panorama-Raster als gerade Rahmen (Breite = schmalste Stelle des Bildes, Höhe = vertikaler
+ * Bildwinkel; der tatsächliche Rand ist trapezförmig); die Höhenachse reicht dann bis über den Bogen (Gelände
+ * bleibt davor), die Zeichnung wird entsprechend höher.
  *
  * Gerechnet wird im Kern; hier wird nur gezeichnet. Ob ein Bahnpunkt vor oder hinter dem Gelände liegt,
  * wird für die Darstellung zwischen zwei Maskenpunkten linear interpoliert – massgebend für Zeiten sind
  * die Kontakte in «Sonne und Mond» (Kern, feineres Raster).
  */
 import { useRef, useState } from "react";
-import type { BodyView, DayEvents, HorizonMask, ObstacleHorizon, TrackPoint } from "./api.ts";
+import type { BodyView, DayEvents, HorizonMask, MilkyWayArch, ObstacleHorizon, SkyGrid, TrackPoint } from "./api.ts";
+import { bandQuads, tileRect, tileTitle, wrappedPolygons, wrapRuns } from "./milkyWay.ts";
 import { edgeText, obstacleAt, obstacleRuns } from "./obstacles.ts";
 import { localTime } from "./SkyEvents.tsx";
 
 const W = 1000;
-const H = 230;
 const TOP = 8;
-const BOTTOM = 205;
+/** Höhe der Zeichnung ohne bzw. mit Milchstrasse/Raster (viewBox-Einheiten). */
+const H_LOW = 230;
+const H_HIGH = 420;
 const fmt = (v: number, d = 1) => v.toLocaleString("de-CH", { minimumFractionDigits: d, maximumFractionDigits: d });
 
 /** Höhenwinkel der Geländekante bei `az` (lineare Interpolation zwischen Maskenpunkten, nur Darstellung). */
@@ -74,12 +80,16 @@ interface Props {
   targets: PanoramaTarget[];
   /** Blickrichtung und Bildwinkel des Suchers. */
   view: { azimuthDeg: number; elevationDeg: number; horizontalDeg: number; verticalDeg: number } | null;
+  /** Milchstrassenbogen (UC-02), falls eingeschaltet. */
+  milkyWay?: MilkyWayArch | null;
+  /** Panorama-Raster am Himmel, falls eingeschaltet. */
+  grid?: SkyGrid | null;
   onAim: (azimuthDeg: number) => void;
 }
 
 const COMPASS = ["N", "NO", "O", "SO", "S", "SW", "W", "NW"];
 
-export function HorizonPanorama({ mask, obstacles = null, events, bodies, targets, view, onAim }: Props) {
+export function HorizonPanorama({ mask, obstacles = null, events, bodies, targets, view, milkyWay = null, grid = null, onAim }: Props) {
   const svg = useRef<SVGSVGElement>(null);
   const [hover, setHover] = useState<number | null>(null);
   const pts = mask.points.filter((p) => p.elevationDeg > -89);
@@ -93,10 +103,20 @@ export function HorizonPanorama({ mask, obstacles = null, events, bodies, target
     ...pts.map((p) => p.elevationBandDeg?.[1] ?? p.elevationDeg),
     ...targets.map((t) => t.elevationDeg),
   );
-  const minH = Math.min(-1, ...pts.map((p) => p.elevationDeg));
+  const minH = Math.min(-1, ...pts.map((p) => p.elevationDeg), ...(grid ? [grid.extent.elevationFromDeg] : []));
   const lo = Math.floor(minH) - 1;
-  const hi = Math.max(10, Math.ceil(maxH + 8));
+  // Mit Milchstrasse oder Raster reicht die Achse über den Bogen (Bandrand) bzw. den Ausschnitt, höchstens 90°.
+  const skyTop = Math.max(
+    milkyWay ? milkyWay.geometry.apexElevationObservedDeg + milkyWay.bandHalfWidthDeg + 2 : -90,
+    grid ? Math.max(grid.extent.elevationToDeg, ...grid.tiles.flatMap((t) => t.outline.map((o) => o[1]))) + 1 : -90,
+  );
+  const hi = Math.min(90, Math.max(10, Math.ceil(maxH + 8), Math.ceil(skyTop)));
+  const H = milkyWay || grid ? H_HIGH : H_LOW;
+  const BOTTOM = H - 25;
   const x = (az: number) => ((((az % 360) + 360) % 360) / 360) * W;
+  /** Ohne Umbruch (für stetig gemachte Flächen; ausserhalb 0…360° schneidet die Zeichnung ab). */
+  const xr = (az: number) => (az / 360) * W;
+  const poly = (ps: [number, number][]) => ps.map(([a, e]) => `${xr(a).toFixed(1)},${y(e).toFixed(1)}`).join(" ");
   const y = (el: number) => TOP + ((hi - Math.max(lo - 2, Math.min(hi + 2, el))) / (hi - lo)) * (BOTTOM - TOP);
   const edge = (p: { elevationDeg: number }) => (p.elevationDeg > -89 ? p.elevationDeg : lo - 2);
 
@@ -126,6 +146,7 @@ export function HorizonPanorama({ mask, obstacles = null, events, bodies, target
         ref={svg}
         viewBox={`0 0 ${W} ${H}`}
         preserveAspectRatio="none"
+        style={{ height: `${H}px` }}
         role="img"
         aria-label="360°-Horizont: Klick richtet den Sucher auf diesen Azimut aus"
         onPointerMove={(e) => setHover(azFromPointer(e))}
@@ -146,6 +167,26 @@ export function HorizonPanorama({ mask, obstacles = null, events, bodies, target
           />
         )}
         <line className="pn-zero" x1={0} x2={W} y1={y(0)} y2={y(0)} />
+        {milkyWay &&
+          bandQuads(milkyWay, lo - 2).map((q, i) => <polygon key={`mw${i}`} className="pn-mw-band" points={poly(q)} />)}
+        {milkyWay &&
+          wrapRuns(milkyWay.equator).map((run, i) => (
+            <polyline key={`eq${i}`} className="pn-mw-equator" points={run.map((p) => `${x(p.azimuthDeg).toFixed(1)},${y(p.elevationDeg).toFixed(1)}`).join(" ")} />
+          ))}
+        {grid?.tiles.map((t) =>
+          wrappedPolygons(tileRect(grid, t), 359).map((o, k) => (
+            <g key={`t${t.index}-${k}`} className="pn-tile">
+              <polygon points={poly(o)}>
+                <title>{tileTitle(grid, t)}</title>
+              </polygon>
+              {k === 0 && (
+                <text x={x(t.azimuthDeg)} y={y(t.elevationDeg) + 4} textAnchor="middle">
+                  {t.index}
+                </text>
+              )}
+            </g>
+          )),
+        )}
         {band && <path className="pn-band" d={band} />}
         <path className="pn-terrain" d={terrain} />
         {obstacles &&
@@ -197,6 +238,27 @@ export function HorizonPanorama({ mask, obstacles = null, events, bodies, target
         {bodies?.map((b) => (
           <circle key={b.body} className={`pn-dot-${b.body}`} cx={x(b.azimuthDeg)} cy={y(b.elevationApparentDeg)} r={b.body === "sun" ? 6 : 5} />
         ))}
+        {milkyWay && (
+          <g className="pn-mw-marks">
+            <g className={`pn-mw-center ${milkyWay.center.visible ? "" : "pn-hidden"}`}>
+              <circle cx={x(milkyWay.center.azimuthDeg)} cy={y(milkyWay.center.elevationDeg)} r={6} />
+              <text x={x(milkyWay.center.azimuthDeg) + 8} y={y(milkyWay.center.elevationDeg) + 4}>
+                Zentrum
+              </text>
+            </g>
+            <g className="pn-mw-apex">
+              <path
+                d={`M${x(milkyWay.geometry.apexAzimuthDeg) - 5},${y(milkyWay.geometry.apexElevationObservedDeg) - 6} l5,6 l5,-6`}
+              />
+              <text x={x(milkyWay.geometry.apexAzimuthDeg)} y={y(milkyWay.geometry.apexElevationObservedDeg) - 9} textAnchor="middle">
+                Scheitel
+              </text>
+            </g>
+            {milkyWay.geometry.feetTerrain.map(
+              (f, i) => f && <rect key={i} className="pn-mw-foot" x={x(f.azimuthDeg) - 4} y={y(f.elevationDeg) - 4} width={8} height={8} />,
+            )}
+          </g>
+        )}
         {COMPASS.map((c, i) => (
           <text key={c} className="pn-compass" x={x(i * 45) + (i === 0 ? 4 : 0)} y={H - 6} textAnchor={i === 0 ? "start" : "middle"}>
             {c}
@@ -221,6 +283,8 @@ export function HorizonPanorama({ mask, obstacles = null, events, bodies, target
             {band ? ", heller Saum = Refraktionsband" : ""}; Bahnen: durchgezogen vor, gestrichelt hinter dem Gelände; Punkte = volle Stunden
             {!mask.complete && " · rote Marken unten: Höhendaten fehlen vor der Suchdistanz"}
             {obstacles && " · grau: Gebäude, grün: Bewuchs"}
+            {milkyWay && " · violett: Milchstrasse (Band ±10°, schematisch), Linie = galaktischer Äquator, Quadrate = Fusspunkte am Gelände"}
+            {grid && ` · Rahmen: ${grid.tiles.length} Aufnahmen des Panorama-Rasters (Nummer = Reihenfolge)`}
           </>
         )}
       </p>

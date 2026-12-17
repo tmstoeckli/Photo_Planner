@@ -54,9 +54,16 @@ import {
   type SkyOptions,
   skyObjectWindow,
   skyQuality,
+  milkyWay,
+  skyGrid,
+  type ArchExtent,
+  type MilkyWayReport,
+  type SkyGridReport,
   type ObjectWindow,
   type SkyQualityReport,
 } from "./api.ts";
+import { MilkyWayPanel, type MilkyWayCamera } from "./MilkyWayPanel.tsx";
+import { terrainEdge } from "./milkyWay.ts";
 import { SkyControls } from "./SkyControls.tsx";
 import { ObstaclePanel } from "./ObstaclePanel.tsx";
 import { EclipsePanel } from "./EclipsePanel.tsx";
@@ -184,6 +191,13 @@ export function App() {
   const [eventsBusy, setEventsBusy] = useState(false);
   // Himmelsqualität und Milchstrasse (AST-008, AST-004)
   const [quality, setQuality] = useState<Result<SkyQualityReport> | null>(null);
+  // Milchstrassenbogen und Panorama-Raster im 360°-Horizont (UC-02, P3 Etappe 10)
+  const [mwShow, setMwShow] = useState({ band: false, grid: false });
+  const [mwRes, setMwRes] = useState<Result<MilkyWayReport> | null>(null);
+  const [mwExtent, setMwExtent] = useState<ArchExtent | null>(null);
+  const [mwGrid, setMwGrid] = useState<SkyGridReport | null>(null);
+  const [mwGridError, setMwGridError] = useState<string | null>(null);
+  const [mwCamera, setMwCamera] = useState<MilkyWayCamera | null>(null);
   const [qualityBusy, setQualityBusy] = useState(false);
   const [mapConsent, setMapConsent] = useState(() => localStorage.getItem(MAP_CONSENT_KEY) === "yes");
   const [dem, setDem] = useState<DemStatus | null>(null);
@@ -481,6 +495,87 @@ export function App() {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [eventObserver?.id, eventObserver?.latitudeDeg, eventObserver?.longitudeDeg, eventObserver?.cameraHeightM, plan.utc, qualityNight, dem, plan.refraction, offStatus]);
+
+  // Milchstrassenbogen (UC-02): nur, wenn Band oder Raster eingeschaltet sind; mit der Geländekante der Maske.
+  const mwOn = mwShow.band || mwShow.grid;
+  useEffect(() => {
+    const obs = eventObserver;
+    if (!mwOn || !obs || !dem || dem.tiles.length === 0 || dem.loading) {
+      setMwRes(null);
+      return;
+    }
+    let cancelled = false;
+    const t = setTimeout(() => {
+      milkyWay(groundPoint(obs, obs.cameraHeightM), plan.utc, qualityNight, DISPLAY_TIME_ZONE, plan.refraction, mask ? terrainEdge(mask.value) : null)
+        .then((r) => !cancelled && setMwRes(r))
+        .catch((e: unknown) => !cancelled && (setMwRes(null), setError(explain(e))));
+    }, 300);
+    return () => {
+      cancelled = true;
+      clearTimeout(t);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mwOn, eventObserver?.id, eventObserver?.latitudeDeg, eventObserver?.longitudeDeg, eventObserver?.cameraHeightM, plan.utc, qualityNight, dem, plan.refraction, mask]);
+
+  // Raster am Himmel: eigener Ausschnitt oder Vorschlag aus dem Bogen.
+  const mwUsedExtent = mwExtent ?? mwRes?.value.arch.proposal ?? null;
+  useEffect(() => {
+    if (!mwShow.grid || !mwUsedExtent) {
+      setMwGrid(null);
+      setMwGridError(null);
+      return;
+    }
+    let cancelled = false;
+    const t = setTimeout(() => {
+      skyGrid(plan.rig, plan.photoCalc.panorama.overlap, mwUsedExtent, plan.photoCalc.shot.shutterS, plan.photoCalc.astro.sequenceGapS)
+        .then((g) => !cancelled && (setMwGrid(g), setMwGridError(null)))
+        .catch((e: unknown) => !cancelled && (setMwGrid(null), setMwGridError(describeError(e))));
+    }, 200);
+    return () => {
+      cancelled = true;
+      clearTimeout(t);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mwShow.grid, mwUsedExtent?.azimuthFromDeg, mwUsedExtent?.azimuthToDeg, mwUsedExtent?.elevationFromDeg, mwUsedExtent?.elevationToDeg, plan.rig, plan.photoCalc]);
+
+  // Kameraeinstellungen für den Bogen: NPF am Himmelsäquator (δ = 0°, strengste Stelle) für die aktive Kombination.
+  useEffect(() => {
+    if (!mwOn) {
+      setMwCamera(null);
+      return;
+    }
+    let cancelled = false;
+    const settings = { ...plan.photoCalc, astro: { ...plan.photoCalc.astro, declination: { mode: "MANUAL" as const, deg: 0 } } };
+    const t = setTimeout(() => {
+      photoCalc(settings, { utc: plan.utc }, [{ rig: plan.rig, profiles: usedProfiles(plan.rig, findProfile) }])
+        .then((r) => {
+          if (cancelled) return;
+          const c = r.value.combos[0];
+          const astro = c && c.astro.status === "OK" ? c.astro.value : null;
+          setMwCamera(
+            c && astro
+              ? {
+                  label: c.label,
+                  focalMm: plan.rig.focalLengthMm,
+                  apertureF: plan.photoCalc.shot.apertureF,
+                  iso: plan.photoCalc.shot.iso,
+                  shutterS: plan.photoCalc.shot.shutterS,
+                  gapS: plan.photoCalc.astro.sequenceGapS,
+                  npfS: astro.npfS,
+                  rule500S: astro.rule500S,
+                  exceedsNpf: astro.exceedsNpf,
+                }
+              : null,
+          );
+        })
+        .catch((e: unknown) => !cancelled && (setMwCamera(null), setError(describeError(e))));
+    }, 250);
+    return () => {
+      cancelled = true;
+      clearTimeout(t);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mwOn, plan.rig, plan.photoCalc, findProfile]);
 
   // 360°-Horizontmaske am aktiven Standort (TER-003) im gewählten Refraktionsmodell.
   useEffect(() => {
@@ -1381,9 +1476,28 @@ export function App() {
                       }
                     : null
                 }
+                milkyWay={mwShow.band ? (mwRes?.value.arch ?? null) : null}
+                grid={mwShow.grid ? (mwGrid?.grid ?? null) : null}
                 onAim={aim}
               />
               <ResultDetails result={mask} />
+              <MilkyWayPanel
+                report={mwRes?.value ?? null}
+                quality={quality?.value ?? null}
+                showBand={mwShow.band}
+                showGrid={mwShow.grid}
+                onShow={(band, grid) => setMwShow({ band, grid })}
+                extent={mwUsedExtent}
+                isProposal={mwExtent === null}
+                onExtent={setMwExtent}
+                overlap={plan.photoCalc.panorama.overlap}
+                onOverlap={(overlap) => setPlan((cur) => ({ ...cur, photoCalc: { ...cur.photoCalc, panorama: { ...cur.photoCalc.panorama, overlap } } }))}
+                grid={mwShow.grid ? mwGrid : null}
+                gridError={mwShow.grid ? mwGridError : null}
+                camera={mwCamera}
+                onPick={setUtc}
+              />
+              {mwRes && mwOn && <ResultDetails result={mwRes} />}
             </>
           ) : (
             <p className="muted">Standort und Höhenkachel setzen.</p>

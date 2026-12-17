@@ -10,6 +10,7 @@
 //! * [`exposure`]: Lichtwert, ND-Filter, Bulb, HDR, Dynamikumfang (CAL-002)
 //! * [`astro`]: NPF- und 500er-Regel, Sternspuren, Sequenzen, Startracker, Bildfeldrotation (CAL-003)
 //! * [`capture`]: Panorama, Zeitraffer, Speicher (CAL-004)
+//! * [`sky_grid`]: Panorama-Raster am Himmel mit Umrissen der Aufnahmen (CAL-004, UC-02)
 //!
 //! Formeln, Einheiten, Grenzfälle und Annahmen: ADR-0018. Fehlen Daten, wird der betroffene Rechner
 //! als «nicht berechenbar» mit Grund gemeldet ([`Section::Unavailable`]); die übrigen rechnen weiter.
@@ -19,6 +20,7 @@ pub mod capture;
 pub mod dof;
 pub mod exposure;
 pub mod settings;
+pub mod sky_grid;
 
 use astro::{Astro, DeclinationSource, FieldRotation, Sequence, TrackerResult, SIDEREAL_RATE_RAD_S};
 use capture::{Panorama, Storage, StorageNeed, Timelapse};

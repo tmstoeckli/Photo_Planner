@@ -133,6 +133,15 @@ Stand: 2026-12-15 · Branch `main`
   Befehle `list/save/delete_correction_profile`), `Session.correction`; Objektivkonflikt EXIF ↔ Profil; «Variante aus
   Foto». Bericht: [docs/p3-etappe9-bericht.md](docs/p3-etappe9-bericht.md),
   [ADR-0026](docs/adr/0026-optische-profile-foto-kalibrierung.md) (akzeptiert, Freigabe 2026-12-17). Handtest bestanden (2026-12-17), committet und gepusht.
+- **P3 Etappe 10 umgesetzt (UC-02 Milchstrassenbogen, AST-004, CAL-003, CAL-004):** Bogenlage im Kern
+  (`pp_skyquality::arch`: Äquator, Band ±10°, Scheitel, Neigung, Fusspunkte am Horizont und an der Geländekante,
+  Zentrum, Verlauf, Vorschlag für den Ausschnitt; Befehl `milky_way`), Panorama-Raster am Himmel
+  (`pp_calc::sky_grid`: Spalten je Zeile, Umrisse, Aufnahmedauer; Befehl `sky_grid`); im 360°-Horizont Schalter
+  «Milchstrasse» und «Panorama-Raster» mit Spalten Bogen, Raster, Dunkelheit und Kamera. Abnahmetest
+  `crates/skyquality/tests/uc02_milky_way.rs` gegen `tests/reference/tools/make_milkyway_uc02.py`. Bericht:
+  [docs/p3-etappe10-bericht.md](docs/p3-etappe10-bericht.md), [ADR-0027](docs/adr/0027-milchstrassenbogen-panorama-raster.md)
+  (akzeptiert, Freigabe 2026-12-17). Gerade Rahmen im Horizont nach dem ersten Handtest. Handtest bestanden
+  (2026-12-17), committet und gepusht. Damit sind UC-02 und UC-03 abgenommen; offen ist der Abschluss von P3.
 
 ## Arbeitsweise
 Entwickelt wird **nur auf diesem Rechner** (ADR-0012). Massgebend ist `main` im lokalen Repository;

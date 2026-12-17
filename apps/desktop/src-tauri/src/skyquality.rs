@@ -11,6 +11,9 @@ use pp_core::time::local::local_to_utc;
 use pp_core::time::{AmbiguityPolicy, TimeZoneId, UtcInstant};
 use pp_offline::lightpollution;
 use pp_offline::BBox;
+use pp_skyquality::arch::{
+    arch_timeline, milky_way_arch, ArchInput, ArchStep, MilkyWayArch, TerrainEdge, TIMELINE_STEP_S,
+};
 use pp_skyquality::object::DEFAULT_OBJECT_MIN_ELEVATION_DEG;
 use pp_skyquality::quality::DEFAULT_GC_MIN_ELEVATION_DEG;
 use pp_skyquality::{
@@ -278,4 +281,82 @@ pub async fn lightpollution_import(
     })
     .await
     .map_err(|e| CommandError::new("E_PACKAGE", e.to_string()))?
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct MilkyWayRequest {
+    camera: GroundPoint,
+    /// Zeitpunkt des Bogens.
+    utc: String,
+    /// Lokales Datum der Nacht `YYYY-MM-DD` (12 Uhr bis 12 Uhr) für den Verlauf.
+    date: String,
+    time_zone: String,
+    #[serde(default)]
+    refraction: RefractionModel,
+    /// Geländekante der Horizontmaske (beobachtete Höhen) für Fusspunkte und Sichtbarkeit des Zentrums.
+    #[serde(default)]
+    terrain: Option<TerrainEdge>,
+}
+
+/// Milchstrassenbogen und sein Verlauf in der Nacht.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MilkyWayReport {
+    arch: MilkyWayArch,
+    /// Verlauf von 12 Uhr bis 12 Uhr im Schritt 15 min.
+    timeline: Vec<ArchStep>,
+}
+
+/// Milchstrassenbogen im 360°-Horizont (AST-004, UC-02, P3 Etappe 10, ADR-0027).
+#[tauri::command]
+pub async fn milky_way(
+    app: tauri::AppHandle,
+    request: MilkyWayRequest,
+) -> CmdResult<CalculationResult<MilkyWayReport>> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let (from, to) = night_span(&request.date, &request.time_zone)?;
+        let state = app.state::<AppState>();
+        let camera = {
+            let dem = dem_read(&state)?;
+            on_ground(dem.set(), request.camera)?
+        };
+        let input = ArchInput {
+            observer: &camera,
+            instant: UtcInstant::parse_iso8601(&request.utc)?,
+            refraction: request.refraction,
+            terrain: request.terrain.as_ref(),
+        };
+        let arch = milky_way_arch(&pp_astro::SofaEphemeris, &input)?;
+        let timeline = arch_timeline(&pp_astro::SofaEphemeris, &input, from, to, TIMELINE_STEP_S)?;
+        Ok(stamp(CalculationResult {
+            schema_version: CALCULATION_RESULT_SCHEMA_VERSION,
+            value: MilkyWayReport { arch, timeline },
+            units: units_map(&[("azimuthDeg", "deg"), ("elevationDeg", "deg"), ("lDeg", "deg")]),
+            method: MethodInfo {
+                id: "milky-way-arch.v1".into(),
+                description: "Galaktischer Äquator und Band ±10° (IAU 1958/Hipparcos, SOFA g2icrs) als scheinbare Örter \
+                              (SOFA), beobachtete Höhe im gewählten Refraktionsmodell; Scheitel = höchster Punkt des \
+                              Äquators, Neigung = Scheitelhöhe ohne Refraktion, Fusspunkte am mathematischen Horizont \
+                              und an der Geländekante; AST-004/UC-02"
+                    .into(),
+                implementation_version: env!("CARGO_PKG_VERSION").into(),
+            },
+            sources: vec![DataSourceRef {
+                id: "sofa-ephemerides".into(),
+                version: "sofars 0.6.3 (IAU SOFA g2icrs, c2t06a, ab)".into(),
+            }],
+            uncertainty: Uncertainty::unknown(
+                "Örter auf Bogensekunden; das Band ±10° ist schematisch (die sichtbare Milchstrasse ist unregelmässig \
+                 breit); Fusspunkte am Gelände so genau wie die Horizontmaske.",
+            ),
+            warnings: vec![Warning::new(
+                WarningCode::ApproximateModel,
+                "Milchstrassenband schematisch (galaktische Breite ±10°), nicht die tatsächliche Helligkeitsverteilung.",
+            )],
+            calculated_at: None,
+        }))
+    })
+    .await
+    .map_err(|e| CommandError::new("E_SKY_QUALITY", e.to_string()))?
 }

@@ -722,6 +722,123 @@ export const skyQuality = (
     request: { camera, utc, date, timeZone, refraction: RefractionModel.parse(refraction), gcMinElevationDeg },
   });
 
+// ---- Milchstrassenbogen und Panorama-Raster am Himmel (UC-02, AST-004, CAL-004, P3 Etappe 10) ----
+
+export interface ArchSkyPoint {
+  lDeg: number;
+  azimuthDeg: number;
+  /** Beobachtete Höhe [°]. */
+  elevationDeg: number;
+}
+
+export interface ArchFootPoint {
+  azimuthDeg: number;
+  elevationDeg: number;
+  lDeg: number;
+}
+
+export interface ArchExtent {
+  azimuthFromDeg: number;
+  azimuthToDeg: number;
+  elevationFromDeg: number;
+  elevationToDeg: number;
+}
+
+export interface MilkyWayArch {
+  utc: string;
+  bandHalfWidthDeg: number;
+  equator: ArchSkyPoint[];
+  northEdge: ArchSkyPoint[];
+  southEdge: ArchSkyPoint[];
+  center: { azimuthDeg: number; elevationAirlessDeg: number; elevationDeg: number; terrainDeg: number | null; visible: boolean };
+  geometry: {
+    poleAzimuthDeg: number;
+    poleElevationDeg: number;
+    apexAzimuthDeg: number;
+    apexElevationDeg: number;
+    apexElevationObservedDeg: number;
+    apexLDeg: number;
+    tiltDeg: number;
+    poleTiltDeg: number;
+    leansTowardDeg: number;
+    feetHorizon: [ArchFootPoint, ArchFootPoint];
+    feetTerrain: [ArchFootPoint | null, ArchFootPoint | null];
+  };
+  proposal: ArchExtent;
+}
+
+export interface ArchStep {
+  utc: string;
+  apexAzimuthDeg: number;
+  apexElevationDeg: number;
+  tiltDeg: number;
+  centerAzimuthDeg: number;
+  centerElevationDeg: number;
+  centerVisible: boolean;
+}
+
+export interface MilkyWayReport {
+  arch: MilkyWayArch;
+  timeline: ArchStep[];
+}
+
+/** Geländekante für den Kern: Höhen der Horizontmaske je Schritt ab 0°. */
+export interface TerrainEdge {
+  stepDeg: number;
+  elevationDeg: number[];
+}
+
+export const milkyWay = (
+  camera: GroundPoint,
+  utc: string,
+  date: string,
+  timeZone: string,
+  refraction: RefractionModel,
+  terrain: TerrainEdge | null,
+) =>
+  invoke<Result<MilkyWayReport>>("milky_way", {
+    request: { camera, utc, date, timeZone, refraction: RefractionModel.parse(refraction), terrain },
+  });
+
+export interface SkyTile {
+  index: number;
+  row: number;
+  column: number;
+  azimuthDeg: number;
+  elevationDeg: number;
+  /** Umriss (Azimut, Höhe) im Uhrzeigersinn ab oben links. */
+  outline: [number, number][];
+}
+
+export interface SkyGridRow {
+  row: number;
+  elevationDeg: number;
+  effectiveWidthDeg: number;
+  columns: number;
+  stepDeg: number;
+  overlap: number;
+}
+
+export interface SkyGrid {
+  extent: ArchExtent;
+  frameDeg: [number, number];
+  overlap: number;
+  fullCircle: boolean;
+  rows: SkyGridRow[];
+  verticalStepDeg: number;
+  verticalOverlap: number;
+  tiles: SkyTile[];
+  notes: string[];
+}
+
+export interface SkyGridReport {
+  grid: SkyGrid;
+  shootingS: number;
+}
+
+export const skyGrid = (cameraRig: CameraRig, overlap: number, extent: ArchExtent, shutterS: number, gapS: number) =>
+  invoke<SkyGridReport>("sky_grid", { request: { cameraRig: CameraRig.parse(cameraRig), overlap, extent, shutterS, gapS } });
+
 export interface LightImport {
   id: string;
   rows: number;

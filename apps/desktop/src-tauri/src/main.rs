@@ -837,6 +837,38 @@ struct AimRequest {
     target_rig: Option<CameraRigV1>,
 }
 
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct SkyGridRequest {
+    camera_rig: CameraRigV1,
+    overlap: f64,
+    extent: pp_calc::sky_grid::SkyExtent,
+    /// Belichtung [s] und Pause zwischen zwei Bildern [s] für die Aufnahmedauer.
+    shutter_s: f64,
+    gap_s: f64,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct SkyGridReport {
+    grid: pp_calc::sky_grid::SkyGrid,
+    /// Aufnahmedauer aller Bilder [s] (ohne Schwenkzeit).
+    shooting_s: f64,
+}
+
+/// Panorama-Raster am Himmel mit den Umrissen der Aufnahmen (CAL-004, UC-02, P3 Etappe 10).
+#[tauri::command]
+fn sky_grid(request: SkyGridRequest) -> CmdResult<SkyGridReport> {
+    let rig = request.camera_rig.validate()?;
+    if !(request.shutter_s.is_finite() && request.shutter_s > 0.0 && request.gap_s.is_finite() && request.gap_s >= 0.0)
+    {
+        return Err(CommandError::new("E_OUT_OF_RANGE", "Belichtung > 0 s, Pause ≥ 0 s"));
+    }
+    let grid = pp_calc::sky_grid::sky_grid(&rig, request.overlap, request.extent)?;
+    let shooting_s = pp_calc::sky_grid::shooting_s(grid.tiles.len() as u32, request.shutter_s, request.gap_s);
+    Ok(SkyGridReport { grid, shooting_s })
+}
+
 /// Ausrichtung, bei der das Ziel vom Bildpunkt `from` auf `to` rückt (Roll bleibt).
 #[tauri::command]
 fn aim_image_point(request: AimRequest) -> CmdResult<AimDirection> {
@@ -1059,6 +1091,7 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             eclipses,
             aim_image_point,
+            sky_grid,
             export_image,
             photo_read,
             list_checklist_templates,
@@ -1106,6 +1139,7 @@ fn main() {
             sky::sky_import,
             obstacles::obstacle_horizon,
             skyquality::sky_quality,
+            skyquality::milky_way,
             skyquality::sky_object_window,
             skyquality::lightpollution_import
         ])
