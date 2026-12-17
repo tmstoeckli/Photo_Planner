@@ -300,6 +300,11 @@ function reload(plan: PlanState, project: Project): PlanState {
   return { ...next, map: plan.map, layers: plan.layers, demVersion: plan.demVersion ?? next.demVersion };
 }
 
+/** Übernimmt ein geändertes Projekt (z. B. «Variante aus Foto») als Arbeitszustand. */
+export function applyProject(plan: PlanState, project: Project): PlanState {
+  return reload(plan, project);
+}
+
 /** Macht eine andere Variante zur aktiven (die aktuelle wird vorher übernommen). */
 export function switchScenario(plan: PlanState, id: string): PlanState {
   const p = buildProject(plan);

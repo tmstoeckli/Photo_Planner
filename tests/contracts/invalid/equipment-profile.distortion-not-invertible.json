@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "kind": "LENS",
+  "id": "6b1f2c3d-0000-4000-8000-0000000000b2",
+  "label": "Verzeichnung nicht umkehrbar (Beispiel)",
+  "focalLengthMinMm": 16,
+  "focalLengthMaxMm": 35,
+  "distortion": [{ "focalLengthMm": 16, "k1": 0.6, "k2": -0.9, "k3": 0 }],
+  "teleconverterCompatible": false,
+  "source": { "kind": "USER", "note": "Beispiel", "verified": false }
+}

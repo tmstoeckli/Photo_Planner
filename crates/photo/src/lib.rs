@@ -9,18 +9,23 @@
 //! * [`equipment`]: Kamera-, Objektiv- und Konverterprofile (CAM-001), Zubehör und Aufnahmeprofile
 //!   (CAM-002, P3 Etappe 1), Austauschdatei und mitgelieferte Profile.
 //!
-//! Fokus-Breathing wirkt auf den Bildwinkel, wenn das Objektivprofil es angibt; Verzeichnung wird
-//! nur gespeichert, noch nicht gerechnet.
+//! * [`distortion`]: radiale Verzeichnung nach Brown-Conrady (VIS-002, P3 Etappe 9) aus eigenen Werten im
+//!   Objektivprofil; wirkt in [`projection`] und im Bildwinkel, wenn sie im `CameraRig` eingeschaltet ist.
+//!
+//! Fokus-Breathing wirkt auf den Bildwinkel, wenn das Objektivprofil es angibt.
 
 pub mod camera;
+pub mod distortion;
 pub mod equipment;
 pub mod exif;
 pub mod export;
 pub mod projection;
 
 pub use camera::{
-    field_of_view, ActiveFrame, AspectRatio, CameraRig, CameraRigV1, CropMode, FieldOfView, FocusBreathing, Orientation,
+    field_of_view, ActiveFrame, AspectRatio, CameraRig, CameraRigV1, CropMode, FieldOfView, FocusBreathing,
+    Orientation, RigDistortion,
 };
+pub use distortion::FrameDistortion;
 pub use equipment::{builtin_profiles, EquipmentLibrary, EquipmentProfile, FileFormat, ProfileSource, SourceKind};
 pub use projection::{aim_for_image_point, CameraPointing, ImagePoint};
 

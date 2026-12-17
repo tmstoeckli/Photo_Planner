@@ -9,6 +9,8 @@
  * Mondscheibe vor der Sonne. Die Darstellung ändert keine berechneten Lagen.
  * Seit P3 Etappe 8 (VIS-007) wählbare Hilfslinien (Drittel, Goldener Schnitt, Diagonalen, Mitte) und die Waage
  * (mathematischer Horizont); der Export rendert genau dieses SVG.
+ * Seit P3 Etappe 9 (VIS-002) rechnet der Kern alle Lagen mit der Verzeichnung des Objektivprofils, wenn sie
+ * eingeschaltet ist; der Horizont der Waage ist dann eine Kurve.
  */
 import type { ImagePoint, Scene, StarView } from "./api.ts";
 import { DISPLAY_TIME_ZONE } from "./project.ts";
@@ -292,10 +294,16 @@ export function Viewfinder({ scene, guides = DEFAULT_GUIDES }: { scene: Scene; g
             <text x={WIDTH - 8} y={height / 2 - 6} textAnchor="end" className="vf-level-label">
               Roll {fmtDeg(scene.pointing.rollDeg)}° · Neigung {fmtDeg(scene.pointing.elevationDeg)}°
             </text>
-            {/* Mathematischer Horizont (Höhe 0°), wenn er im Bild liegt. */}
-            <line className="vf-level-horizon" {...levelEnds(scene.levelLine, toX, toY, WIDTH)}>
-              <title>Mathematischer Horizont (Höhe 0°)</title>
-            </line>
+            {/* Mathematischer Horizont (Höhe 0°), wenn er im Bild liegt; mit Verzeichnung gebogen (VIS-002). */}
+            {scene.levelHorizon ? (
+              <path className="vf-level-horizon" d={poly(scene.levelHorizon)}>
+                <title>Mathematischer Horizont (Höhe 0°)</title>
+              </path>
+            ) : (
+              <line className="vf-level-horizon" {...levelEnds(scene.levelLine, toX, toY, WIDTH)}>
+                <title>Mathematischer Horizont (Höhe 0°)</title>
+              </line>
+            )}
           </g>
         )}
       </g>

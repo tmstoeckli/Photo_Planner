@@ -6,6 +6,7 @@ import { z } from "zod";
 import { Label, LatitudeDeg, LongitudeDeg, TimeZoneId, UtcTimestamp, Uuid } from "./common.ts";
 
 export const CHECKLIST_TEMPLATE_SCHEMA_VERSION = 1 as const;
+export const CORRECTION_PROFILE_SCHEMA_VERSION = 1 as const;
 
 /** Lokale Zeit ohne Zone, wie EXIF sie speichert: `YYYY-MM-DDTHH:MM:SS`. */
 export const LocalDateTime = z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/, "YYYY-MM-DDTHH:MM:SS");
@@ -97,6 +98,42 @@ export const SessionPhoto = z
   });
 export type SessionPhoto = z.infer<typeof SessionPhoto>;
 
+/**
+ * Korrekturwerte für Fotos (CAM-003, seit P3 Etappe 9). Die EXIF-Rohwerte bleiben unverändert; korrigierte Zeit und
+ * Richtung stehen daneben und gelten für Abweichungen und «Variante aus Foto».
+ */
+const CorrectionFields = {
+  label: Label,
+  /** Nur für Fotos dieses Kameramodells (EXIF `Model`, ohne Gross-/Kleinschreibung); fehlt = alle Fotos. */
+  cameraModel: Text200.optional(),
+  /**
+   * Gang der Kamerauhr [s]: Kamerazeit minus wahre Zeit (positiv = Kamera geht vor). Korrigiert = Kamerazeit −
+   * Wert. Gilt für Zeiten aus der Kamerauhr (EXIF mit Versatz, Zeitzone), nicht für GPS- und Handzeiten.
+   */
+  clockOffsetS: z.number().min(-31_622_400).max(31_622_400),
+  /** Richtungskorrektur [°]: korrigiert = EXIF-Richtung + Wert (z. B. Kompassfehler, Missweisung). */
+  compassOffsetDeg: z.number().min(-180).max(180),
+  /** Der Wert enthält die Missweisung: eine magnetische Richtung gilt nach der Korrektur als geografisch. */
+  magneticToTrue: z.boolean(),
+};
+
+/** Eigenes Korrekturprofil (Bibliothek der App). */
+export const CorrectionProfile = z.strictObject({
+  schemaVersion: z.literal(CORRECTION_PROFILE_SCHEMA_VERSION),
+  id: Uuid,
+  ...CorrectionFields,
+  note: z.string().max(2000).optional(),
+});
+export type CorrectionProfile = z.infer<typeof CorrectionProfile>;
+
+/** Kopie der Korrekturwerte im Einsatz (Änderungen am Profil ändern den Einsatz nicht). */
+export const SessionCorrection = z.strictObject({
+  /** Profil, aus dem die Werte stammen (optional). */
+  profileId: Uuid.optional(),
+  ...CorrectionFields,
+});
+export type SessionCorrection = z.infer<typeof SessionCorrection>;
+
 export const SessionStatus = z.enum(["PLANNED", "DONE", "CANCELLED"]);
 export type SessionStatus = z.infer<typeof SessionStatus>;
 
@@ -116,6 +153,8 @@ export const Session = z
     timeline: z.array(TimelineEntry).max(500),
     notes: z.string().max(20_000).optional(),
     photos: z.array(SessionPhoto).max(2000),
+    /** Korrekturwerte für die Fotos (CAM-003, seit P3 Etappe 9, optional). */
+    correction: SessionCorrection.optional(),
   })
   .refine((s) => s.startUtc === undefined || s.endUtc === undefined || Date.parse(s.startUtc) <= Date.parse(s.endUtc), {
     message: "startUtc darf nicht nach endUtc liegen",

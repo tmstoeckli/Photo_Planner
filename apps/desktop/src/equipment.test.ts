@@ -5,7 +5,10 @@ import { defaultRig } from "./project.ts";
 import {
   choiceFromRig,
   composeRig,
+  cornerPercent,
+  distortionAt,
   distortionFromText,
+  distortionSummary,
   duplicateProfile,
   lookupIn,
   usedProfiles,
@@ -105,5 +108,70 @@ describe("Profilhilfen", () => {
   it("Lookup: frühere Liste gewinnt, IDs ohne Gross-/Kleinschreibung", () => {
     const mine: CameraBodyProfile = { ...a7rv, label: "Meine α7R V" };
     expect(lookupIn([mine], builtin)(a7rv.id.toUpperCase())?.label).toBe("Meine α7R V");
+  });
+});
+
+describe("Verzeichnung im Objektivprofil (VIS-002)", () => {
+  const wide: LensProfile = {
+    schemaVersion: 1,
+    kind: "LENS",
+    id: "6b1f2c3d-0000-4000-8000-0000000000b2",
+    label: "Weitwinkel 16–35 (Beispiel)",
+    focalLengthMinMm: 16,
+    focalLengthMaxMm: 35,
+    distortion: [
+      { focalLengthMm: 35, k1: 0.012, k2: 0, k3: 0 },
+      { focalLengthMm: 16, k1: -0.05, k2: 0.01, k3: 0 },
+      { focalLengthMm: 24, k1: -0.025, k2: 0, k3: 0 },
+    ],
+    teleconverterCompatible: false,
+    source: { kind: "USER", note: "Beispiel", verified: false },
+  };
+
+  it("genau, linear interpoliert, ausserhalb keine Angabe", () => {
+    expect(distortionAt(wide, 24)).toEqual({ k1: -0.025, k2: 0, k3: 0, lensFocalLengthMm: 24, interpolated: false });
+    // 20 mm: halbwegs zwischen 16 und 24 mm
+    expect(distortionAt(wide, 20)).toEqual({ k1: -0.0375, k2: 0.005, k3: 0, lensFocalLengthMm: 20, interpolated: true });
+    // 30 mm: 6/11 zwischen 24 und 35 mm
+    const d30 = distortionAt(wide, 30)!;
+    expect(d30.k1).toBeCloseTo(-0.025 + (6 / 11) * 0.037, 9);
+    expect(distortionAt(wide, 14)).toBeNull();
+    expect(distortionAt(wide, 50)).toBeNull();
+    expect(distortionAt({ ...wide, distortion: undefined }, 20)).toBeNull();
+    expect(distortionAt(null, 20)).toBeNull();
+    expect(cornerPercent(distortionAt(wide, 20)!)).toBeCloseTo(-3.25, 12);
+  });
+
+  it("composeRig kopiert die Werte; der Schalter bleibt beim Wechsel der Brennweite", () => {
+    const prev = defaultRig();
+    const lensFind = lookupIn([...builtin, wide]);
+    const choice = { ...choiceFromRig(prev, lensFind), body: a7rv, lens: wide, lensFocalMm: 20 };
+    const { rig } = composeRig(prev, choice);
+    expect(rig.distortion).toEqual({ k1: -0.0375, k2: 0.005, k3: 0, lensFocalLengthMm: 20, interpolated: true, enabled: true });
+    expect(CameraRig.safeParse(rig).success).toBe(true);
+    expect(distortionSummary(rig)).toBe("Verzeichnung -3.25 % in der Sensorecke (Tonne) bei 20 mm, interpoliert");
+    const off = { ...rig, distortion: { ...rig.distortion!, enabled: false } };
+    expect(composeRig(off, { ...choice, lensFocalMm: 24 }).rig.distortion).toEqual({
+      k1: -0.025,
+      k2: 0,
+      k3: 0,
+      lensFocalLengthMm: 24,
+      interpolated: false,
+      enabled: false,
+    });
+    // ausserhalb der Einträge (Objektiv ohne Werte bei dieser Brennweite): keine Angabe
+    expect(composeRig(rig, { ...choice, lens: sel200600, lensFocalMm: 400 }).rig.distortion).toBeUndefined();
+    expect(distortionSummary(defaultRig())).toBe("Verzeichnung: keine Angabe (Lochkamera)");
+  });
+
+  it("Eingabe als k1–k3 oder % in der Sensorecke; nicht umkehrbare Werte abgewiesen", () => {
+    expect(distortionFromText("16 -1,5 %\n24 −0.8%\n35 0,9 %").value).toEqual([
+      { focalLengthMm: 16, k1: -0.015, k2: 0, k3: 0 },
+      { focalLengthMm: 24, k1: -0.008, k2: 0, k3: 0 },
+      { focalLengthMm: 35, k1: 0.009, k2: 0, k3: 0 },
+    ]);
+    expect(distortionFromText("20 -0.4 0 0").error).toMatch(/nicht umkehrbar/);
+    expect(distortionFromText("20 -15 %").error).toMatch(/Zeile 1/);
+    expect(distortionFromText("20 -14 %").value).toEqual([{ focalLengthMm: 20, k1: -0.14, k2: 0, k3: 0 }]);
   });
 });

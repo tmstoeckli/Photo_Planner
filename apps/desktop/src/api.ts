@@ -36,7 +36,13 @@ export interface FieldOfView {
   horizontalDeg: number;
   verticalDeg: number;
   diagonalDeg: number;
-  frame: { widthMm: number; heightMm: number; focalLengthMm: number };
+  frame: {
+    widthMm: number;
+    heightMm: number;
+    focalLengthMm: number;
+    /** Radiale Verzeichnung, wenn im Profil angegeben und eingeschaltet (VIS-002). */
+    distortion?: { k1: number; k2: number; k3: number; normRadiusMm: number };
+  };
 }
 
 export interface ProjectSummary {
@@ -405,6 +411,8 @@ export interface Scene {
   lunarShadow?: LunarShadowView;
   /** Waage (VIS-007): zwei Punkte des mathematischen Horizonts. */
   levelLine?: [ImagePoint, ImagePoint];
+  /** Mathematischer Horizont als Kurve (nur mit Verzeichnung, VIS-002). */
+  levelHorizon?: ImagePoint[];
 }
 
 /** Erdschatten im Sucher (Mondfinsternis). */
@@ -828,6 +836,10 @@ export const photoRead = (paths: string[], timeZone: string) => invoke<PhotoRead
 export const listChecklistTemplates = () => invoke<ChecklistTemplateInfo[]>("list_checklist_templates");
 export const saveChecklistTemplate = (document: string) => invoke<ChecklistTemplateInfo>("save_checklist_template", { document });
 export const deleteChecklistTemplate = (id: string) => invoke<boolean>("delete_checklist_template", { id });
+/** Korrekturprofile für Fotos (CAM-003, P3 Etappe 9); `document` = Vertrag `CorrectionProfile`. */
+export const listCorrectionProfiles = () => invoke<ChecklistTemplateInfo[]>("list_correction_profiles");
+export const saveCorrectionProfile = (document: string) => invoke<ChecklistTemplateInfo>("save_correction_profile", { document });
+export const deleteCorrectionProfile = (id: string) => invoke<boolean>("delete_correction_profile", { id });
 
 export const localToUtc = (local: string, timeZone: string, policy?: "reject" | "earlier" | "later") =>
   invoke<{ utc: string }>("local_to_utc_cmd", { local, timeZone, policy: policy ?? null });

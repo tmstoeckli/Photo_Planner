@@ -52,6 +52,7 @@ Jeder Download wird zu Beginn der jeweiligen Etappe einzeln beim Auftraggeber an
 | 6 Projektorganisation und Einsätze | **abgenommen** (Handtest bestanden 2026-12-17), committet und gepusht; [ADR-0023](adr/0023-projektorganisation-einsaetze.md) freigegeben (2026-12-17) | [p3-etappe6-bericht.md](p3-etappe6-bericht.md) |
 | 7 Sternspuren und Finsternisse (VIS-004) | **abgenommen** (Handtest bestanden 2026-12-17), committet und gepusht; [ADR-0024](adr/0024-finsternisse-sternspuren.md) freigegeben (2026-12-17) | [p3-etappe7-bericht.md](p3-etappe7-bericht.md) |
 | 8 Komposition und Export (VIS-007) | **abgenommen** (Handtest bestanden 2026-12-17), committet und gepusht; [ADR-0025](adr/0025-komposition-export.md) freigegeben (2026-12-17) | [p3-etappe8-bericht.md](p3-etappe8-bericht.md) |
+| 9 Optische Profile und Foto-Kalibrierung (VIS-002, CAM-003) | **abgenommen** (Handtest bestanden 2026-12-17), committet und gepusht; [ADR-0026](adr/0026-optische-profile-foto-kalibrierung.md) freigegeben (2026-12-17) | [p3-etappe9-bericht.md](p3-etappe9-bericht.md) |
 
 ## 3. Entscheide
 
@@ -82,6 +83,10 @@ Jeder Download wird zu Beginn der jeweiligen Etappe einzeln beim Auftraggeber an
 | 2026-12-17 | Fotos im Einsatz | **nur EXIF-Werte und Dateipfad**; kein Bild, keine Vorschau |
 | 2026-12-17 | Projektgliederung | **Ordnerpfad je Projekt** (beliebig tief) mit Kategorie, Tags und Favorit; Projektliste als Ordnerbaum mit Suchfilter; keine Unterprojekte |
 | 2026-12-17 | Einsätze | **Einsatz im Projekt** mit Datum, Status, Varianten, Checkliste, Zeitablauf, Notizen und Fotos; dazu Checklisten-Vorlagen |
+| 2026-12-17 | Verzeichnung: Eingabe | **k1–k3 oder «% in der Sensorecke»** je Brennweite (Brown-Conrady radial, r = 1 in der Sensorecke) |
+| 2026-12-17 | Verzeichnung: Zoom | **linear interpoliert** zwischen zwei Einträgen, gekennzeichnet; ausserhalb «keine Angabe» |
+| 2026-12-17 | Planung aus Foto | **neue Variante** im selben Projekt, dem Einsatz und dem Foto zugeordnet |
+| 2026-12-17 | Korrekturprofile | **Profile in der App** (lokale Datenbank), im Einsatz gewählt, Kopie der Werte im Einsatz |
 
 ## 4. Offen aus P2
 

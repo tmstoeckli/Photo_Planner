@@ -4,18 +4,24 @@
  */
 import {
   ChecklistTemplate,
+  CorrectionProfile,
   FolderPath,
+  Project as ProjectContract,
   type CameraRig,
   type ChecklistItem,
+  type EquipmentProfile,
   type Observer,
   type Project,
   type Scenario,
   type Session,
+  type SessionCorrection,
   type SessionPhoto,
   type Target,
 } from "@photoplanner/contracts";
 import type { PhotoFile, ProjectSummary } from "./api.ts";
+import { adapterFactor, choiceFromRig, composeRig, type Lookup, usedProfiles } from "./equipment.ts";
 import { DISPLAY_TIME_ZONE } from "./project.ts";
+import { utcToLocalSeconds } from "./timeline.ts";
 
 // ---------- Projektliste ----------
 
@@ -247,7 +253,7 @@ export interface PhotoDeviation {
   directionDeg: number | null;
 }
 
-export function photoDeviation(photo: SessionPhoto, project: Project): PhotoDeviation | null {
+export function photoDeviation(photo: SessionPhoto, project: Project, correction?: SessionCorrection): PhotoDeviation | null {
   const scenario = project.scenarios.find((s) => s.id === photo.scenarioId);
   if (!scenario) return null;
   const observer: Observer | undefined = project.observers.find((o) => o.id === scenario.observerId);
@@ -256,14 +262,13 @@ export function photoDeviation(photo: SessionPhoto, project: Project): PhotoDevi
   const target: Target | undefined = project.targets.find((t) => t.id === targetId);
   const pos = photoPosition(photo);
   const distance = pos && observer ? distanceM(pos, observer) : null;
-  const time =
-    photo.captureUtc !== null ? (Date.parse(photo.captureUtc) - Date.parse(scenario.timeWindow.startUtc)) / 60_000 : null;
+  const c = correctedPhoto(photo, correction);
+  const time = c.captureUtc !== null ? (Date.parse(c.captureUtc) - Date.parse(scenario.timeWindow.startUtc)) / 60_000 : null;
   const focal = photo.exif.focalLengthMm !== null && rig ? photo.exif.focalLengthMm - rig.focalLengthMm : null;
-  const g = photo.exif.gps;
   let direction: number | null = null;
-  if (g?.imgDirectionDeg != null && g.directionRef === "TRUE" && target) {
+  if (c.directionDeg !== null && c.directionRef === "TRUE" && target) {
     const from = pos ?? observer;
-    if (from) direction = ((((g.imgDirectionDeg - bearingDeg(from, target.geometry)) % 360) + 540) % 360) - 180;
+    if (from) direction = signedDeg(c.directionDeg - bearingDeg(from, target.geometry));
   }
   return { distanceM: distance, timeMin: time, focalMm: focal, directionDeg: direction };
 }
@@ -331,3 +336,357 @@ export function scenarioRows(project: Project): ScenarioRow[] {
     };
   });
 }
+
+/** Winkel auf −180 … 180°. */
+const signedDeg = (d: number) => ((((d % 360) + 540) % 360) - 180);
+const isoSeconds = (ms: number) => new Date(ms).toISOString().replace(/\.\d{3}Z$/, "Z");
+
+// ---------- Korrekturprofile (CAM-003, seit P3 Etappe 9) ----------
+
+/** Eigene Korrekturprofile aus der Datenbank lesen; Ungültiges fällt weg. */
+export function parseCorrectionProfiles(documents: string[]): CorrectionProfile[] {
+  return documents.flatMap((d) => {
+    try {
+      const r = CorrectionProfile.safeParse(JSON.parse(d));
+      return r.success ? [r.data] : [];
+    } catch {
+      return [];
+    }
+  });
+}
+
+/** Kopie der Werte eines Profils für den Einsatz. */
+export function correctionFromProfile(p: CorrectionProfile): SessionCorrection {
+  return {
+    profileId: p.id,
+    label: p.label,
+    ...(p.cameraModel ? { cameraModel: p.cameraModel } : {}),
+    clockOffsetS: p.clockOffsetS,
+    compassOffsetDeg: p.compassOffsetDeg,
+    magneticToTrue: p.magneticToTrue,
+  };
+}
+
+/** Gilt die Korrektur für dieses Foto? (Kameramodell leer = alle; sonst gleiches EXIF-Modell, ohne Gross/Klein.) */
+export function correctionApplies(c: SessionCorrection | undefined, p: SessionPhoto): c is SessionCorrection {
+  if (!c) return false;
+  if (!c.cameraModel) return true;
+  return (p.exif.model ?? "").trim().toLowerCase() === c.cameraModel.trim().toLowerCase();
+}
+
+/** Korrigierte Werte eines Fotos (die EXIF-Rohwerte bleiben unverändert). */
+export interface CorrectedPhoto {
+  /** Aufnahmezeit nach Korrektur (UTC) oder wie gespeichert. */
+  captureUtc: string | null;
+  /** Zeitversatz der Kamera angewendet. */
+  timeCorrected: boolean;
+  /** Aufnahmerichtung nach Korrektur [°], 0 … 360. */
+  directionDeg: number | null;
+  /** Bezug nach Korrektur. */
+  directionRef: "TRUE" | "MAGNETIC" | null;
+  /** Richtungskorrektur angewendet. */
+  directionCorrected: boolean;
+}
+
+/**
+ * Wendet die Korrektur an: Zeit nur für Zeiten aus der Kamerauhr (EXIF mit Versatz oder Zeitzone), nicht für
+ * GPS- oder Handzeiten; Richtung = EXIF + Korrektur; eine magnetische Richtung gilt danach als geografisch, wenn
+ * das Profil die Missweisung enthält.
+ */
+export function correctedPhoto(p: SessionPhoto, c: SessionCorrection | undefined): CorrectedPhoto {
+  const on = correctionApplies(c, p);
+  const clock = p.captureTimeSource === "EXIF_OFFSET" || p.captureTimeSource === "TIME_ZONE";
+  const timeCorrected = on && clock && p.captureUtc !== null && c.clockOffsetS !== 0;
+  const captureUtc = timeCorrected ? isoSeconds(Date.parse(p.captureUtc!) - c.clockOffsetS * 1000) : p.captureUtc;
+  const g = p.exif.gps;
+  const raw = g?.imgDirectionDeg ?? null;
+  if (raw === null) return { captureUtc, timeCorrected, directionDeg: null, directionRef: null, directionCorrected: false };
+  const ref = g?.directionRef ?? null;
+  if (!on) return { captureUtc, timeCorrected, directionDeg: raw, directionRef: ref, directionCorrected: false };
+  const deg = Math.round((((raw + c.compassOffsetDeg) % 360) + 360) % 360 * 1e9) / 1e9;
+  return {
+    captureUtc,
+    timeCorrected,
+    directionDeg: deg,
+    directionRef: ref === "MAGNETIC" && c.magneticToTrue ? "TRUE" : ref,
+    directionCorrected: c.compassOffsetDeg !== 0 || (ref === "MAGNETIC" && c.magneticToTrue),
+  };
+}
+
+// ---------- Objektivkonflikt EXIF ↔ Profil (CAM-003) ----------
+
+/** Name vergleichbar machen: klein, Gedankenstriche als «-», ohne Leerzeichen und Klammern. */
+export function normName(s: string): string {
+  return s
+    .toLowerCase()
+    .replace(/[–—−]/g, "-")
+    .replace(/[\s()]/g, "");
+}
+
+/** EXIF-Name passt zum Profil, wenn einer im anderen steht (mit oder ohne Hersteller). */
+export function nameMatches(exifName: string, p: EquipmentProfile): boolean {
+  const e = normName(exifName);
+  if (e.length < 3) return false;
+  const label = normName(p.label);
+  const full = normName(`${p.manufacturer ?? ""}${p.label}`);
+  return label.includes(e) || full.includes(e) || (label.length >= 3 && e.includes(label));
+}
+
+const isGeneric = (p: EquipmentProfile) => p.source.kind === "BUILTIN" && /generisch/i.test(p.label);
+
+export interface LensConflict {
+  kind: "CAMERA" | "LENS" | "FOCAL_RANGE";
+  text: string;
+}
+
+/**
+ * Konflikte zwischen EXIF und der Kamera-Kombination der Variante des Fotos: anderes Kameramodell, anderes Objektiv,
+ * Brennweite ausserhalb des Zoombereichs (mit und ohne Konverter/Adapter). Generische Profile werden nicht verglichen.
+ */
+export function lensConflicts(photo: SessionPhoto, project: Project, find: Lookup): LensConflict[] {
+  const scenario = project.scenarios.find((s) => s.id === photo.scenarioId);
+  const rig = project.cameraRigs.find((r) => r.id === scenario?.cameraRigId);
+  if (!rig) return [];
+  const choice = choiceFromRig(rig, find);
+  const out: LensConflict[] = [];
+  const e = photo.exif;
+  if (e.model && choice.body && !isGeneric(choice.body) && !nameMatches(e.model, choice.body))
+    out.push({ kind: "CAMERA", text: `Kamera laut EXIF «${e.model}», Profil «${choice.body.label}»` });
+  const lens = choice.lens;
+  if (e.lensModel && lens && !isGeneric(lens) && !nameMatches(e.lensModel, lens))
+    out.push({ kind: "LENS", text: `Objektiv laut EXIF «${e.lensModel}», Profil «${lens.label}»` });
+  if (e.focalLengthMm !== null && lens) {
+    const factor = (choice.tc?.factor ?? 1) * adapterFactor(choice.accessories);
+    const within = (f: number) => e.focalLengthMm! >= lens.focalLengthMinMm * f - 0.5 && e.focalLengthMm! <= lens.focalLengthMaxMm * f + 0.5;
+    if (!within(1) && !within(factor)) {
+      const range =
+        lens.focalLengthMinMm === lens.focalLengthMaxMm
+          ? `${fmtNum(lens.focalLengthMinMm, 0)} mm`
+          : `${fmtNum(lens.focalLengthMinMm, 0)}–${fmtNum(lens.focalLengthMaxMm, 0)} mm`;
+      out.push({
+        kind: "FOCAL_RANGE",
+        text: `Brennweite laut EXIF ${fmtNum(e.focalLengthMm, 0)} mm ausserhalb von «${lens.label}» (${range}${factor !== 1 ? `, mit Faktor ${fmtNum(factor, 2)}` : ""})`,
+      });
+    }
+  }
+  return out;
+}
+
+// ---------- Planung aus einem Foto (CAM-003) ----------
+
+/** Herkunft eines Felds der neuen Variante. */
+export type PlanFieldSource = "EXIF" | "KORRIGIERT" | "VON_HAND" | "PROFIL" | "VARIANTE";
+
+export interface PlanField {
+  field: string;
+  value: string;
+  source: PlanFieldSource;
+  /** Hinweis, z. B. «bitte von Hand prüfen». */
+  note?: string;
+}
+
+export const PLAN_SOURCE_TEXT: Record<PlanFieldSource, string> = {
+  EXIF: "aus EXIF",
+  KORRIGIERT: "aus EXIF, korrigiert",
+  VON_HAND: "von Hand am Foto",
+  PROFIL: "Profil zum EXIF-Namen",
+  VARIANTE: "aus der Variante übernommen",
+};
+
+export interface PhotoPlan {
+  /** Projekt mit der neuen Variante (aktiv), dem Einsatz zugeordnet; das Foto gehört zur neuen Variante. */
+  project: Project;
+  scenarioId: string;
+  fields: PlanField[];
+  /** Hinweise aus der Kamera-Kombination (z. B. Brennweite angeglichen). */
+  notes: string[];
+}
+
+/**
+ * Erzeugt aus einem Foto eine neue, bearbeitbare Variante. Grundlage ist die Variante des Fotos (sonst die aktive):
+ * sie wird kopiert, nie verändert. Aus dem Foto kommen Standort (EXIF-GPS oder von Hand), Aufnahmezeit (mit
+ * Korrektur), Kamera und Objektiv (Profil mit passendem Namen), Brennweite, Hoch-/Querformat und Richtung (nur
+ * geografisch, als Schwenk gegen das Sucherziel). Was fehlt, bleibt wie in der Grundlage und wird als «aus der
+ * Variante übernommen» gemeldet. Neuer Standort und neue Kombination kommen als neue Einträge dazu.
+ */
+export function planFromPhoto(
+  project: Project,
+  sessionId: string,
+  photoId: string,
+  profiles: EquipmentProfile[],
+  find: Lookup,
+): PhotoPlan | { error: string } {
+  const session = (project.sessions ?? []).find((s) => s.id === sessionId);
+  const photo = session?.photos.find((p) => p.id === photoId);
+  if (!session || !photo) return { error: "Foto nicht gefunden." };
+  const base =
+    project.scenarios.find((s) => s.id === photo.scenarioId) ??
+    project.scenarios.find((s) => s.id === project.activeScenarioId) ??
+    project.scenarios[0];
+  if (!base) return { error: "Für eine Planung aus dem Foto braucht das Projekt eine Variante (Standort setzen)." };
+  const baseObserver = project.observers.find((o) => o.id === base.observerId)!;
+  const baseRig = project.cameraRigs.find((r) => r.id === base.cameraRigId) ?? null;
+  const fields: PlanField[] = [];
+  const c = correctedPhoto(photo, session.correction);
+  const name = photo.fileName.length > 180 ? `${photo.fileName.slice(0, 179)}…` : photo.fileName;
+  const fromBase = `aus «${base.label}» übernommen – bitte von Hand prüfen`;
+
+  // Standort
+  const pos = photoPosition(photo);
+  let observers = project.observers;
+  let observerId = base.observerId;
+  if (pos) {
+    observerId = crypto.randomUUID();
+    const o: Observer = {
+      schemaVersion: 1,
+      id: observerId,
+      label: `Foto ${name}`,
+      latitudeDeg: round(pos.latitudeDeg, 7),
+      longitudeDeg: round(pos.longitudeDeg, 7),
+      groundHeightM: 0,
+      verticalReference: "UNKNOWN",
+      cameraHeightAboveGroundM: baseObserver.cameraHeightAboveGroundM,
+    };
+    observers = [...observers, o];
+    const alt = photo.exif.gps?.altitudeM;
+    fields.push({
+      field: "Standort",
+      value: `${fmtNum(pos.latitudeDeg, 5)}° N, ${fmtNum(pos.longitudeDeg, 5)}° O`,
+      source: pos.manual ? "VON_HAND" : "EXIF",
+      note: `Geländehöhe aus dem Höhenmodell${alt != null ? ` (GPS-Höhe ${fmtNum(alt, 0)} m nur zur Information)` : ""}`,
+    });
+  } else fields.push({ field: "Standort", value: baseObserver.label, source: "VARIANTE", note: `kein Ort im Foto; ${fromBase}` });
+
+  // Zeit
+  const timeZone = session.displayTimeZone;
+  let utc = base.timeWindow.startUtc;
+  if (c.captureUtc) {
+    utc = c.captureUtc;
+    fields.push({
+      field: "Zeit",
+      value: `${utcToLocalSeconds(utc, timeZone).replace("T", " ")} (${timeZone})`,
+      source: photo.captureTimeSource === "MANUAL" ? "VON_HAND" : c.timeCorrected ? "KORRIGIERT" : "EXIF",
+      note: c.timeCorrected
+        ? `Kamerauhr ${signed(session.correction!.clockOffsetS)} s («${session.correction!.label}»); EXIF ${utcToLocalSeconds(photo.captureUtc!, timeZone).replace("T", " ")}`
+        : TIME_SOURCE_TEXT[photo.captureTimeSource],
+    });
+  } else
+    fields.push({ field: "Zeit", value: utcToLocalSeconds(utc, timeZone).replace("T", " "), source: "VARIANTE", note: `keine Aufnahmezeit; ${fromBase}` });
+
+  // Kamera, Objektiv, Brennweite, Format
+  let cameraRigs = project.cameraRigs;
+  let rigId = base.cameraRigId;
+  let equipment = project.equipment ?? [];
+  const notes: string[] = [];
+  const e = photo.exif;
+  if (baseRig) {
+    const choice = choiceFromRig(baseRig, find);
+    const pick = (kind: "CAMERA_BODY" | "LENS", exifName: string | null) =>
+      exifName ? profiles.find((p) => p.kind === kind && !isGeneric(p) && nameMatches(exifName, p)) : undefined;
+    const body = pick("CAMERA_BODY", e.model) as typeof choice.body | undefined;
+    const lens = pick("LENS", e.lensModel) as typeof choice.lens | undefined;
+    if (body) fields.push({ field: "Kamera", value: body.label, source: "PROFIL", note: `EXIF «${e.model}»` });
+    else
+      fields.push({
+        field: "Kamera",
+        value: choice.body?.label ?? baseRig.label,
+        source: "VARIANTE",
+        note: e.model ? `kein Profil zu «${e.model}»; ${fromBase}` : `nicht in EXIF; ${fromBase}`,
+      });
+    if (lens) fields.push({ field: "Objektiv", value: lens.label, source: "PROFIL", note: `EXIF «${e.lensModel}»` });
+    else
+      fields.push({
+        field: "Objektiv",
+        value: choice.lens?.label ?? "–",
+        source: "VARIANTE",
+        note: e.lensModel ? `kein Profil zu «${e.lensModel}»; ${fromBase}` : `nicht in EXIF; ${fromBase}`,
+      });
+    const next = { ...choice };
+    if (body) next.body = body;
+    if (lens && lens.id !== choice.lens?.id) {
+      next.lens = lens;
+      next.tc = null;
+    }
+    const factor = (next.tc?.factor ?? 1) * adapterFactor(next.accessories);
+    if (e.focalLengthMm !== null) {
+      next.lensFocalMm = e.focalLengthMm / factor;
+      fields.push({ field: "Brennweite", value: `${fmtNum(e.focalLengthMm, 1)} mm`, source: "EXIF" });
+    } else fields.push({ field: "Brennweite", value: `${fmtNum(baseRig.focalLengthMm, 1)} mm`, source: "VARIANTE", note: fromBase });
+    if (e.orientation !== null) {
+      next.orientation = e.orientation >= 5 ? "PORTRAIT" : "LANDSCAPE";
+      fields.push({ field: "Format", value: next.orientation === "PORTRAIT" ? "Hochformat" : "Querformat", source: "EXIF" });
+    } else fields.push({ field: "Format", value: baseRig.orientation === "PORTRAIT" ? "Hochformat" : "Querformat", source: "VARIANTE", note: fromBase });
+    const { rig, notes: n } = composeRig({ ...baseRig, id: crypto.randomUUID() }, next);
+    notes.push(...n);
+    const same = (a: CameraRig, b: CameraRig) => JSON.stringify({ ...a, id: "", label: "" }) === JSON.stringify({ ...b, id: "", label: "" });
+    if (!same(rig, baseRig)) {
+      cameraRigs = [...cameraRigs, rig];
+      rigId = rig.id;
+      const have = new Set(equipment.map((x) => x.id));
+      equipment = [...equipment, ...usedProfiles(rig, find).filter((x) => !have.has(x.id))];
+    }
+  } else fields.push({ field: "Kamera", value: "–", source: "VARIANTE", note: "Variante ohne Kamera-Kombination; von Hand wählen" });
+
+  // Richtung → Schwenk gegen das Sucherziel; Neigung fehlt in EXIF
+  const targetId = base.viewfinder ? base.viewfinder.targetId : (base.targetIds[0] ?? null);
+  const target = project.targets.find((t) => t.id === targetId);
+  const from = pos ?? baseObserver;
+  let viewfinder = base.viewfinder ?? { targetId: targetId ?? null, azimuthOffsetDeg: 0, elevationOffsetDeg: 0 };
+  if (c.directionDeg !== null && c.directionRef === "TRUE" && target) {
+    const az = round(signedDeg(c.directionDeg - bearingDeg(from, target.geometry)), 6);
+    viewfinder = { ...viewfinder, targetId: target.id, azimuthOffsetDeg: az };
+    fields.push({
+      field: "Richtung",
+      value: `${fmtNum(c.directionDeg, 1)}° (Schwenk ${signed(az, 1)}° zu «${target.label}»)`,
+      source: c.directionCorrected ? "KORRIGIERT" : "EXIF",
+      ...(c.directionCorrected ? { note: `EXIF ${fmtNum(e.gps!.imgDirectionDeg!, 1)}°${e.gps!.directionRef === "MAGNETIC" ? " magnetisch" : ""}` } : {}),
+    });
+  } else {
+    const why =
+      c.directionDeg === null
+        ? "keine Richtung in EXIF"
+        : c.directionRef !== "TRUE"
+          ? "Richtung magnetisch (Missweisung unbekannt; Korrekturprofil mit Missweisung wählen)"
+          : "Variante ohne Sucherziel";
+    fields.push({ field: "Richtung", value: `Schwenk ${signed(viewfinder.azimuthOffsetDeg, 1)}°`, source: "VARIANTE", note: `${why}; ${fromBase}` });
+  }
+  fields.push({
+    field: "Neigung",
+    value: `${signed(viewfinder.elevationOffsetDeg, 1)}°`,
+    source: "VARIANTE",
+    note: `nicht in EXIF; ${fromBase}`,
+  });
+
+  const id = crypto.randomUUID();
+  const summary = [`Aus Foto ${photo.fileName}:`, ...fields.map((f) => `${f.field} ${f.value} (${PLAN_SOURCE_TEXT[f.source]}${f.note ? `; ${f.note}` : ""})`)]
+    .join("\n")
+    .slice(0, 5000);
+  const scenario: Scenario = {
+    ...structuredClone(base),
+    id,
+    label: `Aus Foto ${name}`,
+    observerId,
+    cameraRigId: rigId,
+    timeWindow: { startUtc: utc, endUtc: utc, displayTimeZone: base.timeWindow.displayTimeZone },
+    viewfinder,
+    composition: { ...base.composition, notes: summary },
+  };
+  const sessions = (project.sessions ?? []).map((s) =>
+    s.id !== session.id
+      ? s
+      : { ...s, scenarioIds: [...s.scenarioIds, id], photos: s.photos.map((p) => (p.id === photo.id ? { ...p, scenarioId: id } : p)) },
+  );
+  const next = ProjectContract.parse({
+    ...project,
+    observers,
+    cameraRigs,
+    ...(equipment.length > 0 ? { equipment } : {}),
+    scenarios: [...project.scenarios, scenario],
+    activeScenarioId: id,
+    sessions,
+  });
+  return { project: next, scenarioId: id, fields, notes };
+}
+
+const round = (v: number, digits: number) => Math.round(v * 10 ** digits) / 10 ** digits;
+const signed = (v: number, d = 1) => `${v > 0 ? "+" : v < 0 ? "−" : ""}${fmtNum(Math.abs(v), d)}`;

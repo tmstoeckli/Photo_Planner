@@ -50,6 +50,9 @@ Desktop-Shell (`apps/desktop/src-tauri`):
 | `E_INTERNAL` | Hintergrundrechnung unerwartet abgebrochen (z. B. Finsternissuche); erneut versuchen |
 | `E_EXPORT` | Export des Sucherbilds: Bilddaten ungültig, Metadaten zu gross oder Datei nicht schreibbar |
 
+Seit P3 Etappe 9 kein neuer Code: eine nicht umkehrbare Verzeichnung im Objektivprofil oder in der Kombination und
+ein ungültiges Korrekturprofil melden `E_INVALID_CONTRACT` bzw. `E_OUT_OF_RANGE` mit Feld und Grund.
+
 Warnungscodes (`WarningCode`): `HEIGHT_NOT_TRANSFORMED`, `UNKNOWN_HEIGHT_REFERENCE`,
 `LEAP_SECOND_TABLE_EXPIRED`, `APPROXIMATE_MODEL`, `OUTSIDE_PRIMARY_DOMAIN`, `UT1_ASSUMED`,
 `POLAR_MOTION_IGNORED`, `NO_REFRACTION`, `INCOMPLETE_DATA`.

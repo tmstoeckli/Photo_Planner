@@ -1,5 +1,6 @@
 //! Kamera-Objektiv-Kombination und Bildwinkel (VIS-001, Konzept §8, Referenzfall GC-06).
 
+use crate::distortion::FrameDistortion;
 use pp_core::provenance::CALCULATION_RESULT_SCHEMA_VERSION;
 use pp_core::provenance::{units_map, CalculationResult, MethodInfo, Uncertainty, UncertaintyStatus};
 use pp_core::units::Angle;
@@ -126,6 +127,25 @@ impl FocusBreathing {
     }
 }
 
+/// Verzeichnung der Kombination (VIS-002, seit P3 Etappe 9): Kopie der Werte aus dem Objektivprofil für die
+/// eingestellte Brennweite. Modell siehe [`crate::distortion`]; normiert mit der halben Sensordiagonale.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct RigDistortion {
+    /// Koeffizient k1.
+    pub k1: f64,
+    /// Koeffizient k2.
+    pub k2: f64,
+    /// Koeffizient k3.
+    pub k3: f64,
+    /// Brennweite des Objektivs [mm], für die die Werte gelten.
+    pub lens_focal_length_mm: f64,
+    /// `true`, wenn zwischen zwei Einträgen des Profils linear interpoliert wurde.
+    pub interpolated: bool,
+    /// Im Sucher und in allen Rechnungen angewendet («Profil ein/aus»).
+    pub enabled: bool,
+}
+
 /// Vertrag `CameraRig` v1 (führend: `packages/contracts/src/camera-rig.ts`).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -151,7 +171,7 @@ pub struct CameraRigV1 {
     pub orientation: Orientation,
     /// Roll der Kamera [°] (siehe [`crate::projection::CameraPointing`]).
     pub roll_deg: f64,
-    /// Verzeichnungsprofil (noch nicht ausgewertet).
+    /// Verzeichnungsprofil (Altfeld, nicht ausgewertet; die Werte stehen seit P3 Etappe 9 in `distortion`).
     pub distortion_profile_id: Option<Uuid>,
     /// Kameraprofil, aus dem Sensor und Format stammen (CAM-001, seit P2 Etappe 2, optional).
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -177,6 +197,9 @@ pub struct CameraRigV1 {
     /// Gewähltes Aufnahmeprofil (CAM-002).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub shooting_profile_id: Option<Uuid>,
+    /// Verzeichnung (VIS-002, seit P3 Etappe 9, optional); fehlt = keine Angabe.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub distortion: Option<RigDistortion>,
 }
 
 /// Validierte Kamera-Objektiv-Kombination.
@@ -214,6 +237,8 @@ pub struct CameraRig {
     pub accessory_ids: Vec<Uuid>,
     /// Aufnahmeprofil (optional).
     pub shooting_profile_id: Option<Uuid>,
+    /// Verzeichnung (`None` = keine Angabe).
+    pub distortion: Option<RigDistortion>,
 }
 
 fn invalid(reason: impl Into<String>) -> CoreError {
@@ -309,6 +334,10 @@ impl CameraRigV1 {
         if accessory_ids.iter().collect::<std::collections::HashSet<_>>().len() != accessory_ids.len() {
             return Err(invalid("accessoryIds ohne Wiederholungen"));
         }
+        if let Some(d) = self.distortion {
+            crate::distortion::check_coefficients(d.k1, d.k2, d.k3, "distortion")?;
+            check_range(d.lens_focal_length_mm, "distortion.lensFocalLengthMm", 0.0, 5000.0)?;
+        }
         Ok(CameraRig {
             id: self.id,
             label: self.label,
@@ -326,6 +355,7 @@ impl CameraRigV1 {
             teleconverter_id: self.teleconverter_id,
             accessory_ids,
             shooting_profile_id: self.shooting_profile_id,
+            distortion: self.distortion,
         })
     }
 }
@@ -340,6 +370,35 @@ pub struct ActiveFrame {
     pub height_mm: f64,
     /// Brennweite [mm].
     pub focal_length_mm: f64,
+    /// Radiale Verzeichnung (VIS-002), wenn angegeben und eingeschaltet; sonst Lochkamera.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub distortion: Option<FrameDistortion>,
+}
+
+impl ActiveFrame {
+    /// Bildpunkt nach dem Lochkameramodell → tatsächlicher Bildpunkt (mit Verzeichnung, falls angegeben).
+    pub fn distort(&self, x_mm: f64, y_mm: f64) -> (f64, f64) {
+        match &self.distortion {
+            Some(d) => d.distort(x_mm, y_mm),
+            None => (x_mm, y_mm),
+        }
+    }
+
+    /// Umkehrung von [`ActiveFrame::distort`].
+    pub fn undistort(&self, x_mm: f64, y_mm: f64) -> (f64, f64) {
+        match &self.distortion {
+            Some(d) => d.undistort(x_mm, y_mm),
+            None => (x_mm, y_mm),
+        }
+    }
+
+    /// Dasselbe Fenster ohne Verzeichnung (Lochkamera).
+    pub fn pinhole(&self) -> ActiveFrame {
+        ActiveFrame {
+            distortion: None,
+            ..*self
+        }
+    }
 }
 
 impl CameraRig {
@@ -373,6 +432,12 @@ impl CameraRig {
             width_mm,
             height_mm,
             focal_length_mm: self.effective_focal_length_mm(),
+            distortion: self.distortion.filter(|d| d.enabled).map(|d| FrameDistortion {
+                k1: d.k1,
+                k2: d.k2,
+                k3: d.k3,
+                norm_radius_mm: self.sensor_width_mm.hypot(self.sensor_height_mm) / 2.0,
+            }),
         }
     }
 }
@@ -396,14 +461,19 @@ pub fn angle_of_view(dimension_mm: f64, focal_length_mm: f64) -> Angle {
     Angle::from_radians(2.0 * (dimension_mm / (2.0 * focal_length_mm)).atan())
 }
 
-/// Bildwinkel nach dem Lochkameramodell (Fokus auf Unendlich, ohne Verzeichnung).
+/// Bildwinkel nach dem Lochkameramodell (Fokus-Breathing, falls angegeben); mit eingeschalteter Verzeichnung
+/// der tatsächliche Bildwinkel: Bildrand bzw. -ecke werden zuerst auf das Lochkameramodell zurückgerechnet.
 pub fn field_of_view(rig: &CameraRig) -> CalculationResult<FieldOfView> {
     let frame = rig.active_frame();
     let f = frame.focal_length_mm;
+    let (hw, hh) = (frame.width_mm / 2.0, frame.height_mm / 2.0);
+    let (ux, _) = frame.undistort(hw, 0.0);
+    let (_, uy) = frame.undistort(0.0, hh);
+    let (cx, cy) = frame.undistort(hw, hh);
     let value = FieldOfView {
-        horizontal_deg: angle_of_view(frame.width_mm, f).degrees(),
-        vertical_deg: angle_of_view(frame.height_mm, f).degrees(),
-        diagonal_deg: angle_of_view(frame.width_mm.hypot(frame.height_mm), f).degrees(),
+        horizontal_deg: angle_of_view(2.0 * ux, f).degrees(),
+        vertical_deg: angle_of_view(2.0 * uy, f).degrees(),
+        diagonal_deg: angle_of_view(2.0 * cx.hypot(cy), f).degrees(),
         frame,
     };
     CalculationResult {
@@ -419,7 +489,7 @@ pub fn field_of_view(rig: &CameraRig) -> CalculationResult<FieldOfView> {
         ]),
         method: MethodInfo {
             id: "photo.fov.pinhole".into(),
-            description: "Lochkameramodell: 2·atan(Sensormass / (2·wirksame Brennweite)); Bildformat-Beschnitt, Fokus-Breathing falls bekannt".into(),
+            description: "Lochkameramodell: 2·atan(Sensormass / (2·wirksame Brennweite)); Bildformat-Beschnitt, Fokus-Breathing falls bekannt; radiale Verzeichnung (Brown-Conrady), falls angegeben und eingeschaltet".into(),
             implementation_version: crate::IMPLEMENTATION_VERSION.into(),
         },
         sources: Vec::new(),
@@ -428,15 +498,25 @@ pub fn field_of_view(rig: &CameraRig) -> CalculationResult<FieldOfView> {
             magnitude: Some(3.0),
             unit: Some("%".into()),
             note: "Rechnung exakt; reale Brennweite weicht von der Nennbrennweite typisch um wenige Prozent ab. \
-                   Verzeichnung nicht modelliert; Fokus-Breathing nur, wenn im Objektivprofil angegeben."
+                   Verzeichnung nur, wenn eigene Werte im Objektivprofil stehen und eingeschaltet sind; Fokus-Breathing nur, \
+                   wenn im Objektivprofil angegeben."
                 .into(),
         },
-        warnings: match (rig.focus_distance_m, rig.focus_breathing) {
-            (Some(_), None) => vec![pp_core::provenance::Warning::new(
-                pp_core::provenance::WarningCode::ApproximateModel,
-                "Fokus-Breathing des Objektivs unbekannt: Bildwinkel für Fokus auf Unendlich gerechnet.",
-            )],
-            _ => Vec::new(),
+        warnings: {
+            let mut w = Vec::new();
+            if let (Some(_), None) = (rig.focus_distance_m, rig.focus_breathing) {
+                w.push(pp_core::provenance::Warning::new(
+                    pp_core::provenance::WarningCode::ApproximateModel,
+                    "Fokus-Breathing des Objektivs unbekannt: Bildwinkel für Fokus auf Unendlich gerechnet.",
+                ));
+            }
+            if rig.distortion.is_some_and(|d| d.enabled && d.interpolated) {
+                w.push(pp_core::provenance::Warning::new(
+                    pp_core::provenance::WarningCode::ApproximateModel,
+                    "Verzeichnung zwischen zwei Brennweiten des Objektivprofils linear interpoliert.",
+                ));
+            }
+            w
         },
         calculated_at: None,
     }

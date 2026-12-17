@@ -25,7 +25,7 @@ import { EquipmentLibrary, EquipmentProfile } from "./equipment.ts";
 import { Observer } from "./observer.ts";
 import { PhotoCalcSettings } from "./photo-calc.ts";
 import { Project } from "./project.ts";
-import { ChecklistTemplate } from "./session.ts";
+import { ChecklistTemplate, CorrectionProfile } from "./session.ts";
 import { ProviderCredential } from "./provider-credential.ts";
 import { Scenario } from "./scenario.ts";
 import { SearchJob } from "./search-job.ts";
@@ -48,5 +48,6 @@ export const CONTRACTS = {
   DataPackage,
   ProviderCredential,
   ChecklistTemplate,
+  CorrectionProfile,
 } as const;
 export type ContractName = keyof typeof CONTRACTS;

@@ -10,6 +10,9 @@
 //!
 //! Seit P3 Etappe 6 (Datenbankversion 3, PRJ-001): Die Projektliste nennt Ordner, Kategorie, Tags, Favorit und
 //! die Zahl der Einsätze (aus dem Dokument gelesen); dazu die Bibliothek der Checklisten-Vorlagen.
+//!
+//! Seit P3 Etappe 9 (Datenbankversion 4, CAM-003): eigene Korrekturprofile für Fotos (Zeitversatz der Kamera,
+//! Richtungskorrektur).
 
 use pp_photo::equipment::{is_builtin, EquipmentLibrary, EquipmentProfile, SourceKind};
 use rusqlite::{params, Connection, OptionalExtension};
@@ -41,6 +44,12 @@ const MIGRATIONS: &[&str] = &[
     ) STRICT;",
     // 3: Checklisten-Vorlagen (PRJ-001, P3 Etappe 6).
     "CREATE TABLE checklist_templates (
+        id       TEXT PRIMARY KEY NOT NULL,
+        label    TEXT NOT NULL,
+        document TEXT NOT NULL
+    ) STRICT;",
+    // 4: Korrekturprofile für Fotos (CAM-003, P3 Etappe 9).
+    "CREATE TABLE correction_profiles (
         id       TEXT PRIMARY KEY NOT NULL,
         label    TEXT NOT NULL,
         document TEXT NOT NULL
@@ -373,7 +382,7 @@ impl ProjectStore {
     }
 }
 
-/// Kurzinfo zu einer Checklisten-Vorlage.
+/// Kurzinfo zu einer Checklisten-Vorlage oder einem Korrekturprofil (ID, Name, Dokument).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ChecklistTemplateInfo {
@@ -418,7 +427,84 @@ fn inspect_template(json: &str) -> StorageResult<(String, String)> {
     Ok((id.hyphenated().to_string(), label.to_owned()))
 }
 
+/// Prüft die Hülle eines Korrekturprofils (CAM-003; die vollständige Prüfung macht Zod): Schemaversion, ID,
+/// Name und die drei Korrekturwerte in ihren Grenzen.
+fn inspect_correction(json: &str) -> StorageResult<(String, String)> {
+    let bad = |r: &str| {
+        StorageError::Core(pp_core::CoreError::InvalidContract {
+            contract: "CorrectionProfile",
+            reason: r.to_owned(),
+        })
+    };
+    let v: serde_json::Value = serde_json::from_str(json).map_err(|e| bad(&e.to_string()))?;
+    if v.get("schemaVersion").and_then(serde_json::Value::as_u64) != Some(1) {
+        return Err(bad("schemaVersion muss 1 sein"));
+    }
+    let id = v
+        .get("id")
+        .and_then(serde_json::Value::as_str)
+        .and_then(|s| Uuid::parse_str(s).ok())
+        .ok_or_else(|| bad("id ist keine UUID"))?;
+    let label = v
+        .get("label")
+        .and_then(serde_json::Value::as_str)
+        .map(str::trim)
+        .filter(|s| !s.is_empty() && s.chars().count() <= 200)
+        .ok_or_else(|| bad("label: 1–200 Zeichen"))?;
+    let num = |k: &str, max: f64| {
+        v.get(k)
+            .and_then(serde_json::Value::as_f64)
+            .filter(|x| x.abs() <= max)
+            .ok_or_else(|| bad(&format!("{k} fehlt oder ausserhalb ±{max}")))
+    };
+    num("clockOffsetS", 31_622_400.0)?;
+    num("compassOffsetDeg", 180.0)?;
+    if !v.get("magneticToTrue").is_some_and(serde_json::Value::is_boolean) {
+        return Err(bad("magneticToTrue fehlt"));
+    }
+    Ok((id.hyphenated().to_string(), label.to_owned()))
+}
+
 impl ProjectStore {
+    /// Speichert ein Korrekturprofil (neu oder Überschreiben derselben ID).
+    pub fn save_correction_profile(&mut self, json: &str) -> StorageResult<ChecklistTemplateInfo> {
+        let (id, label) = inspect_correction(json)?;
+        self.conn.execute(
+            "INSERT INTO correction_profiles (id, label, document) VALUES (?1, ?2, ?3)
+             ON CONFLICT(id) DO UPDATE SET label = excluded.label, document = excluded.document",
+            params![id, label, json],
+        )?;
+        Ok(ChecklistTemplateInfo {
+            id,
+            label,
+            document: json.to_owned(),
+        })
+    }
+
+    /// Alle Korrekturprofile nach Name.
+    pub fn list_correction_profiles(&self) -> StorageResult<Vec<ChecklistTemplateInfo>> {
+        let mut stmt = self
+            .conn
+            .prepare("SELECT id, label, document FROM correction_profiles ORDER BY label COLLATE NOCASE, id")?;
+        let rows = stmt.query_map([], |r| {
+            Ok(ChecklistTemplateInfo {
+                id: r.get(0)?,
+                label: r.get(1)?,
+                document: r.get(2)?,
+            })
+        })?;
+        Ok(rows.collect::<Result<Vec<_>, _>>()?)
+    }
+
+    /// Löscht ein Korrekturprofil. `true`, wenn es es gab.
+    pub fn delete_correction_profile(&mut self, id: &str) -> StorageResult<bool> {
+        let id = normalize_id(id)?;
+        Ok(self
+            .conn
+            .execute("DELETE FROM correction_profiles WHERE id = ?1", [id])?
+            > 0)
+    }
+
     /// Speichert eine Checklisten-Vorlage (neu oder Überschreiben derselben ID).
     pub fn save_checklist_template(&mut self, json: &str) -> StorageResult<ChecklistTemplateInfo> {
         let (id, label) = inspect_template(json)?;

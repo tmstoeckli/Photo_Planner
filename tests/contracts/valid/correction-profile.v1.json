@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "id": "7c2d4e6f-0000-4000-8000-0000000000c1",
+  "label": "α7R V: Uhr +2 min, Kompass",
+  "cameraModel": "ILCE-7RM5",
+  "clockOffsetS": 120,
+  "compassOffsetDeg": 2.5,
+  "magneticToTrue": true,
+  "note": "Uhr am 20.12.2026 gegen GPS verglichen"
+}

@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "kind": "LENS",
+  "id": "6b1f2c3d-0000-4000-8000-0000000000b2",
+  "label": "Weitwinkel 16–35 (Beispiel)",
+  "focalLengthMinMm": 16,
+  "focalLengthMaxMm": 35,
+  "distortion": [
+    { "focalLengthMm": 16, "k1": -0.05, "k2": 0.01, "k3": 0 },
+    { "focalLengthMm": 24, "k1": -0.025, "k2": 0, "k3": 0 },
+    { "focalLengthMm": 35, "k1": 0.012, "k2": 0, "k3": 0 }
+  ],
+  "teleconverterCompatible": false,
+  "source": { "kind": "USER", "note": "Eigene Werte, Beispiel", "verified": false }
+}

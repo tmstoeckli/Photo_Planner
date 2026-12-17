@@ -155,6 +155,46 @@
       "type": "string",
       "format": "uuid",
       "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+    },
+    "distortion": {
+      "type": "object",
+      "properties": {
+        "k1": {
+          "type": "number",
+          "minimum": -1,
+          "maximum": 1
+        },
+        "k2": {
+          "type": "number",
+          "minimum": -1,
+          "maximum": 1
+        },
+        "k3": {
+          "type": "number",
+          "minimum": -1,
+          "maximum": 1
+        },
+        "lensFocalLengthMm": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 5000
+        },
+        "interpolated": {
+          "type": "boolean"
+        },
+        "enabled": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "k1",
+        "k2",
+        "k3",
+        "lensFocalLengthMm",
+        "interpolated",
+        "enabled"
+      ],
+      "additionalProperties": false
     }
   },
   "required": [

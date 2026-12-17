@@ -216,6 +216,21 @@ fn save_checklist_template(state: tauri::State<'_, AppState>, document: String) 
 }
 
 #[tauri::command]
+fn list_correction_profiles(state: tauri::State<'_, AppState>) -> CmdResult<Vec<ChecklistTemplateInfo>> {
+    Ok(lock(&state)?.list_correction_profiles()?)
+}
+
+#[tauri::command]
+fn save_correction_profile(state: tauri::State<'_, AppState>, document: String) -> CmdResult<ChecklistTemplateInfo> {
+    Ok(lock(&state)?.save_correction_profile(&document)?)
+}
+
+#[tauri::command]
+fn delete_correction_profile(state: tauri::State<'_, AppState>, id: String) -> CmdResult<bool> {
+    Ok(lock(&state)?.delete_correction_profile(&id)?)
+}
+
+#[tauri::command]
 fn delete_checklist_template(state: tauri::State<'_, AppState>, id: String) -> CmdResult<bool> {
     Ok(lock(&state)?.delete_checklist_template(&id)?)
 }
@@ -1049,6 +1064,9 @@ fn main() {
             list_checklist_templates,
             save_checklist_template,
             delete_checklist_template,
+            list_correction_profiles,
+            save_correction_profile,
+            delete_correction_profile,
             photo_calc,
             engine_info,
             moon_now,

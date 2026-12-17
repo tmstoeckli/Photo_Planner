@@ -126,6 +126,13 @@ Stand: 2026-12-15 · Branch `main`
   (`pp_photo::export`, Befehl `export_image`). Bericht: [docs/p3-etappe8-bericht.md](docs/p3-etappe8-bericht.md),
   [ADR-0025](docs/adr/0025-komposition-export.md) (akzeptiert, Freigabe 2026-12-17). Feld «Drehung (Roll)» unter dem Sucher.
   Handtest bestanden (2026-12-17), committet und gepusht.
+- **P3 Etappe 9 umgesetzt (Optische Profile und Foto-Kalibrierung, VIS-002, CAM-003):** radiale Verzeichnung
+  (`pp_photo::distortion`, `CameraRig.distortion` als Kopie aus dem Objektivprofil, interpoliert gekennzeichnet) in
+  `project`/`unproject` – alle Sucherebenen, Bildwinkel und Rechner nutzen sie; Schalter «Objektivprofil
+  (Verzeichnung) anwenden»; `Scene.levelHorizon`. Korrekturprofile (`CorrectionProfile` v1, Datenbankversion 4,
+  Befehle `list/save/delete_correction_profile`), `Session.correction`; Objektivkonflikt EXIF ↔ Profil; «Variante aus
+  Foto». Bericht: [docs/p3-etappe9-bericht.md](docs/p3-etappe9-bericht.md),
+  [ADR-0026](docs/adr/0026-optische-profile-foto-kalibrierung.md) (akzeptiert, Freigabe 2026-12-17). Handtest bestanden (2026-12-17), committet und gepusht.
 
 ## Arbeitsweise
 Entwickelt wird **nur auf diesem Rechner** (ADR-0012). Massgebend ist `main` im lokalen Repository;

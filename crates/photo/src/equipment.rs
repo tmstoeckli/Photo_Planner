@@ -41,7 +41,8 @@ pub struct ProfileSource {
     pub verified: bool,
 }
 
-/// Radiale Verzeichnung bei einer Brennweite (gespeichert, noch nicht gerechnet).
+/// Radiale Verzeichnung bei einer Brennweite (Brown-Conrady, eigene Werte; VIS-002, gerechnet seit P3 Etappe 9,
+/// siehe [`crate::distortion`]). Normiert mit der halben Sensordiagonale der Kamera.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct RadialDistortion {
@@ -672,6 +673,12 @@ impl EquipmentProfile {
                         ] {
                             range(k, name, -1.0, 1.0, false)?;
                         }
+                        crate::distortion::check_coefficients(d.k1, d.k2, d.k3, "distortion")?;
+                    }
+                    let mut focals: Vec<f64> = list.iter().map(|d| d.focal_length_mm).collect();
+                    focals.sort_by(f64::total_cmp);
+                    if focals.windows(2).any(|w| w[0] == w[1]) {
+                        return Err(invalid(C, "distortion: jede Brennweite höchstens einmal"));
                     }
                 }
             }

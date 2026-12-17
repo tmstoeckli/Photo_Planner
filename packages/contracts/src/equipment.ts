@@ -41,16 +41,57 @@ export const FocusBreathing = z.discriminatedUnion("kind", [
 ]);
 export type FocusBreathing = z.infer<typeof FocusBreathing>;
 
+/** Kleinste zulässige Steigung dr_d/dr_u im Bildfeld (gleich `pp_photo::distortion::MIN_SLOPE`). */
+export const DISTORTION_MIN_SLOPE = 0.05;
+
+/** Bis zu diesem normierten Radius gilt das Polynom (gleich `pp_photo::distortion::R_MODEL`). */
+export const DISTORTION_R_MODEL = 1.5;
+
 /**
- * Radiale Verzeichnung (Brown-Conrady, nur k1–k3) bei einer Brennweite. Wird gespeichert,
- * aber noch nicht gerechnet (Foto-Overlay P3).
+ * Kleinste Steigung von r_d = r·(1 + k1·r² + k2·r⁴ + k3·r⁶) für r ∈ [0, 1,5], d. h. von
+ * 1 + 3k1·s + 5k2·s² + 7k3·s³ für s = r² ∈ [0, 2,25] (Ränder und Nullstellen der Ableitung).
  */
-export const RadialDistortion = z.strictObject({
-  focalLengthMm: z.number().gt(0).max(5000),
-  k1: z.number().min(-1).max(1),
-  k2: z.number().min(-1).max(1),
-  k3: z.number().min(-1).max(1),
-});
+export function distortionMinSlope(k1: number, k2: number, k3: number): number {
+  const sMax = DISTORTION_R_MODEL ** 2;
+  const p = (s: number) => 1 + 3 * k1 * s + 5 * k2 * s * s + 7 * k3 * s * s * s;
+  let m = Math.min(p(0), p(sMax));
+  const [a, b, c] = [21 * k3, 10 * k2, 3 * k1];
+  const roots: number[] = [];
+  if (Math.abs(a) < 1e-15) {
+    if (Math.abs(b) > 1e-15) roots.push(-c / b);
+  } else {
+    const disc = b * b - 4 * a * c;
+    if (disc >= 0) roots.push((-b + Math.sqrt(disc)) / (2 * a), (-b - Math.sqrt(disc)) / (2 * a));
+  }
+  for (const s of roots) if (s >= 0 && s <= sMax) m = Math.min(m, p(s));
+  return m;
+}
+
+/**
+ * Umkehrbar im Sinn von `pp_photo::distortion::check_coefficients`: Steigung bis r = 1,5 mindestens
+ * 0,05 und r_d(1,5) ≥ 1 (die Sensorecke liegt im Polynom).
+ */
+export function distortionInvertible(k1: number, k2: number, k3: number): boolean {
+  const s = DISTORTION_R_MODEL ** 2;
+  return distortionMinSlope(k1, k2, k3) >= DISTORTION_MIN_SLOPE && DISTORTION_R_MODEL * (1 + s * (k1 + s * (k2 + s * k3))) >= 1;
+}
+
+const DISTORTION_NOT_INVERTIBLE =
+  "Verzeichnung nicht umkehrbar (r_d muss bis 1,5 × Sensorecke steigen und die Ecke erreichen)";
+
+/**
+ * Radiale Verzeichnung (Brown-Conrady, nur k1–k3) bei einer Brennweite (VIS-002, gerechnet seit P3 Etappe 9):
+ * r_d = r_u·(1 + k1·r_u² + k2·r_u⁴ + k3·r_u⁶), r = 1 in der Sensorecke; negativ = Tonne, positiv = Kissen.
+ * In der Sensorecke beträgt sie (k1 + k2 + k3)·100 %.
+ */
+export const RadialDistortion = z
+  .strictObject({
+    focalLengthMm: z.number().gt(0).max(5000),
+    k1: z.number().min(-1).max(1),
+    k2: z.number().min(-1).max(1),
+    k3: z.number().min(-1).max(1),
+  })
+  .refine((d) => distortionInvertible(d.k1, d.k2, d.k3), { message: DISTORTION_NOT_INVERTIBLE });
 export type RadialDistortion = z.infer<typeof RadialDistortion>;
 
 const Manufacturer = z.string().trim().min(1).max(100);
@@ -121,8 +162,12 @@ export const LensProfile = z
     minFocusDistanceM: z.number().min(0.01).max(100).optional(),
     /** Fokus-Breathing; fehlt = unbekannt (Bildwinkel für Fokus auf Unendlich). */
     focusBreathing: FocusBreathing.optional(),
-    /** Verzeichnung je Brennweite (gespeichert, noch nicht gerechnet). */
-    distortion: z.array(RadialDistortion).max(50).optional(),
+    /** Verzeichnung je Brennweite (eigene Werte, VIS-002); fehlt = keine Angabe. */
+    distortion: z
+      .array(RadialDistortion)
+      .max(50)
+      .refine((l) => new Set(l.map((d) => d.focalLengthMm)).size === l.length, { message: "jede Brennweite höchstens einmal" })
+      .optional(),
     /** Telekonverter verwendbar. */
     teleconverterCompatible: z.boolean(),
     weightKg: WeightKg.optional(),

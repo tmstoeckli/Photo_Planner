@@ -4,6 +4,8 @@
 //! * Azimut von Nord im Uhrzeigersinn, Elevation über dem lokalen Horizont (ENU).
 //! * Bildkoordinaten in mm auf dem aktiven Aufnahmefenster, Ursprung in der Bildmitte,
 //!   `x` nach rechts, `y` nach oben (wie im Sucher gesehen).
+//! * Lochkamera; hat das Aufnahmefenster eine Verzeichnung ([`ActiveFrame::distortion`], VIS-002), wird der
+//!   Bildpunkt danach radial verschoben (Brown-Conrady, [`crate::distortion`]). `unproject` rechnet zurück.
 //! * **Roll positiv** = Kamera im Uhrzeigersinn gedreht, von hinten durch den Sucher gesehen
 //!   (rechte Bildseite sinkt). Der Horizont erscheint im Bild dann gegen den Uhrzeigersinn geneigt.
 
@@ -82,8 +84,10 @@ impl CameraPointing {
         if z <= 1e-12 {
             return None;
         }
-        let x_mm = frame.focal_length_mm * dot(d, right) / z;
-        let y_mm = frame.focal_length_mm * dot(d, up) / z;
+        let (x_mm, y_mm) = frame.distort(
+            frame.focal_length_mm * dot(d, right) / z,
+            frame.focal_length_mm * dot(d, up) / z,
+        );
         let u = x_mm / (frame.width_mm / 2.0);
         let v = y_mm / (frame.height_mm / 2.0);
         Some(ImagePoint {
@@ -101,6 +105,7 @@ impl CameraPointing {
     pub fn unproject(&self, frame: &ActiveFrame, x_mm: f64, y_mm: f64) -> (Angle, Angle) {
         let (forward, right, up) = self.axes();
         let f = frame.focal_length_mm;
+        let (x_mm, y_mm) = frame.undistort(x_mm, y_mm);
         let d: V3 = std::array::from_fn(|i| f * forward[i] + x_mm * right[i] + y_mm * up[i]);
         let n = dot(d, d).sqrt();
         let (e, nn, z) = (d[0] / n, d[1] / n, d[2] / n);
@@ -155,7 +160,9 @@ pub fn aim_for_image_point(
     None
 }
 
-/// Grösse eines Objekts mit Winkeldurchmesser `diameter` auf dem Sensor (in Bildmitte) [mm].
+/// Grösse eines Objekts mit Winkeldurchmesser `diameter` auf dem Sensor (in Bildmitte, Lochkamera) [mm].
+/// Eine Verzeichnung ändert den Massstab in der Bildmitte nicht (Steigung 1); am Rand weicht die Grösse um
+/// höchstens den Anteil der Verzeichnung ab.
 pub fn image_size_mm(frame: &ActiveFrame, diameter: Angle) -> f64 {
     2.0 * frame.focal_length_mm * (diameter.radians() / 2.0).tan()
 }
@@ -169,6 +176,7 @@ mod tests {
             width_mm: 36.0,
             height_mm: 24.0,
             focal_length_mm: 600.0,
+            distortion: None,
         }
     }
 

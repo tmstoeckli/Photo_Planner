@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "kind": "LENS",
+  "id": "6b1f2c3d-0000-4000-8000-0000000000b2",
+  "label": "Brennweite doppelt (Beispiel)",
+  "focalLengthMinMm": 16,
+  "focalLengthMaxMm": 35,
+  "distortion": [
+    { "focalLengthMm": 24, "k1": -0.02, "k2": 0, "k3": 0 },
+    { "focalLengthMm": 24, "k1": -0.03, "k2": 0, "k3": 0 }
+  ],
+  "teleconverterCompatible": false,
+  "source": { "kind": "USER", "note": "Beispiel", "verified": false }
+}

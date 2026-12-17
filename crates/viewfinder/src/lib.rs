@@ -39,6 +39,8 @@ use serde::{Deserialize, Serialize};
 pub const TERRAIN_REFRACTION_K: f64 = pp_core::atmosphere::STANDARD_TERRAIN_K;
 /// Anzahl Horizont-Abtastungen über die Bildbreite.
 const HORIZON_SAMPLES_ACROSS_FRAME: f64 = 400.0;
+/// Abtastungen des mathematischen Horizonts mit Verzeichnung.
+const LEVEL_HORIZON_SAMPLES: u32 = 200;
 
 /// Eingaben der Szene.
 #[derive(Debug, Clone)]
@@ -202,6 +204,10 @@ pub struct Scene {
     /// die Gerade durch sie ist im Bild der Horizont einer waagrechten Kamera.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub level_line: Option<[ImagePoint; 2]>,
+    /// Mathematischer Horizont als Kurve über das Bild (nur mit Verzeichnung, VIS-002: dort ist er gebogen;
+    /// ohne Verzeichnung ist er die Gerade durch `level_line`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub level_horizon: Option<Vec<ImagePoint>>,
 }
 
 /// Erdschatten im Sucher (Mondfinsternis): Mitte, Radien von Kern- und Halbschatten.
@@ -480,8 +486,20 @@ pub fn compose(input: &SceneInput, dem: &dyn ElevationModel) -> CoreResult<Calcu
         });
     }
 
-    let level_at = |d: f64| pointing.project(&frame, Angle::from_degrees(az0 + d), Angle::from_degrees(0.0));
+    // Waage: Richtung des Horizonts im Lochkamerabild. Eine radiale Verzeichnung lässt Geraden durch die
+    // Bildmitte gerade; die Linie der Waage durch die Mitte gilt daher auch mit Verzeichnung.
+    let pinhole = frame.pinhole();
+    let level_at = |d: f64| pointing.project(&pinhole, Angle::from_degrees(az0 + d), Angle::from_degrees(0.0));
     let level_line = level_at(-45.0).zip(level_at(45.0)).map(|(a, b)| [a, b]);
+    let level_horizon = frame.distortion.map(|_| {
+        (0..=LEVEL_HORIZON_SAMPLES)
+            .filter_map(|i| {
+                let d = -half_span + 2.0 * half_span * f64::from(i) / f64::from(LEVEL_HORIZON_SAMPLES);
+                pointing.project(&frame, Angle::from_degrees(az0 + d), Angle::from_degrees(0.0))
+            })
+            .filter(|p| p.u.abs() < 4.0 && p.v.abs() < 4.0)
+            .collect::<Vec<_>>()
+    });
     let lunar_shadow = pp_astro::eclipses::lunar_shadow(&SofaEphemeris, &input.camera, input.instant)?.map(|sh| {
         let e = atm.apparent_elevation_deg(sh.elevation_airless_deg);
         LunarShadowView {
@@ -521,6 +539,7 @@ pub fn compose(input: &SceneInput, dem: &dyn ElevationModel) -> CoreResult<Calcu
             obstacles: None,
             lunar_shadow,
             level_line,
+            level_horizon,
         },
         units: units_map(&[
             ("pointing.azimuthDeg", "deg"),
@@ -531,7 +550,9 @@ pub fn compose(input: &SceneInput, dem: &dyn ElevationModel) -> CoreResult<Calcu
         ]),
         method: MethodInfo {
             id: "viewfinder.scene.2d".into(),
-            description: "Lochkamera-Projektion von Geländehorizont, Sonne, Mond und Ziel (ADR-0009)".into(),
+            description: "Lochkamera-Projektion von Geländehorizont, Sonne, Mond und Ziel (ADR-0009); radiale \
+                          Verzeichnung, falls im Kameraprofil eingeschaltet (VIS-002)"
+                .into(),
             implementation_version: env!("CARGO_PKG_VERSION").into(),
         },
         sources,

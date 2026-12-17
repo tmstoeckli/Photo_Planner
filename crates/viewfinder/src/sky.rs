@@ -340,6 +340,38 @@ pub struct SkyInput<'a> {
 }
 
 /// Geländekante je Azimut aus den Horizontpunkten der Szene (nächster Punkt; −90°, wenn unbekannt).
+/// Zwischenpunkte je Strecke einer Linie, wenn das Bild eine Verzeichnung hat (VIS-002).
+const DISTORTION_SUBDIVISIONS: usize = 8;
+
+/// Linie aus [RA, Dec] in Grad mit `n − 1` Zwischenpunkten je Strecke auf dem Grosskreis.
+fn densify(line: &[[f64; 2]], n: usize) -> Vec<[f64; 2]> {
+    let unit = |p: &[f64; 2]| {
+        let (ra, dec) = (p[0].to_radians(), p[1].to_radians());
+        [dec.cos() * ra.cos(), dec.cos() * ra.sin(), dec.sin()]
+    };
+    let mut out = Vec::with_capacity(line.len() * n);
+    for w in line.windows(2) {
+        let (a, b) = (unit(&w[0]), unit(&w[1]));
+        out.push(w[0]);
+        for i in 1..n {
+            let t = i as f64 / n as f64;
+            let v: [f64; 3] = std::array::from_fn(|k| a[k] * (1.0 - t) + b[k] * t);
+            let r = (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt();
+            if r < 1e-9 {
+                continue;
+            }
+            out.push([
+                v[1].atan2(v[0]).to_degrees().rem_euclid(360.0),
+                (v[2] / r).asin().to_degrees(),
+            ]);
+        }
+    }
+    if let Some(last) = line.last() {
+        out.push(*last);
+    }
+    out
+}
+
 fn terrain_at(scene: &Scene, az: f64) -> f64 {
     let mut best = (f64::INFINITY, -90.0);
     for p in &scene.horizon {
@@ -524,6 +556,14 @@ pub fn compose_sky(input: &SceneInput, scene: &Scene, dem: &dyn ElevationModel, 
         let mut out = Vec::new();
         for line in lines {
             let mut cur: Vec<ImagePoint> = Vec::new();
+            // Mit Verzeichnung ist eine Grosskreis-Strecke im Bild gebogen: Zwischenpunkte einfügen (VIS-002).
+            let dense;
+            let line = if fov.distortion.is_some() {
+                dense = densify(line, DISTORTION_SUBDIVISIONS);
+                &dense
+            } else {
+                line
+            };
             for p in line {
                 let (az, el) = frame.horizontal_fixed(p[0].to_radians(), p[1].to_radians());
                 let (az, el) = observed(az, el);

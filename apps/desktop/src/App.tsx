@@ -63,7 +63,7 @@ import { EclipsePanel } from "./EclipsePanel.tsx";
 import { ProjectBrowser } from "./ProjectBrowser.tsx";
 import { ScenarioPanel } from "./ScenarioPanel.tsx";
 import { SessionsPanel } from "./SessionsPanel.tsx";
-import { parseFolder, parseTags } from "./sessions.ts";
+import { parseFolder, parseTags, PLAN_SOURCE_TEXT, planFromPhoto } from "./sessions.ts";
 import { BLOCKER_TEXT, parseObstacleOptions } from "./obstacles.ts";
 import { SkyQualityPanel } from "./SkyQualityPanel.tsx";
 import { nightDate, offsetFor, trailFromAstro } from "./sky.ts";
@@ -79,7 +79,7 @@ import { CameraPanel } from "./CameraPanel.tsx";
 import { PhotoCalcPanel } from "./PhotoCalcPanel.tsx";
 import { type PhotoCalcReport, sectionValue } from "./photoCalc.ts";
 import { EquipmentManager } from "./EquipmentManager.tsx";
-import { lookupIn, usedProfiles } from "./equipment.ts";
+import { distortionSummary, lookupIn, usedProfiles } from "./equipment.ts";
 import { Profile } from "./Profile.tsx";
 import { ResultDetails } from "./ResultDetails.tsx";
 import { SkyEvents } from "./SkyEvents.tsx";
@@ -95,6 +95,7 @@ import {
   renameScenario,
   switchScenario,
   activeObserver,
+  applyProject,
   DISPLAY_TIME_ZONE,
   fromProjectJson,
   newPlan,
@@ -811,6 +812,51 @@ export function App() {
     }
   }, [plan, demVersion]);
 
+  /** «Variante aus Foto» (CAM-003): Felder zeigen, nach Bestätigung neue Variante erzeugen und aktiv setzen. */
+  const planFromPhotoConfirmed = async (sessionId: string, photoId: string) => {
+    let base;
+    try {
+      base = buildProject({ ...plan, demVersion });
+    } catch (e) {
+      setError(`Projekt ungültig: ${describeError(e)}`);
+      return;
+    }
+    const r = planFromPhoto(base, sessionId, photoId, allProfiles, findProfile);
+    if ("error" in r) {
+      setError(r.error);
+      return;
+    }
+    const label = r.project.scenarios.find((x) => x.id === r.scenarioId)?.label ?? "";
+    const ok = await layout.confirm({
+      title: "Variante aus Foto erzeugen?",
+      ok: "Variante erzeugen",
+      body: (
+        <>
+          <p>
+            Neue Variante «{label}» (wird aktiv). Bestehende Varianten, Standorte und Kamera-Kombinationen bleiben unverändert; das Foto wird der neuen
+            Variante zugeordnet, seine EXIF-Werte bleiben.
+          </p>
+          <table className="bodies">
+            <tbody>
+              {r.fields.map((f) => (
+                <tr key={f.field}>
+                  <td>{f.field}</td>
+                  <td>{f.value}</td>
+                  <td className={f.source === "VARIANTE" ? "error" : "muted"}>
+                    {PLAN_SOURCE_TEXT[f.source]}
+                    {f.note ? ` · ${f.note}` : ""}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {r.notes.length > 0 && <p className="notice">{r.notes.join(" ")}</p>}
+        </>
+      ),
+    });
+    if (ok) setPlan((cur) => applyProject(cur, r.project));
+  };
+
   const s = sceneRes?.value;
   const obs = activeObserver(plan);
   const vt = viewTarget(plan);
@@ -1414,6 +1460,28 @@ export function App() {
                   Blick {fmt(s.pointing.azimuthDeg)}° / {fmt(s.pointing.elevationDeg)}°{!s.horizonComplete && " · Horizont unvollständig (Höhendaten fehlen)"}
                 </p>
                 <div className="row">
+                  <label
+                    className="check"
+                    title="Objektivprofil (VIS-002): radiale Verzeichnung aus den eigenen Werten des Objektivprofils. Gilt für alle Lagen im Sucher, für «… legen auf», den Export und den Bildwinkel im Rechner; Azimut und Höhe ändern sich nicht."
+                  >
+                    <input
+                      type="checkbox"
+                      disabled={!plan.rig.distortion}
+                      checked={plan.rig.distortion?.enabled ?? false}
+                      onChange={(e) =>
+                        setPlan((cur) =>
+                          cur.rig.distortion ? { ...cur, rig: { ...cur.rig, distortion: { ...cur.rig.distortion, enabled: e.target.checked } } } : cur,
+                        )
+                      }
+                    />
+                    Objektivprofil (Verzeichnung) anwenden
+                  </label>
+                  <span className="muted">
+                    {distortionSummary(plan.rig)}
+                    {plan.rig.distortion && !plan.rig.distortion.enabled ? " · aus (Lochkamera)" : ""}
+                  </span>
+                </div>
+                <div className="row">
                   <label>
                     Schwenk Azimut [°]
                     <input
@@ -1607,6 +1675,8 @@ export function App() {
             activePosition={obs ? { latitudeDeg: obs.latitudeDeg, longitudeDeg: obs.longitudeDeg } : null}
             onPick={setUtc}
             onError={setError}
+            find={findProfile}
+            onPlanFromPhoto={(sid, pid) => void planFromPhotoConfirmed(sid, pid)}
           />
         </section>
 

@@ -7,7 +7,9 @@
 import {
   ACCESSORY_KINDS,
   CameraRig,
+  distortionInvertible,
   EquipmentProfile,
+  type RigDistortion,
   type AdapterProfile,
   type AspectRatio,
   type CameraBodyProfile,
@@ -173,6 +175,8 @@ export function composeRig(prev: CameraRig, c: RigChoice): { rig: CameraRig; not
     ...(accessoryIds.length > 0 ? { accessoryIds } : {}),
     ...(c.shooting ? { shootingProfileId: c.shooting.id } : {}),
   };
+  const d = distortionAt(lens, lensFocal);
+  if (d) rig.distortion = { ...d, enabled: prev.distortion?.enabled ?? true };
   return { rig, notes };
 }
 
@@ -286,23 +290,79 @@ export function checkProfile(p: unknown): { profile: EquipmentProfile | null; er
   return { profile: null, errors: r.error.issues.map((i) => `${i.path.join(".") || "Profil"}: ${i.message}`) };
 }
 
+// ---------- Verzeichnung (VIS-002, seit P3 Etappe 9) ----------
+
+/**
+ * Verzeichnung des Objektivs bei der Brennweite `lensFocalMm` (am Objektiv, ohne Konverter): ein Eintrag mit
+ * genau dieser Brennweite, sonst linear zwischen den beiden benachbarten Einträgen («interpoliert»). Ausserhalb
+ * der Einträge oder ohne Werte: `null` = keine Angabe (nichts wird geschätzt). Interpolierte Werte bleiben
+ * umkehrbar, weil Steigung und Randwert linear in k1–k3 sind.
+ */
+export function distortionAt(lens: LensProfile | null, lensFocalMm: number): Omit<RigDistortion, "enabled"> | null {
+  const list = [...(lens?.distortion ?? [])].sort((a, b) => a.focalLengthMm - b.focalLengthMm);
+  if (list.length === 0 || !Number.isFinite(lensFocalMm)) return null;
+  const r = (v: number) => Math.round(v * 1e9) / 1e9;
+  const exact = list.find((d) => Math.abs(d.focalLengthMm - lensFocalMm) < 1e-6);
+  if (exact) return { k1: exact.k1, k2: exact.k2, k3: exact.k3, lensFocalLengthMm: lensFocalMm, interpolated: false };
+  const hi = list.findIndex((d) => d.focalLengthMm > lensFocalMm);
+  if (hi <= 0) return null;
+  const a = list[hi - 1]!;
+  const b = list[hi]!;
+  const t = (lensFocalMm - a.focalLengthMm) / (b.focalLengthMm - a.focalLengthMm);
+  return {
+    k1: r(a.k1 + t * (b.k1 - a.k1)),
+    k2: r(a.k2 + t * (b.k2 - a.k2)),
+    k3: r(a.k3 + t * (b.k3 - a.k3)),
+    lensFocalLengthMm: lensFocalMm,
+    interpolated: true,
+  };
+}
+
+/** Verzeichnung in der Sensorecke [%] = (k1 + k2 + k3)·100. */
+export const cornerPercent = (d: { k1: number; k2: number; k3: number }): number => (d.k1 + d.k2 + d.k3) * 100;
+
+/** Kurztext zum Profil im Sucher, z. B. «−3,25 % in der Sensorecke bei 20 mm (interpoliert), ein». */
+export function distortionSummary(rig: CameraRig): string {
+  const d = rig.distortion;
+  if (!d) return "Verzeichnung: keine Angabe (Lochkamera)";
+  const pct = cornerPercent(d).toLocaleString("de-CH", { maximumFractionDigits: 2, signDisplay: "exceptZero" });
+  const kind = cornerPercent(d) < 0 ? "Tonne" : cornerPercent(d) > 0 ? "Kissen" : "keine";
+  return `Verzeichnung ${pct} % in der Sensorecke (${kind}) bei ${num(d.lensFocalLengthMm)} mm${d.interpolated ? ", interpoliert" : ""}`;
+}
+
 /** Verzeichnung als Text: je Zeile «Brennweite k1 k2 k3». */
 export function distortionToText(p: LensProfile): string {
   return (p.distortion ?? []).map((d) => `${d.focalLengthMm} ${d.k1} ${d.k2} ${d.k3}`).join("\n");
 }
 
+/**
+ * Verzeichnung aus Text: je Zeile «Brennweite k1 k2 k3» oder «Brennweite Prozent %» (Verzeichnung in der
+ * Sensorecke; wird zu k1 = Prozent/100, k2 = k3 = 0). Komma oder Punkt als Dezimalzeichen.
+ */
 export function distortionFromText(text: string): { value: LensProfile["distortion"]; error: string | null } {
   const lines = text
     .split(/\n/)
     .map((l) => l.trim())
     .filter((l) => l.length > 0);
   const out: NonNullable<LensProfile["distortion"]> = [];
+  const n = (x: string) => Number(x.replace(",", ".").replace("−", "-"));
   for (const [i, line] of lines.entries()) {
-    const parts = line.split(/[\s;]+/).map((x) => Number(x.replace(",", ".")));
-    if (parts.length !== 4 || parts.some((x) => !Number.isFinite(x)))
-      return { value: undefined, error: `Zeile ${i + 1}: vier Zahlen erwartet (Brennweite k1 k2 k3)` };
-    const [focalLengthMm, k1, k2, k3] = parts as [number, number, number, number];
-    out.push({ focalLengthMm, k1, k2, k3 });
+    const pct = /^(\S+)\s+([+\-−]?[\d.,]+)\s*%$/.exec(line);
+    let entry: NonNullable<LensProfile["distortion"]>[number];
+    if (pct) {
+      const [f, p] = [n(pct[1]!), n(pct[2]!)];
+      if (!Number.isFinite(f) || !Number.isFinite(p)) return { value: undefined, error: `Zeile ${i + 1}: Zahl erwartet` };
+      entry = { focalLengthMm: f, k1: Math.round(p * 1e7) / 1e9, k2: 0, k3: 0 };
+    } else {
+      const parts = line.split(/[\s;]+/).map(n);
+      if (parts.length !== 4 || parts.some((x) => !Number.isFinite(x)))
+        return { value: undefined, error: `Zeile ${i + 1}: «Brennweite k1 k2 k3» oder «Brennweite −1,5 %» erwartet` };
+      const [focalLengthMm, k1, k2, k3] = parts as [number, number, number, number];
+      entry = { focalLengthMm, k1, k2, k3 };
+    }
+    if (!distortionInvertible(entry.k1, entry.k2, entry.k3))
+      return { value: undefined, error: `Zeile ${i + 1}: Verzeichnung zu stark oder nicht umkehrbar (höchstens etwa −14 % Tonne)` };
+    out.push(entry);
   }
   return { value: out.length > 0 ? out : undefined, error: null };
 }

@@ -1,9 +1,28 @@
 /** Kamera-Objektiv-Kombination – Vertrag `CameraRig` v1. */
 import { z } from "zod";
 import { Label, Uuid } from "./common.ts";
-import { AspectRatio, FocusBreathing } from "./equipment.ts";
+import { AspectRatio, distortionInvertible, FocusBreathing } from "./equipment.ts";
 
 export const CAMERA_RIG_SCHEMA_VERSION = 1 as const;
+
+/**
+ * Verzeichnung der Kombination (VIS-002, seit P3 Etappe 9): Kopie der Werte aus dem Objektivprofil für die
+ * eingestellte Brennweite (Brown-Conrady radial, r = 1 in der Ecke des Sensors dieses Rigs).
+ */
+export const RigDistortion = z
+  .strictObject({
+    k1: z.number().min(-1).max(1),
+    k2: z.number().min(-1).max(1),
+    k3: z.number().min(-1).max(1),
+    /** Brennweite des Objektivs [mm], für die die Werte gelten (ohne Konverter). */
+    lensFocalLengthMm: z.number().gt(0).max(5000),
+    /** Zwischen zwei Einträgen des Profils linear interpoliert. */
+    interpolated: z.boolean(),
+    /** Im Sucher und in allen Rechnungen angewendet («Profil ein/aus»). */
+    enabled: z.boolean(),
+  })
+  .refine((d) => distortionInvertible(d.k1, d.k2, d.k3), { message: "Verzeichnung nicht umkehrbar" });
+export type RigDistortion = z.infer<typeof RigDistortion>;
 
 export const CameraRig = z
   .strictObject({
@@ -19,6 +38,7 @@ export const CameraRig = z
     customCropFactor: z.number().min(1).max(10).optional(),
     orientation: z.enum(["LANDSCAPE", "PORTRAIT"]),
     rollDeg: z.number().min(-180).max(180),
+    /** Altfeld, nicht ausgewertet; die Werte stehen seit P3 Etappe 9 in `distortion`. */
     distortionProfileId: Uuid.nullable(),
     /** Kameraprofil, aus dem Sensor und Crop stammen (CAM-001, seit P2 Etappe 2, optional). */
     cameraBodyId: Uuid.optional(),
@@ -39,6 +59,8 @@ export const CameraRig = z
     accessoryIds: z.array(Uuid).max(20).optional(),
     /** Gewähltes Aufnahmeprofil (CAM-002, optional). */
     shootingProfileId: Uuid.optional(),
+    /** Verzeichnung (VIS-002, seit P3 Etappe 9, optional); fehlt = keine Angabe. */
+    distortion: RigDistortion.optional(),
   })
   .refine((r) => (r.cropMode === "CUSTOM") === (r.customCropFactor !== undefined), {
     message: "customCropFactor ist genau dann anzugeben, wenn cropMode = CUSTOM",

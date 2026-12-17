@@ -68,6 +68,7 @@ fn t05_landmarks_appear_where_independent_calculation_puts_them() {
             width_mm: w,
             height_mm: h,
             focal_length_mm: c["focalLengthMm"].as_f64().unwrap(),
+            distortion: None,
         };
         let pointing = CameraPointing {
             azimuth: Angle::from_degrees(axis_az),

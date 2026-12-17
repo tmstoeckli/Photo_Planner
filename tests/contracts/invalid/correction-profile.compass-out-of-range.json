@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "id": "7c2d4e6f-0000-4000-8000-0000000000c1",
+  "label": "Kompass zu gross",
+  "clockOffsetS": 0,
+  "compassOffsetDeg": 200,
+  "magneticToTrue": false
+}

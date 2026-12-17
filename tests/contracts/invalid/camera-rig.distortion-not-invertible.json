@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "id": "9e4f0a2b-3c5d-4e6f-8a7b-2c3d4e5f6a01",
+  "label": "Verzeichnung kippt vor der Sensorecke um",
+  "sensorWidthMm": 35.9,
+  "sensorHeightMm": 24.0,
+  "focalLengthMm": 20,
+  "cropMode": "FULL_SENSOR",
+  "orientation": "LANDSCAPE",
+  "rollDeg": 0,
+  "distortionProfileId": null,
+  "distortion": {
+    "k1": -0.4,
+    "k2": 0,
+    "k3": 0,
+    "lensFocalLengthMm": 20,
+    "interpolated": false,
+    "enabled": true
+  }
+}

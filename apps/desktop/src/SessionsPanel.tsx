@@ -2,24 +2,42 @@
  * Fotoeinsätze (PRJ-001, P3 Etappe 6): Einsatz mit Status, Zeitfenster, zugeordneten Varianten, Checkliste
  * (mit Vorlagen), Zeitablauf, Notizen und eingelesenen Fotos (EXIF, Abweichung zur Variante).
  * Fotos werden nur gelesen; im Projekt stehen EXIF-Werte und der Dateipfad.
+ * Seit P3 Etappe 9 (CAM-003): Korrekturprofil des Einsatzes (Zeitversatz der Kamera, Richtungskorrektur) mit
+ * korrigierten Werten neben den EXIF-Rohwerten, Objektivkonflikt EXIF ↔ Profil und «Variante aus Foto».
  */
 import { useEffect, useMemo, useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
-import { ChecklistTemplate, type Project, type Session, type SessionPhoto } from "@photoplanner/contracts";
+import {
+  ChecklistTemplate,
+  CorrectionProfile,
+  type Project,
+  type Session,
+  type SessionCorrection,
+  type SessionPhoto,
+} from "@photoplanner/contracts";
 import {
   deleteChecklistTemplate,
+  deleteCorrectionProfile,
   listChecklistTemplates,
+  listCorrectionProfiles,
   localToUtc,
   photoRead,
   saveChecklistTemplate,
+  saveCorrectionProfile,
 } from "./api.ts";
+import type { Lookup } from "./equipment.ts";
 import { useLayout } from "./layout.tsx";
 import {
   addPhotos,
   BUILTIN_TEMPLATES,
   checklistFromTemplate,
   checklistProgress,
+  correctedPhoto,
+  correctionApplies,
+  correctionFromProfile,
   exposureText,
+  lensConflicts,
+  parseCorrectionProfiles,
   newSession,
   photoDeviation,
   photoFromFile,
@@ -45,13 +63,17 @@ interface Props {
   /** Zeit der App setzen (Klick auf einen Schritt im Zeitablauf). */
   onPick: (utc: string) => void;
   onError: (message: string) => void;
+  /** Profile (Bibliothek, Projekt, mitgeliefert) für den Objektivkonflikt. */
+  find: Lookup;
+  /** «Variante aus Foto» (CAM-003): die App zeigt die Felder und erzeugt nach Bestätigung die Variante. */
+  onPlanFromPhoto: (sessionId: string, photoId: string) => void;
 }
 
 const errText = (e: unknown) => (typeof e === "object" && e && "message" in e ? String((e as { message: unknown }).message) : String(e));
 const fmt = (v: number, d = 0) => v.toLocaleString("de-CH", { minimumFractionDigits: d, maximumFractionDigits: d });
 const signed = (v: number, d = 0) => `${v > 0 ? "+" : ""}${fmt(v, d)}`;
 
-export function SessionsPanel({ project, sessions, onChange, activeScenarioId, activePosition, onPick, onError }: Props) {
+export function SessionsPanel({ project, sessions, onChange, activeScenarioId, activePosition, onPick, onError, find, onPlanFromPhoto }: Props) {
   const { confirm } = useLayout();
   const [selectedId, setSelectedId] = useState<string | null>(sessions[0]?.id ?? null);
   const [templates, setTemplates] = useState<{ id: string; template: ChecklistTemplate; builtin: boolean }[]>([]);
@@ -60,6 +82,16 @@ export function SessionsPanel({ project, sessions, onChange, activeScenarioId, a
   const [newStep, setNewStep] = useState({ local: "", label: "" });
   const [reading, setReading] = useState(false);
   const [readNotes, setReadNotes] = useState<string[]>([]);
+  const [corrections, setCorrections] = useState<CorrectionProfile[]>([]);
+  const [correctionId, setCorrectionId] = useState("");
+
+  const loadCorrections = async () => {
+    const list = await listCorrectionProfiles().catch(() => []);
+    setCorrections(parseCorrectionProfiles(list.map((c) => c.document)));
+  };
+  useEffect(() => {
+    void loadCorrections();
+  }, []);
 
   const loadTemplates = async () => {
     const own = await listChecklistTemplates().catch(() => []);
@@ -409,6 +441,43 @@ export function SessionsPanel({ project, sessions, onChange, activeScenarioId, a
             }}
           />
 
+          <CorrectionEditor
+            session={session}
+            profiles={corrections}
+            selectedId={correctionId}
+            onSelect={setCorrectionId}
+            onApply={(c) => {
+              const next: Session = { ...session };
+              if (c) next.correction = c;
+              else delete next.correction;
+              update(next);
+            }}
+            onSaveProfile={(c) => {
+              const prof = CorrectionProfile.parse({
+                schemaVersion: 1,
+                id: crypto.randomUUID(),
+                label: c.label,
+                ...(c.cameraModel ? { cameraModel: c.cameraModel } : {}),
+                clockOffsetS: c.clockOffsetS,
+                compassOffsetDeg: c.compassOffsetDeg,
+                magneticToTrue: c.magneticToTrue,
+              });
+              void saveCorrectionProfile(JSON.stringify(prof))
+                .then(loadCorrections)
+                .then(() => {
+                  setCorrectionId(prof.id);
+                  update({ ...session, correction: correctionFromProfile(prof) });
+                })
+                .catch((e: unknown) => onError(errText(e)));
+            }}
+            onDeleteProfile={(id) =>
+              void deleteCorrectionProfile(id)
+                .then(loadCorrections)
+                .then(() => setCorrectionId(""))
+                .catch((e: unknown) => onError(errText(e)))
+            }
+          />
+
           <h3>
             Fotos{" "}
             <button type="button" disabled={reading} onClick={() => void readPhotos(session)}>
@@ -442,8 +511,10 @@ export function SessionsPanel({ project, sessions, onChange, activeScenarioId, a
               <tbody>
                 {session.photos.map((p) => {
                   const pos = photoPosition(p);
-                  const dev = project ? photoDeviation(p, project) : null;
+                  const dev = project ? photoDeviation(p, project, session.correction) : null;
                   const g = p.exif.gps;
+                  const cor = correctedPhoto(p, session.correction);
+                  const conflicts = project ? lensConflicts(p, project, find) : [];
                   return (
                     <tr key={p.id}>
                       <td title={p.path}>{p.fileName}</td>
@@ -467,13 +538,31 @@ export function SessionsPanel({ project, sessions, onChange, activeScenarioId, a
                           />
                         )}
                         <div className="muted">{TIME_SOURCE_TEXT[p.captureTimeSource]}</div>
+                        {cor.timeCorrected && (
+                          <div className="ok" title="Zeitversatz aus dem Korrekturprofil; der EXIF-Wert oben bleibt unverändert">
+                            korrigiert {utcToLocalSeconds(cor.captureUtc!).replace("T", " ")}
+                          </div>
+                        )}
                       </td>
-                      <td>{exposureText(p)}</td>
+                      <td>
+                        {exposureText(p)}
+                        {conflicts.map((c) => (
+                          <div key={c.kind} className="error" title="Objektivkonflikt EXIF ↔ Kamera-Kombination der Variante">
+                            ⚠ {c.text}
+                          </div>
+                        ))}
+                      </td>
                       <td>
                         {pos ? `${fmt(pos.latitudeDeg, 5)}° N, ${fmt(pos.longitudeDeg, 5)}° O${pos.manual ? " (von Hand)" : ""}` : "kein Ort"}
                         {g?.imgDirectionDeg != null && (
                           <div className="muted">
                             Richtung {fmt(g.imgDirectionDeg, 1)}° {g.directionRef === "MAGNETIC" ? "(magnetisch)" : ""}
+                            {cor.directionCorrected && (
+                              <span className="ok">
+                                {" "}
+                                → korrigiert {fmt(cor.directionDeg!, 1)}°{cor.directionRef === "TRUE" ? " (geografisch)" : " (magnetisch)"}
+                              </span>
+                            )}
                           </div>
                         )}
                         {!g && activePosition && (
@@ -515,6 +604,15 @@ export function SessionsPanel({ project, sessions, onChange, activeScenarioId, a
                       <td>
                         <button
                           type="button"
+                          className="link"
+                          title="Neue, bearbeitbare Variante aus Standort, Zeit, Kamera/Objektiv, Brennweite und Richtung dieses Fotos (fehlende Felder aus der Variante; vor dem Erzeugen werden alle Felder gezeigt)"
+                          disabled={!project || project.scenarios.length === 0}
+                          onClick={() => onPlanFromPhoto(session.id, p.id)}
+                        >
+                          Variante aus Foto
+                        </button>
+                        <button
+                          type="button"
                           className="link danger"
                           aria-label={`${p.fileName} entfernen`}
                           onClick={() => update({ ...session, photos: session.photos.filter((x) => x.id !== p.id) })}
@@ -531,5 +629,147 @@ export function SessionsPanel({ project, sessions, onChange, activeScenarioId, a
         </>
       )}
     </div>
+  );
+}
+
+/** Korrekturprofil des Einsatzes: Profil wählen, Werte bearbeiten, als Profil speichern (CAM-003). */
+function CorrectionEditor({
+  session,
+  profiles,
+  selectedId,
+  onSelect,
+  onApply,
+  onSaveProfile,
+  onDeleteProfile,
+}: {
+  session: Session;
+  profiles: CorrectionProfile[];
+  selectedId: string;
+  onSelect: (id: string) => void;
+  onApply: (c: SessionCorrection | null) => void;
+  onSaveProfile: (c: SessionCorrection) => void;
+  onDeleteProfile: (id: string) => void;
+}) {
+  const c = session.correction;
+  const chosen = profiles.find((p) => p.id === selectedId) ?? null;
+  const applies = c ? session.photos.filter((p) => correctionApplies(c, p)).length : 0;
+  const numIn = (label: string, value: number, min: number, max: number, step: number, set: (v: number) => void, title: string) => (
+    <label title={title}>
+      {label}
+      <input
+        key={`${session.id}${label}${value}`}
+        type="number"
+        step={step}
+        min={min}
+        max={max}
+        defaultValue={value}
+        onBlur={(e) => {
+          const v = Number(e.target.value.replace(",", "."));
+          if (Number.isFinite(v) && v >= min && v <= max) set(v);
+          else e.target.value = String(value);
+        }}
+      />
+    </label>
+  );
+  return (
+    <>
+      <h3>Korrektur der Fotos</h3>
+      <div className="row">
+        <label>
+          Korrekturprofil
+          <select value={selectedId} onChange={(e) => onSelect(e.target.value)}>
+            <option value="">– wählen –</option>
+            {profiles.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.label}
+                {p.cameraModel ? ` (${p.cameraModel})` : ""}
+              </option>
+            ))}
+          </select>
+        </label>
+        <button type="button" disabled={!chosen} onClick={() => chosen && onApply(correctionFromProfile(chosen))}>
+          Im Einsatz anwenden
+        </button>
+        {chosen && (
+          <button type="button" className="link danger" onClick={() => onDeleteProfile(chosen.id)}>
+            Profil löschen
+          </button>
+        )}
+        {!c && (
+          <button
+            type="button"
+            onClick={() =>
+              onApply({ label: "Eigene Korrektur", clockOffsetS: 0, compassOffsetDeg: 0, magneticToTrue: false })
+            }
+          >
+            Eigene Werte
+          </button>
+        )}
+      </div>
+      {c ? (
+        <>
+          <div className="row">
+            <label>
+              Name
+              <input
+                key={`${session.id}label${c.label}`}
+                defaultValue={c.label}
+                onBlur={(e) => e.target.value.trim() && onApply({ ...c, label: e.target.value.trim().slice(0, 200) })}
+              />
+            </label>
+            <label title="Nur Fotos mit diesem EXIF-Kameramodell (z. B. ILCE-7RM5); leer = alle Fotos des Einsatzes">
+              Kameramodell
+              <input
+                key={`${session.id}model${c.cameraModel ?? ""}`}
+                defaultValue={c.cameraModel ?? ""}
+                placeholder="alle"
+                onBlur={(e) => {
+                  const v = e.target.value.trim().slice(0, 200);
+                  const next: SessionCorrection = { ...c };
+                  if (v) next.cameraModel = v;
+                  else delete next.cameraModel;
+                  onApply(next);
+                }}
+              />
+            </label>
+            {numIn(
+              "Kamerauhr geht vor [s]",
+              c.clockOffsetS,
+              -31_622_400,
+              31_622_400,
+              1,
+              (v) => onApply({ ...c, clockOffsetS: v }),
+              "Kamerazeit minus wahre Zeit; positiv = Kamera geht vor. Korrigiert = Kamerazeit − Wert. Gilt nicht für GPS- und Handzeiten.",
+            )}
+            {numIn(
+              "Richtungskorrektur [°]",
+              c.compassOffsetDeg,
+              -180,
+              180,
+              0.1,
+              (v) => onApply({ ...c, compassOffsetDeg: v }),
+              "Korrigiert = EXIF-Richtung + Wert (Kompassfehler, bei magnetischer Richtung auch die Missweisung).",
+            )}
+            <label className="check" title="Der Wert enthält die Missweisung: eine magnetische Richtung gilt nach der Korrektur als geografisch.">
+              <input type="checkbox" checked={c.magneticToTrue} onChange={(e) => onApply({ ...c, magneticToTrue: e.target.checked })} />
+              enthält Missweisung
+            </label>
+          </div>
+          <div className="row">
+            <span className="muted">
+              Gilt für {applies} von {session.photos.length} Fotos. Die EXIF-Werte bleiben unverändert; korrigierte Werte stehen grün daneben.
+            </span>
+            <button type="button" onClick={() => onSaveProfile(c)}>
+              Als Profil speichern
+            </button>
+            <button type="button" className="link danger" onClick={() => onApply(null)}>
+              Korrektur entfernen
+            </button>
+          </div>
+        </>
+      ) : (
+        <p className="muted">Keine Korrektur: Zeiten und Richtungen gelten wie in EXIF.</p>
+      )}
+    </>
   );
 }

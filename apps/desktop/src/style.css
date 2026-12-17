@@ -271,6 +271,7 @@ button.danger {
   stroke: #7fd1ff;
   stroke-width: 1.2;
   stroke-dasharray: 10 5;
+  fill: none;
 }
 .vf-level-label {
   fill: #7fd1ff;

@@ -426,9 +426,14 @@ function ProfileForm({
           )}
           <p className="muted">Massstab &lt; 1: Bildwinkel wird beim Nahfokus weiter (typisch bei Innenfokus-Zooms).</p>
           <label>
-            Verzeichnung (optional; je Zeile «Brennweite k1 k2 k3», wird gespeichert, noch nicht gerechnet)
+            Verzeichnung (optional, eigene Werte; je Zeile «Brennweite k1 k2 k3» oder «Brennweite −1,5 %»)
             <textarea rows={3} value={distortionText} onChange={(e) => setDistortionText(e.target.value)} />
           </label>
+          <p className="muted">
+            Radial nach Brown-Conrady, r = 1 in der Sensorecke: «%» ist die Verzeichnung dort (negativ = Tonne, positiv =
+            Kissen) und wird als k1 gespeichert. Zwischen zwei Brennweiten wird linear interpoliert, ausserhalb gilt «keine
+            Angabe». Ohne Werte rechnet die App mit der Lochkamera.
+          </p>
         </>
       )}
       {p.kind === "TELECONVERTER" && (

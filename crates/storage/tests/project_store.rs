@@ -131,6 +131,7 @@ fn version_1_database_is_migrated_without_loss() {
     );
     assert!(store.list_equipment().expect("Liste").is_empty());
     assert!(store.list_checklist_templates().expect("Vorlagen").is_empty());
+    assert!(store.list_correction_profiles().expect("Korrekturprofile").is_empty());
 }
 
 #[test]
@@ -234,4 +235,35 @@ fn checklist_templates() {
     );
     assert!(store.delete_checklist_template(&t.id).expect("löschen"));
     assert!(!store.delete_checklist_template(&t.id).expect("löschen"));
+}
+
+/// CAM-003 (P3 Etappe 9): Korrekturprofile speichern, ersetzen, auflisten, löschen; ungültige abweisen.
+#[test]
+fn correction_profiles() {
+    let mut store = ProjectStore::open_in_memory().expect("Speicher");
+    assert_eq!(DATABASE_VERSION, 4);
+    let doc = std::fs::read_to_string(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../tests/contracts/valid/correction-profile.v1.json"
+    ))
+    .expect("Fixture");
+    let c = store.save_correction_profile(&doc).expect("speichern");
+    assert_eq!(c.label, "α7R V: Uhr +2 min, Kompass");
+    let changed = doc.replace("\"clockOffsetS\": 120", "\"clockOffsetS\": -30");
+    assert_ne!(changed, doc);
+    store.save_correction_profile(&changed).expect("ersetzen");
+    let list = store.list_correction_profiles().expect("Liste");
+    assert_eq!(list.len(), 1);
+    assert_eq!(list[0].document, changed);
+    let bad = std::fs::read_to_string(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../tests/contracts/invalid/correction-profile.compass-out-of-range.json"
+    ))
+    .expect("Fixture");
+    assert_eq!(
+        store.save_correction_profile(&bad).expect_err("ungültig").code(),
+        "E_INVALID_CONTRACT"
+    );
+    assert!(store.delete_correction_profile(&c.id).expect("löschen"));
+    assert!(!store.delete_correction_profile(&c.id).expect("löschen"));
 }
