@@ -2314,6 +2314,7 @@ dependencies = [
  "pp-skyquality",
  "pp-storage",
  "pp-viewfinder",
+ "pp-weather",
  "serde",
  "serde_json",
  "tauri",
@@ -2465,6 +2466,7 @@ dependencies = [
  "pp-search",
  "pp-sky",
  "pp-skyquality",
+ "pp-weather",
  "serde",
  "serde_json",
  "sha2 0.10.9",
@@ -2557,6 +2559,15 @@ dependencies = [
  "serde",
  "serde_json",
  "sofars",
+]
+
+[[package]]
+name = "pp-weather"
+version = "0.1.0"
+dependencies = [
+ "pp-core",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

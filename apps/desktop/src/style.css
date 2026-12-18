@@ -1909,3 +1909,28 @@ table.compact td {
   list-style: none;
   margin: 0.4em 0.6em;
 }
+
+/* Wetter (P4 Etappe 6) */
+.weather h3 {
+  margin: 0.9rem 0 0.3rem;
+  font-size: 1rem;
+}
+.weather p.warn {
+  color: #8a4b00;
+  background: #fff4e0;
+  border-left: 3px solid #d98300;
+  padding: 0.3rem 0.5rem;
+}
+.weather table caption {
+  text-align: left;
+  font-weight: 600;
+  padding: 0.2rem 0;
+}
+.weather ul.notes {
+  margin: 0.3rem 0;
+  padding-left: 1.2rem;
+}
+.weather td.num {
+  text-align: right;
+  white-space: nowrap;
+}

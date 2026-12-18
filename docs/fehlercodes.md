@@ -34,6 +34,7 @@ nicht auf Meldungstexte.
 | `E_KEYSTORE` | Windows-Anmeldeinformationsverwaltung: Schlüssel nicht speicher-, les- oder löschbar, ungültige Dienst-ID oder leerer Schlüssel |
 | `E_ORBITS` | Bahnelemente (TLE von CelesTrak oder aus Datei, `CometEls.txt` des MPC oder aus Datei) unlesbar, zu gross oder ohne einen lesbaren Datensatz |
 | `E_ORBITS_MISSING` | Keine Bahnelemente geladen bzw. gewählter Satellit nicht im Bestand; die Meldung nennt Laden und Import |
+| `E_WEATHER` | Wetterantwort (Open-Meteo oder Datei) unlesbar, mit Fehler des Dienstes, zu gross oder ohne Modellwerte für den Ort; die Meldung nennt den Grund |
 | `E_DOWNLOAD_NOT_FOUND` | Datei beim Anbieter nicht vorhanden |
 | `E_DOWNLOAD_BUSY` | es läuft bereits ein Download, oder die Aktion ist während eines Downloads gesperrt |
 | `E_CHECKSUM` | Grösse oder Prüfsumme der geladenen Datei stimmt nicht; die Datei wird verworfen |

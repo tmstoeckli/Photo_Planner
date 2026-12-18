@@ -1464,7 +1464,7 @@ export interface DataSet {
   state: DataState;
   reason: string;
   fallback: string;
-  update: "BASEMAP" | "LEAP_SECONDS" | "SATELLITES" | "COMETS" | null;
+  update: "BASEMAP" | "LEAP_SECONDS" | "SATELLITES" | "COMETS" | "WEATHER" | null;
   sizeBytes: number | null;
 }
 
@@ -1756,3 +1756,134 @@ export const meteorShowers = (camera: GroundPoint, year: number, timeZone: strin
   invoke<ShowerTable>("meteor_showers", { request: { camera, year, timeZone } });
 export const moonSpecialsSearch = (camera: GroundPoint, from: string, to: string, timeZone: string, options: MoonSpecialOptions) =>
   invoke<MoonSpecialReport>("moon_specials_search", { request: { camera, from, to, timeZone, options } });
+
+// ---- Wetter (MET-001, MET-004, P4 Etappe 6) ----
+
+export type WeatherState = "CURRENT" | "STALE" | "EXPIRED" | "EXPIRING" | "UNLIMITED";
+
+export interface WeatherForecastInfo {
+  id: string;
+  label: string;
+  latitudeDeg: number;
+  longitudeDeg: number;
+  dataDate: string;
+  expiresAt: string | null;
+  state: WeatherState;
+  reason: string;
+  ageH: number | null;
+}
+
+export interface WeatherModelInfo {
+  id: string;
+  metaId: string;
+  label: string;
+  provider: string;
+  licence: string;
+  pressureLevels: boolean;
+  licenceStatus: string;
+}
+
+export interface WeatherCatalog {
+  forecasts: WeatherForecastInfo[];
+  models: WeatherModelInfo[];
+  staleAfterH: number;
+  expiresAfterH: number;
+  shortRangeH: number;
+  maxDistanceKm: number;
+  attribution: string;
+}
+
+export interface WeatherUpdate {
+  id: string;
+  latitudeDeg: number;
+  longitudeDeg: number;
+  models: number;
+  dataDate: string;
+  expiresAt: string;
+  horizonEnd: string;
+  message: string;
+}
+
+export type WeatherAgreement = "AGREE" | "DIFFER" | "SINGLE" | "NONE";
+export type WeatherRegimeKind = "BEFORE" | "PAST" | "SHORT" | "MEDIUM" | "BEYOND";
+
+export interface WeatherModelStatus {
+  id: string;
+  label: string;
+  provider: string;
+  licence: string;
+  licenceStatus: string;
+  pressureLevels: boolean;
+  runInit: string | null;
+  resolutionH: number | null;
+  horizonEnd: string | null;
+  covers: boolean;
+}
+
+export interface WeatherParameterRow {
+  key: string;
+  api: string;
+  label: string;
+  unit: string;
+  decimals: number;
+  agreeSpread: number;
+  values: (number | null)[];
+  min: number | null;
+  max: number | null;
+  spread: number | null;
+  agreement: WeatherAgreement;
+}
+
+export interface WeatherProfilePoint {
+  label: string;
+  heightM: number;
+  temperatureC: number;
+  humidityPct: number | null;
+}
+
+export interface WeatherModelFog {
+  modelId: string;
+  label: string;
+  status: "NO_DATA" | "NO_FOG" | "FOG";
+  lowerM: number | null;
+  upperM: number | null;
+  profile: WeatherProfilePoint[];
+  note: string;
+}
+
+export interface WeatherDaySeries {
+  key: string;
+  label: string;
+  unit: string;
+  decimals: number;
+  hours: { utc: string; values: (number | null)[] }[];
+}
+
+export interface WeatherReport {
+  available: boolean;
+  message: string | null;
+  forecast: WeatherForecastInfo | null;
+  distanceKm: number | null;
+  modelElevationM: number | null;
+  regime: { kind: WeatherRegimeKind; text: string } | null;
+  models: WeatherModelStatus[];
+  parameters: WeatherParameterRow[];
+  fog: WeatherModelFog[];
+  day: WeatherDaySeries | null;
+  notes: string[];
+}
+
+export interface WeatherQuery {
+  latitudeDeg: number;
+  longitudeDeg: number;
+  utc: string;
+  date: string;
+  timeZone: string;
+  parameter: string;
+}
+
+export const weatherCatalog = () => invoke<WeatherCatalog>("weather_catalog");
+export const weatherUpdate = (latitudeDeg: number, longitudeDeg: number) =>
+  invoke<WeatherUpdate>("weather_update", { latitudeDeg, longitudeDeg });
+export const weatherImport = (path: string) => invoke<WeatherUpdate>("weather_import", { path });
+export const weatherReport = (request: WeatherQuery) => invoke<WeatherReport>("weather_report", { request });

@@ -87,6 +87,7 @@ import { DueReminders, JobsPanel, RemindersPanel, jobPercent, jobStatusText } fr
 import { parsePlanetOptions, type PlanetOptions } from "./planets.ts";
 import { parseSkyObjectOptions, sceneSkyObjects, type SkyObjectOptions } from "./skyobjects.ts";
 import { CometPanel, MeteorPanel, MoonSpecialPanel, SatellitePanel, useOrbitCatalog } from "./SkyObjectsPanel.tsx";
+import { WeatherPanel } from "./WeatherPanel.tsx";
 import { ProjectBrowser } from "./ProjectBrowser.tsx";
 import { ScenarioPanel } from "./ScenarioPanel.tsx";
 import { SessionsPanel } from "./SessionsPanel.tsx";
@@ -2307,6 +2308,20 @@ export function App() {
               </h2>
               {!layout.isFolded("planetEvents") && (
                 <PlanetEventPanel camera={obs ? groundPoint(obs, obs.cameraHeightM) : null} place={obs?.label} fromUtc={plan.utc} onPick={setUtc} />
+              )}
+            </section>
+
+            <section className="panel" {...fold("weather")}>
+              <h2>
+                <FoldToggle id="weather" label="Wetter" />
+                Wetter{obs ? ` · ${obs.label}` : ""}
+              </h2>
+              {!layout.isFolded("weather") && (
+                <WeatherPanel
+                  location={obs ? { latitudeDeg: obs.latitudeDeg, longitudeDeg: obs.longitudeDeg } : null}
+                  utc={plan.utc}
+                  onPick={setUtc}
+                />
               )}
             </section>
 

@@ -144,6 +144,20 @@ pub const CATALOG: &[Provider] = &[
         default_quota: None,
     },
     Provider {
+        id: "open-meteo",
+        label: "Open-Meteo – Wetterprognose (ICON-CH, ECMWF, GFS)",
+        hosts: &["api.open-meteo.com"],
+        purpose: "Wetterprognose mehrerer Modelle für den Standort laden (Wetter)",
+        cost: "kostenlos (nichtkommerziell, CC BY 4.0)",
+        location: "Breite und Länge, auf 0,01° (rund 1 km) gerundet",
+        fallback: "Die zuletzt geladene Prognose bleibt sichtbar (mit Stand und Ablauf); eine gesicherte Antwort kann \
+                   als Datei importiert werden (Wetter). Ohne Prognose gilt keine konkrete Wettervorhersage.",
+        counted: true,
+        needs_key: false,
+        // Eine Aktualisierung = 5 Abrufe (Prognose und 4 Modellangaben); der Dienst erlaubt 10 000 Abrufe je Tag.
+        default_quota: Some(60),
+    },
+    Provider {
         id: "openfreemap-tiles",
         label: "OpenFreeMap – Online-Karte",
         hosts: &["tiles.openfreemap.org"],

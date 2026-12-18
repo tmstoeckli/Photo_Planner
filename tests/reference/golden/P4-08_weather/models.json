@@ -1,0 +1,38 @@
+{
+ "ecmwf_ifs025": {
+  "chunk_time_length": 104,
+  "data_end_time": 1798102800,
+  "last_run_availability_time": 1797599085,
+  "last_run_initialisation_time": 1797573600,
+  "last_run_modification_time": 1797599085,
+  "temporal_resolution_seconds": 10800,
+  "update_interval_seconds": 21600
+ },
+ "meteoswiss_icon_ch1": {
+  "chunk_time_length": 48,
+  "data_end_time": 1797728400,
+  "last_run_availability_time": 1797613221,
+  "last_run_initialisation_time": 1797606000,
+  "last_run_modification_time": 1797613221,
+  "temporal_resolution_seconds": 3600,
+  "update_interval_seconds": 10800
+ },
+ "meteoswiss_icon_ch2": {
+  "chunk_time_length": 144,
+  "data_end_time": 1798009200,
+  "last_run_availability_time": 1797583994,
+  "last_run_initialisation_time": 1797573600,
+  "last_run_modification_time": 1797583994,
+  "temporal_resolution_seconds": 3600,
+  "update_interval_seconds": 21600
+ },
+ "ncep_gfs025": {
+  "chunk_time_length": 481,
+  "data_end_time": 1798981200,
+  "last_run_availability_time": 1797618702,
+  "last_run_initialisation_time": 1797595200,
+  "last_run_modification_time": 1797618702,
+  "temporal_resolution_seconds": 3600,
+  "update_interval_seconds": 21600
+ }
+}

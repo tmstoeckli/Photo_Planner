@@ -92,6 +92,8 @@ pub enum Update {
     Satellites,
     /// Bahnelemente der Kometen vom MPC laden.
     Comets,
+    /// Wetterprognose von Open-Meteo laden.
+    Weather,
 }
 
 /// Ein Datensatz.
@@ -194,6 +196,42 @@ fn package(m: &Manifest, now: f64, rules: &Rules) -> DataSet {
             r,
             Some(Update::Satellites),
             String::from("ältere Bahnelemente bleiben nutzbar (mit Warnung); eigene TLE-Datei importieren"),
+        )
+    } else if layer == "forecast" {
+        // Eigene Regel (MET-004): «veraltet» ab 12 h nach dem Modelllauf, «abgelaufen» 48 h danach.
+        let (expired, _) = by_expiry(m.expires_at.as_deref().unwrap_or(""), now, rules);
+        let age_h = secs(&m.data_date).map(|d| (now - d) / 3600.0);
+        let stale = crate::weather::STALE_AFTER_H;
+        let expires = m
+            .expires_at
+            .as_deref()
+            .map(|e| e.get(..16).unwrap_or(e).replace('T', " "))
+            .unwrap_or_default();
+        let (s, r) = if expired == State::Expired {
+            (
+                State::Expired,
+                format!("abgelaufen am {expires} UTC (48 Stunden nach dem Modelllauf) – keine aktuelle Prognose mehr"),
+            )
+        } else if age_h.is_some_and(|h| h >= stale) {
+            (
+                State::Stale,
+                format!(
+                    "Modelllauf älter als {stale:.0} Stunden – neuere Läufe liegen vor; abgelaufen ab {expires} UTC"
+                ),
+            )
+        } else {
+            (
+                State::Current,
+                format!("Modelllauf jünger als {stale:.0} Stunden; abgelaufen ab {expires} UTC"),
+            )
+        };
+        (
+            s,
+            r,
+            Some(Update::Weather),
+            String::from(
+                "letzte Prognose bleibt sichtbar (mit Stand und Ablauf); danach gilt keine konkrete Vorhersage",
+            ),
         )
     } else if layer == "comets" {
         let (s, r) = by_expiry(m.expires_at.as_deref().unwrap_or(""), now, rules);

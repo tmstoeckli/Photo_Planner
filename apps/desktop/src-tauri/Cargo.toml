@@ -24,6 +24,7 @@ pp-places = { path = "../../../crates/places" }
 pp-sky = { path = "../../../crates/sky" }
 pp-exchange = { path = "../../../crates/exchange" }
 pp-keystore = { path = "../../../crates/keystore" }
+pp-weather = { path = "../../../crates/weather" }
 chrono = { version = "0.4", default-features = false, features = ["std"] }
 tauri = { version = "2", features = [] }
 tauri-plugin-dialog = "2"

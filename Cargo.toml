@@ -1,7 +1,7 @@
 [workspace]
 resolver = "2"
 members = [
-    "crates/core", "crates/astro", "crates/geo", "crates/photo", "crates/storage", "crates/viewfinder", "crates/search", "crates/offline", "crates/places", "crates/calc", "crates/sky", "crates/skyquality", "crates/exchange", "crates/keystore",
+    "crates/core", "crates/astro", "crates/geo", "crates/photo", "crates/storage", "crates/viewfinder", "crates/search", "crates/offline", "crates/places", "crates/calc", "crates/sky", "crates/skyquality", "crates/exchange", "crates/keystore", "crates/weather",
     "apps/desktop/src-tauri",
 ]
 
@@ -49,4 +49,6 @@ opt-level = 3
 [profile.dev.package.sofars]
 opt-level = 3
 [profile.dev.package.sgp4]
+opt-level = 3
+[profile.dev.package.pp-weather]
 opt-level = 3

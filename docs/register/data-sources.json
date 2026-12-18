@@ -555,6 +555,29 @@
       "notes": "P4 Etappe 5 (Auftraggeber 2026-12-18: «MPC + IMO-Liste»): die App lädt https://www.minorplanetcenter.net/iau/MPCORB/CometEls.txt nur nach Bestätigung und übernimmt sie als Paket mit Ablauf 1 Jahr nach der jüngsten Epoche. Örter als Zweikörperbahn ohne Störungen (gegen JPL Horizons geprüft: ≤ 3,5″ bis 120 d nach der Epoche). Nicht ausgeliefert; Testreferenz vom 2026-12-18 im Repository. Lizenzbestätigung durch den Auftraggeber offen."
     },
     {
+      "id": "open-meteo",
+      "name": "Wetterprognose (Open-Meteo Forecast API)",
+      "kind": "weather-forecast",
+      "origin": "Open-Meteo.com (OpenMeteo GmbH, Schweiz): Prognosen der Modelle ICON-CH1/CH2 (MeteoSchweiz), IFS (ECMWF) und GFS (NOAA NCEP)",
+      "version": "laufend (api.open-meteo.com/v1/forecast, 16 Tage, stündlich, UTC); zur Laufzeit geladen (Paket open-meteo.forecast.<ort>)",
+      "licence": "Daten CC BY 4.0; kostenlose API nur für nichtkommerzielle Nutzung (unter 10 000 Abrufen/Tag, 600/Minute) laut Nutzungsbedingungen vom 2026-12-18; Lizenz der einzelnen Modelle laut Anbieter noch nicht schriftlich geprüft",
+      "attribution": "Weather data by Open-Meteo.com (CC BY 4.0); Modelle: MeteoSchweiz ICON, ECMWF IFS, NOAA GFS",
+      "offlineCaching": "yes",
+      "redistribution": "unknown",
+      "commercialUse": "no",
+      "status": "open",
+      "bundledInRelease": false,
+      "usedIn": [
+        "crates/weather/src/lib.rs",
+        "crates/offline/src/weather.rs",
+        "crates/offline/src/providers.rs",
+        "apps/desktop/src-tauri/src/weather.rs",
+        "tests/reference/golden/P4-08_weather/forecast_bern.json",
+        "tests/reference/tools/fetch_openmeteo_p4_weather.py"
+      ],
+      "notes": "P4 Etappe 6 (Auftraggeber 2026-12-18: «Open-Meteo», Modelle ICON-CH, ECMWF, GFS): die App lädt die Prognose nur nach Bestätigung; übertragen werden Breite und Länge, auf 0,01° gerundet. Je Aktualisierung 5 Abrufe (Prognose und die meta.json der 4 Modelle); Kontingent voreingestellt 60 Abrufe/Tag. Nicht ausgeliefert; Testreferenz (Bern, abgerufen 2026-12-18, 279 KB) im Repository. Kommerzielle Nutzung wäre mit einem Abonnement des Anbieters zu klären. Lizenzbestätigung durch den Auftraggeber offen."
+    },
+    {
       "id": "imo-meteor-showers",
       "name": "Meteorströme (IMO Working List of Visual Meteor Showers)",
       "kind": "constants",

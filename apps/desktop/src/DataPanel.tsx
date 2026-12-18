@@ -277,6 +277,11 @@ export function DataPanel(p: Props) {
                           </button>
                         </>
                       )}
+                      {d.update === "WEATHER" && (
+                        <span className="muted" title="Unter Himmel › Wetter: der Standort wird nur nach Bestätigung übertragen">
+                          Aktualisieren unter Wetter
+                        </span>
+                      )}
                       {(d.update === "SATELLITES" || d.update === "COMETS") && (
                         <button type="button" disabled={busy} title="Online laden, nach Bestätigung; Import aus Datei unter Himmel" onClick={() => void updateOrbits(d.update as "SATELLITES" | "COMETS")}>
                           Aktualisieren <span className="badge online">online</span> …

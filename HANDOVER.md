@@ -197,6 +197,12 @@ Stand: 2026-12-18 · Branch `main`
   `mpc-comet-elements`; Sucher-Ebene `pp_viewfinder::skyobjects`. Referenzen: JPL Horizons `P4-07_sky_horizons.json`.
   Bericht: [docs/p4-etappe5-bericht.md](docs/p4-etappe5-bericht.md),
   [ADR-0033](docs/adr/0033-satelliten-kometen-meteore-mond.md) (akzeptiert).
+- **P4 Etappe 6 abgenommen (Wetter, MET-001, MET-004, 2026-12-18; Handtest 1–9 bestanden, ADR-0034 freigegeben):** Open-Meteo mit ICON-CH1/CH2, ECMWF IFS und
+  GFS (neuer Crate `pp-weather`: Modellvergleich, Horizont, Einordnung «keine konkrete Wettervorhersage» ausserhalb, Nebelobergrenze als
+  Spanne aus Druckflächen, nur ECMWF/GFS); Prognose als Paket `open-meteo.forecast.<ort>` (`pp_offline::weather`, veraltet ab 12 h, abgelaufen
+  nach 48 h nach dem Modelllauf), Dienst `open-meteo` (Standort auf 0,01° gerundet, 5 Abrufe je Aktualisierung, Kontingent 60/Tag), Abschnitt
+  «Wetter» in der App. Referenz: echte Antwort vom 2026-12-18 in `tests/reference/golden/P4-08_weather/`. Bericht:
+  [docs/p4-etappe6-bericht.md](docs/p4-etappe6-bericht.md), [ADR-0034](docs/adr/0034-wetter-modellvergleich-horizont.md) (akzeptiert).
 
 ## Arbeitsweise
 Entwickelt wird **nur auf diesem Rechner** (ADR-0012). Massgebend ist `main` im lokalen Repository;

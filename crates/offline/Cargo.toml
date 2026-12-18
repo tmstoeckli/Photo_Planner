@@ -12,6 +12,7 @@ pp-astro = { path = "../astro" }
 pp-geo = { path = "../geo" }
 pp-sky = { path = "../sky" }
 pp-skyquality = { path = "../skyquality" }
+pp-weather = { path = "../weather" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 # HTTP mit Range-Anfragen (rustls, keine System-OpenSSL)

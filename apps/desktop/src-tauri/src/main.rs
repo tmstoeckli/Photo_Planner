@@ -17,6 +17,7 @@ mod planets;
 mod sky;
 mod skyobjects;
 mod skyquality;
+mod weather;
 
 use pp_astro::{moon_illumination, Illumination, SofaEphemeris};
 use pp_core::atmosphere::RefractionModel;
@@ -1114,6 +1115,10 @@ fn main() {
             skyobjects::meteor_showers,
             skyobjects::meteor_radiants,
             skyobjects::moon_specials_search,
+            weather::weather_catalog,
+            weather::weather_update,
+            weather::weather_import,
+            weather::weather_report,
             planets::planet_events_search,
             planets::planet_events_cancel,
             exchange::export_project_file,
