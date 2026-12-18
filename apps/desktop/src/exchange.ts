@@ -17,8 +17,10 @@ import {
   type ImportedPoint,
   type PlanetEvent,
   type PlanetView,
+  type Reminder,
   type Report,
   type ReportBlock,
+  type SearchCandidate,
   type SearchReport,
   type SightLine,
 } from "./api.ts";
@@ -548,5 +550,56 @@ export function buildReport(r: ReportInput, viewfinderJpeg: string | null): Repo
     footer: `PhotoPlanner Pro · ${p.title} · Zeiten ${DISPLAY_TIME_ZONE}`,
     createdUtc: r.createdUtc,
     blocks,
+  };
+}
+
+// ---- Erinnerungen (SRCH-004) ----
+
+/** Längster Vorlauf eines Kalender-Alarms [min] (wie im Kern: 4 Wochen). */
+export const MAX_ALARM_MINUTES = 40_320;
+
+/** Offene Erinnerungen als Termine mit Alarm (VALARM) zum Erinnerungszeitpunkt. */
+export function remindersCalendar(reminders: Reminder[], stampUtc: string): Calendar {
+  return {
+    name: "PhotoPlanner – Erinnerungen",
+    stampUtc,
+    events: reminders
+      .filter((r) => r.dismissedAt === null)
+      .map((r) => {
+        const lead = Math.round((Date.parse(r.eventUtc) - Date.parse(r.remindUtc)) / 60_000);
+        return {
+          uid: `reminder-${r.id}`,
+          summary: r.title,
+          description: r.description,
+          location: r.location,
+          geo: r.latitudeDeg !== null && r.longitudeDeg !== null ? ([r.latitudeDeg, r.longitudeDeg] as [number, number]) : null,
+          startUtc: r.eventUtc,
+          endUtc: null,
+          categories: ["PhotoPlanner", "Erinnerung"],
+          alarmsMinutesBefore: [Math.min(MAX_ALARM_MINUTES, Math.max(0, lead))],
+        };
+      }),
+  };
+}
+
+/** Erinnerung an einen Suchtreffer. */
+export function candidateReminder(
+  c: SearchCandidate,
+  leadMinutes: number,
+  ctx: { id: string; jobId: string | null; projectId: string | null; jobLabel: string; place: string | null; mode: "DATES" | "LOCATIONS" },
+): Omit<Reminder, "createdAt" | "dismissedAt"> {
+  const remind = new Date(Date.parse(c.utc) - leadMinutes * 60_000).toISOString().slice(0, 19) + "Z";
+  const where = ctx.mode === "LOCATIONS" ? `${num(c.observer.latitudeDeg, 5)}, ${num(c.observer.longitudeDeg, 5)}` : ctx.place;
+  return {
+    id: ctx.id,
+    jobId: ctx.jobId,
+    projectId: ctx.projectId,
+    title: `${ctx.jobLabel} – Treffer ${c.rank}`,
+    description: `Zeit ${localText(c.utc)} (${utcClock(c.utc)} UTC), Fenster ${localText(c.windowUtc[0])} bis ${localText(c.windowUtc[1])}; Score ${num(c.score, 3)}, Abweichung ${num(c.errorDiameters, 2)} D.`,
+    location: where,
+    latitudeDeg: c.observer.latitudeDeg,
+    longitudeDeg: c.observer.longitudeDeg,
+    eventUtc: c.utc,
+    remindUtc: remind,
   };
 }

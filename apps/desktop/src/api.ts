@@ -1219,15 +1219,67 @@ export interface SearchReport {
   stats: { ephemerisSamples: number; rawCandidates: number; afterPrefilter: number; evaluated: number; durationMs: number };
 }
 
-export interface SearchProgress {
-  running: boolean;
+// ---------- Suchaufträge im Hintergrund und Erinnerungen (SRCH-004, P4 Etappe 3) ----------
+
+export type JobState = "QUEUED" | "RUNNING" | "PAUSED" | "INTERRUPTED" | "COMPLETED" | "CANCELLED" | "FAILED";
+
+export interface SearchJobSummary {
+  id: string;
+  projectId: string | null;
+  label: string;
+  state: JobState;
+  /** Anzahl Monatsabschnitte. */
+  chunksTotal: number;
+  /** Gespeicherte Monatsabschnitte. */
+  chunksDone: number;
+  error: string | null;
+  createdAt: string;
+  updatedAt: string;
+  hasResult: boolean;
+}
+
+export interface SearchJobView extends SearchJobSummary {
+  request: unknown;
+  result: Result<SearchReport> | null;
+}
+
+/** Fortschritt des laufenden Auftrags (Anteil am ganzen Auftrag). */
+export interface JobStatus {
+  jobId: string | null;
   fraction: number;
+  chunkIndex: number;
   phase: string;
 }
 
-export const runSearch = (query: SearchQuery) => invoke<Result<SearchReport>>("search", { request: SearchQuery.parse(query) });
-export const searchProgress = () => invoke<SearchProgress>("search_progress");
-export const cancelSearch = () => invoke<void>("search_cancel");
+export interface Reminder {
+  id: string;
+  jobId: string | null;
+  projectId: string | null;
+  title: string;
+  description: string | null;
+  location: string | null;
+  latitudeDeg: number | null;
+  longitudeDeg: number | null;
+  eventUtc: string;
+  remindUtc: string;
+  dismissedAt: string | null;
+  createdAt: string;
+}
+
+export const createSearchJob = (id: string, label: string, projectId: string | null, query: SearchQuery) =>
+  invoke<SearchJobSummary>("search_job_create", { id, label, projectId, request: SearchQuery.parse(query) });
+export const listSearchJobs = () => invoke<SearchJobSummary[]>("search_jobs_list");
+export const loadSearchJob = (id: string) => invoke<SearchJobView>("search_job_load", { id });
+export const searchJobStatus = () => invoke<JobStatus>("search_job_status");
+export const pauseSearchJob = (id: string) => invoke<void>("search_job_pause", { id });
+export const cancelSearchJob = (id: string) => invoke<void>("search_job_cancel", { id });
+export const resumeSearchJob = (id: string) => invoke<SearchJobSummary>("search_job_resume", { id });
+export const deleteSearchJob = (id: string) => invoke<boolean>("search_job_delete", { id });
+export const saveReminder = (reminder: Omit<Reminder, "createdAt" | "dismissedAt">) => invoke<Reminder>("reminder_save", { reminder });
+export const listReminders = () => invoke<Reminder[]>("reminders_list");
+export const dueReminders = () => invoke<Reminder[]>("reminders_due");
+export const dismissReminder = (id: string) => invoke<boolean>("reminder_dismiss", { id });
+export const deleteReminder = (id: string) => invoke<boolean>("reminder_delete", { id });
 
 /** Standort und Zeit der aktiven Variante für die Fotorechner (alles optional). */
 export interface PhotoCalcContext {
@@ -1357,6 +1409,8 @@ export interface CalendarEvent {
   startUtc: string;
   endUtc: string | null;
   categories: string[];
+  /** Alarme: Minuten vor Beginn (VALARM). */
+  alarmsMinutesBefore?: number[];
 }
 
 export interface Calendar {

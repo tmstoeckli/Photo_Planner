@@ -4,7 +4,7 @@
  */
 import { FoldToggle, useFold } from "./layout.tsx";
 import { Fragment, useEffect, useState } from "react";
-import type { Result, SearchCandidate, SearchProgress, SearchReport } from "./api.ts";
+import type { Result, SearchCandidate, SearchReport } from "./api.ts";
 import { COMPOSITIONS, DEFAULT_WEIGHTS, SUN_RANGES, type CompositionId, type SearchForm, type SunRangeId } from "./search.ts";
 import { utcToLocalSeconds } from "./timeline.ts";
 import { ExportButtons } from "./ExchangePanel.tsx";
@@ -32,13 +32,20 @@ interface Props {
   observerLabel: string | null;
   drawing: "area" | "exclusion" | null;
   onDraw: (mode: "area" | "exclusion" | null) => void;
+  /** Der angezeigte Auftrag wartet oder rechnet. */
   running: boolean;
-  progress: SearchProgress | null;
+  /** Fortschritt des angezeigten Auftrags (Anteil am ganzen Auftrag). */
+  progress: { fraction: number; phase: string } | null;
+  /** Hinweis zum Stand, z. B. «Zwischenstand nach 4 von 121 Monaten». */
+  status: string | null;
   result: Result<SearchReport> | null;
   error: string | null;
   selectedRank: number | null;
   onStart: () => void;
+  onPause: () => void;
   onCancel: () => void;
+  /** Erinnerung an einen Treffer (SRCH-004), Vorlauf in Minuten. */
+  onRemind: (c: SearchCandidate, leadMinutes: number) => void;
   onSelect: (c: SearchCandidate) => void;
   onApply: (c: SearchCandidate) => void;
 }
@@ -66,8 +73,17 @@ function NumberField(props: { label: string; value: number | null; onChange: (v:
   );
 }
 
+/** Vorlauf der Erinnerung [min] mit Anzeigetext. */
+export const LEADS: [number, string][] = [
+  [4320, "3 Tage vorher"],
+  [1440, "1 Tag vorher"],
+  [120, "2 Stunden vorher"],
+  [30, "30 Minuten vorher"],
+];
+
 export function SearchPanel(p: Props) {
   const f = p.form;
+  const [lead, setLead] = useState(1440);
   const set = (patch: Partial<SearchForm>) => p.onChange({ ...f, ...patch });
   const r = p.result?.value;
   const [open, setOpen] = useState<number | null>(null);
@@ -258,17 +274,21 @@ export function SearchPanel(p: Props) {
             <span className="muted">
               {p.progress?.phase ?? "Start"} · {fmt(100 * (p.progress?.fraction ?? 0), 0)} %
             </span>
-            <button type="button" className="danger" onClick={p.onCancel}>
+            <button type="button" onClick={p.onPause} title="Anhalten; der angefangene Monat wird verworfen, gespeicherte Monate bleiben">
+              Anhalten
+            </button>
+            <button type="button" className="danger" onClick={p.onCancel} title="Endgültig abbrechen; das Zwischenergebnis bleibt">
               Abbrechen
             </button>
           </>
         ) : (
-          <button type="button" onClick={p.onStart}>
+          <button type="button" onClick={p.onStart} title="Neuen Suchauftrag anlegen; er rechnet im Hintergrund Monat für Monat">
             Suche starten
           </button>
         )}
       </div>
       {p.error && <p className="error">{p.error}</p>}
+      {p.status && <p className="muted">{p.status}</p>}
 
       {r && (
         <>
@@ -286,6 +306,16 @@ export function SearchPanel(p: Props) {
           )}
           {r.candidates.length > 0 && (
             <div className="row">
+              <label>
+                Erinnerung{" "}
+                <select value={lead} onChange={(e) => setLead(Number(e.target.value))}>
+                  {LEADS.map(([m, t]) => (
+                    <option key={m} value={m}>
+                      {t}
+                    </option>
+                  ))}
+                </select>
+              </label>
               <ExportButtons
                 name={`Suchtreffer ${p.observerLabel ?? ""}`.trim()}
                 csv={() => searchTable(r)}
@@ -340,6 +370,9 @@ export function SearchPanel(p: Props) {
                       <td>
                         <button type="button" onClick={() => p.onApply(c)}>
                           Übernehmen
+                        </button>{" "}
+                        <button type="button" onClick={() => p.onRemind(c, lead)} title="Erinnerung in der App und im Kalender">
+                          Erinnern
                         </button>
                       </td>
                     </tr>

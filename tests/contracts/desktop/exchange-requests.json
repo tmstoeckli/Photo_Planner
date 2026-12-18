@@ -229,5 +229,42 @@
   "csvOptions": {
     "separator": "SEMICOLON",
     "timeZone": "Europe/Zurich"
+  },
+  "reminder": {
+    "id": "44444444-4444-4444-8444-444444444444",
+    "jobId": "33333333-3333-4333-8333-333333333333",
+    "projectId": null,
+    "title": "Mond über Eiger (Termine) – Treffer 1",
+    "description": "Zeit 20.02.2027, 17:52:10 MEZ (16:52:10 UTC UTC), Fenster 20.02.2027, 17:49:40 MEZ bis 20.02.2027, 17:54:30 MEZ; Score 0.912, Abweichung 0.10 D.",
+    "location": "Gurten",
+    "latitudeDeg": 46.9188,
+    "longitudeDeg": 7.4396,
+    "eventUtc": "2027-02-20T16:52:10Z",
+    "remindUtc": "2027-02-19T16:52:10Z"
+  },
+  "remindersCalendar": {
+    "name": "PhotoPlanner – Erinnerungen",
+    "stampUtc": "2026-12-18T10:00:00Z",
+    "events": [
+      {
+        "uid": "reminder-44444444-4444-4444-8444-444444444444",
+        "summary": "Mond über Eiger (Termine) – Treffer 1",
+        "description": "Zeit 20.02.2027, 17:52:10 MEZ (16:52:10 UTC UTC), Fenster 20.02.2027, 17:49:40 MEZ bis 20.02.2027, 17:54:30 MEZ; Score 0.912, Abweichung 0.10 D.",
+        "location": "Gurten",
+        "geo": [
+          46.9188,
+          7.4396
+        ],
+        "startUtc": "2027-02-20T16:52:10Z",
+        "endUtc": null,
+        "categories": [
+          "PhotoPlanner",
+          "Erinnerung"
+        ],
+        "alarmsMinutesBefore": [
+          1440
+        ]
+      }
+    ]
   }
 }

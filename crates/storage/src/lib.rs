@@ -21,6 +21,8 @@ use std::path::Path;
 use thiserror::Error;
 use uuid::Uuid;
 
+pub mod search_jobs;
+
 /// Unterstützte Schemaversion des Projektvertrags.
 pub const PROJECT_SCHEMA_VERSION: u64 = 1;
 
@@ -54,6 +56,37 @@ const MIGRATIONS: &[&str] = &[
         label    TEXT NOT NULL,
         document TEXT NOT NULL
     ) STRICT;",
+    // 5: Suchaufträge im Hintergrund und Erinnerungen (SRCH-004, P4 Etappe 3, ADR-0031).
+    "CREATE TABLE search_jobs (
+        id           TEXT PRIMARY KEY NOT NULL,
+        project_id   TEXT,
+        label        TEXT NOT NULL,
+        state        TEXT NOT NULL,
+        request      TEXT NOT NULL,
+        chunks_total INTEGER NOT NULL,
+        chunks_done  INTEGER NOT NULL,
+        result       TEXT,
+        error        TEXT,
+        created_at   TEXT NOT NULL,
+        updated_at   TEXT NOT NULL,
+        queue_order  INTEGER NOT NULL
+    ) STRICT;
+    CREATE INDEX search_jobs_queue ON search_jobs(state, queue_order);
+    CREATE TABLE reminders (
+        id           TEXT PRIMARY KEY NOT NULL,
+        job_id       TEXT,
+        project_id   TEXT,
+        title        TEXT NOT NULL,
+        description  TEXT,
+        location     TEXT,
+        latitude     REAL,
+        longitude    REAL,
+        event_utc    TEXT NOT NULL,
+        remind_utc   TEXT NOT NULL,
+        dismissed_at TEXT,
+        created_at   TEXT NOT NULL
+    ) STRICT;
+    CREATE INDEX reminders_due ON reminders(remind_utc);",
 ];
 
 /// Aktuelle Datenbankversion.
@@ -79,6 +112,9 @@ pub enum StorageError {
     /// Fehler von SQLite.
     #[error("Datenbankfehler: {0}")]
     Database(#[from] rusqlite::Error),
+    /// Suchauftrag fehlt oder ist im falschen Zustand für die Aktion.
+    #[error("{0}")]
+    SearchJob(String),
 }
 
 impl StorageError {
@@ -89,6 +125,7 @@ impl StorageError {
             StorageError::NewerDatabase { .. } => "E_STORAGE_NEWER_DATABASE",
             StorageError::BuiltinProfile(_) => "E_STORAGE_BUILTIN_PROFILE",
             StorageError::Database(_) => "E_STORAGE_DATABASE",
+            StorageError::SearchJob(_) => "E_SEARCH_JOB",
         }
     }
 }

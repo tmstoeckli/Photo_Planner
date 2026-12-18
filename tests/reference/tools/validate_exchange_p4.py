@@ -175,7 +175,10 @@ def read_ics(raw: bytes) -> list[dict]:
         if key == "BEGIN":
             stack.append(value)
             if value == "VEVENT":
-                events.append({})
+                events.append({"_alarms": []})
+            elif value == "VALARM":
+                assert stack[:-1] == ["VCALENDAR", "VEVENT"], "VALARM ausserhalb eines Termins"
+                events[-1]["_alarms"].append({})
         elif key == "END":
             assert stack and stack[-1] == value, f"END:{value} passt nicht"
             stack.pop()
@@ -184,6 +187,8 @@ def read_ics(raw: bytes) -> list[dict]:
         elif stack == ["VCALENDAR", "VEVENT"]:
             assert key not in events[-1], f"{key} doppelt"
             events[-1][key] = value
+        elif stack == ["VCALENDAR", "VEVENT", "VALARM"]:
+            events[-1]["_alarms"][-1][key] = value
     assert not stack, "nicht geschlossen"
     assert cal.get("VERSION") == "2.0" and cal.get("PRODID"), "VERSION/PRODID fehlt"
     return events
@@ -225,6 +230,19 @@ def check_ics() -> None:
         )
         record(f"ICS: «{summary}»", s_ok and e_ok, f"DTSTART {e['DTSTART']} (Soll aus Ortszeit {start:%d.%m.%Y %H:%M:%S})")
     desc = ics_unescape(events[0].get("DESCRIPTION", ""))
+    # Alarme (VALARM, RFC 5545 §3.6.6): ACTION:DISPLAY mit DESCRIPTION, TRIGGER als negative Dauer vor Beginn.
+    want = {"Fotoeinsatz: Gurten, Vollmond": [1440, 120], "Mars in Opposition": [], "Merkurtransit": [4320]}
+    got, a_ok = {}, True
+    for e in events:
+        mins = []
+        for a in e["_alarms"]:
+            a_ok &= a.get("ACTION") == "DISPLAY" and bool(a.get("DESCRIPTION"))
+            m = re.fullmatch(r"-PT(\d+)M", a.get("TRIGGER", ""))
+            a_ok &= m is not None
+            if m:
+                mins.append(int(m.group(1)))
+        got[ics_unescape(e["SUMMARY"])] = mins
+    record("ICS: Alarme (VALARM)", a_ok and got == want, f"Minuten vor Beginn: {got}")
     record(
         "ICS: Maskierung",
         "Stativ; Ersatzakku, Stirnlampe" in desc and "Backslash \\ bleibt." in desc and "\n" in desc,

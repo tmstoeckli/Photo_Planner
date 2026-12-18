@@ -176,6 +176,12 @@ Stand: 2026-12-18 · Branch `main`
   XSD-Schemas, unabhängiger Python-Prüfer). Bericht: [docs/p4-etappe2-bericht.md](docs/p4-etappe2-bericht.md),
   [ADR-0030](docs/adr/0030-import-export.md) (akzeptiert, Freigabe 2026-12-18). **Abgenommen 2026-12-18**
   (Handtest 1–10 bestanden). Register `xml-schemas-gpx-kml` offen (Lizenzangaben).
+- **P4 Etappe 3 abgenommen (Suche im Hintergrund, SRCH-004, 2026-12-18; Handtest 1–9 bestanden, ADR-0031 freigegeben):**
+  Suchaufträge in eigener Tabelle (Migration 5), Warteschlange, Monatsabschnitte mit Transaktion je Monat,
+  Zusammenführung wie die Suche am Stück (`pp_search::jobs`), Anhalten/Fortsetzen/Abbrechen, «unterbrochen» nach
+  Neustart, Zeiträume bis 10 Jahre; Erinnerungen in der App und als ICS mit Alarm. Bericht:
+  [docs/p4-etappe3-bericht.md](docs/p4-etappe3-bericht.md), [ADR-0031](docs/adr/0031-suchauftraege-hintergrund.md)
+  (akzeptiert).
 
 ## Arbeitsweise
 Entwickelt wird **nur auf diesem Rechner** (ADR-0012). Massgebend ist `main` im lokalen Repository;

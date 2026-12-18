@@ -14,7 +14,7 @@
   "samplesSha256": {
     "sample.csv": "5ad2446e326c4818b65cd4652b4dbf04c68d4b9f22d72e659793c1ca906f6922",
     "sample.gpx": "2e3596f6812abdab97513f674e89bda6eaaacae65d0ebf132e2d9c06b734f222",
-    "sample.ics": "f89ffc998474ec6443d80a9ce73b5e45f2992e4d8950389a7a19fe64a390af2f",
+    "sample.ics": "05d07f4066d132484c1eac5542fe4396b021e0c4105d7c5d1acd599355e13755",
     "sample.kml": "95891af4269511fa7ac8e70b530a6339883e34f61dc9a310b9762d570896f088",
     "sample.pdf": "5c82389a6edaf3672665d90d3590608c2458400f57837bf2a72fca1f20c3f18b",
     "sample.ppproj.json": "7efbd17d4723b3dd58f880ce9e24b5e74edd3cce4a49ce8a618e648d570ad090",
@@ -65,6 +65,11 @@
       "check": "ICS: «Merkurtransit»",
       "ok": true,
       "detail": "DTSTART 20321113T064128Z (Soll aus Ortszeit 13.11.2032 07:41:28)"
+    },
+    {
+      "check": "ICS: Alarme (VALARM)",
+      "ok": true,
+      "detail": "Minuten vor Beginn: {'Fotoeinsatz: Gurten, Vollmond': [1440, 120], 'Mars in Opposition': [], 'Merkurtransit': [4320]}"
     },
     {
       "check": "ICS: Maskierung",

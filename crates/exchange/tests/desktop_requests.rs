@@ -50,6 +50,14 @@ fn desktop_requests_are_read_and_processed_by_the_core() {
     let table: csv::Table = take(&v, "planetTable");
     csv::write(&table, &options).expect("CSV");
 
+    let reminders: ics::Calendar = take(&v, "remindersCalendar");
+    assert_eq!(
+        reminders.events[0].alarms_minutes_before,
+        vec![1440],
+        "Alarm aus der Erinnerung"
+    );
+    assert!(ics::write(&reminders).expect("ICS").contains("TRIGGER:-PT1440M"));
+
     for key in ["planetCalendar", "sessionsCalendar"] {
         let c: ics::Calendar = take(&v, key);
         ics::write(&c).unwrap_or_else(|e| panic!("{key}: {e}"));

@@ -241,7 +241,7 @@ fn checklist_templates() {
 #[test]
 fn correction_profiles() {
     let mut store = ProjectStore::open_in_memory().expect("Speicher");
-    assert_eq!(DATABASE_VERSION, 4);
+    assert_eq!(DATABASE_VERSION, 5);
     let doc = std::fs::read_to_string(concat!(
         env!("CARGO_MANIFEST_DIR"),
         "/../../tests/contracts/valid/correction-profile.v1.json"
@@ -266,4 +266,68 @@ fn correction_profiles() {
     );
     assert!(store.delete_correction_profile(&c.id).expect("löschen"));
     assert!(!store.delete_correction_profile(&c.id).expect("löschen"));
+}
+
+/// SRCH-004 (P4 Etappe 3): Suchaufträge liegen getrennt vom Projekt; Start, gespeicherte Abschnitte,
+/// Anhalten, Unterbrechen und Abbrechen lassen das Projektdokument Byte für Byte unverändert.
+#[test]
+fn search_jobs_never_touch_the_project_document() {
+    use pp_storage::search_jobs::{JobState, NewSearchJob};
+    let dir = tempfile::tempdir().expect("Temp-Ordner");
+    let path = dir.path().join("p4.sqlite");
+    let original = fixture();
+    let job = "33333333-3333-4333-8333-333333333333";
+    let now = "2026-12-18T10:00:00Z";
+    {
+        let mut store = ProjectStore::open(&path).expect("öffnen");
+        store.save_project(&original).expect("speichern");
+        store
+            .create_search_job(
+                &NewSearchJob {
+                    id: job.into(),
+                    project_id: Some(FIXTURE_ID.into()),
+                    label: "Test".into(),
+                    request_json: "{}".into(),
+                    chunks_total: 3,
+                },
+                now,
+            )
+            .expect("Auftrag");
+        store
+            .set_search_job_state(job, JobState::Running, None, now)
+            .expect("Start");
+        store
+            .record_search_chunk(job, 0, r#"{"candidates":[]}"#, now)
+            .expect("Abschnitt");
+        // Programm endet mitten im zweiten Abschnitt (kein weiterer Schreibvorgang).
+    }
+    let mut store = ProjectStore::open(&path).expect("wieder öffnen");
+    assert_eq!(store.interrupt_running_search_jobs(now).expect("unterbrechen"), 1);
+    let j = store.load_search_job(job).expect("laden").expect("vorhanden");
+    assert_eq!((j.summary.state, j.summary.chunks_done), (JobState::Interrupted, 1));
+    store
+        .set_search_job_state(job, JobState::Cancelled, None, now)
+        .expect("abbrechen");
+    assert_eq!(
+        store.load_project(FIXTURE_ID).expect("laden").as_deref(),
+        Some(original.as_str())
+    );
+}
+
+/// Brücke zur Oberfläche: Die Erinnerung, wie die App sie an `reminder_save` schickt
+/// (`tests/contracts/desktop/exchange-requests.json`), wird gelesen und gespeichert.
+#[test]
+fn reminder_from_the_desktop_is_accepted() {
+    use pp_storage::search_jobs::Reminder;
+    let text = std::fs::read_to_string(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../tests/contracts/desktop/exchange-requests.json"
+    ))
+    .expect("Datei");
+    let v: serde_json::Value = serde_json::from_str(&text).expect("JSON");
+    let r: Reminder = serde_json::from_value(v["reminder"].clone()).expect("Erinnerung lesbar");
+    let mut store = ProjectStore::open_in_memory().expect("Speicher");
+    let saved = store.save_reminder(&r, "2026-12-18T10:00:00Z").expect("speichern");
+    assert_eq!(saved.remind_utc, "2027-02-19T16:52:10Z");
+    assert_eq!(store.due_reminders("2027-02-19T16:52:10Z").expect("fällig").len(), 1);
 }

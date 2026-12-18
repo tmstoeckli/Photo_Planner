@@ -112,3 +112,69 @@ fn locations_near_maennlichen_find_full_moon_on_the_eiger() {
         "nach Score sortiert"
     );
 }
+
+/// SRCH-004 (P4 Etappe 3), Handtest-Sollwerte mit dem echten Gelände: Männlichen → Eiger, Mond, «Scheibe sitzt auf
+/// dem Ziel», Toleranz 0,5, Standard-Refraktion, Gewichte wie die App. 2027 in Monatsabschnitten = am Stück;
+/// dazu der 10-Jahres-Auftrag 2027–2036 (Ortszeit) wie im Handtest.
+#[test]
+fn chunked_job_matches_single_run_on_copernicus() {
+    use pp_core::provenance::CalculationResult;
+    use pp_search::jobs::{chunk_request, merge, plan_chunks};
+    use pp_search::SearchReport;
+    let Some(dem) = load() else { return };
+    let make = |start: &str, end: &str| {
+        req(serde_json::json!({
+            "mode": "DATES", "body": "moon",
+            "target": { "latitudeDeg": 46.5775, "longitudeDeg": 8.0053 },
+            "observer": { "latitudeDeg": 46.6122, "longitudeDeg": 7.9416, "heightAboveGroundM": 1.6 },
+            "startUtc": start, "endUtc": end,
+            "composition": { "horizontalDiameters": 0, "verticalDiameters": 0.5, "toleranceDiameters": 0.5 },
+            "constraints": { "clearInBand": false, "fitInFrame": false },
+            "weights": { "composition": 0.5, "sight": 0.3, "astronomy": 0.2, "accessibility": 0, "weather": 0 },
+            "refraction": { "kind": "STANDARD" },
+            "maxResults": 50
+        }))
+    };
+    let chunked = |r: &SearchRequest| {
+        let mut acc: Option<CalculationResult<SearchReport>> = None;
+        for c in plan_chunks(r).expect("Abschnitte") {
+            let one = run_search(&chunk_request(r, &c), &dem, &SofaEphemeris, &|_, _| true).expect("Abschnitt");
+            acc = Some(merge(acc, one, r.max_results));
+        }
+        acc.expect("Ergebnis").value
+    };
+    let y2027 = make("2026-12-31T23:00:00Z", "2027-12-31T23:00:00Z");
+    let single = run_search(&y2027, &dem, &SofaEphemeris, &|_, _| true)
+        .expect("Suche")
+        .value;
+    let parts = chunked(&y2027);
+    let show = |r: &SearchReport| {
+        r.candidates
+            .iter()
+            .map(|c| format!("{} {} {:.3} {:.2}D", c.rank, c.utc, c.score, c.error_diameters))
+            .collect::<Vec<_>>()
+    };
+    println!("2027 am Stück: {:#?}", show(&single));
+    println!("2027 in Monaten: {:#?}", show(&parts));
+    assert_eq!(parts.candidates.len(), single.candidates.len());
+    for (a, b) in parts.candidates.iter().zip(&single.candidates) {
+        assert_eq!(a.utc.get(..16), b.utc.get(..16), "gleiche Minute");
+        assert!((a.score - b.score).abs() < 1e-3);
+    }
+    let decade = make("2026-12-31T23:00:00Z", "2036-12-31T23:00:00Z");
+    assert_eq!(plan_chunks(&y2027).expect("2027").len(), 12);
+    assert_eq!(plan_chunks(&decade).expect("10 Jahre").len(), 120);
+    let ten = chunked(&decade);
+    println!(
+        "2027–2036: {} Treffer: {:#?}",
+        ten.candidates.len(),
+        show(&ten).into_iter().take(10).collect::<Vec<_>>()
+    );
+    println!(
+        "Verworfene: {:?}",
+        ten.rejections
+            .iter()
+            .map(|r| (r.label.clone(), r.count))
+            .collect::<Vec<_>>()
+    );
+}

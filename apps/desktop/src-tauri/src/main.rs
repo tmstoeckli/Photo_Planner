@@ -9,6 +9,7 @@
 
 mod dem_store;
 mod exchange;
+mod jobs;
 mod obstacles;
 mod offline;
 mod planets;
@@ -28,12 +29,10 @@ use pp_geo::{
 };
 use pp_photo::equipment::{builtin_profiles, EQUIPMENT_FORMAT, EQUIPMENT_SCHEMA_VERSION};
 use pp_photo::{camera::field_of_view as fov, CameraRigV1, EquipmentLibrary, EquipmentProfile, FieldOfView};
-use pp_search::{run_search, SearchReport, SearchRequest};
 use pp_storage::{ChecklistTemplateInfo, ImportReport, ProjectStore, ProjectSummary};
 use pp_viewfinder::{compose, day_events, DayEvents, Scene, SceneInput};
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, RwLock};
 use tauri::Manager;
 
@@ -71,19 +70,11 @@ pub(crate) struct AppState {
     store: Mutex<ProjectStore>,
     database_path: PathBuf,
     dem: RwLock<dem_store::DemStore>,
-    search: SearchControl,
+    jobs: jobs::JobControl,
     offline: offline::OfflineState,
     sky: sky::SkyCache,
     obstacles: obstacles::ObstacleCache,
     planets: planets::PlanetSearchControl,
-}
-
-/// Zustand der laufenden Rückwärtssuche (höchstens eine gleichzeitig).
-#[derive(Default)]
-struct SearchControl {
-    running: AtomicBool,
-    cancel: AtomicBool,
-    progress: Mutex<(f64, String)>,
 }
 
 fn lock(state: &AppState) -> CmdResult<std::sync::MutexGuard<'_, ProjectStore>> {
@@ -491,70 +482,6 @@ async fn horizon_mask(app: tauri::AppHandle, request: HorizonMaskRequest) -> Cmd
     })
     .await
     .map_err(|e| CommandError::new("E_DEM_STORE", e.to_string()))?
-}
-
-/// Rückwärtssuche (SRCH-001/002/003): Termine oder Standorte. Fortschritt über `search_progress`,
-/// Abbruch über `search_cancel` (Fehler `E_CANCELLED`). Höchstens eine Suche gleichzeitig.
-#[tauri::command]
-async fn search(app: tauri::AppHandle, request: SearchRequest) -> CmdResult<CalculationResult<SearchReport>> {
-    {
-        let state = app.state::<AppState>();
-        if state.search.running.swap(true, Ordering::SeqCst) {
-            return Err(CommandError::new("E_SEARCH_BUSY", "Es läuft bereits eine Suche"));
-        }
-        state.search.cancel.store(false, Ordering::SeqCst);
-        if let Ok(mut p) = state.search.progress.lock() {
-            *p = (0.0, "Start".into());
-        };
-    }
-    let handle = app.clone();
-    let result = tauri::async_runtime::spawn_blocking(move || {
-        let state = handle.state::<AppState>();
-        let dem = dem_read(&state)?;
-        let control = &state.search;
-        let progress = |f: f64, phase: &str| {
-            if let Ok(mut p) = control.progress.lock() {
-                *p = (f, phase.to_string());
-            }
-            !control.cancel.load(Ordering::Relaxed)
-        };
-        Ok(stamp(run_search(&request, dem.set(), &SofaEphemeris, &progress)?))
-    })
-    .await
-    .map_err(|e| CommandError::new("E_DEM_STORE", e.to_string()))
-    .and_then(|r| r);
-    app.state::<AppState>().search.running.store(false, Ordering::SeqCst);
-    result
-}
-
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-struct SearchProgress {
-    running: bool,
-    fraction: f64,
-    phase: String,
-}
-
-/// Fortschritt der laufenden Suche.
-#[tauri::command]
-fn search_progress(state: tauri::State<'_, AppState>) -> SearchProgress {
-    let (fraction, phase) = state
-        .search
-        .progress
-        .lock()
-        .map(|p| p.clone())
-        .unwrap_or((0.0, String::new()));
-    SearchProgress {
-        running: state.search.running.load(Ordering::SeqCst),
-        fraction,
-        phase,
-    }
-}
-
-/// Bricht die laufende Suche ab (wirkt beim nächsten Fortschrittsschritt).
-#[tauri::command]
-fn search_cancel(state: tauri::State<'_, AppState>) {
-    state.search.cancel.store(true, Ordering::SeqCst);
 }
 
 /// Eine Zelle im Vergleich Standort × Ziel (GEO-002). Fehler (z. B. keine Höhendaten) je Zelle.
@@ -1063,12 +990,14 @@ fn main() {
             let dir = app.path().app_data_dir()?;
             std::fs::create_dir_all(&dir)?;
             let database_path = dir.join("projekte.sqlite");
-            let store = ProjectStore::open(&database_path).map_err(|e| e.to_string())?;
+            let mut store = ProjectStore::open(&database_path).map_err(|e| e.to_string())?;
+            // SRCH-004: Aufträge, die beim Beenden liefen, als unterbrochen markieren (Fortsetzen per Klick).
+            jobs::interrupt_on_start(&mut store);
             app.manage(AppState {
                 store: Mutex::new(store),
                 database_path,
                 dem: RwLock::new(dem_store::DemStore::default()),
-                search: SearchControl::default(),
+                jobs: jobs::JobControl::default(),
                 offline: offline::OfflineState::open(&dir)?,
                 sky: sky::SkyCache::default(),
                 obstacles: obstacles::ObstacleCache::default(),
@@ -1113,9 +1042,19 @@ fn main() {
             compare,
             sky_events,
             scene,
-            search,
-            search_progress,
-            search_cancel,
+            jobs::search_job_create,
+            jobs::search_jobs_list,
+            jobs::search_job_load,
+            jobs::search_job_status,
+            jobs::search_job_pause,
+            jobs::search_job_cancel,
+            jobs::search_job_resume,
+            jobs::search_job_delete,
+            jobs::reminder_save,
+            jobs::reminders_list,
+            jobs::reminders_due,
+            jobs::reminder_dismiss,
+            jobs::reminder_delete,
             offline::offline_status,
             offline::offline_plan,
             offline::offline_download,

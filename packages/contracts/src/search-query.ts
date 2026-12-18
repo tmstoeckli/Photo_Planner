@@ -79,8 +79,9 @@ export const SearchQuery = z
     message: "startUtc muss vor endUtc liegen",
     path: ["endUtc"],
   })
-  .refine((q) => Date.parse(q.endUtc) - Date.parse(q.startUtc) <= 3 * 366 * 86_400_000, {
-    message: "Zeitraum höchstens 3 Jahre",
+  // Seit P4 Etappe 3 (SRCH-004): Suchaufträge im Hintergrund in Monatsabschnitten, bis 10 Jahre.
+  .refine((q) => Date.parse(q.endUtc) - Date.parse(q.startUtc) <= 10 * 366 * 86_400_000, {
+    message: "Zeitraum höchstens 10 Jahre",
     path: ["endUtc"],
   })
   .refine((q) => q.mode !== "DATES" || q.observer !== undefined, {

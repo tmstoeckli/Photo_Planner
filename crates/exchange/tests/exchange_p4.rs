@@ -122,6 +122,7 @@ fn calendar_sample() -> Calendar {
                 start_utc: "2027-02-20T16:00:00Z".into(),
                 end_utc: Some("2027-02-20T18:30:00Z".into()),
                 categories: vec!["Fotoeinsatz".into()],
+                alarms_minutes_before: vec![1440, 120],
             },
             CalendarEvent {
                 uid: "planet-OPPOSITION-MARS-2027-02-19T15:49:31Z".into(),
@@ -132,6 +133,7 @@ fn calendar_sample() -> Calendar {
                 start_utc: "2027-02-19T15:49:31Z".into(),
                 end_utc: None,
                 categories: vec!["Planeten".into(), "Opposition".into()],
+                alarms_minutes_before: vec![],
             },
             CalendarEvent {
                 uid: "transit-MERCURY-2032-11-13".into(),
@@ -142,6 +144,7 @@ fn calendar_sample() -> Calendar {
                 start_utc: "2032-11-13T06:41:28Z".into(),
                 end_utc: Some("2032-11-13T11:07:48Z".into()),
                 categories: vec![],
+                alarms_minutes_before: vec![4320],
             },
         ],
     }

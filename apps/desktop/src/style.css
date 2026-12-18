@@ -1800,3 +1800,23 @@ table.compact td {
   padding: 0.15em 0.5em;
   text-align: left;
 }
+
+/* Suchaufträge und Erinnerungen (SRCH-004, P4 Etappe 3) */
+.jobs-list td.actions,
+.reminder-list td.actions {
+  white-space: nowrap;
+}
+.jobs-list td.actions button,
+.reminder-list td.actions button {
+  margin-right: 0.3em;
+}
+.jobs-list progress {
+  width: 6em;
+  vertical-align: middle;
+}
+.due-reminders {
+  margin: 0.4em 0.6em;
+}
+.due-reminders p {
+  margin: 0.2em 0;
+}

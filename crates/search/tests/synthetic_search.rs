@@ -274,3 +274,90 @@ fn cancel_stops_the_search() {
     let err = run_search(&req, &cone, &SofaEphemeris, &|_, _| false).expect_err("Abbruch");
     assert_eq!(err.code(), "E_CANCELLED");
 }
+
+/// SRCH-004 (P4 Etappe 3): Dieselbe Suche in Monatsabschnitten – mit Unterbrechung und Wiederaufnahme aus dem
+/// gespeicherten JSON-Zwischenstand – liefert dieselben Treffer wie die Suche am Stück.
+#[test]
+fn chunked_search_with_resume_matches_the_single_run() {
+    use pp_core::provenance::CalculationResult;
+    use pp_search::jobs::{chunk_request, merge, plan_chunks};
+    use pp_search::SearchReport;
+
+    let (t0, cone) = scenario();
+    let req = request(SearchMode::Dates, &cone, t0, 45.0);
+    let single = run_search(&req, &cone, &SofaEphemeris, &|_, _| true)
+        .expect("Suche am Stück")
+        .value;
+    assert!(
+        single.candidates.len() >= 2,
+        "mehrere Treffer erwartet: {:?}",
+        single.explanation
+    );
+
+    let chunks = plan_chunks(&req).expect("Abschnitte");
+    assert!(chunks.len() >= 3, "Zeitraum über mindestens drei Monate");
+    // Erste Hälfte rechnen, Stand als JSON ablegen (wie in der Datenbank), dann fortsetzen.
+    let half = chunks.len() / 2;
+    let mut acc: Option<CalculationResult<SearchReport>> = None;
+    for c in &chunks[..half] {
+        let r = run_search(&chunk_request(&req, c), &cone, &SofaEphemeris, &|_, _| true).expect("Abschnitt");
+        acc = Some(merge(acc, r, req.max_results));
+    }
+    let saved = serde_json::to_string(&acc).expect("speichern");
+    let mut acc: Option<CalculationResult<SearchReport>> = serde_json::from_str(&saved).expect("laden");
+    for c in &chunks[half..] {
+        let r = run_search(&chunk_request(&req, c), &cone, &SofaEphemeris, &|_, _| true).expect("Abschnitt");
+        acc = Some(merge(acc, r, req.max_results));
+    }
+    let chunked = acc.expect("Ergebnis").value;
+
+    assert_eq!(
+        chunked.candidates.len(),
+        single.candidates.len(),
+        "gleich viele Treffer, keine Doppelten"
+    );
+    for (a, b) in chunked.candidates.iter().zip(&single.candidates) {
+        assert_eq!(a.rank, b.rank);
+        assert!((t(&a.utc) - t(&b.utc)).abs() < 5.0, "{} gegen {}", a.utc, b.utc);
+        assert!((a.score - b.score).abs() < 1e-3, "Score {} gegen {}", a.score, b.score);
+    }
+}
+
+/// Abschnitte: Kalendermonate (UTC), lückenlos, mit 1 h Überlappung; höchstens 10 Jahre.
+#[test]
+fn job_chunks_are_calendar_months_with_overlap() {
+    use pp_search::jobs::plan_chunks;
+    let (t0, cone) = scenario();
+    let mut req = request(SearchMode::Dates, &cone, t0, 1.0);
+    req.start_utc = "2026-12-18T10:00:00Z".into();
+    req.end_utc = "2027-03-01T00:00:00Z".into();
+    let c = plan_chunks(&req).expect("Abschnitte");
+    let got: Vec<(&str, &str)> = c.iter().map(|c| (c.start_utc.as_str(), c.end_utc.as_str())).collect();
+    assert_eq!(
+        got,
+        [
+            ("2026-12-18T10:00:00Z", "2027-01-01T01:00:00Z"),
+            ("2027-01-01T00:00:00Z", "2027-02-01T01:00:00Z"),
+            ("2027-02-01T00:00:00Z", "2027-03-01T00:00:00Z"),
+        ]
+    );
+    req.end_utc = "2036-12-18T10:00:00Z".into();
+    assert_eq!(
+        plan_chunks(&req).expect("10 Jahre").len(),
+        121,
+        "erster Abschnitt 13,6 Tage"
+    );
+    // Handtest: 01.01.2027–31.12.2036 Ortszeit = 2026-12-31T23:00Z bis 2036-12-31T23:00Z.
+    req.start_utc = "2026-12-31T23:00:00Z".into();
+    req.end_utc = "2036-12-31T23:00:00Z".into();
+    let c = plan_chunks(&req).expect("Handtest");
+    assert_eq!(c.len(), 120, "die Stunde im Dezember 2026 gehört zum Januar");
+    assert_eq!(
+        (c[0].start_utc.as_str(), c[0].end_utc.as_str()),
+        ("2026-12-31T23:00:00Z", "2027-02-01T01:00:00Z")
+    );
+    assert_eq!(c[119].start_utc, "2036-12-01T00:00:00Z");
+    req.start_utc = "2026-12-18T10:00:00Z".into();
+    req.end_utc = "2037-01-01T00:00:00Z".into();
+    assert!(plan_chunks(&req).is_err(), "über 10 Jahre");
+}

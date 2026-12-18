@@ -33,7 +33,14 @@ pub struct CalendarEvent {
     /// Kategorien.
     #[serde(default)]
     pub categories: Vec<String>,
+    /// Erinnerungen als Alarm (VALARM, RFC 5545 §3.6.6): Minuten vor Beginn, je 0 bis 40 320 (4 Wochen),
+    /// höchstens 5 (SRCH-004).
+    #[serde(default)]
+    pub alarms_minutes_before: Vec<u32>,
 }
+
+/// Längster Vorlauf eines Alarms [min] (4 Wochen).
+pub const MAX_ALARM_MINUTES: u32 = 40_320;
 
 /// Kalender.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -141,6 +148,25 @@ pub fn write(cal: &Calendar) -> ExchangeResult<String> {
             s.push_str(&fold(&format!("CATEGORIES:{}", cats.join(","))));
         }
         s.push_str(&fold("TRANSP:TRANSPARENT"));
+        if e.alarms_minutes_before.len() > 5 {
+            return Err(ExchangeError::InvalidInput(format!(
+                "«{}»: höchstens 5 Alarme",
+                e.summary
+            )));
+        }
+        for m in &e.alarms_minutes_before {
+            if *m > MAX_ALARM_MINUTES {
+                return Err(ExchangeError::InvalidInput(format!(
+                    "«{}»: Alarm höchstens 4 Wochen vorher",
+                    e.summary
+                )));
+            }
+            s.push_str(&fold("BEGIN:VALARM"));
+            s.push_str(&fold("ACTION:DISPLAY"));
+            s.push_str(&fold(&format!("DESCRIPTION:{}", escape_text(&e.summary))));
+            s.push_str(&fold(&format!("TRIGGER:-PT{m}M")));
+            s.push_str(&fold("END:VALARM"));
+        }
         s.push_str(&fold("END:VEVENT"));
     }
     s.push_str(&fold("END:VCALENDAR"));
@@ -181,6 +207,7 @@ mod tests {
                 start_utc: "2027-02-19T16:49:31Z".into(),
                 end_utc: None,
                 categories: vec!["Planeten".into()],
+                alarms_minutes_before: vec![],
             }],
         };
         let s = write(&cal).expect("ok");

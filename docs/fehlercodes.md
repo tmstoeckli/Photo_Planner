@@ -23,7 +23,8 @@ nicht auf Meldungstexte.
 | `E_INVALID_CONTRACT` | Datenvertrag ungültig (Syntax, unbekanntes Feld, Wert) |
 | `E_UNSUPPORTED_SCHEMA_VERSION` | Schemaversion nicht unterstützt |
 | `E_CANCELLED` | lange Rechnung (Rückwärtssuche) auf Wunsch abgebrochen |
-| `E_SEARCH_BUSY` | es läuft bereits eine Rückwärtssuche (höchstens eine gleichzeitig) |
+| `E_SEARCH_BUSY` | es läuft bereits eine Rückwärtssuche (höchstens eine gleichzeitig) – seit P4 Etappe 3 nicht mehr vergeben: Suchen laufen als Aufträge in der Warteschlange (ADR-0031) |
+| `E_SEARCH_JOB` | Suchauftrag oder Erinnerung (SRCH-004): nicht gefunden, unzulässiger Zustandswechsel (z. B. Fortsetzen eines fertigen Auftrags, Löschen eines rechnenden), gespeicherter Stand unlesbar, Erinnerung nach dem Termin |
 | `E_DOWNLOAD` | Download fehlgeschlagen oder unterbrochen (Netz, Server); ein neuer Versuch setzt fort |
 | `E_DOWNLOAD_NOT_FOUND` | Datei beim Anbieter nicht vorhanden |
 | `E_DOWNLOAD_BUSY` | es läuft bereits ein Download, oder die Aktion ist während eines Downloads gesperrt |

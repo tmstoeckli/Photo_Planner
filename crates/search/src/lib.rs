@@ -15,6 +15,7 @@
 //! Erreichbarkeit und Wetter sind als Kriterien vorgesehen, haben aber noch keine Daten (Gewicht wirkt nicht,
 //! Ausweis «nicht verfügbar»).
 
+pub mod jobs;
 pub mod path;
 mod solver;
 

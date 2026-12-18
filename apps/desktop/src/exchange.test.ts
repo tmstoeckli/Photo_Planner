@@ -4,8 +4,11 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { migrateProject, type Project } from "@photoplanner/contracts";
 import type { Comparison, ImportedPoint, PlanetEvent } from "./api.ts";
+import type { SearchCandidate } from "./api.ts";
 import {
   buildReport,
+  candidateReminder,
+  remindersCalendar,
   geoExportFromPlan,
   importedToPlan,
   planetEventsCalendar,
@@ -16,6 +19,7 @@ import {
   type ReportInput,
 } from "./exchange.ts";
 import { buildProject, fromProjectJson, newPlan, type PlanState } from "./project.ts";
+import { jobPercent, jobStatusText } from "./JobsPanel.tsx";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 const fixtures = join(root, "tests", "contracts", "valid");
@@ -231,6 +235,37 @@ describe("Anfragen an den Kern (Brücke zu Rust)", () => {
       sources: { "copernicus-dem": "GLO-30 2023" },
       createdUtc: stamp,
     };
+    const candidate: SearchCandidate = {
+      rank: 1,
+      score: 0.912,
+      utc: "2027-02-20T16:52:10Z",
+      windowUtc: ["2027-02-20T16:49:40Z", "2027-02-20T16:54:30Z"],
+      observer: { latitudeDeg: 46.9188, longitudeDeg: 7.4396 },
+      groundM: 858,
+      distanceM: 56300,
+      targetAzimuthDeg: 131.2,
+      targetElevationDeg: 3,
+      bodyAzimuthDeg: 131.3,
+      bodyElevationDeg: 3.2,
+      bodyDiameterDeg: 0.52,
+      offsetDiameters: [0.1, 0.5],
+      errorDiameters: 0.1,
+      illumination: 0.99,
+      sunElevationDeg: -4,
+      sight: { visible: true, clearInBand: true, minClearanceM: 40 },
+      bodyVisibility: "VISIBLE",
+      terrainEdgeDeg: 2.9,
+      fitsInFrame: null,
+      scores: [],
+    };
+    const reminder = candidateReminder(candidate, 1440, {
+      id: "44444444-4444-4444-8444-444444444444",
+      jobId: "33333333-3333-4333-8333-333333333333",
+      projectId: null,
+      jobLabel: "Mond über Eiger (Termine)",
+      place: "Gurten",
+      mode: "DATES",
+    });
     const requests = {
       report: buildReport(input, "AAAA"),
       geo: geoExportFromPlan(p, null, { label: "Bildwinkel", azimuthDeg: 131.2, horizontalFovDeg: 10.29, radiusM: 56300 }, stamp),
@@ -238,6 +273,8 @@ describe("Anfragen an den Kern (Brücke zu Rust)", () => {
       planetCalendar: planetEventsCalendar([event], "Bern", cam, null, stamp),
       sessionsCalendar: sessionsCalendar(state.sessions, state, state.base, stamp).calendar,
       csvOptions: { separator: "SEMICOLON", timeZone: "Europe/Zurich" },
+      reminder,
+      remindersCalendar: remindersCalendar([{ ...reminder, createdAt: stamp, dismissedAt: null }], stamp),
     };
     const file = join(root, "tests", "contracts", "desktop", "exchange-requests.json");
     const text = JSON.stringify(requests, null, 2) + "\n";
@@ -246,5 +283,49 @@ describe("Anfragen an den Kern (Brücke zu Rust)", () => {
       writeFileSync(file, text);
     }
     expect(JSON.parse(readFileSync(file, "utf8"))).toEqual(JSON.parse(text));
+  });
+});
+
+describe("Suchaufträge und Erinnerungen (SRCH-004)", () => {
+  const job = {
+    id: "33333333-3333-4333-8333-333333333333",
+    projectId: null,
+    label: "Mond über Eiger (Termine)",
+    chunksTotal: 121,
+    chunksDone: 4,
+    error: null,
+    createdAt: "2026-12-18T10:00:00Z",
+    updatedAt: "2026-12-18T10:05:00Z",
+    hasResult: true,
+  };
+  it("Stand in Worten und Prozent", () => {
+    expect(jobStatusText({ ...job, state: "PAUSED" }, null)).toContain("Zwischenstand nach 4 von 121 Monaten");
+    expect(jobStatusText({ ...job, state: "RUNNING" }, { jobId: job.id, fraction: 0.04, chunkIndex: 4, phase: "Prüfung" })).toContain("Rechnet Monat 5 von 121");
+    expect(jobPercent({ ...job, state: "INTERRUPTED" }, null)).toBeCloseTo((100 * 4) / 121, 6);
+    expect(jobPercent({ ...job, state: "RUNNING" }, { jobId: job.id, fraction: 0.5, chunkIndex: 60, phase: "" })).toBe(50);
+  });
+  it("Erinnerung: Vorlauf, Ort und Alarm im Kalender", () => {
+    const c = {
+      rank: 2,
+      score: 0.8,
+      utc: "2027-02-20T16:52:10Z",
+      windowUtc: ["2027-02-20T16:49:40Z", "2027-02-20T16:54:30Z"] as [string, string],
+      observer: { latitudeDeg: 46.9188, longitudeDeg: 7.4396 },
+      errorDiameters: 0.12,
+    } as SearchCandidate;
+    const r = candidateReminder(c, 1440, { id: "x", jobId: null, projectId: null, jobLabel: "Mond", place: "Gurten", mode: "DATES" });
+    expect(r.remindUtc).toBe("2027-02-19T16:52:10Z");
+    expect(r.location).toBe("Gurten");
+    expect(r.title).toBe("Mond – Treffer 2");
+    const cal = remindersCalendar(
+      [
+        { ...r, createdAt: "2026-12-18T10:00:00Z", dismissedAt: null },
+        { ...r, id: "y", createdAt: "2026-12-18T10:00:00Z", dismissedAt: "2026-12-18T11:00:00Z" },
+      ],
+      "2026-12-18T10:00:00Z",
+    );
+    expect(cal.events).toHaveLength(1);
+    expect(cal.events[0]?.alarmsMinutesBefore).toEqual([1440]);
+    expect(cal.events[0]?.startUtc).toBe("2027-02-20T16:52:10Z");
   });
 });

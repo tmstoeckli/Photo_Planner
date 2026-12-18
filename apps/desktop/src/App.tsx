@@ -31,12 +31,21 @@ import {
   skyEvents,
   moonNow,
   horizonMask,
-  runSearch,
   photoCalc,
-  searchProgress,
-  cancelSearch,
+  createSearchJob,
+  listSearchJobs,
+  loadSearchJob,
+  searchJobStatus,
+  pauseSearchJob,
+  cancelSearchJob,
+  listReminders,
+  dueReminders,
+  dismissReminder,
+  saveReminder,
+  type JobStatus,
+  type Reminder,
+  type SearchJobSummary,
   type SearchCandidate,
-  type SearchProgress,
   type SearchReport,
   type Comparison,
   type HorizonMask,
@@ -72,7 +81,8 @@ import { ObstaclePanel } from "./ObstaclePanel.tsx";
 import { EclipsePanel } from "./EclipsePanel.tsx";
 import { PlanetEventPanel, PlanetTablePanel } from "./PlanetPanel.tsx";
 import { ExchangePanel } from "./ExchangePanel.tsx";
-import type { ReportInput } from "./exchange.ts";
+import { candidateReminder, type ReportInput } from "./exchange.ts";
+import { DueReminders, JobsPanel, RemindersPanel, jobPercent, jobStatusText } from "./JobsPanel.tsx";
 import { parsePlanetOptions, type PlanetOptions } from "./planets.ts";
 import { ProjectBrowser } from "./ProjectBrowser.tsx";
 import { ScenarioPanel } from "./ScenarioPanel.tsx";
@@ -293,22 +303,67 @@ export function App() {
   const [calcError, setCalcError] = useState<string | null>(null);
   const [searchForm, setSearchForm] = useState<SearchForm>(() => defaultForm(utcToLocalSeconds(plan.utc).slice(0, 10)));
   const [searchResult, setSearchResult] = useState<Result<SearchReport> | null>(null);
-  const [searchRunning, setSearchRunning] = useState(false);
-  const [searchProg, setSearchProg] = useState<SearchProgress | null>(null);
+  // Suchaufträge im Hintergrund (SRCH-004): Liste, Fortschritt des laufenden, angezeigter Auftrag.
+  const [jobs, setJobs] = useState<SearchJobSummary[]>([]);
+  const [jobStatus, setJobStatus] = useState<JobStatus | null>(null);
+  const [viewedJobId, setViewedJobId] = useState<string | null>(plan.searchJob?.id ?? null);
+  const [reminders, setReminders] = useState<Reminder[]>([]);
+  const [due, setDue] = useState<Reminder[]>([]);
   const [searchError, setSearchError] = useState<string | null>(null);
   const [selectedRank, setSelectedRank] = useState<number | null>(null);
   const [pickBefore, setPickBefore] = useState<PickMode>("none");
 
-  // Fortschritt der laufenden Suche abfragen.
+  const refreshJobs = useCallback(() => {
+    void listSearchJobs()
+      .then(setJobs)
+      .catch(() => undefined);
+    void searchJobStatus()
+      .then(setJobStatus)
+      .catch(() => undefined);
+  }, []);
+  const refreshReminders = useCallback(() => {
+    void listReminders()
+      .then(setReminders)
+      .catch(() => undefined);
+    void dueReminders()
+      .then(setDue)
+      .catch(() => undefined);
+  }, []);
   useEffect(() => {
-    if (!searchRunning) return;
-    const t = setInterval(() => {
-      searchProgress()
-        .then(setSearchProg)
-        .catch(() => undefined);
-    }, 300);
+    refreshJobs();
+    refreshReminders();
+    const t = setInterval(refreshReminders, 60_000);
     return () => clearInterval(t);
-  }, [searchRunning]);
+  }, [refreshJobs, refreshReminders]);
+  // Solange ein Auftrag wartet oder rechnet: Liste und Fortschritt jede Sekunde.
+  const jobsActive = jobs.some((j) => j.state === "QUEUED" || j.state === "RUNNING");
+  useEffect(() => {
+    if (!jobsActive) return;
+    const t = setInterval(refreshJobs, 1000);
+    return () => clearInterval(t);
+  }, [jobsActive, refreshJobs]);
+  const viewedJob = jobs.find((j) => j.id === viewedJobId) ?? null;
+  // Zwischenergebnis nachladen, sobald ein weiterer Monat gespeichert ist.
+  const viewedKey = viewedJob ? `${viewedJob.id}:${viewedJob.chunksDone}:${viewedJob.state}` : null;
+  useEffect(() => {
+    if (!viewedJobId || !viewedKey) return;
+    let stale = false;
+    loadSearchJob(viewedJobId)
+      .then((v) => {
+        if (!stale) setSearchResult(v.result);
+      })
+      .catch((e: unknown) => setSearchError(describeError(e)));
+    return () => {
+      stale = true;
+    };
+  }, [viewedJobId, viewedKey]);
+  // Zustand des Auftrags im Projekt mitführen (nur im Arbeitsstand; gespeichert wird von Hand).
+  useEffect(() => {
+    if (!viewedJob) return;
+    const map = { QUEUED: "QUEUED", RUNNING: "RUNNING", PAUSED: "PAUSED", INTERRUPTED: "PAUSED", COMPLETED: "COMPLETED", CANCELLED: "CANCELLED", FAILED: "FAILED" } as const;
+    const next = map[viewedJob.state];
+    setPlan((cur) => (cur.searchJob && cur.searchJob.id === viewedJob.id && cur.searchJob.state !== next ? { ...cur, searchJob: { ...cur.searchJob, state: next } } : cur));
+  }, [viewedJob]);
 
   const refreshEquipment = useCallback(
     () => listEquipment().then(setEquipment).catch((e: unknown) => setError(describeError(e))),
@@ -833,23 +888,37 @@ export function App() {
       const q = buildQuery(searchForm, { target, observer: obs, startUtc, endUtc, refraction: plan.refraction, rig: plan.rig });
       if (typeof q === "string") return setSearchError(q);
       const label = `${searchForm.body === "moon" ? "Mond" : "Sonne"} über ${target.label} (${searchForm.mode === "DATES" ? "Termine" : "Standorte"})`;
-      const jobId = plan.searchJob?.id ?? crypto.randomUUID();
-      setPlan((cur) => ({ ...cur, searchJob: toSearchJob(q, jobId, label, "RUNNING") }));
+      // Jeder Start legt einen neuen Auftrag an; frühere bleiben in der Auftragsliste.
+      const jobId = crypto.randomUUID();
+      await createSearchJob(jobId, label, plan.projectId, q);
+      setPlan((cur) => ({ ...cur, searchJob: toSearchJob(q, jobId, label, "QUEUED") }));
+      setViewedJobId(jobId);
+      setSearchResult(null);
       setSearchError(null);
-      setSearchProg(null);
-      setSearchRunning(true);
       setSelectedRank(null);
-      try {
-        const res = await runSearch(q);
-        setSearchResult(res);
-        setPlan((cur) => ({ ...cur, searchJob: cur.searchJob ? { ...cur.searchJob, state: "COMPLETED" } : null }));
-      } catch (e) {
-        const cancelled = describeError(e).startsWith("E_CANCELLED");
-        setSearchError(cancelled ? "Suche abgebrochen." : describeError(e));
-        setPlan((cur) => ({ ...cur, searchJob: cur.searchJob ? { ...cur.searchJob, state: cancelled ? "CANCELLED" : "FAILED" } : null }));
-      } finally {
-        setSearchRunning(false);
-      }
+      refreshJobs();
+    } catch (e) {
+      setSearchError(describeError(e));
+    }
+  }
+
+  /** Erinnerung an einen Treffer des angezeigten Auftrags. */
+  async function remind(c: SearchCandidate, leadMinutes: number) {
+    const r = searchResult?.value;
+    if (!r) return;
+    try {
+      await saveReminder(
+        candidateReminder(c, leadMinutes, {
+          id: crypto.randomUUID(),
+          jobId: viewedJob?.id ?? null,
+          projectId: viewedJob?.projectId ?? null,
+          jobLabel: viewedJob?.label ?? "Suche",
+          place: obs?.label ?? null,
+          mode: r.mode,
+        }),
+      );
+      refreshReminders();
+      setStatus(`Erinnerung angelegt: Treffer ${c.rank}`);
     } catch (e) {
       setSearchError(describeError(e));
     }
@@ -933,6 +1002,7 @@ export function App() {
           : defaultForm(utcToLocalSeconds(p.utc).slice(0, 10)),
       );
       setSearchResult(null);
+      setViewedJobId(p.searchJob?.id ?? null);
       setSearchError(null);
       setSelectedRank(null);
       setStatus(`Geöffnet: ${p.title}`);
@@ -1426,6 +1496,7 @@ export function App() {
                 setLocalTime(utcToLocalSeconds(p.utc));
                 setSearchForm(defaultForm(utcToLocalSeconds(p.utc).slice(0, 10)));
                 setSearchResult(null);
+                setViewedJobId(null);
                 setSelectedRank(null);
               }}
             >
@@ -1680,6 +1751,7 @@ export function App() {
       )}
 
       <main className={`content ws-${ws}`}>
+        <DueReminders due={due} onDismiss={(id) => void dismissReminder(id).then(refreshReminders)} />
         <div className="split" hidden={!mapShown}>
           <div className="split-map" style={{ height: `${layout.prefs.mapVh}vh` }}>
           <div className="map-wrap">
@@ -1792,16 +1864,62 @@ export function App() {
                   observerLabel={obs?.label ?? null}
                   drawing={pickMode === "area" || pickMode === "exclusion" ? pickMode : null}
                   onDraw={draw}
-                  running={searchRunning}
-                  progress={searchProg}
+                  running={viewedJob !== null && (viewedJob.state === "QUEUED" || viewedJob.state === "RUNNING")}
+                  progress={
+                    viewedJob
+                      ? {
+                          fraction: jobPercent(viewedJob, jobStatus) / 100,
+                          phase:
+                            viewedJob.state === "QUEUED"
+                              ? "wartet"
+                              : `Monat ${(jobStatus?.jobId === viewedJob.id ? jobStatus.chunkIndex : viewedJob.chunksDone) + 1}/${viewedJob.chunksTotal}${jobStatus?.jobId === viewedJob.id && jobStatus.phase ? ` · ${jobStatus.phase}` : ""}`,
+                        }
+                      : null
+                  }
+                  status={viewedJob ? `${viewedJob.label}: ${jobStatusText(viewedJob, jobStatus)}` : null}
                   result={searchResult}
                   error={searchError}
                   selectedRank={selectedRank}
                   onStart={() => void startSearch()}
-                  onCancel={() => void cancelSearch()}
+                  onPause={() => viewedJob && void pauseSearchJob(viewedJob.id).then(refreshJobs)}
+                  onCancel={() => viewedJob && void cancelSearchJob(viewedJob.id).then(refreshJobs)}
+                  onRemind={(c, lead) => void remind(c, lead)}
                   onSelect={(c) => setSelectedRank(c.rank)}
                   onApply={applyCandidate}
                 />
+                <section className="panel" {...fold("searchJobs")}>
+                  <h2>
+                    <FoldToggle id="searchJobs" label="Suchaufträge" />
+                    Suchaufträge {jobs.length > 0 && <span className="muted">· {jobs.length}</span>}
+                  </h2>
+                  {!layout.isFolded("searchJobs") && (
+                    <JobsPanel
+                      jobs={jobs}
+                      status={jobStatus}
+                      viewedId={viewedJobId}
+                      onView={(id) => {
+                        setViewedJobId(id);
+                        setSelectedRank(null);
+                      }}
+                      onChanged={refreshJobs}
+                      confirmDelete={(label) =>
+                        layout.confirm({
+                          title: "Suchauftrag löschen?",
+                          ok: "Löschen",
+                          danger: true,
+                          body: <p>«{label}» und sein Ergebnis werden gelöscht. Projekte und Erinnerungen bleiben.</p>,
+                        })
+                      }
+                    />
+                  )}
+                </section>
+                <section className="panel" {...fold("reminders")}>
+                  <h2>
+                    <FoldToggle id="reminders" label="Erinnerungen" />
+                    Erinnerungen {reminders.length > 0 && <span className="muted">· {reminders.filter((r) => !r.dismissedAt).length} offen</span>}
+                  </h2>
+                  {!layout.isFolded("reminders") && <RemindersPanel reminders={reminders} onChanged={refreshReminders} />}
+                </section>
 
               </div>
             )}
