@@ -189,6 +189,14 @@ Stand: 2026-12-18 · Branch `main`
   Windows-Anmeldeinformationsverwaltung (neuer Crate `pp-keystore`, einziger Ort mit `unsafe`). Bericht:
   [docs/p4-etappe4-bericht.md](docs/p4-etappe4-bericht.md), [ADR-0032](docs/adr/0032-datenlebenszyklus-dienste-schluessel.md)
   (akzeptiert).
+- **P4 Etappe 5 abgenommen (Satelliten, Kometen, Meteorströme, Mondkonstellationen, AST-007, 2026-12-18; Handtest
+  1–11 bestanden, ADR-0033 freigegeben):** SGP4 über die Bibliothek `sgp4` 2.4 (`pp_astro::satellites`: Überflüge, Sichtbarkeit im Sonnenlicht,
+  Transite vor Sonne/Mond mit Mittellinie), Kometen als Zweikörperbahn (`comets`), Meteorströme nach der IMO-Liste 2027
+  (`meteors`), Super-/Minimond, Blue Moon, Sichel und Sternbedeckungen (`moon_specials`); Pakete `celestrak.tle` (veraltet
+  ab 3, abgelaufen ab 14 Tagen) und `mpc.comets` (`pp_offline::orbits`), neue Dienste `celestrak-gp` (12/Tag) und
+  `mpc-comet-elements`; Sucher-Ebene `pp_viewfinder::skyobjects`. Referenzen: JPL Horizons `P4-07_sky_horizons.json`.
+  Bericht: [docs/p4-etappe5-bericht.md](docs/p4-etappe5-bericht.md),
+  [ADR-0033](docs/adr/0033-satelliten-kometen-meteore-mond.md) (akzeptiert).
 
 ## Arbeitsweise
 Entwickelt wird **nur auf diesem Rechner** (ADR-0012). Massgebend ist `main` im lokalen Repository;

@@ -85,6 +85,8 @@ import { ExchangePanel } from "./ExchangePanel.tsx";
 import { candidateReminder, type ReportInput } from "./exchange.ts";
 import { DueReminders, JobsPanel, RemindersPanel, jobPercent, jobStatusText } from "./JobsPanel.tsx";
 import { parsePlanetOptions, type PlanetOptions } from "./planets.ts";
+import { parseSkyObjectOptions, sceneSkyObjects, type SkyObjectOptions } from "./skyobjects.ts";
+import { CometPanel, MeteorPanel, MoonSpecialPanel, SatellitePanel, useOrbitCatalog } from "./SkyObjectsPanel.tsx";
 import { ProjectBrowser } from "./ProjectBrowser.tsx";
 import { ScenarioPanel } from "./ScenarioPanel.tsx";
 import { SessionsPanel } from "./SessionsPanel.tsx";
@@ -145,6 +147,7 @@ import {
 const MAP_CONSENT_KEY = "photoplanner.onlineMapConsent";
 const SKY_OPTIONS_KEY = "photoplanner.skyOptions";
 const PLANET_OPTIONS_KEY = "photoplanner.planetOptions";
+const SKY_OBJECT_OPTIONS_KEY = "photoplanner.skyObjects";
 const OBJECT_MIN_ELEVATION_KEY = "photoplanner.objectMinElevationDeg";
 const OBSTACLE_OPTIONS_KEY = "photoplanner.obstacleLayers";
 const fmt = (v: number, d = 2) => v.toLocaleString("de-CH", { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -300,6 +303,13 @@ export function App() {
     setPlanetOptions(o);
     localStorage.setItem(PLANET_OPTIONS_KEY, JSON.stringify(o));
   };
+  // Satelliten, Kometen, Radianten (AST-007), lokal gespeichert.
+  const [skyObjectOptions, setSkyObjectOptions] = useState<SkyObjectOptions>(() => parseSkyObjectOptions(localStorage.getItem(SKY_OBJECT_OPTIONS_KEY)));
+  const changeSkyObjectOptions = (o: SkyObjectOptions) => {
+    setSkyObjectOptions(o);
+    localStorage.setItem(SKY_OBJECT_OPTIONS_KEY, JSON.stringify(o));
+  };
+  const orbits = useOrbitCatalog();
   const [projects, setProjects] = useState<ProjectSummary[]>([]);
   // Projektorganisation (PRJ-001): Eingabetexte für Ordner und Tags (geprüft beim Verlassen des Felds).
   const [folderText, setFolderText] = useState("");
@@ -470,10 +480,11 @@ export function App() {
     const sky = { options: skyOptions, targetId: skyTarget?.id ?? null };
     const obstacles = obstacleOptions;
     const planets = planetOptions.show ? { track: planetOptions.track } : null;
+    const skyObjects = sceneSkyObjects(skyObjectOptions);
     let cancelled = false;
     const t = setTimeout(() => {
       setBusy(true);
-      computeScene({ camera, target, cameraRig: plan.rig, pointing: null, utc: plan.utc, refraction, sky, obstacles, planets })
+      computeScene({ camera, target, cameraRig: plan.rig, pointing: null, utc: plan.utc, refraction, sky, obstacles, planets, skyObjects })
         .then(async (s) => {
           let res = s;
           // Neigung ausserhalb dessen, was der Kern rechnet (−89° … 89°): auf die Grenze setzen statt kein Bild.
@@ -535,7 +546,7 @@ export function App() {
     };
     // Absichtlich nur die Felder, die die Rechnung beeinflussen (nicht Kartenausschnitt/Ebenen).
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [plan.observers, plan.targets, plan.activeObserverId, plan.viewTargetId, plan.offset, plan.rig, plan.utc, plan.refraction, dem, skyOptions, skyTarget, obstacleOptions, planetOptions, offStatus, wideFocal]);
+  }, [plan.observers, plan.targets, plan.activeObserverId, plan.viewTargetId, plan.offset, plan.rig, plan.utc, plan.refraction, dem, skyOptions, skyTarget, obstacleOptions, planetOptions, skyObjectOptions, offStatus, wideFocal]);
 
   // Tagesereignisse von Sonne und Mond am aktiven Standort (AST-001).
   const eventDate = localTime.slice(0, 10);
@@ -2230,6 +2241,7 @@ export function App() {
                     milkyWay={mwShow.band ? (mwRes?.value.arch ?? null) : null}
                     grid={mwShow.grid ? (mwGrid?.grid ?? null) : null}
                     planets={s && sceneUtc === plan.utc ? (s.planets?.planets ?? null) : null}
+                    skyObjects={s && sceneUtc === plan.utc ? (s.skyObjects ?? null) : null}
                     onAim={aim}
                   />
                   )}
@@ -2295,6 +2307,67 @@ export function App() {
               </h2>
               {!layout.isFolded("planetEvents") && (
                 <PlanetEventPanel camera={obs ? groundPoint(obs, obs.cameraHeightM) : null} place={obs?.label} fromUtc={plan.utc} onPick={setUtc} />
+              )}
+            </section>
+
+            <section className="panel" {...fold("satellites")}>
+              <h2>
+                <FoldToggle id="satellites" label="Satelliten" />
+                Satelliten{obs ? ` · ${obs.label}` : ""}
+              </h2>
+              {!layout.isFolded("satellites") && (
+                <SatellitePanel
+                  camera={obs ? groundPoint(obs, obs.cameraHeightM) : null}
+                  utc={plan.utc}
+                  options={skyObjectOptions}
+                  onOptions={changeSkyObjectOptions}
+                  onPick={setUtc}
+                  catalog={orbits.catalog}
+                  refresh={orbits.refresh}
+                />
+              )}
+            </section>
+
+            <section className="panel" {...fold("comets")}>
+              <h2>
+                <FoldToggle id="comets" label="Kometen" />
+                Kometen{obs ? ` · ${obs.label}` : ""}
+              </h2>
+              {!layout.isFolded("comets") && (
+                <CometPanel
+                  camera={obs ? groundPoint(obs, obs.cameraHeightM) : null}
+                  utc={plan.utc}
+                  options={skyObjectOptions}
+                  onOptions={changeSkyObjectOptions}
+                  catalog={orbits.catalog}
+                  refresh={orbits.refresh}
+                />
+              )}
+            </section>
+
+            <section className="panel" {...fold("meteors")}>
+              <h2>
+                <FoldToggle id="meteors" label="Meteorströme" />
+                Meteorströme{obs ? ` · ${obs.label}` : ""}
+              </h2>
+              {!layout.isFolded("meteors") && (
+                <MeteorPanel
+                  camera={obs ? groundPoint(obs, obs.cameraHeightM) : null}
+                  utc={plan.utc}
+                  options={skyObjectOptions}
+                  onOptions={changeSkyObjectOptions}
+                  onPick={setUtc}
+                />
+              )}
+            </section>
+
+            <section className="panel" {...fold("moonSpecials")}>
+              <h2>
+                <FoldToggle id="moonSpecials" label="Mondkonstellationen" />
+                Besondere Mondkonstellationen{obs ? ` · ${obs.label}` : ""}
+              </h2>
+              {!layout.isFolded("moonSpecials") && (
+                <MoonSpecialPanel camera={obs ? groundPoint(obs, obs.cameraHeightM) : null} utc={plan.utc} onPick={setUtc} />
               )}
             </section>
 

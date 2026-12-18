@@ -298,6 +298,63 @@ export function Viewfinder({
               </g>
             );
           })()}
+        {scene.skyObjects?.satellite &&
+          (() => {
+            const t = scene.skyObjects.satellite;
+            const near = t.points.filter((p) => Math.abs(p.image.u) < 4 && Math.abs(p.image.v) < 4);
+            if (near.length < 2) return null;
+            const d = near
+              .map((p, i) => {
+                const gap = i > 0 && p.offsetS - near[i - 1]!.offsetS > 15;
+                return `${i === 0 || gap ? "M" : "L"} ${toX(p.image.u).toFixed(1)},${toY(p.image.v).toFixed(1)}`;
+              })
+              .join(" ");
+            const now = near.find((p) => p.offsetS === 0);
+            return (
+              <g className="vf-track vf-track-satellite">
+                <path d={d} />
+                {near
+                  .filter((p) => p.offsetS !== 0 && p.offsetS % 60 === 0)
+                  .map((p) => (
+                    <g key={p.offsetS} className={p.sunlit ? "" : "vf-shadow"}>
+                      <circle cx={toX(p.image.u)} cy={toY(p.image.v)} r={2} />
+                      <text x={toX(p.image.u) + 4} y={toY(p.image.v) - 4}>
+                        {p.offsetS > 0 ? "+" : "−"}
+                        {Math.abs(p.offsetS / 60)} min
+                      </text>
+                    </g>
+                  ))}
+                {now && Math.abs(now.image.u) < 1.5 && Math.abs(now.image.v) < 1.5 && (
+                  <g>
+                    <circle cx={toX(now.image.u)} cy={toY(now.image.v)} r={4} className="vf-satellite-now" />
+                    <text x={toX(now.image.u) + 6} y={toY(now.image.v) + 12}>
+                      {t.name}
+                      {now.magnitude !== undefined ? ` ${now.magnitude.toLocaleString("de-CH", { maximumFractionDigits: 1, minimumFractionDigits: 1 })} mag` : ""}
+                      {now.sunlit ? "" : " (im Erdschatten)"}
+                    </text>
+                  </g>
+                )}
+                <title>
+                  {t.name}: Bahn ± 10 min, Punkte jede Minute; Bahnelemente {t.elementAgeDays.toLocaleString("de-CH", { maximumFractionDigits: 1 })} Tage alt
+                </title>
+              </g>
+            );
+          })()}
+        {[...(scene.skyObjects?.comets ?? []), ...(scene.skyObjects?.radiants ?? [])].map((m) =>
+          m.image && Math.abs(m.image.u) < 1.5 && Math.abs(m.image.v) < 1.5 ? (
+            <g key={m.label} className={m.tailPositionAngleDeg !== undefined ? "vf-comet" : "vf-radiant"}>
+              <path d={`M ${toX(m.image.u) - 5},${toY(m.image.v)} h 10 M ${toX(m.image.u)},${toY(m.image.v) - 5} v 10`} />
+              <text x={toX(m.image.u) + 7} y={toY(m.image.v) - 5}>
+                {m.label} {m.detail}
+              </text>
+              <title>
+                {m.label}: Azimut {m.azimuthDeg.toLocaleString("de-CH", { maximumFractionDigits: 1 })}°, Höhe{" "}
+                {m.elevationDeg.toLocaleString("de-CH", { maximumFractionDigits: 1 })}°
+                {m.tailPositionAngleDeg !== undefined ? `, Schweif Richtung PA ${Math.round(m.tailPositionAngleDeg)}°` : ""}
+              </title>
+            </g>
+          ) : null,
+        )}
         {scene.planets?.planets.map((p) =>
           p.image && Math.abs(p.image.u) < 1.5 && Math.abs(p.image.v) < 1.5 ? (
             <g key={p.body} className="vf-planet">

@@ -468,6 +468,48 @@ label.check input {
 .vf-track-planet text {
   fill: #f6dcc4;
 }
+/* Satelliten, Kometen, Radianten (AST-007). */
+.vf-track-satellite path {
+  stroke: #9fe3ff;
+  stroke-dasharray: 2 2;
+}
+.vf-track-satellite circle,
+.vf-track-satellite text {
+  fill: #c9f0ff;
+}
+.vf-track-satellite .vf-shadow circle,
+.vf-track-satellite .vf-shadow text {
+  fill: #6f8a96;
+}
+.vf-satellite-now {
+  fill: none !important;
+  stroke: #9fe3ff;
+  stroke-width: 1.5px;
+}
+.vf-comet path,
+.vf-radiant path {
+  stroke-width: 1.4px;
+}
+.vf-comet path {
+  stroke: #b8ffb0;
+}
+.vf-radiant path {
+  stroke: #ffb0e6;
+}
+.vf-comet text,
+.vf-radiant text,
+.vf-track-satellite text {
+  font-size: 11px;
+  paint-order: stroke;
+  stroke: rgba(0, 0, 0, 0.55);
+  stroke-width: 2px;
+}
+.vf-comet text {
+  fill: #d8ffd2;
+}
+.vf-radiant text {
+  fill: #ffd2f1;
+}
 /* Planeten (AST-003): Punkt bzw. Scheibe in warmem Weiss, Name daneben. */
 .vf-planet circle {
   fill: #fff1d6;
@@ -731,6 +773,28 @@ label.check input {
 .pn-dot-moon {
   fill: #eef0ff;
   stroke: #3d4690;
+}
+.pn-satellite path {
+  fill: none;
+  stroke: #2f8fb8;
+  stroke-dasharray: 3 2;
+  vector-effect: non-scaling-stroke;
+}
+.pn-comet path,
+.pn-radiant path {
+  stroke-width: 1.4px;
+  vector-effect: non-scaling-stroke;
+}
+.pn-comet path {
+  stroke: #2e8a3a;
+}
+.pn-radiant path {
+  stroke: #a33a85;
+}
+.pn-comet text,
+.pn-radiant text {
+  font-size: 10px;
+  fill: var(--chart-ink);
 }
 .pn-planet circle {
   fill: #e0a458;

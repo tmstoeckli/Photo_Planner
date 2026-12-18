@@ -8,6 +8,7 @@ publish.workspace = true
 
 [dependencies]
 pp-core = { path = "../core" }
+pp-astro = { path = "../astro" }
 pp-geo = { path = "../geo" }
 pp-sky = { path = "../sky" }
 pp-skyquality = { path = "../skyquality" }
@@ -22,7 +23,6 @@ png = "0.17"
 
 [dev-dependencies]
 tiff = "0.11"
-pp-astro = { path = "../astro" }
 pp-search = { path = "../search" }
 
 [lints]

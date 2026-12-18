@@ -12,18 +12,26 @@
 //! * [`eclipses`]: Sonnenfinsternisse am Standort und Mondfinsternisse (VIS-004, ADR-0024).
 //! * [`planets`]: Planeten Merkur bis Neptun – Örter, Helligkeit, Durchmesser (AST-003, ADR-0029).
 //! * [`planet_events`]: Ereignisfindung (Opposition, Konjunktionen, Bedeckungen, Transite, Winkelabstände).
+//! * [`comets`]: Kometen aus MPC-Bahnelementen (Zweikörperbahn), Ort und Helligkeit (AST-007).
+//! * [`meteors`]: Meteorströme nach der IMO-Liste – Maxima, Radianten, Raten (AST-007).
+//! * [`moon_specials`]: Supermond, Blue Moon, junge/alte Sichel, Mond bei hellen Sternen und Bedeckungen.
+//! * [`satellites`]: Satelliten aus TLE mit SGP4 – Überflüge, Erdschatten, Helligkeit, Transite (AST-007).
 //! * [`refraction`]: Näherung der astronomischen Refraktion (Standardatmosphäre) für den Sucher.
 //!
 //! `apparent_topocentric` liefert «airless»-Elevationen; Refraktion wird separat angewendet.
 //! Das vollständige Atmosphärenmodell folgt mit TER-005 (P2).
 
+pub mod comets;
 pub mod eclipses;
 pub mod ephemeris;
 pub mod events;
 pub mod galactic;
+pub mod meteors;
+pub mod moon_specials;
 pub mod planet_events;
 pub mod planets;
 pub mod refraction;
+pub mod satellites;
 pub mod stars;
 pub mod topocentric;
 pub mod twilight;

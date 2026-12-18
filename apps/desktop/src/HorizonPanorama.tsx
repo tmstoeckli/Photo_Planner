@@ -13,7 +13,7 @@
  * die Kontakte in «Sonne und Mond» (Kern, feineres Raster).
  */
 import { useState } from "react";
-import type { BodyView, DayEvents, HorizonMask, MilkyWayArch, ObstacleHorizon, PlanetView, SkyGrid, TrackPoint } from "./api.ts";
+import type { BodyView, DayEvents, HorizonMask, MilkyWayArch, ObstacleHorizon, PlanetView, SkyGrid, SkyObjectsView, TrackPoint } from "./api.ts";
 import { bandQuads, tileRect, tileTitle, wrappedPolygons, wrapRuns } from "./milkyWay.ts";
 import { edgeText, obstacleAt, obstacleRuns } from "./obstacles.ts";
 import { localTime } from "./SkyEvents.tsx";
@@ -88,12 +88,14 @@ interface Props {
   grid?: SkyGrid | null;
   /** Planeten (AST-003) zur eingestellten Zeit, falls eingeschaltet. */
   planets?: PlanetView[] | null;
+  /** Satellitenbahn, Kometen und Radianten (AST-007), falls eingeschaltet. */
+  skyObjects?: SkyObjectsView | null;
   onAim: (azimuthDeg: number) => void;
 }
 
 const COMPASS = ["N", "NO", "O", "SO", "S", "SW", "W", "NW"];
 
-export function HorizonPanorama({ mask, obstacles = null, events, bodies, targets, view, milkyWay = null, grid = null, planets = null, onAim }: Props) {
+export function HorizonPanorama({ mask, obstacles = null, events, bodies, targets, view, milkyWay = null, grid = null, planets = null, skyObjects = null, onAim }: Props) {
   // G2: Azimut vergrössern (Mausrad, Knöpfe, bis 10°), Ziehen verschiebt, Klick ohne Ziehen richtet den Sucher aus.
   const z = useAxisZoom(10 / 360);
   const [hover, setHover] = useState<number | null>(null);
@@ -281,6 +283,33 @@ export function HorizonPanorama({ mask, obstacles = null, events, bodies, target
                 {p.name}: Azimut {fmt(p.azimuthDeg)}°, Höhe {fmt(p.elevationApparentDeg)}°
                 {p.magnitude !== null ? `, ${fmt(p.magnitude)} mag` : ""}
                 {p.visibility === "HIDDEN" ? " (hinter dem Gelände)" : ""}
+              </title>
+            </g>
+          ))}
+        {skyObjects?.satellite && skyObjects.satellite.points.length > 1 && (
+          <g className="pn-satellite">
+            <path
+              d={skyObjects.satellite.points
+                .filter((p) => p.elevationDeg > lo && p.elevationDeg < hi)
+                .map((p, i, a) => {
+                  const jump = i > 0 && Math.abs(norm(p.azimuthDeg) - norm(a[i - 1]!.azimuthDeg)) > 180;
+                  return `${i === 0 || jump ? "M" : "L"}${x(p.azimuthDeg).toFixed(1)},${y(p.elevationDeg).toFixed(1)}`;
+                })
+                .join(" ")}
+            />
+            <title>{skyObjects.satellite.name}: Bahn ± 10 min</title>
+          </g>
+        )}
+        {[...(skyObjects?.comets ?? []), ...(skyObjects?.radiants ?? [])]
+          .filter((m) => m.elevationDeg > lo && m.elevationDeg < hi)
+          .map((m) => (
+            <g key={m.label} className={m.tailPositionAngleDeg !== undefined ? "pn-comet" : "pn-radiant"}>
+              <path d={`M${x(m.azimuthDeg) - 4},${y(m.elevationDeg)} h8 M${x(m.azimuthDeg)},${y(m.elevationDeg) - 4} v8`} />
+              <text x={x(m.azimuthDeg) + 6} y={y(m.elevationDeg) - 4}>
+                {m.label}
+              </text>
+              <title>
+                {m.label}: Azimut {fmt(m.azimuthDeg)}°, Höhe {fmt(m.elevationDeg)}° {m.detail}
               </title>
             </g>
           ))}

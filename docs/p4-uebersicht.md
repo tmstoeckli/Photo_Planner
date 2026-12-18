@@ -54,4 +54,5 @@ Datenalterung (Etappe 4 mit 5 und 6) und Lizenzprüfung (Register, EXT-002) funk
 | 2 Import und Export | abgenommen 2026-12-18 (Handtest bestanden, ADR-0030 freigegeben, committet) | [p4-etappe2-bericht.md](p4-etappe2-bericht.md) |
 | 3 Suche im Hintergrund | abgenommen 2026-12-18 (Handtest bestanden, ADR-0031 freigegeben, committet) | [p4-etappe3-bericht.md](p4-etappe3-bericht.md) |
 | 4 Datenlebenszyklus und Schlüsselablage | abgenommen 2026-12-18 (Handtest bestanden, ADR-0032 freigegeben, committet) | [p4-etappe4-bericht.md](p4-etappe4-bericht.md) |
-| 5–8 | offen | – |
+| 5 Satelliten, Kometen, Meteorströme, Mondkonstellationen | abgenommen 2026-12-18 (Handtest bestanden, ADR-0033 freigegeben, committet) | [p4-etappe5-bericht.md](p4-etappe5-bericht.md) |
+| 6–8 | offen | – |

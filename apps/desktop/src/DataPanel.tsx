@@ -13,6 +13,8 @@ import {
   dataSetRules,
   leapSecondsImport,
   leapSecondsUpdate,
+  satellitesUpdate,
+  cometsUpdate,
   providerSet,
   providersStatus,
   type DataInventory,
@@ -183,6 +185,24 @@ export function DataPanel(p: Props) {
     if (ok) await run(async () => (await leapSecondsUpdate()).message);
   };
 
+  const updateOrbits = async (kind: "SATELLITES" | "COMETS") => {
+    const sat = kind === "SATELLITES";
+    const ok = await confirm({
+      title: sat ? "Bahnelemente der Satelliten laden (online)?" : "Bahnelemente der Kometen laden (online)?",
+      ok: "Laden",
+      body: sat ? (
+        <p>
+          Lädt die Gruppen «stations» und «visual» von <code>celestrak.org</code> (rund 30 KB). Übertragen wird kein Standort.
+        </p>
+      ) : (
+        <p>
+          Lädt «CometEls.txt» (rund 170 KB) vom Minor Planet Center <code>www.minorplanetcenter.net</code>. Übertragen wird kein Standort.
+        </p>
+      ),
+    });
+    if (ok) await run(async () => (await (sat ? satellitesUpdate() : cometsUpdate())).message);
+  };
+
   const importLeap = async () => {
     const path = await open({ multiple: false, filters: [{ name: "IERS Leap_Second.dat", extensions: ["dat", "txt"] }] });
     if (typeof path === "string") await run(async () => (await leapSecondsImport(path)).message);
@@ -256,6 +276,11 @@ export function DataPanel(p: Props) {
                             Datei …
                           </button>
                         </>
+                      )}
+                      {(d.update === "SATELLITES" || d.update === "COMETS") && (
+                        <button type="button" disabled={busy} title="Online laden, nach Bestätigung; Import aus Datei unter Himmel" onClick={() => void updateOrbits(d.update as "SATELLITES" | "COMETS")}>
+                          Aktualisieren <span className="badge online">online</span> …
+                        </button>
                       )}
                       {d.update === "BASEMAP" && (
                         <button type="button" disabled={busy} title="Gebiet und Zoom in den Download-Manager übernehmen" onClick={() => updateBasemap(d)}>

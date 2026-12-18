@@ -48,3 +48,5 @@ opt-level = 3
 opt-level = 3
 [profile.dev.package.sofars]
 opt-level = 3
+[profile.dev.package.sgp4]
+opt-level = 3

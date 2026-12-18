@@ -57,7 +57,7 @@ pub struct PlanetTable {
     notes: Vec<String>,
 }
 
-fn local_day(date: &str, time_zone: &str) -> CmdResult<(UtcInstant, UtcInstant)> {
+pub(crate) fn local_day(date: &str, time_zone: &str) -> CmdResult<(UtcInstant, UtcInstant)> {
     let zone = TimeZoneId::parse(time_zone)?;
     let day = chrono::NaiveDate::parse_from_str(date, "%Y-%m-%d")
         .map_err(|_| CommandError::new("E_INVALID_TIMESTAMP", format!("Datum nicht lesbar: {date}")))?;

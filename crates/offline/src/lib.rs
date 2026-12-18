@@ -23,6 +23,7 @@ pub mod jobs;
 pub mod leapseconds;
 pub mod lifecycle;
 pub mod lightpollution;
+pub mod orbits;
 pub mod pmtiles;
 pub mod providers;
 pub mod relief;

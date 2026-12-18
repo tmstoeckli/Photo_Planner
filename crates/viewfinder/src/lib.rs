@@ -14,6 +14,7 @@ pub mod events;
 pub mod obstacles;
 pub mod planets;
 pub mod sky;
+pub mod skyobjects;
 
 pub use events::{day_events, BodyEvents, DayEvents, TerrainContact};
 
@@ -208,6 +209,10 @@ pub struct Scene {
     /// Planeten (AST-003, seit P4 Etappe 1), wenn angefordert; ergänzt mit [`planets::planet_view`].
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub planets: Option<planets::PlanetSceneView>,
+    /// Satelliten, Kometen und Meteor-Radianten (AST-007, seit P4 Etappe 5), wenn angefordert; ergänzt mit
+    /// [`skyobjects::sky_objects_view`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sky_objects: Option<skyobjects::SkyObjectsView>,
     /// Mathematischer Horizont als Kurve über das Bild (nur mit Verzeichnung, VIS-002: dort ist er gebogen;
     /// ohne Verzeichnung ist er die Gerade durch `level_line`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -545,6 +550,7 @@ pub fn compose(input: &SceneInput, dem: &dyn ElevationModel) -> CoreResult<Calcu
             level_line,
             level_horizon,
             planets: None,
+            sky_objects: None,
         },
         units: units_map(&[
             ("pointing.azimuthDeg", "deg"),

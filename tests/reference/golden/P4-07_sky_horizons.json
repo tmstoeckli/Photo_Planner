@@ -1,0 +1,298 @@
+{
+ "testId": "P4-07",
+ "title": "Satelliten, Kometen, Mond: Referenzen aus JPL Horizons (AST-007)",
+ "source": {
+  "provider": "NASA/JPL Horizons API",
+  "ephemeris": [
+   "DE441",
+   "JPL#40",
+   "JPL#42",
+   "JPL#K273/39",
+   "iss"
+  ],
+  "retrieved": "2026-12-18",
+  "settings": "OBSERVER, Bern geodätisch bzw. geozentrisch, APPARENT=AIRLESS, Zeit UT, EXTRA_PREC",
+  "register": "jpl-horizons-de441"
+ },
+ "site": {
+  "latitudeDeg": 46.948,
+  "longitudeDeg": 7.4474,
+  "heightM": 600.0
+ },
+ "iss": [
+  {
+   "utc": "2026-12-18T05:41:30Z",
+   "azimuthDeg": 343.936995489,
+   "elevationDeg": 48.389035153,
+   "rangeKm": 548.5916351937005
+  },
+  {
+   "utc": "2026-12-19T04:53:08Z",
+   "azimuthDeg": 338.368962856,
+   "elevationDeg": 63.395494411,
+   "rangeKm": 466.3693842233993
+  },
+  {
+   "utc": "2026-12-20T04:04:48Z",
+   "azimuthDeg": 321.955353309,
+   "elevationDeg": 88.135062928,
+   "rangeKm": 420.6258529615563
+  },
+  {
+   "utc": "2026-12-21T08:07:33Z",
+   "azimuthDeg": 209.881647218,
+   "elevationDeg": 76.168262674,
+   "rangeKm": 429.0563212865582
+  },
+  {
+   "utc": "2026-12-23T06:30:51Z",
+   "azimuthDeg": 17.969096048,
+   "elevationDeg": 54.984496879,
+   "rangeKm": 504.0421642162108
+  },
+  {
+   "utc": "2026-12-25T06:30:57Z",
+   "azimuthDeg": 208.624744116,
+   "elevationDeg": 79.945682297,
+   "rangeKm": 424.34838952886423
+  },
+  {
+   "utc": "2026-12-27T04:54:10Z",
+   "azimuthDeg": 16.762188485,
+   "elevationDeg": 53.232415416,
+   "rangeKm": 515.551962591595
+  }
+ ],
+ "comets": [
+  {
+   "designation": "2P/Encke",
+   "utc": "2026-12-18T18:00:00Z",
+   "raIcrsDeg": 338.478195528,
+   "decIcrsDeg": 4.881153062,
+   "distanceAu": 0.92971660859771,
+   "sunDistanceAu": 1.177697339158,
+   "totalMagnitude": 16.161
+  },
+  {
+   "designation": "2P/Encke",
+   "utc": "2027-01-20T18:00:00Z",
+   "raIcrsDeg": 335.862910963,
+   "decIcrsDeg": -0.019561856,
+   "distanceAu": 0.73631693980841,
+   "sunDistanceAu": 0.614161944424,
+   "totalMagnitude": 14.383
+  },
+  {
+   "designation": "2P/Encke",
+   "utc": "2027-02-10T18:00:00Z",
+   "raIcrsDeg": 312.941826511,
+   "decIcrsDeg": -18.688682846,
+   "distanceAu": 0.68888290123726,
+   "sunDistanceAu": 0.338876094178,
+   "totalMagnitude": 13.0
+  },
+  {
+   "designation": "2P/Encke",
+   "utc": "2027-03-15T04:00:00Z",
+   "raIcrsDeg": 320.927810721,
+   "decIcrsDeg": -21.950648255,
+   "distanceAu": 1.35856219164604,
+   "sunDistanceAu": 0.839763523861,
+   "totalMagnitude": 16.324
+  },
+  {
+   "designation": "2P/Encke",
+   "utc": "2027-06-18T00:00:00Z",
+   "raIcrsDeg": 339.126256553,
+   "decIcrsDeg": -16.401077714,
+   "distanceAu": 1.51045825684602,
+   "sunDistanceAu": 2.105996779151,
+   "totalMagnitude": 18.351
+  },
+  {
+   "designation": "2P/Encke",
+   "utc": "2027-12-18T00:00:00Z",
+   "raIcrsDeg": 316.644722801,
+   "decIcrsDeg": -17.977392004,
+   "distanceAu": 3.99845357616667,
+   "sunDistanceAu": 3.424512212418,
+   "totalMagnitude": 21.415
+  },
+  {
+   "designation": "C/2025 A6 (Lemmon)",
+   "utc": "2026-12-18T18:00:00Z",
+   "raIcrsDeg": 183.373723043,
+   "decIcrsDeg": -39.192499803,
+   "distanceAu": 5.76957253255593,
+   "sunDistanceAu": 5.512691001501,
+   "totalMagnitude": 20.693
+  },
+  {
+   "designation": "C/2025 A6 (Lemmon)",
+   "utc": "2027-01-20T18:00:00Z",
+   "raIcrsDeg": 180.210109292,
+   "decIcrsDeg": -41.7299066,
+   "distanceAu": 5.60724343661547,
+   "sunDistanceAu": 5.829511123613,
+   "totalMagnitude": 20.843
+  },
+  {
+   "designation": "C/2025 A6 (Lemmon)",
+   "utc": "2027-02-10T18:00:00Z",
+   "raIcrsDeg": 176.046277796,
+   "decIcrsDeg": -42.335779582,
+   "distanceAu": 5.5289099670194,
+   "sunDistanceAu": 6.027023097604,
+   "totalMagnitude": 20.939
+  },
+  {
+   "designation": "C/2025 A6 (Lemmon)",
+   "utc": "2027-03-15T04:00:00Z",
+   "raIcrsDeg": 168.006450442,
+   "decIcrsDeg": -40.90874272,
+   "distanceAu": 5.56992319596011,
+   "sunDistanceAu": 6.32613338569,
+   "totalMagnitude": 21.139
+  },
+  {
+   "designation": "C/2025 A6 (Lemmon)",
+   "utc": "2027-06-18T00:00:00Z",
+   "raIcrsDeg": 158.609243435,
+   "decIcrsDeg": -29.859829044,
+   "distanceAu": 7.1323697409427,
+   "sunDistanceAu": 7.165640243335,
+   "totalMagnitude": 22.15
+  },
+  {
+   "designation": "C/2025 A6 (Lemmon)",
+   "utc": "2027-12-18T00:00:00Z",
+   "raIcrsDeg": 171.40883315,
+   "decIcrsDeg": -34.218864053,
+   "distanceAu": 8.78471912284978,
+   "sunDistanceAu": 8.666633931627,
+   "totalMagnitude": 23.325
+  },
+  {
+   "designation": "C/2025 B2 (Borisov)",
+   "utc": "2026-12-18T18:00:00Z",
+   "raIcrsDeg": 274.23271558,
+   "decIcrsDeg": 64.867695606,
+   "distanceAu": 8.22680903747321,
+   "sunDistanceAu": 8.259492214084,
+   "totalMagnitude": 18.641
+  },
+  {
+   "designation": "C/2025 B2 (Borisov)",
+   "utc": "2027-01-20T18:00:00Z",
+   "raIcrsDeg": 282.242039435,
+   "decIcrsDeg": 63.404373548,
+   "distanceAu": 8.30337476521249,
+   "sunDistanceAu": 8.275867428721,
+   "totalMagnitude": 18.668
+  },
+  {
+   "designation": "C/2025 B2 (Borisov)",
+   "utc": "2027-02-10T18:00:00Z",
+   "raIcrsDeg": 286.337373626,
+   "decIcrsDeg": 63.416878775,
+   "distanceAu": 8.35129974071365,
+   "sunDistanceAu": 8.288723529454,
+   "totalMagnitude": 18.686
+  },
+  {
+   "designation": "C/2025 B2 (Borisov)",
+   "utc": "2027-03-15T04:00:00Z",
+   "raIcrsDeg": 290.240994042,
+   "decIcrsDeg": 64.626626557,
+   "distanceAu": 8.40144042211207,
+   "sunDistanceAu": 8.312256861543,
+   "totalMagnitude": 18.709
+  },
+  {
+   "designation": "C/2025 B2 (Borisov)",
+   "utc": "2027-06-18T00:00:00Z",
+   "raIcrsDeg": 274.697002165,
+   "decIcrsDeg": 68.17315982,
+   "distanceAu": 8.37639826728698,
+   "sunDistanceAu": 8.406322509166,
+   "totalMagnitude": 18.743
+  },
+  {
+   "designation": "C/2025 B2 (Borisov)",
+   "utc": "2027-12-18T00:00:00Z",
+   "raIcrsDeg": 269.761709808,
+   "decIcrsDeg": 45.261000712,
+   "distanceAu": 8.99635141906745,
+   "sunDistanceAu": 8.688307176104,
+   "totalMagnitude": 19.017
+  }
+ ],
+ "moonTopocentric": [
+  {
+   "utc": "2027-04-10T03:28:42Z",
+   "azimuthDeg": 19.730121647,
+   "elevationDeg": -16.506662881,
+   "angularDiameterArcsec": 1907.593
+  },
+  {
+   "utc": "2027-04-10T04:11:34Z",
+   "azimuthDeg": 28.846022418,
+   "elevationDeg": -13.548265803,
+   "angularDiameterArcsec": 1909.539
+  },
+  {
+   "utc": "2027-08-24T22:51:31Z",
+   "azimuthDeg": 70.39197233,
+   "elevationDeg": 15.098478956,
+   "angularDiameterArcsec": 1896.712
+  },
+  {
+   "utc": "2027-08-24T23:31:55Z",
+   "azimuthDeg": 76.792611147,
+   "elevationDeg": 21.543794835,
+   "angularDiameterArcsec": 1900.849
+  },
+  {
+   "utc": "2027-11-14T17:51:14Z",
+   "azimuthDeg": 74.229027113,
+   "elevationDeg": 18.301612764,
+   "angularDiameterArcsec": 1913.801
+  },
+  {
+   "utc": "2027-11-14T18:16:25Z",
+   "azimuthDeg": 78.236797891,
+   "elevationDeg": 22.368004295,
+   "angularDiameterArcsec": 1916.274
+  },
+  {
+   "utc": "2027-12-25T19:03:26Z",
+   "azimuthDeg": 288.763991433,
+   "elevationDeg": -52.457020807,
+   "angularDiameterArcsec": 1804.597
+  },
+  {
+   "utc": "2027-12-25T19:49:01Z",
+   "azimuthDeg": 301.343507887,
+   "elevationDeg": -59.186266737,
+   "angularDiameterArcsec": 1802.192
+  }
+ ],
+ "moonGeocentric": [
+  {
+   "utc": "2027-01-22T12:17:17Z",
+   "distanceKm": 357644.1118982235
+  },
+  {
+   "utc": "2027-07-04T03:02:07Z",
+   "distanceKm": 358803.59547562804
+  },
+  {
+   "utc": "2027-07-18T15:44:53Z",
+   "distanceKm": 405978.8530542869
+  },
+  {
+   "utc": "2027-08-17T07:28:43Z",
+   "distanceKm": 405080.8636646351
+  }
+ ]
+}

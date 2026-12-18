@@ -15,6 +15,7 @@ mod obstacles;
 mod offline;
 mod planets;
 mod sky;
+mod skyobjects;
 mod skyquality;
 
 use pp_astro::{moon_illumination, Illumination, SofaEphemeris};
@@ -607,6 +608,9 @@ struct SceneRequest {
     /// Planeten (AST-003); fehlt das Feld, zeigt der Sucher keine.
     #[serde(default)]
     planets: Option<ScenePlanets>,
+    /// Satelliten, Kometen und Radianten (AST-007); fehlt das Feld, zeigt der Sucher keine.
+    #[serde(default)]
+    sky_objects: Option<skyobjects::SceneSkyObjects>,
 }
 
 /// Planeten im Sucher: Bahn eines Planeten (optional).
@@ -683,6 +687,9 @@ async fn scene(app: tauri::AppHandle, request: SceneRequest) -> CmdResult<Calcul
                 set,
                 p.track,
             )?);
+        }
+        if let Some(o) = request.sky_objects {
+            result.value.sky_objects = Some(skyobjects::scene_layer(&state, &input, &result.value, o)?);
         }
         if let Some(options) = request.obstacles {
             let h = obstacles::horizon_at(&state, &input.camera, set, options, input.refraction)?;
@@ -1096,6 +1103,17 @@ fn main() {
             skyquality::sky_object_window,
             skyquality::lightpollution_import,
             planets::planet_table,
+            skyobjects::orbit_catalog,
+            skyobjects::satellites_update,
+            skyobjects::comets_update,
+            skyobjects::satellites_import,
+            skyobjects::comets_import,
+            skyobjects::satellite_passes_search,
+            skyobjects::satellite_track_points,
+            skyobjects::comet_table,
+            skyobjects::meteor_showers,
+            skyobjects::meteor_radiants,
+            skyobjects::moon_specials_search,
             planets::planet_events_search,
             planets::planet_events_cancel,
             exchange::export_project_file,

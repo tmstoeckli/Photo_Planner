@@ -187,11 +187,16 @@ impl ObserverFrame {
 
     /// Scheinbare und geometrische Richtung zum Körper.
     pub(crate) fn sight(&self, ephemeris: &impl Ephemeris, body: Body) -> CoreResult<Sighting> {
-        let geometric = sub(ephemeris.barycentric_position_au(body, self.tt)?, self.obs_bary);
+        self.sight_of(&|tt| ephemeris.barycentric_position_au(body, tt))
+    }
+
+    /// Wie [`ObserverFrame::sight`] für einen beliebigen Körper mit baryzentrischem Ort `position(tt)` [au].
+    pub(crate) fn sight_of(&self, position: &dyn Fn((f64, f64)) -> CoreResult<V3>) -> CoreResult<Sighting> {
+        let geometric = sub(position(self.tt)?, self.obs_bary);
         let mut tau_days = norm(geometric) / C_AU_PER_DAY;
         let mut u = geometric;
         for _ in 0..4 {
-            let target = ephemeris.barycentric_position_au(body, (self.tt.0, self.tt.1 - tau_days))?;
+            let target = position((self.tt.0, self.tt.1 - tau_days))?;
             u = sub(target, self.obs_bary);
             let next = norm(u) / C_AU_PER_DAY;
             let converged = (next - tau_days).abs() < 1e-11; // < 1 µs Lichtlaufzeit
@@ -209,6 +214,11 @@ impl ObserverFrame {
             distance_au: norm(u),
             astrometric: unit(u),
         })
+    }
+
+    /// Himmel→Erde-Matrix (GCRS → ITRS) zum Zeitpunkt des Rahmens.
+    pub(crate) fn c2t(&self) -> [[f64; 3]; 3] {
+        self.c2t
     }
 
     /// Baryzentrische Geschwindigkeit des Beobachters [au/d].
@@ -360,7 +370,7 @@ pub fn apparent_topocentric(
 
 /// Ellipsoidische Höhe des Beobachters; physikalische Höhen werden mit Warnung als Näherung
 /// verwendet (Geoidundulation in Europa < 100 m → Parallaxeneinfluss Mond < 0,06″).
-fn observer_height(observer: &GeodeticPosition, warnings: &mut Vec<Warning>) -> CoreResult<f64> {
+pub(crate) fn observer_height(observer: &GeodeticPosition, warnings: &mut Vec<Warning>) -> CoreResult<f64> {
     match observer.height.reference {
         VerticalReference::EllipsoidWgs84 => Ok(observer.height.meters),
         VerticalReference::EllipsoidBessel1841 => Err(CoreError::HeightReferenceMismatch {

@@ -11,6 +11,8 @@ pp-core = { path = "../core" }
 # Reine Rust-Portierung der IAU-SOFA-Routinen (MIT; SOFA-Lizenzbedingungen beachten, ADR-0007)
 sofars = "=0.6.3"
 serde = { version = "1", features = ["derive"] }
+# SGP4/SDP4 nach Vallado et al. 2006 (MIT), Satelliten aus TLE (AST-007, ADR-0033)
+sgp4 = { version = "=2.4.0", default-features = false, features = ["std"] }
 
 [dev-dependencies]
 serde_json = "1"

@@ -35,6 +35,8 @@ pub struct Provider {
     pub counted: bool,
     /// Der Dienst braucht einen API-Schlüssel.
     pub needs_key: bool,
+    /// Voreingestelltes Tageskontingent (Bitte des Anbieters), solange nichts eingestellt ist.
+    pub default_quota: Option<u32>,
 }
 
 /// Alle Online-Dienste der App.
@@ -50,6 +52,7 @@ pub const CATALOG: &[Provider] = &[
                    (Einstellungen › Höhenmodell) oder später erneut laden.",
         counted: true,
         needs_key: false,
+        default_quota: None,
     },
     Provider {
         id: "protomaps-basemap",
@@ -61,6 +64,7 @@ pub const CATALOG: &[Provider] = &[
         fallback: "Bereits geladene Kartenpakete bleiben nutzbar; online zeigt die Karte OpenFreeMap (mit Zustimmung).",
         counted: true,
         needs_key: false,
+        default_quota: None,
     },
     Provider {
         id: "protomaps-fonts",
@@ -72,6 +76,7 @@ pub const CATALOG: &[Provider] = &[
         fallback: "Ohne Schriftenpaket zeigt die Offline-Karte keine Beschriftungen.",
         counted: true,
         needs_key: false,
+        default_quota: None,
     },
     Provider {
         id: "hipparcos",
@@ -83,6 +88,7 @@ pub const CATALOG: &[Provider] = &[
         fallback: "Ein vorhandenes Sternpaket bleibt nutzbar; sonst hip_main.dat als Datei importieren.",
         counted: true,
         needs_key: false,
+        default_quota: None,
     },
     Provider {
         id: "eth-canopy-height",
@@ -95,6 +101,7 @@ pub const CATALOG: &[Provider] = &[
             "Bereits geladene Vegetationspakete bleiben nutzbar; ohne Paket rechnet die Sichtlinie nur mit dem Gelände.",
         counted: true,
         needs_key: false,
+        default_quota: None,
     },
     Provider {
         id: "iers-leap-seconds",
@@ -107,6 +114,34 @@ pub const CATALOG: &[Provider] = &[
                    Leap_Second.dat kann auch als Datei importiert werden.",
         counted: true,
         needs_key: false,
+        default_quota: None,
+    },
+    Provider {
+        id: "celestrak-gp",
+        label: "CelesTrak – Bahnelemente von Satelliten (GP)",
+        hosts: &["celestrak.org"],
+        purpose: "Bahnelemente (TLE) der Raumstationen und hellen Satelliten laden",
+        cost: "kostenlos",
+        location: "nichts",
+        fallback: "Bereits geladene Bahnelemente bleiben nutzbar (mit Altersangabe und Warnung); eigene TLE-Datei \
+                   importieren (Himmel › Satelliten).",
+        counted: true,
+        needs_key: false,
+        // CelesTrak bittet, dieselben Daten höchstens alle 2 h abzurufen (2 Abrufe je Aktualisierung).
+        default_quota: Some(12),
+    },
+    Provider {
+        id: "mpc-comet-elements",
+        label: "Minor Planet Center – Bahnelemente der Kometen",
+        hosts: &["www.minorplanetcenter.net"],
+        purpose: "Bahnelemente aller Kometen laden (CometEls.txt)",
+        cost: "kostenlos",
+        location: "nichts",
+        fallback: "Bereits geladene Bahnelemente bleiben nutzbar (Warnung ab 1 Jahr nach der Epoche); CometEls.txt \
+                   als Datei importieren (Himmel › Kometen).",
+        counted: true,
+        needs_key: false,
+        default_quota: None,
     },
     Provider {
         id: "openfreemap-tiles",
@@ -118,6 +153,7 @@ pub const CATALOG: &[Provider] = &[
         fallback: "Kartenmodus «Offline aus Paketen».",
         counted: false,
         needs_key: false,
+        default_quota: None,
     },
 ];
 
@@ -248,7 +284,14 @@ impl Ledger {
 
     /// Einstellungen eines Dienstes.
     pub fn settings(&self, id: &str) -> ProviderSettings {
-        self.data.providers.get(id).cloned().unwrap_or_default()
+        self.data
+            .providers
+            .get(id)
+            .cloned()
+            .unwrap_or_else(|| ProviderSettings {
+                daily_quota: provider(id).and_then(|p| p.default_quota),
+                ..ProviderSettings::default()
+            })
     }
 
     /// Ändert die Einstellungen eines Dienstes.

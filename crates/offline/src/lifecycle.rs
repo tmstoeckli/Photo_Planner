@@ -88,6 +88,10 @@ pub enum Update {
     Basemap,
     /// Schaltsekundentabelle von der IERS laden.
     LeapSeconds,
+    /// Bahnelemente der Satelliten von CelesTrak laden.
+    Satellites,
+    /// Bahnelemente der Kometen vom MPC laden.
+    Comets,
 }
 
 /// Ein Datensatz.
@@ -161,7 +165,45 @@ fn by_expiry(expires: &str, now: f64, rules: &Rules) -> (State, String) {
 fn package(m: &Manifest, now: f64, rules: &Rules) -> DataSet {
     let layer = m.layers.first().map(String::as_str).unwrap_or("");
     let age = age_days(&m.data_date, now);
-    let (state, reason, update, fallback) = if let Some(exp) = &m.expires_at {
+    let (state, reason, update, fallback) = if layer == "tle" {
+        // Eigene Regel: «veraltet» ab 3 Tagen, «abgelaufen» ab 14 Tagen (kein «läuft bald ab»).
+        let (expired, _) = by_expiry(m.expires_at.as_deref().unwrap_or(""), now, rules);
+        let stale = pp_astro::satellites::STALE_AFTER_DAYS as i64;
+        let expires = day(m.expires_at.as_deref().unwrap_or(""));
+        let (s, r) = if expired == State::Expired {
+            (
+                State::Expired,
+                format!("abgelaufen am {expires} (14 Tage nach der jüngsten Epoche) – Überflüge nur mit Warnung"),
+            )
+        } else if age.is_some_and(|a| a >= stale) {
+            (
+                State::Stale,
+                format!(
+                    "jüngste Bahnelemente älter als {stale} Tage – Überflugzeiten können um Sekunden abweichen; \
+                     abgelaufen ab {expires}"
+                ),
+            )
+        } else {
+            (
+                State::Current,
+                format!("jünger als {stale} Tage; abgelaufen ab {expires}"),
+            )
+        };
+        (
+            s,
+            r,
+            Some(Update::Satellites),
+            String::from("ältere Bahnelemente bleiben nutzbar (mit Warnung); eigene TLE-Datei importieren"),
+        )
+    } else if layer == "comets" {
+        let (s, r) = by_expiry(m.expires_at.as_deref().unwrap_or(""), now, rules);
+        (
+            s,
+            format!("{r} (Bahnelemente ohne Störungsrechnung, 1 Jahr ab Epoche)"),
+            Some(Update::Comets),
+            String::from("ältere Elemente bleiben nutzbar (mit Warnung); CometEls.txt importieren"),
+        )
+    } else if let Some(exp) = &m.expires_at {
         let (s, r) = by_expiry(exp, now, rules);
         (s, r, None, String::from("älterer Stand bleibt nutzbar"))
     } else if layer == "basemap" {

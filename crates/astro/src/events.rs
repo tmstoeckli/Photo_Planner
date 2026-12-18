@@ -403,7 +403,7 @@ pub fn transits(
 }
 
 /// Geozentrische Lage: (ekliptikale Länge [°], Entfernung [km]).
-fn geocentric(ephemeris: &impl Ephemeris, body: Body, t: f64) -> CoreResult<(f64, f64)> {
+pub(crate) fn geocentric(ephemeris: &impl Ephemeris, body: Body, t: f64) -> CoreResult<(f64, f64)> {
     let frame = ObserverFrame::geocentric(ephemeris, at(t)?)?;
     let s = frame.sight(ephemeris, body)?;
     let (lon, _) = frame.ecliptic(s.apparent);

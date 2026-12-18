@@ -126,9 +126,11 @@
         "tests/reference/golden/P4-03_planets_heliocentric_horizons.json",
         "tests/reference/tools/fetch_horizons_p4_planets.py",
         "tests/reference/tools/fetch_horizons_p4_events.py",
-        "tests/reference/tools/fetch_horizons_p4_helio.py"
+        "tests/reference/tools/fetch_horizons_p4_helio.py",
+        "tests/reference/tools/fetch_horizons_p4_sky.py",
+        "tests/reference/golden/P4-07_sky_horizons.json"
       ],
-      "notes": "Nur Testreferenz, wird nicht mit der Anwendung ausgeliefert. Abfrage nur für öffentliche Referenzorte. P4 Etappe 1 (AST-003): Planetenörter, Helligkeit, Durchmesser, Ereignisreihen und heliozentrische Vektoren 1972–2100, zusammen rund 0,7 MB."
+      "notes": "Nur Testreferenz, wird nicht mit der Anwendung ausgeliefert. Abfrage nur für öffentliche Referenzorte. P4 Etappe 1 (AST-003): Planetenörter, Helligkeit, Durchmesser, Ereignisreihen und heliozentrische Vektoren 1972–2100, zusammen rund 0,7 MB. P4 Etappe 5: Referenzen für ISS, Kometen und Mond (P4-07_sky_horizons.json, Abfrage 2026-12-18)."
     },
     {
       "id": "nasa-transit-catalog",
@@ -509,6 +511,66 @@
         "apps/desktop/src/OfflinePanel.tsx"
       ],
       "notes": "Lizenz im Lizenzvergleich P3 als «bestätigt CC BY 4.0» geführt; Download-Freigabe des Auftraggebers am 2026-12-17 («Nur Ausschnitt»: Gebiet 46,55–46,85° N, 7,70–8,00° O aus N45E006 per Range-Anfragen, 5,5 MB geladen, nach data/canopy/, git-ignoriert). Lieferung als Paket über den Download-Manager (Entscheid 2026-12-17): Gebietsauszug bis 0,5° × 0,5° per Range-Anfragen, nur nach Prognose und Bestätigung. Zitierpflicht: Datensatz und Artikel (Projektseite). Stand der Vegetation 2020; Fehler einige Meter; im Testgebiet sind Seen und Ortskerne ohne Wert (255). Nicht mitgeliefert. Lizenz CC BY 4.0 (Paket, nicht mitgeliefert) vom Auftraggeber am 2026-12-17 bestätigt."
+    },
+    {
+      "id": "celestrak-gp",
+      "name": "Bahnelemente von Satelliten (GP/TLE)",
+      "kind": "orbital-elements",
+      "origin": "CelesTrak (T. S. Kelso), Daten des 18th/19th Space Defense Squadron (Space-Track)",
+      "version": "laufend (GP-Gruppen «stations» und «visual», Format TLE); zur Laufzeit geladen (Paket celestrak.tle)",
+      "licence": "frei abrufbar; Nutzungsbedingungen von CelesTrak noch nicht schriftlich geprüft",
+      "attribution": "CelesTrak (celestrak.org)",
+      "offlineCaching": "yes",
+      "redistribution": "unknown",
+      "commercialUse": "unknown",
+      "status": "open",
+      "bundledInRelease": false,
+      "usedIn": [
+        "crates/offline/src/orbits.rs",
+        "crates/offline/src/providers.rs",
+        "apps/desktop/src-tauri/src/skyobjects.rs",
+        "tests/reference/golden/P4-07_sky/stations.tle"
+      ],
+      "notes": "P4 Etappe 5 (Auftraggeber 2026-12-18: «CelesTrak, Warnung ab 3 Tagen»): die App lädt https://celestrak.org/NORAD/elements/gp.php?GROUP=stations&FORMAT=tle und GROUP=visual nur nach Bestätigung, prüft jede Zeile (Prüfsumme, SGP4) und übernimmt sie als Paket mit Ablauf 14 Tage nach der jüngsten Epoche. Kontingent voreingestellt 12 Abrufe/Tag (CelesTrak bittet um höchstens einen Abruf derselben Daten je 2 h). Nicht ausgeliefert; Testreferenz stations.tle vom 2026-12-18 im Repository. Lizenzbestätigung durch den Auftraggeber offen."
+    },
+    {
+      "id": "mpc-comet-elements",
+      "name": "Bahnelemente der Kometen (CometEls.txt)",
+      "kind": "orbital-elements",
+      "origin": "IAU Minor Planet Center (MPC), Smithsonian Astrophysical Observatory",
+      "version": "laufend (CometEls.txt); zur Laufzeit geladen (Paket mpc.comets)",
+      "licence": "frei abrufbar mit Quellenangabe MPC; Nutzungsbedingungen noch nicht schriftlich geprüft",
+      "attribution": "IAU Minor Planet Center",
+      "offlineCaching": "yes",
+      "redistribution": "unknown",
+      "commercialUse": "unknown",
+      "status": "open",
+      "bundledInRelease": false,
+      "usedIn": [
+        "crates/offline/src/orbits.rs",
+        "crates/offline/src/providers.rs",
+        "apps/desktop/src-tauri/src/skyobjects.rs",
+        "tests/reference/golden/P4-07_sky/CometEls.txt"
+      ],
+      "notes": "P4 Etappe 5 (Auftraggeber 2026-12-18: «MPC + IMO-Liste»): die App lädt https://www.minorplanetcenter.net/iau/MPCORB/CometEls.txt nur nach Bestätigung und übernimmt sie als Paket mit Ablauf 1 Jahr nach der jüngsten Epoche. Örter als Zweikörperbahn ohne Störungen (gegen JPL Horizons geprüft: ≤ 3,5″ bis 120 d nach der Epoche). Nicht ausgeliefert; Testreferenz vom 2026-12-18 im Repository. Lizenzbestätigung durch den Auftraggeber offen."
+    },
+    {
+      "id": "imo-meteor-showers",
+      "name": "Meteorströme (IMO Working List of Visual Meteor Showers)",
+      "kind": "constants",
+      "origin": "International Meteor Organization, Meteor Shower Calendar 2027 (J. Rendtel), Tabellen 5 und 6",
+      "version": "IMO Meteor Shower Calendar 2027 (Datei cal2027.pdf)",
+      "licence": "Faktenwerte (Radiant, Drift, ZHR, Sonnenlänge des Maximums) mit Quellenangabe; kein Text oder Bild übernommen",
+      "attribution": "International Meteor Organization (IMO)",
+      "offlineCaching": "yes",
+      "redistribution": "yes",
+      "commercialUse": "yes",
+      "status": "cleared",
+      "bundledInRelease": true,
+      "usedIn": [
+        "crates/astro/src/meteors.rs"
+      ],
+      "notes": "P4 Etappe 5: eingebaute Tabelle mit 13 grossen Strömen (QUA, LYR, ETA, SDA, CAP, PER, DRA, ORI, STA, NTA, LEO, GEM, URS), vom Auftraggeber am 2026-12-18 als eingebaute Tabelle freigegeben («MPC + IMO-Liste»). Driftwerte aus Tabelle 6 an 83 Stellen gegen die Wortpositionen im PDF geprüft. Das PDF selbst ist nicht im Repository."
     }
   ],
   "softwareDependencies": [
@@ -769,6 +831,13 @@
       "name": "windows-sys",
       "version": "0.61 (Merkmale Win32_Foundation, Win32_Security_Credentials)",
       "licence": "MIT OR Apache-2.0",
+      "scope": "runtime"
+    },
+    {
+      "ecosystem": "cargo",
+      "name": "sgp4",
+      "version": "2.4.0 (ohne Standardmerkmale, nur std)",
+      "licence": "MIT",
       "scope": "runtime"
     }
   ],

@@ -32,6 +32,8 @@ nicht auf Meldungstexte.
 | `E_PROVIDER` | Einstellungen der Online-Dienste oder Regeln der Datenübersicht unlesbar oder ungültig |
 | `E_LEAP_TABLE` | Schaltsekundendatei (IERS `Leap_Second.dat`) unlesbar, widerspricht der eingebauten Tabelle oder ist älter als die verwendete |
 | `E_KEYSTORE` | Windows-Anmeldeinformationsverwaltung: Schlüssel nicht speicher-, les- oder löschbar, ungültige Dienst-ID oder leerer Schlüssel |
+| `E_ORBITS` | Bahnelemente (TLE von CelesTrak oder aus Datei, `CometEls.txt` des MPC oder aus Datei) unlesbar, zu gross oder ohne einen lesbaren Datensatz |
+| `E_ORBITS_MISSING` | Keine Bahnelemente geladen bzw. gewählter Satellit nicht im Bestand; die Meldung nennt Laden und Import |
 | `E_DOWNLOAD_NOT_FOUND` | Datei beim Anbieter nicht vorhanden |
 | `E_DOWNLOAD_BUSY` | es läuft bereits ein Download, oder die Aktion ist während eines Downloads gesperrt |
 | `E_CHECKSUM` | Grösse oder Prüfsumme der geladenen Datei stimmt nicht; die Datei wird verworfen |

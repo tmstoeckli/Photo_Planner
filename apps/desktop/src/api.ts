@@ -415,6 +415,8 @@ export interface Scene {
   levelHorizon?: ImagePoint[];
   /** Planeten (AST-003), nur wenn mit `planets` angefordert. */
   planets?: PlanetSceneView;
+  /** Satelliten, Kometen, Radianten (AST-007), nur wenn mit `skyObjects` angefordert. */
+  skyObjects?: SkyObjectsView;
 }
 
 /** Erdschatten im Sucher (Mondfinsternis). */
@@ -1153,6 +1155,8 @@ export interface SceneRequest {
   obstacles?: ObstacleOptions | null;
   /** Planeten (AST-003): ohne Feld keine; `track` = Planet mit Bahn ± 3 h. */
   planets?: { track: PlanetBody | null } | null;
+  /** Satelliten, Kometen, Radianten (AST-007): ohne Feld keine. */
+  skyObjects?: SceneSkyObjects | null;
 }
 
 export async function scene(request: SceneRequest): Promise<Result<Scene>> {
@@ -1165,6 +1169,7 @@ export async function scene(request: SceneRequest): Promise<Result<Scene>> {
       sky: request.sky ?? null,
       obstacles: request.obstacles ?? null,
       planets: request.planets ?? null,
+      skyObjects: request.skyObjects ?? null,
     },
   });
 }
@@ -1459,7 +1464,7 @@ export interface DataSet {
   state: DataState;
   reason: string;
   fallback: string;
-  update: "BASEMAP" | "LEAP_SECONDS" | null;
+  update: "BASEMAP" | "LEAP_SECONDS" | "SATELLITES" | "COMETS" | null;
   sizeBytes: number | null;
 }
 
@@ -1523,3 +1528,231 @@ export const credentialSet = (providerId: string, secret: string) => invoke<Prov
 export const credentialDelete = (providerId: string) => invoke<ProviderView[]>("credential_delete", { providerId });
 export const leapSecondsUpdate = () => invoke<LeapUpdate>("leap_seconds_update");
 export const leapSecondsImport = (path: string) => invoke<LeapUpdate>("leap_seconds_import", { path });
+
+// ---- Satelliten, Kometen, Meteorströme, Mondkonstellationen (AST-007, P4 Etappe 5) ----
+
+export interface SceneSkyObjects {
+  /** NORAD-Nummer des Satelliten, dessen Bahn ± 10 min gezeigt wird. */
+  satellite: number | null;
+  standardMagnitude: number | null;
+  /** Kometen (Bezeichnung wie im MPC-Bestand), höchstens 10. */
+  comets: string[];
+  radiants: boolean;
+}
+
+export interface SatelliteImagePoint {
+  utc: string;
+  offsetS: number;
+  azimuthDeg: number;
+  elevationDeg: number;
+  sunlit: boolean;
+  magnitude?: number;
+  image: ImagePoint;
+}
+
+export interface SkyMarker {
+  label: string;
+  azimuthDeg: number;
+  elevationDeg: number;
+  detail: string;
+  tailPositionAngleDeg?: number;
+  image: ImagePoint | null;
+}
+
+export interface SkyObjectsView {
+  satellite?: { name: string; noradId: number; elementAgeDays: number; points: SatelliteImagePoint[] };
+  comets: SkyMarker[];
+  radiants: SkyMarker[];
+}
+
+export type AgeState = "CURRENT" | "STALE" | "EXPIRED";
+
+export interface SatelliteInfo {
+  noradId: number;
+  name: string;
+  epoch: string;
+  ageDays: number;
+  state: AgeState;
+}
+
+export interface OrbitCatalog {
+  satellites: SatelliteInfo[];
+  satellitePackage: string | null;
+  cometCount: number;
+  cometPackage: string | null;
+  cometDataDate: string | null;
+  staleAfterDays: number;
+  expiredAfterDays: number;
+}
+
+export interface OrbitUpdate {
+  count: number;
+  skipped: string[];
+  dataDate: string;
+  expiresAt: string;
+  message: string;
+}
+
+export interface PassPoint {
+  utc: string;
+  azimuthDeg: number;
+  elevationAirlessDeg: number;
+  elevationDeg: number;
+  rangeKm: number;
+  sunlit: boolean;
+  phaseAngleDeg: number;
+  sunElevationDeg: number;
+  magnitude?: number;
+}
+
+export interface BodyTransit {
+  body: "sun" | "moon";
+  utc: string;
+  separationDeg: number;
+  bodyRadiusDeg: number;
+  ingress?: string;
+  egress?: string;
+  durationS?: number;
+  rangeKm: number;
+  bodyAzimuthDeg: number;
+  bodyElevationDeg: number;
+  centerlineOffsetKm: number;
+  centerlineAzimuthDeg: number;
+}
+
+export interface SatellitePass {
+  noradId: number;
+  name: string;
+  rise: PassPoint;
+  culmination: PassPoint;
+  set: PassPoint;
+  startOpen: boolean;
+  endOpen: boolean;
+  visible: { start: PassPoint; end: PassPoint; brightestMagnitude?: number }[];
+  transits: BodyTransit[];
+  elementAgeDays: number;
+}
+
+export interface PassReport {
+  passes: SatellitePass[];
+  resolution: string[];
+  notes: string[];
+}
+
+export interface PassQuery {
+  camera: GroundPoint;
+  date: string;
+  timeZone: string;
+  days: number;
+  noradIds: number[];
+  minElevationDeg: number;
+  transits: boolean;
+  standardMagnitudes: Record<string, number>;
+}
+
+export interface CometPosition {
+  designation: string;
+  azimuthDeg: number;
+  elevationAirlessDeg: number;
+  elevationDeg: number;
+  raOfDateDeg: number;
+  decOfDateDeg: number;
+  raIcrsDeg: number;
+  decIcrsDeg: number;
+  distanceAu: number;
+  sunDistanceAu: number;
+  elongationDeg: number;
+  tailPositionAngleDeg: number;
+  magnitude?: number;
+  daysFromEpoch?: number;
+}
+
+export interface CometReport {
+  comets: CometPosition[];
+  total: number;
+  notes: string[];
+}
+
+export interface ShowerMoment {
+  utc: string;
+  radiantAzimuthDeg: number;
+  radiantElevationDeg: number;
+  sunElevationDeg: number;
+  moonElevationDeg: number;
+  moonIlluminatedFraction: number;
+  hourlyRate?: number;
+}
+
+export interface ShowerReport {
+  code: string;
+  iauNumber: number;
+  name: string;
+  cycle: { code: string; begin: string; peak: string; end: string };
+  zhrText: string;
+  velocityKmS: number;
+  populationIndex: number;
+  radiantRaDeg: number;
+  radiantDecDeg: number;
+  best?: ShowerMoment;
+  atPeak: ShowerMoment;
+}
+
+export interface ShowerTable {
+  reports: ShowerReport[];
+  source: string;
+  notes: string[];
+}
+
+export type MoonSpecialKind =
+  | "SUPERMOON"
+  | "MINIMOON"
+  | "SUPER_NEW_MOON"
+  | "MINI_NEW_MOON"
+  | "BLUE_MOON_MONTHLY"
+  | "BLUE_MOON_SEASONAL"
+  | "YOUNG_CRESCENT"
+  | "OLD_CRESCENT"
+  | "STAR_APPROACH"
+  | "STAR_OCCULTATION";
+
+export interface MoonSpecial {
+  kind: MoonSpecialKind;
+  utc: string;
+  distanceKm: number;
+  star?: string;
+  separationDeg?: number;
+  disappearance?: string;
+  reappearance?: string;
+  ageH?: number;
+  moonElevationDeg: number;
+  moonAzimuthDeg: number;
+  sunElevationDeg: number;
+  illuminatedFraction: number;
+  elongationDeg: number;
+  reference?: string;
+}
+
+export interface MoonSpecialOptions {
+  distance: boolean;
+  blueMoon: boolean;
+  crescent: boolean;
+  stars: boolean;
+}
+
+export interface MoonSpecialReport {
+  events: MoonSpecial[];
+  notes: string[];
+}
+
+export const orbitCatalog = () => invoke<OrbitCatalog>("orbit_catalog");
+export const satellitesUpdate = () => invoke<OrbitUpdate>("satellites_update");
+export const cometsUpdate = () => invoke<OrbitUpdate>("comets_update");
+export const satellitesImport = (path: string) => invoke<OrbitUpdate>("satellites_import", { path });
+export const cometsImport = (path: string) => invoke<OrbitUpdate>("comets_import", { path });
+export const satellitePasses = (request: PassQuery) => invoke<PassReport>("satellite_passes_search", { request });
+export const cometTable = (camera: GroundPoint, utc: string, maxMagnitude: number, selected: string[]) =>
+  invoke<CometReport>("comet_table", { request: { camera, utc, maxMagnitude, selected } });
+export const meteorShowers = (camera: GroundPoint, year: number, timeZone: string) =>
+  invoke<ShowerTable>("meteor_showers", { request: { camera, year, timeZone } });
+export const moonSpecialsSearch = (camera: GroundPoint, from: string, to: string, timeZone: string, options: MoonSpecialOptions) =>
+  invoke<MoonSpecialReport>("moon_specials_search", { request: { camera, from, to, timeZone, options } });
