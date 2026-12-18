@@ -5,7 +5,7 @@ alle Anforderungen der Zielphase P4 als MUSS. Ausgangskriterium: **Datenalterung
 Etappenplan und Entscheide: [p4-uebersicht.md](p4-uebersicht.md).
 
 **Stand:** Alle acht Etappen sind abgenommen (Handtests bestanden, ADR-0029 bis ADR-0036 freigegeben, committet und gepusht, 2026-12-18).
-Dieser Bericht fasst zusammen und belegt das Ausgangskriterium; die förmliche Abnahme von P4 steht aus (Abschnitt 6).
+Dieser Bericht fasst zusammen und belegt das Ausgangskriterium. **P4 abgenommen am 2026-12-18** (Abschnitt 6).
 
 ## 1. Abnahmematrix der P4-Anforderungen
 
@@ -105,4 +105,4 @@ und sind per Knopf aktualisierbar (online nach Bestätigung) oder ersetzbar (Dat
 ## 6. Abnahme
 
 - Etappen 1–8: abgenommen am 2026-12-18 (Handtests und ADR-Freigaben, siehe die Etappenberichte).
-- Förmliche Abnahme P4 durch den Auftraggeber: steht aus.
+- Förmliche Abnahme P4 durch den Auftraggeber: erteilt (2026-12-18).
