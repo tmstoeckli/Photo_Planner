@@ -1,6 +1,6 @@
 # P4 – Übersicht: Wetter, Ereignisse, Satelliten, Kometen, Projektworkflow, Exporte
 
-Stand: 2026-12-18 (Etappe 1 abgenommen). P3 ist abgeschlossen ([p3-abschlussbericht.md](p3-abschlussbericht.md)); die
+Stand: 2026-12-18 (alle acht Etappen abgenommen; [Abschlussbericht](p4-abschlussbericht.md)). P3 ist abgeschlossen ([p3-abschlussbericht.md](p3-abschlussbericht.md)); die
 Gestaltungs-Etappen G1 und G2 sind abgenommen und committet, G3 (gelöste Fenster) ist abgenommen (2026-12-18). Quelle der
 Anforderungen: Pflichtenheft (Zielphase P4, alle MUSS). Ausgangskriterium P4 laut Pflichtenheft: **Datenalterung
 und Lizenzprüfung funktionieren**.

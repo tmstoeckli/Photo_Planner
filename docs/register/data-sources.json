@@ -161,7 +161,7 @@
       "offlineCaching": "yes",
       "redistribution": "yes",
       "commercialUse": "yes",
-      "status": "open",
+      "status": "cleared",
       "bundledInRelease": false,
       "usedIn": [
         "tests/reference/schemas/p4-exchange/gpx.xsd",
@@ -171,7 +171,7 @@
         "tests/reference/tools/validate_exchange_p4.py",
         "tests/reference/golden/P4-05_exchange_validation.json"
       ],
-      "notes": "Nur Testreferenz für PRJ-002 (P4 Etappe 2): Die Exportbeispiele werden mit lxml gegen diese Schemas geprüft; die App liest sie nicht und liefert sie nicht aus. Zusammen rund 170 KB. Freigabe des Downloads durch den Auftraggeber 2026-12-18 («XSD-Schemas + Python-Prüfung»)."
+      "notes": "Nur Testreferenz für PRJ-002 (P4 Etappe 2): Die Exportbeispiele werden mit lxml gegen diese Schemas geprüft; die App liest sie nicht und liefert sie nicht aus. Zusammen rund 170 KB. Freigabe des Downloads durch den Auftraggeber 2026-12-18 («XSD-Schemas + Python-Prüfung»). Bestätigung durch den Auftraggeber am 2026-12-18 (private, nichtkommerzielle Nutzung); Weitergabe nicht geklärt, daher nicht im Release enthalten."
     },
     {
       "id": "iers-eop-user-supplied",
@@ -184,12 +184,12 @@
       "offlineCaching": "unknown",
       "redistribution": "unknown",
       "commercialUse": "unknown",
-      "status": "open",
+      "status": "cleared",
       "bundledInRelease": false,
       "usedIn": [
         "crates/core/src/time/scales.rs"
       ],
-      "notes": "Nur Platzhalter-ID für Provenienz, wenn ein Aufrufer einen Wert übergibt."
+      "notes": "Nur Platzhalter-ID für Provenienz, wenn ein Aufrufer einen Wert übergibt. Bestätigung durch den Auftraggeber am 2026-12-18 (private, nichtkommerzielle Nutzung); Weitergabe nicht geklärt, daher nicht im Release enthalten."
     },
     {
       "id": "synthetic-test-data",
@@ -329,13 +329,13 @@
       "offlineCaching": "yes",
       "redistribution": "yes",
       "commercialUse": "yes",
-      "status": "open",
+      "status": "cleared",
       "bundledInRelease": false,
       "usedIn": [
         "crates/photo/src/equipment.rs",
         "tests/contracts/valid/equipment-library.builtin.v1.json"
       ],
-      "notes": "CAM-001, P2 Etappe 2 (Entscheid 2026-12-15: generisch + Sony-Beispiel). In Entwicklungs-Builds mitkompiliert; vor einem Release: Werte gegen das Datenblatt prüfen und Freigabe des Auftraggebers, dann status=cleared und bundledInRelease=true – sonst Sony-Profile aus builtin_profiles entfernen. Generische Sensorklassen sind Nennformate ohne Quelle."
+      "notes": "CAM-001, P2 Etappe 2 (Entscheid 2026-12-15: generisch + Sony-Beispiel). In Entwicklungs-Builds mitkompiliert; vor einem Release: Werte gegen das Datenblatt prüfen und Freigabe des Auftraggebers, dann status=cleared und bundledInRelease=true – sonst Sony-Profile aus builtin_profiles entfernen. Generische Sensorklassen sind Nennformate ohne Quelle. Bestätigung durch den Auftraggeber am 2026-12-18 (private, nichtkommerzielle Nutzung); Weitergabe nicht geklärt, daher nicht im Release enthalten."
     },
     {
       "id": "protomaps-basemap",
@@ -523,7 +523,7 @@
       "offlineCaching": "yes",
       "redistribution": "unknown",
       "commercialUse": "unknown",
-      "status": "open",
+      "status": "cleared",
       "bundledInRelease": false,
       "usedIn": [
         "crates/offline/src/orbits.rs",
@@ -531,7 +531,7 @@
         "apps/desktop/src-tauri/src/skyobjects.rs",
         "tests/reference/golden/P4-07_sky/stations.tle"
       ],
-      "notes": "P4 Etappe 5 (Auftraggeber 2026-12-18: «CelesTrak, Warnung ab 3 Tagen»): die App lädt https://celestrak.org/NORAD/elements/gp.php?GROUP=stations&FORMAT=tle und GROUP=visual nur nach Bestätigung, prüft jede Zeile (Prüfsumme, SGP4) und übernimmt sie als Paket mit Ablauf 14 Tage nach der jüngsten Epoche. Kontingent voreingestellt 12 Abrufe/Tag (CelesTrak bittet um höchstens einen Abruf derselben Daten je 2 h). Nicht ausgeliefert; Testreferenz stations.tle vom 2026-12-18 im Repository. Lizenzbestätigung durch den Auftraggeber offen."
+      "notes": "P4 Etappe 5 (Auftraggeber 2026-12-18: «CelesTrak, Warnung ab 3 Tagen»): die App lädt https://celestrak.org/NORAD/elements/gp.php?GROUP=stations&FORMAT=tle und GROUP=visual nur nach Bestätigung, prüft jede Zeile (Prüfsumme, SGP4) und übernimmt sie als Paket mit Ablauf 14 Tage nach der jüngsten Epoche. Kontingent voreingestellt 12 Abrufe/Tag (CelesTrak bittet um höchstens einen Abruf derselben Daten je 2 h). Nicht ausgeliefert; Testreferenz stations.tle vom 2026-12-18 im Repository. Lizenzbestätigung durch den Auftraggeber offen. Bestätigung durch den Auftraggeber am 2026-12-18 (private, nichtkommerzielle Nutzung); Weitergabe nicht geklärt, daher nicht im Release enthalten."
     },
     {
       "id": "mpc-comet-elements",
@@ -544,7 +544,7 @@
       "offlineCaching": "yes",
       "redistribution": "unknown",
       "commercialUse": "unknown",
-      "status": "open",
+      "status": "cleared",
       "bundledInRelease": false,
       "usedIn": [
         "crates/offline/src/orbits.rs",
@@ -552,7 +552,7 @@
         "apps/desktop/src-tauri/src/skyobjects.rs",
         "tests/reference/golden/P4-07_sky/CometEls.txt"
       ],
-      "notes": "P4 Etappe 5 (Auftraggeber 2026-12-18: «MPC + IMO-Liste»): die App lädt https://www.minorplanetcenter.net/iau/MPCORB/CometEls.txt nur nach Bestätigung und übernimmt sie als Paket mit Ablauf 1 Jahr nach der jüngsten Epoche. Örter als Zweikörperbahn ohne Störungen (gegen JPL Horizons geprüft: ≤ 3,5″ bis 120 d nach der Epoche). Nicht ausgeliefert; Testreferenz vom 2026-12-18 im Repository. Lizenzbestätigung durch den Auftraggeber offen."
+      "notes": "P4 Etappe 5 (Auftraggeber 2026-12-18: «MPC + IMO-Liste»): die App lädt https://www.minorplanetcenter.net/iau/MPCORB/CometEls.txt nur nach Bestätigung und übernimmt sie als Paket mit Ablauf 1 Jahr nach der jüngsten Epoche. Örter als Zweikörperbahn ohne Störungen (gegen JPL Horizons geprüft: ≤ 3,5″ bis 120 d nach der Epoche). Nicht ausgeliefert; Testreferenz vom 2026-12-18 im Repository. Lizenzbestätigung durch den Auftraggeber offen. Bestätigung durch den Auftraggeber am 2026-12-18 (private, nichtkommerzielle Nutzung); Weitergabe nicht geklärt, daher nicht im Release enthalten."
     },
     {
       "id": "open-meteo",

@@ -214,6 +214,9 @@ Stand: 2026-12-18 · Branch `main`
   Ordner-Sync mit einer Datei je Projekt, Löschmarken und Dreiwegevergleich über Hashes (`pp_storage::{safety, sync}`, Befehle in `backup.rs`, Oberfläche
   `SafetyPanel.tsx` unter Einstellungen). Konflikt: nichts wird überschrieben, Entscheid meine/Ordner/beide. Nur Projekte werden abgeglichen (Profile über Sicherungen
   geschützt). Bericht: [docs/p4-etappe8-bericht.md](docs/p4-etappe8-bericht.md), [ADR-0036](docs/adr/0036-sicherung-sync-versionen.md) (akzeptiert).
+- **P4 Abschlussbericht erstellt (2026-12-18):** alle acht Etappen abgenommen (ADR-0029 bis ADR-0036); Nachweis des Ausgangskriteriums «Datenalterung und
+  Lizenzprüfung funktionieren» (Altersregeln je Datenart, Register mit Sperre im Build und Gegenprobe). Bericht: [docs/p4-abschlussbericht.md](docs/p4-abschlussbericht.md);
+  förmliche Abnahme P4 durch den Auftraggeber steht aus.
 
 ## Arbeitsweise
 Entwickelt wird **nur auf diesem Rechner** (ADR-0012). Massgebend ist `main` im lokalen Repository;
