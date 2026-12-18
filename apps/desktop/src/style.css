@@ -1769,3 +1769,34 @@ button.detach {
 .viewers > .viewer.detached-card {
   flex: 0 0 14rem;
 }
+
+/* Import und Export (PRJ-002, P4 Etappe 2) */
+.exchange h3 {
+  font-size: 0.95em;
+  margin: 0.8em 0 0.3em;
+}
+.import-preview {
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 0.4em 0.6em;
+  margin: 0.4em 0;
+  background: var(--details-bg);
+}
+.import-preview ul {
+  margin: 0.2em 0 0.4em 1.2em;
+  padding: 0;
+}
+.import-preview li.warn {
+  color: var(--warn-strong);
+}
+.export-buttons {
+  display: inline-flex;
+  gap: 0.4em;
+  align-items: center;
+  flex-wrap: wrap;
+}
+table.compact th,
+table.compact td {
+  padding: 0.15em 0.5em;
+  text-align: left;
+}

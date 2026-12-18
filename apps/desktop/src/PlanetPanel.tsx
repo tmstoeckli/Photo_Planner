@@ -4,6 +4,8 @@
  * Venustransite, frei gewählter Winkelabstand). Jede Zeit ist anklickbar und stellt die Zeit der App darauf.
  */
 import { Fragment, useEffect, useState } from "react";
+import { ExportButtons } from "./ExchangePanel.tsx";
+import { planetEventsCalendar, planetEventsTable } from "./exchange.ts";
 import {
   BODY_NAMES,
   cancelPlanetEvents,
@@ -152,6 +154,8 @@ export function PlanetTablePanel({ camera, utc, date, onPick }: TableProps) {
 
 interface EventProps {
   camera: GroundPoint | null;
+  /** Name des Standorts (für Dateinamen und Kalender). */
+  place?: string | undefined;
   /** Zeit der App (UTC): Startwert für den Beginn der Suche. */
   fromUtc: string;
   onPick: (utc: string) => void;
@@ -165,7 +169,7 @@ const GROUPS: { key: keyof PlanetEventOptions; label: string; title: string }[] 
   { key: "transits", label: "Transite", title: "Merkur- und Venusdurchgänge vor der Sonne am Standort" },
 ];
 
-export function PlanetEventPanel({ camera, fromUtc, onPick }: EventProps) {
+export function PlanetEventPanel({ camera, place = "Standort", fromUtc, onPick }: EventProps) {
   const [day, setDay] = useState(() => fromUtc.slice(0, 10));
   const appDay = fromUtc.slice(0, 10);
   const [years, setYears] = useState(1);
@@ -352,6 +356,15 @@ export function PlanetEventPanel({ camera, fromUtc, onPick }: EventProps) {
       {error && <p className="error">{error}</p>}
       {cancelledNote && <p className="muted">Suche abgebrochen; die Liste zeigt den vorigen Stand.</p>}
       {report && events.length === 0 && !busy && <p className="muted">Kein Ereignis im Zeitraum.</p>}
+      {events.length > 0 && camera && (
+        <div className="row">
+          <ExportButtons
+            name={`Planetenereignisse ${place}`}
+            csv={() => planetEventsTable(events, camera, separation?.angleDeg ?? null)}
+            ics={() => planetEventsCalendar(events, place, camera, separation?.angleDeg ?? null, new Date().toISOString().slice(0, 19) + "Z")}
+          />
+        </div>
+      )}
       {events.length > 0 && (
         <table className="bodies planet-event-list">
           <thead>

@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1" creator="PhotoPlanner Pro" xmlns="http://www.topografix.com/GPX/1/1" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.topografix.com/GPX/1/1 http://www.topografix.com/GPX/1/1/gpx.xsd">
+  <metadata>
+    <name>Mond über dem Eiger</name>
+    <desc>Variante «Vollmond Februar»
+Koordinaten WGS84 (EPSG:4326), Grad. ele = Höhe über Meer; Höhenbezug je Punkt im Kommentar.</desc>
+    <time>2026-12-18T10:00:00Z</time>
+  </metadata>
+  <wpt lat="46.9188000" lon="7.4396000">
+    <ele>858.0</ele>
+    <name>Gurten Kulm</name>
+    <cmt>Höhe 858.0 m, LN02 (Gebrauchshöhe, m ü. M.)</cmt>
+    <desc>Aussichtsturm, Kamera 1,6 m über Grund</desc>
+    <sym>Standort</sym>
+    <type>Standort</type>
+  </wpt>
+  <wpt lat="46.6466000" lon="7.6513000">
+    <name>Niesen &amp; Kulm</name>
+    <cmt>Höhe 2412.3 m, ellipsoidisch WGS84 (nicht als ele geschrieben)</cmt>
+    <sym>Standort</sym>
+    <type>Standort</type>
+  </wpt>
+  <wpt lat="46.5776000" lon="8.0053000">
+    <ele>3967.0</ele>
+    <name>Eiger</name>
+    <cmt>Höhe 3967.0 m, LN02 (Gebrauchshöhe, m ü. M.)</cmt>
+    <sym>Ziel</sym>
+    <type>Ziel</type>
+  </wpt>
+  <wpt lat="46.9510800" lon="7.4386400">
+    <name>Bern, Projektionszentrum LV95</name>
+    <cmt>Höhe unbekannt</cmt>
+    <sym>Ziel</sym>
+    <type>Ziel</type>
+  </wpt>
+</gpx>

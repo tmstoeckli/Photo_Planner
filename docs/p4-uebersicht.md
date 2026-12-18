@@ -51,4 +51,5 @@ Datenalterung (Etappe 4 mit 5 und 6) und Lizenzprüfung (Register, EXT-002) funk
 | Etappe | Stand | Bericht |
 |---|---|---|
 | 1 Planeten und Konstellationen | abgenommen 2026-12-18 (Handtest bestanden, ADR-0029 freigegeben, committet) | [p4-etappe1-bericht.md](p4-etappe1-bericht.md) |
-| 2–8 | offen | – |
+| 2 Import und Export | ADR-0030 freigegeben und committet 2026-12-18; Handtest-Ergebnis noch nicht gemeldet | [p4-etappe2-bericht.md](p4-etappe2-bericht.md) |
+| 3–8 | offen | – |

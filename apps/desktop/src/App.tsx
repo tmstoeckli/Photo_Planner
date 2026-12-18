@@ -71,6 +71,8 @@ import { SkyControls } from "./SkyControls.tsx";
 import { ObstaclePanel } from "./ObstaclePanel.tsx";
 import { EclipsePanel } from "./EclipsePanel.tsx";
 import { PlanetEventPanel, PlanetTablePanel } from "./PlanetPanel.tsx";
+import { ExchangePanel } from "./ExchangePanel.tsx";
+import type { ReportInput } from "./exchange.ts";
 import { parsePlanetOptions, type PlanetOptions } from "./planets.ts";
 import { ProjectBrowser } from "./ProjectBrowser.tsx";
 import { ScenarioPanel } from "./ScenarioPanel.tsx";
@@ -119,6 +121,7 @@ import {
   DISPLAY_TIME_ZONE,
   fromProjectJson,
   newPlan,
+  nowUtc,
   toProjectJson,
   viewTarget,
   type MapViewState,
@@ -1015,6 +1018,54 @@ export function App() {
   };
 
   const s = sceneRes?.value;
+
+  /** Angaben für den PDF-Bericht (PRJ-002) aus dem Arbeitsstand und dem Sucherbild. */
+  function reportInput(scene: Scene): ReportInput {
+    const o = activeObserver(plan);
+    const t = viewTarget(plan);
+    const cell = comparison?.cells.find((c) => plan.observers[c.observerIndex]?.id === o?.id && plan.targets[c.targetIndex]?.id === t?.id);
+    const m = cell?.measurement ?? null;
+    const scenario = plan.base?.scenarios.find((x) => x.id === plan.scenarioId);
+    return {
+      plan,
+      scenarioLabel: scenario?.label ?? null,
+      observer: o,
+      target: t,
+      measurement: m
+        ? { distanceM: m.geodesicDistanceM, azimuthDeg: m.azimuthDeg, elevationDeg: m.elevationApparentDeg, visible: cell?.visible ?? null }
+        : null,
+      rig: {
+        label: plan.rig.label,
+        focalLengthMm: scene.fieldOfView.frame.focalLengthMm,
+        hFovDeg: scene.fieldOfView.horizontalDeg,
+        vFovDeg: scene.fieldOfView.verticalDeg,
+      },
+      pointing: scene.pointing,
+      bodies: scene.bodies,
+      planets: scene.planets?.planets ?? [],
+      sources: scenario?.sourceVersions ?? {},
+      createdUtc: nowUtc(),
+    };
+  }
+
+  /** Neue Standorte und Ziele aus GPX/KML; Geländehöhe danach aus dem Höhenmodell. */
+  function addImportedPoints(observers: ObserverState[], targets: TargetState[]) {
+    setPlan((cur) => ({
+      ...cur,
+      observers: [...cur.observers, ...observers],
+      targets: [...cur.targets, ...targets],
+      activeObserverId: cur.activeObserverId ?? observers[0]?.id ?? null,
+      viewTargetId: cur.viewTargetId ?? targets[0]?.id ?? null,
+    }));
+    for (const o of observers)
+      void terrainHeight(o.latitudeDeg, o.longitudeDeg)
+        .then((g) => updateObserver(o.id, { groundM: g }))
+        .catch(() => undefined);
+    for (const t of targets)
+      void terrainHeight(t.latitudeDeg, t.longitudeDeg)
+        .then((g) => updateTarget(t.id, { groundM: g }))
+        .catch(() => undefined);
+  }
   // Sucher (G1–G3): Bedienung in ViewfinderPane; hier Zustand, Bedienungen und Begrenzungen.
   // Gewählte Brennweite geändert: Umgebung nur behalten, wenn sie noch kürzer ist.
   useEffect(() => {
@@ -1799,6 +1850,7 @@ export function App() {
                     latitudeDeg={obs?.latitudeDeg ?? null}
                     longitudeDeg={obs?.longitudeDeg ?? null}
                     crop={shownCrop}
+                    report={() => reportInput(s)}
                   />
                   <SkyControls
                     options={skyOptions}
@@ -2106,7 +2158,7 @@ export function App() {
                 Planetenereignisse{obs ? ` · ${obs.label}` : ""}
               </h2>
               {!layout.isFolded("planetEvents") && (
-                <PlanetEventPanel camera={obs ? groundPoint(obs, obs.cameraHeightM) : null} fromUtc={plan.utc} onPick={setUtc} />
+                <PlanetEventPanel camera={obs ? groundPoint(obs, obs.cameraHeightM) : null} place={obs?.label} fromUtc={plan.utc} onPick={setUtc} />
               )}
             </section>
 
@@ -2116,7 +2168,7 @@ export function App() {
                 Finsternisse{obs ? ` · ${obs.label}` : ""}
               </h2>
               {!layout.isFolded("eclipses") && (
-                <EclipsePanel camera={obs ? groundPoint(obs, obs.cameraHeightM) : null} fromUtc={plan.utc} onPick={setUtc} />
+                <EclipsePanel camera={obs ? groundPoint(obs, obs.cameraHeightM) : null} place={obs?.label} fromUtc={plan.utc} onPick={setUtc} />
               )}
             </section>
 
@@ -2190,6 +2242,45 @@ export function App() {
                 find={findProfile}
                 onPlanFromPhoto={(sid, pid) => void planFromPhotoConfirmed(sid, pid)}
               />
+            </section>
+
+            <section className="panel" {...fold("exchange")}>
+              <h2>
+                <FoldToggle id="exchange" label="Import und Export" />
+                Import und Export
+              </h2>
+              {!layout.isFolded("exchange") && (
+                <ExchangePanel
+                  plan={plan}
+                  projectJson={() => toProjectJson({ ...plan, demVersion })}
+                  projects={projects}
+                  comparison={comparison}
+                  fan={
+                    s
+                      ? {
+                          label: `Bildwinkel ${plan.rig.label}`,
+                          azimuthDeg: s.pointing.azimuthDeg,
+                          horizontalFovDeg: s.fieldOfView.horizontalDeg,
+                          radiusM: s.target?.distanceM ?? 10_000,
+                        }
+                      : null
+                  }
+                  onImportProject={async (proj) => {
+                    await saveProject(JSON.stringify(proj, null, 2));
+                    setProjects(await listProjects());
+                    await openProject(proj.id);
+                  }}
+                  onAddPoints={addImportedPoints}
+                  confirmOverwrite={(title) =>
+                    layout.confirm({
+                      title: "Projekt ersetzen?",
+                      ok: "Ersetzen",
+                      danger: true,
+                      body: <p>«{title}» in der Projektdatenbank wird durch den Inhalt der Datei ersetzt. Fotodateien bleiben unberührt.</p>,
+                    })
+                  }
+                />
+              )}
             </section>
 
             <section className="panel" {...fold("compare")}>

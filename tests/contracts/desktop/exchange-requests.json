@@ -1,0 +1,233 @@
+{
+  "report": {
+    "title": "Test",
+    "subtitle": "Variante «A» · erstellt 18.12.2026, 11:00:00 MEZ",
+    "footer": "PhotoPlanner Pro · Test · Zeiten Europe/Zurich",
+    "createdUtc": "2026-12-18T10:00:00Z",
+    "blocks": [
+      {
+        "type": "HEADING",
+        "text": "Planung"
+      },
+      {
+        "type": "KEY_VALUES",
+        "rows": [
+          [
+            "Zeit",
+            "20.02.2027, 17:52:10 MEZ = 2027-02-20 16:52:10 UTC"
+          ],
+          [
+            "Zeitzone",
+            "Europe/Zurich (MEZ = UTC+1, MESZ = UTC+2)"
+          ],
+          [
+            "Standort",
+            "Gurten · 46.918800° N, 7.439600° O (WGS84) · Gelände 858.0 m ü. M. (EGM2008), Kamera 1.6 m über Grund"
+          ],
+          [
+            "Ziel",
+            "Eiger · 46.577600° N, 8.005300° O (WGS84) · 3'967.0 m ü. M. (EGM2008)"
+          ],
+          [
+            "Standort → Ziel",
+            "56.300 km (Geodäte WGS84), Azimut 131.20°, Höhenwinkel 3.00° (scheinbar), Sicht verdeckt"
+          ],
+          [
+            "Kamera",
+            "Z 8 + 200 mm · 200 mm · Bildwinkel 10.29° × 6.87°"
+          ],
+          [
+            "Ausrichtung",
+            "Azimut 131.20°, Höhe 1.90°, Drehung 0.0°"
+          ]
+        ]
+      },
+      {
+        "type": "IMAGE",
+        "jpegBase64": "AAAA",
+        "caption": "Sucher zum Zeitpunkt der Planung (20.02.2027, 17:52:10 MEZ), Z 8 + 200 mm.",
+        "maxHeightMm": 110
+      },
+      {
+        "type": "NOTE",
+        "text": "Rechenwerte ohne Wetter. Winkel in Grad; Azimut von Norden über Osten. Koordinaten WGS84 (EPSG:4326); Höhen mit Bezug (EGM2008 = Höhenmodell, LN02/LHN95 = Schweizer Landeshöhen). Datenquellen: copernicus-dem GLO-30 2023."
+      }
+    ]
+  },
+  "geo": {
+    "title": "Test",
+    "description": null,
+    "exportedUtc": "2026-12-18T10:00:00Z",
+    "points": [
+      {
+        "kind": "OBSERVER",
+        "label": "Gurten",
+        "latitudeDeg": 46.9188,
+        "longitudeDeg": 7.4396,
+        "height": {
+          "meters": 858,
+          "reference": "EGM2008"
+        },
+        "description": "Kamera 1.6 m über Grund"
+      },
+      {
+        "kind": "TARGET",
+        "label": "Eiger",
+        "latitudeDeg": 46.5776,
+        "longitudeDeg": 8.0053,
+        "height": {
+          "meters": 3967,
+          "reference": "EGM2008"
+        },
+        "description": null
+      },
+      {
+        "kind": "TARGET",
+        "label": "Mönch",
+        "latitudeDeg": 46.5585,
+        "longitudeDeg": 7.9974,
+        "height": null,
+        "description": null
+      }
+    ],
+    "lines": [
+      {
+        "label": "Gurten → Eiger",
+        "from": [
+          46.9188,
+          7.4396
+        ],
+        "to": [
+          46.5776,
+          8.0053
+        ],
+        "description": null
+      },
+      {
+        "label": "Gurten → Mönch",
+        "from": [
+          46.9188,
+          7.4396
+        ],
+        "to": [
+          46.5585,
+          7.9974
+        ],
+        "description": null
+      }
+    ],
+    "fans": [
+      {
+        "label": "Bildwinkel",
+        "latitudeDeg": 46.9188,
+        "longitudeDeg": 7.4396,
+        "azimuthDeg": 131.2,
+        "horizontalFovDeg": 10.29,
+        "radiusM": 56300
+      }
+    ]
+  },
+  "planetTable": {
+    "columns": [
+      {
+        "title": "Ereignis",
+        "kind": "TEXT"
+      },
+      {
+        "title": "Zeit",
+        "kind": "TIME"
+      },
+      {
+        "title": "Unsicherheit",
+        "kind": "NUMBER",
+        "unit": "s",
+        "decimals": 0
+      },
+      {
+        "title": "Abstand",
+        "kind": "NUMBER",
+        "unit": "°",
+        "decimals": 4
+      },
+      {
+        "title": "Sonnenhöhe",
+        "kind": "NUMBER",
+        "unit": "°",
+        "decimals": 1
+      },
+      {
+        "title": "Beginn",
+        "kind": "TIME"
+      },
+      {
+        "title": "Ende",
+        "kind": "TIME"
+      },
+      {
+        "title": "Standort",
+        "kind": "POSITION"
+      }
+    ],
+    "rows": [
+      [
+        "Mars: Opposition",
+        "2027-02-19T15:49:31Z",
+        1740,
+        0.41,
+        -20,
+        null,
+        null,
+        [
+          46.948,
+          7.4474
+        ]
+      ]
+    ]
+  },
+  "planetCalendar": {
+    "name": "PhotoPlanner – Planetenereignisse Bern",
+    "stampUtc": "2026-12-18T10:00:00Z",
+    "events": [
+      {
+        "uid": "planet-OPPOSITION-mars-2027-02-19T15:49:31Z",
+        "summary": "Mars: Opposition",
+        "description": "Zeit 19.02.2027, 16:49:31 MEZ (15:49:31 UTC), Unsicherheit ± 29 min.\nKennwert 0.410°; Sonnenhöhe -20.0°.\nEphemeride SOFA plan94 (ADR-0029).",
+        "location": "Bern",
+        "geo": [
+          46.948,
+          7.4474
+        ],
+        "startUtc": "2027-02-19T15:49:31Z",
+        "endUtc": null,
+        "categories": [
+          "Planeten"
+        ]
+      }
+    ]
+  },
+  "sessionsCalendar": {
+    "name": "PhotoPlanner – Vollmond hinter Eiger (SYNTHETISCHES BEISPIEL)",
+    "stampUtc": "2026-12-18T10:00:00Z",
+    "events": [
+      {
+        "uid": "session-3a7d1c20-0000-4000-8000-0000000000b1",
+        "summary": "Fotoeinsatz: Einsatz 24.12. (SYNTHETISCH)",
+        "description": "Zeitablauf:\n24.12.2026, 16:30:00 MEZ Ankunft am Standort\n24.12.2026, 17:10:00 MEZ Mondaufgang hinter dem Eiger – 600 mm, Stativ\nCheckliste:\n[x] Akkus geladen\n[ ] Stirnlampe mit Rotlicht\nNotizen:\nBeispiel für Vertragstests.",
+        "location": "Standort A",
+        "geo": [
+          46.585,
+          7.9614
+        ],
+        "startUtc": "2026-12-24T15:00:00Z",
+        "endUtc": "2026-12-24T18:00:00Z",
+        "categories": [
+          "Fotoeinsatz"
+        ]
+      }
+    ]
+  },
+  "csvOptions": {
+    "separator": "SEMICOLON",
+    "timeZone": "Europe/Zurich"
+  }
+}

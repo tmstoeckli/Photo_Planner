@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kml xmlns="http://www.opengis.net/kml/2.2">
+<Document>
+  <name>Mond über dem Eiger</name>
+  <description>Variante «Vollmond Februar»
+Exportiert aus PhotoPlanner Pro am 2026-12-18T10:00:00Z (UTC). Koordinaten WGS84 (EPSG:4326); Geometrien am Boden (clampToGround), Höhen in der Beschreibung mit Bezug.</description>
+  <Style id="standort"><IconStyle><color>ff2f6bd6</color><scale>1.1</scale></IconStyle></Style>
+  <Style id="ziel"><IconStyle><color>ff3b9f2a</color><scale>1.1</scale></IconStyle></Style>
+  <Style id="sichtlinie"><LineStyle><color>ff00a5ff</color><width>2</width></LineStyle></Style>
+  <Style id="bildwinkel"><LineStyle><color>ff00a5ff</color><width>1</width></LineStyle><PolyStyle><color>4000a5ff</color></PolyStyle></Style>
+  <Folder>
+    <name>Standorte</name>
+    <Placemark>
+      <name>Gurten Kulm</name>
+      <description>Aussichtsturm, Kamera 1,6 m über Grund
+Höhe 858.0 m, LN02 (Gebrauchshöhe, m ü. M.)</description>
+      <styleUrl>#standort</styleUrl>
+      <Point><altitudeMode>clampToGround</altitudeMode><coordinates>7.4396000,46.9188000</coordinates></Point>
+    </Placemark>
+    <Placemark>
+      <name>Niesen &amp; Kulm</name>
+      <description>Höhe 2412.3 m, ellipsoidisch WGS84</description>
+      <styleUrl>#standort</styleUrl>
+      <Point><altitudeMode>clampToGround</altitudeMode><coordinates>7.6513000,46.6466000</coordinates></Point>
+    </Placemark>
+  </Folder>
+  <Folder>
+    <name>Ziele</name>
+    <Placemark>
+      <name>Eiger</name>
+      <description>Höhe 3967.0 m, LN02 (Gebrauchshöhe, m ü. M.)</description>
+      <styleUrl>#ziel</styleUrl>
+      <Point><altitudeMode>clampToGround</altitudeMode><coordinates>8.0053000,46.5776000</coordinates></Point>
+    </Placemark>
+    <Placemark>
+      <name>Bern, Projektionszentrum LV95</name>
+      <description>Höhe unbekannt</description>
+      <styleUrl>#ziel</styleUrl>
+      <Point><altitudeMode>clampToGround</altitudeMode><coordinates>7.4386400,46.9510800</coordinates></Point>
+    </Placemark>
+  </Folder>
+  <Folder>
+    <name>Sichtlinien</name>
+    <Placemark>
+      <name>Gurten Kulm → Eiger</name>
+      <description>frei; 56,3 km</description>
+      <styleUrl>#sichtlinie</styleUrl>
+      <LineString><tessellate>1</tessellate><altitudeMode>clampToGround</altitudeMode><coordinates>7.4396000,46.9188000 8.0053000,46.5776000</coordinates></LineString>
+    </Placemark>
+  </Folder>
+  <Folder>
+    <name>Bildwinkel</name>
+    <Placemark>
+      <name>Bildwinkel 200 mm (Vollformat)</name>
+      <description>Blickrichtung 131.0°, horizontaler Bildwinkel 10.3°, Länge 60.0 km (Darstellung, kein Sichtbereich)</description>
+      <styleUrl>#bildwinkel</styleUrl>
+      <Polygon><tessellate>1</tessellate><altitudeMode>clampToGround</altitudeMode><outerBoundaryIs><LinearRing><coordinates>7.4396000,46.9188000 8.0743323,46.6009305 8.0601607,46.5880441 8.0454423,46.5754542 8.0301903,46.5631720 8.0144187,46.5512082 7.9981415,46.5395733 7.9813735,46.5282777 7.4396000,46.9188000</coordinates></LinearRing></outerBoundaryIs></Polygon>
+    </Placemark>
+  </Folder>
+</Document>
+</kml>

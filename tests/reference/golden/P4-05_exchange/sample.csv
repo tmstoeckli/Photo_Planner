@@ -1,0 +1,6 @@
+﻿Ereignis;Zeit UTC;Zeit Ortszeit (Europe/Zurich);Abstand [°];Ort Breite WGS84 [°];Ort Länge WGS84 [°];Ort Ost LV95 [m];Ort Nord LV95 [m]
+Mars, Opposition;2027-02-19T15:49:31Z;2027-02-19T16:49:31+01:00;0.412;46.9480000;7.4474000;2600667.5;1199657.3
+Sommerzeit: Venus – Jupiter;2027-08-26T02:51:50Z;2027-08-26T04:51:50+02:00;0.495;46.9480000;7.4474000;2600667.5;1199657.3
+swisstopo-Rechenbeispiel;;;;46.0441306;8.7304972;2700000.0;1100000.0
+LV95-Projektionszentrum;;;;46.9510800;7.4386400;2600000.6;1199999.7
+"ausserhalb LV95; mit ""Anführungszeichen""";2027-01-01T00:00:00Z;2027-01-01T01:00:00+01:00;;-33.8568000;151.2153000;;

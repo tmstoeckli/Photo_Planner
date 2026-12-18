@@ -14,10 +14,14 @@ import {
   type SolarEclipse,
 } from "./api.ts";
 import { eclipseRows, type EclipseRow } from "./eclipses.ts";
+import { ExportButtons } from "./ExchangePanel.tsx";
+import { eclipsesCalendar, eclipsesTable } from "./exchange.ts";
 import { DISPLAY_TIME_ZONE } from "./project.ts";
 
 interface Props {
   camera: GroundPoint | null;
+  /** Name des Standorts (für Dateinamen und Kalender). */
+  place?: string | undefined;
   /** Zeit der App (UTC): Startwert für den Beginn der Suche. */
   fromUtc: string;
   onPick: (utc: string) => void;
@@ -35,7 +39,13 @@ const local = (utc: string, withDate = false) =>
 
 const VIS_TEXT = { FULL: "ganz sichtbar", PARTLY_VISIBLE: "teilweise sichtbar", NOT_VISIBLE: "nicht sichtbar" } as const;
 
-export function EclipsePanel({ camera, fromUtc, onPick }: Props) {
+/** Ergebnis wie in der Liste gefiltert. */
+function shownReport(r: EclipseReport, onlyVisible: boolean): EclipseReport {
+  if (!onlyVisible) return r;
+  return { ...r, solar: r.solar.filter((e) => e.visibility !== "NOT_VISIBLE"), lunar: r.lunar.filter((e) => e.visibility !== "NOT_VISIBLE") };
+}
+
+export function EclipsePanel({ camera, place = "Standort", fromUtc, onPick }: Props) {
   const [years, setYears] = useState(10);
   const [onlyVisible, setOnlyVisible] = useState(true);
   const [report, setReport] = useState<EclipseReport | null>(null);
@@ -133,6 +143,15 @@ export function EclipsePanel({ camera, fromUtc, onPick }: Props) {
       </div>
       {error && <p className="error">{error}</p>}
       {report && rows.length === 0 && <p className="muted">Keine {onlyVisible ? "sichtbare " : ""}Finsternis im Zeitraum.</p>}
+      {rows.length > 0 && report && camera && (
+        <div className="row">
+          <ExportButtons
+            name={`Finsternisse ${place}`}
+            csv={() => eclipsesTable(shownReport(report, onlyVisible), camera)}
+            ics={() => eclipsesCalendar(shownReport(report, onlyVisible), place, camera, new Date().toISOString().slice(0, 19) + "Z")}
+          />
+        </div>
+      )}
       {rows.length > 0 && (
         <table className="bodies eclipse-list">
           <thead>

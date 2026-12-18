@@ -5,7 +5,8 @@
 import { save } from "@tauri-apps/plugin-dialog";
 import { useState } from "react";
 import type { CameraRig } from "@photoplanner/contracts";
-import { aimImagePoint, describeError, exportImage, type Scene } from "./api.ts";
+import { aimImagePoint, describeError, exportImage, exportPdfFile, type Scene } from "./api.ts";
+import { buildReport, safeFileName, type ReportInput } from "./exchange.ts";
 import {
   BUILTIN_TEMPLATES,
   type CompositionTemplate,
@@ -59,6 +60,8 @@ interface Props {
   hasCrop: boolean;
   onExport: () => void;
   exportBusy: boolean;
+  /** Bericht als PDF (PRJ-002); fehlt, wenn kein Bericht möglich ist. */
+  onReport?: (() => void) | undefined;
   message: string | null;
   error: string | null;
 }
@@ -201,6 +204,11 @@ export function CompositionPanel(p: Props) {
         <button type="button" disabled={p.exportBusy} onClick={p.onExport}>
           {p.exportBusy ? "exportiert …" : "Exportieren …"}
         </button>
+        {p.onReport && (
+          <button type="button" disabled={p.exportBusy} onClick={p.onReport} title="Planung mit Sucherbild, Sonne, Mond und Planeten als PDF (A4)">
+            Bericht (PDF) …
+          </button>
+        )}
       </div>
       {p.message && <p className="ok">{p.message}</p>}
       {p.error && <p className="error">{p.error}</p>}
@@ -245,6 +253,8 @@ interface SectionProps {
   longitudeDeg: number | null;
   /** Beschnittrahmen des Suchers (G2) oder null. */
   crop: Crop | null;
+  /** Angaben für den PDF-Bericht (PRJ-002); `null` = kein Bericht. */
+  report: (() => ReportInput) | null;
 }
 
 /** Was auf einen Bildpunkt gelegt wird: Zielpunkt, sonst Himmelsobjekt, sonst Mond (muss vor der Kamera liegen). */
@@ -346,6 +356,30 @@ export function CompositionSection(s: SectionProps) {
     }
   };
 
+  const doReport = async () => {
+    if (!s.report) return;
+    setError(null);
+    setMessage(null);
+    const input = s.report();
+    const path = await save({ defaultPath: safeFileName(s.title || "Bericht", "pdf"), filters: [{ name: "PDF", extensions: ["pdf"] }] });
+    if (!path) return;
+    setExportBusy(true);
+    try {
+      const svg = document.getElementById(VIEWFINDER_ID);
+      const frame = s.scene.fieldOfView.frame;
+      const jpeg =
+        svg instanceof SVGSVGElement ? await renderViewfinder(svg, exportSize(1600, frame), "JPEG", 0.9, null) : null;
+      const r = await exportPdfFile(path, buildReport(input, jpeg));
+      setMessage(
+        `Gespeichert: ${path} (${(r.bytes / 1024).toLocaleString("de-CH", { maximumFractionDigits: 0 })} KB${jpeg ? "" : ", ohne Sucherbild: Sucher nicht geöffnet"})`,
+      );
+    } catch (e) {
+      setError(describeError(e));
+    } finally {
+      setExportBusy(false);
+    }
+  };
+
   return (
     <CompositionPanel
       guides={s.guides}
@@ -374,6 +408,7 @@ export function CompositionSection(s: SectionProps) {
       frame={s.scene.fieldOfView.frame}
       hasCrop={s.crop !== null}
       onExport={() => void doExport()}
+      onReport={s.report ? () => void doReport() : undefined}
       exportBusy={exportBusy}
       message={message}
       error={error}

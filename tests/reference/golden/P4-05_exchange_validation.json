@@ -1,0 +1,141 @@
+{
+  "testId": "P4-05",
+  "title": "Exportformate PRJ-002: unabhängige Prüfung der Beispiele",
+  "tool": "tests/reference/tools/validate_exchange_p4.py",
+  "python": "3.13.7",
+  "lxml": "6.0.2.0",
+  "libxml2": "2.11.9",
+  "schemas": [
+    "atom-author-link.xsd",
+    "gpx.xsd",
+    "ogckml22.xsd",
+    "xAL.xsd"
+  ],
+  "samplesSha256": {
+    "sample.csv": "5ad2446e326c4818b65cd4652b4dbf04c68d4b9f22d72e659793c1ca906f6922",
+    "sample.gpx": "2e3596f6812abdab97513f674e89bda6eaaacae65d0ebf132e2d9c06b734f222",
+    "sample.ics": "f89ffc998474ec6443d80a9ce73b5e45f2992e4d8950389a7a19fe64a390af2f",
+    "sample.kml": "95891af4269511fa7ac8e70b530a6339883e34f61dc9a310b9762d570896f088",
+    "sample.pdf": "5c82389a6edaf3672665d90d3590608c2458400f57837bf2a72fca1f20c3f18b",
+    "sample.ppproj.json": "7efbd17d4723b3dd58f880ce9e24b5e74edd3cce4a49ce8a618e648d570ad090",
+    "viewfinder-sample.jpg": "f6eec62f02a8dd23fc12798195a75a39b604c5496ceae32c19801f683e5e4169"
+  },
+  "results": [
+    {
+      "check": "sample.gpx gegen gpx.xsd",
+      "ok": true,
+      "detail": "gültig"
+    },
+    {
+      "check": "GPX: Wegpunkte und Höhen",
+      "ok": true,
+      "detail": "4 Wegpunkte, ele = ['858.0', None, '3967.0', None] (ellipsoidische und unbekannte Höhe ohne ele)"
+    },
+    {
+      "check": "sample.kml gegen ogckml22.xsd",
+      "ok": true,
+      "detail": "gültig"
+    },
+    {
+      "check": "KML: Reihenfolge Länge,Breite",
+      "ok": true,
+      "detail": "4 Punkte, erster 7.4396000,46.9188000"
+    },
+    {
+      "check": "KML: Bildwinkel-Fächer",
+      "ok": true,
+      "detail": "geschlossen=True, 7 Bogenpunkte, Abstand 59892…59926 m (Kugel; Soll 60 km ± 0,5 %)"
+    },
+    {
+      "check": "ICS: Aufbau nach RFC 5545",
+      "ok": true,
+      "detail": "3 Termine, Kennungen eindeutig, Zeiten in UTC, Faltung ≤ 75 Byte"
+    },
+    {
+      "check": "ICS: «Fotoeinsatz: Gurten, Vollmond»",
+      "ok": true,
+      "detail": "DTSTART 20270220T160000Z (Soll aus Ortszeit 20.02.2027 17:00:00)"
+    },
+    {
+      "check": "ICS: «Mars in Opposition»",
+      "ok": true,
+      "detail": "DTSTART 20270219T154931Z (Soll aus Ortszeit 19.02.2027 16:49:31)"
+    },
+    {
+      "check": "ICS: «Merkurtransit»",
+      "ok": true,
+      "detail": "DTSTART 20321113T064128Z (Soll aus Ortszeit 13.11.2032 07:41:28)"
+    },
+    {
+      "check": "ICS: Maskierung",
+      "ok": true,
+      "detail": "Semikolon, Komma, Backslash und Zeilenumbruch nach dem Entfalten wiederhergestellt"
+    },
+    {
+      "check": "CSV: UTF-8 mit BOM, CRLF",
+      "ok": true,
+      "detail": "ja"
+    },
+    {
+      "check": "CSV: Spaltentitel",
+      "ok": true,
+      "detail": "Ereignis | Zeit UTC | Zeit Ortszeit (Europe/Zurich) | Abstand [°] | Ort Breite WGS84 [°] | Ort Länge WGS84 [°] | Ort Ost LV95 [m] | Ort Nord LV95 [m]"
+    },
+    {
+      "check": "CSV: UTC ↔ Ortszeit",
+      "ok": true,
+      "detail": "3 Zeiten, Zeitversatz wie zoneinfo (Winter +01:00, Sommer +02:00)"
+    },
+    {
+      "check": "CSV: LV95 gegen swisstopo-Näherung",
+      "ok": true,
+      "detail": "4 Orte, grösste Abweichung 0.24 m (Näherung ≈ 1 m)"
+    },
+    {
+      "check": "CSV: LV95 gegen T-01",
+      "ok": true,
+      "detail": "Rechenbeispiel 0.24 m, Projektionszentrum 0.60 m (Toleranz 1,5 m)"
+    },
+    {
+      "check": "CSV: ausserhalb LV95 leer",
+      "ok": true,
+      "detail": "Sydney ohne LV95-Werte"
+    },
+    {
+      "check": "PDF: Kopf, Querverweise, Ende",
+      "ok": true,
+      "detail": "12 Objekte, alle Querverweise zeigen auf ihr Objekt"
+    },
+    {
+      "check": "PDF: Seitenbaum",
+      "ok": true,
+      "detail": "3 Seiten"
+    },
+    {
+      "check": "PDF: Text (WinAnsi)",
+      "ok": true,
+      "detail": "gefunden: Mond über dem Eiger, Höhe, ± ° × « » –, Seite 1 von, Zeit (MEZ)"
+    },
+    {
+      "check": "PDF: Bild",
+      "ok": true,
+      "detail": "JPEG 240 × 160 eingebettet (DCTDecode)"
+    },
+    {
+      "check": "Projekt: Prüfsumme",
+      "ok": true,
+      "detail": "SHA-256 unabhängig gerechnet: 57f7cd2c79538407…"
+    },
+    {
+      "check": "Projekt: Inhalt = Fixture",
+      "ok": true,
+      "detail": "project.with-sessions.v1.json unverändert"
+    },
+    {
+      "check": "Projekt: Hülle",
+      "ok": true,
+      "detail": "format=photoplanner-pro/project-export, exportVersion=1, exportedAt=2026-12-18T10:00:00Z"
+    }
+  ],
+  "allOk": true
+}

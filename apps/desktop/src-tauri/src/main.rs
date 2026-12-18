@@ -8,6 +8,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod dem_store;
+mod exchange;
 mod obstacles;
 mod offline;
 mod planets;
@@ -953,34 +954,6 @@ fn aim_image_point(request: AimRequest) -> CmdResult<AimDirection> {
     })
 }
 
-/// Base64 (Standardalphabet, mit «=») in Bytes.
-fn decode_base64(s: &str) -> Option<Vec<u8>> {
-    let val = |c: u8| -> Option<u32> {
-        Some(match c {
-            b'A'..=b'Z' => c - b'A',
-            b'a'..=b'z' => c - b'a' + 26,
-            b'0'..=b'9' => c - b'0' + 52,
-            b'+' => 62,
-            b'/' => 63,
-            _ => return None,
-        } as u32)
-    };
-    let b = s.trim_end_matches('=').as_bytes();
-    if b.len() % 4 == 1 {
-        return None;
-    }
-    let mut out = Vec::with_capacity(b.len() * 3 / 4);
-    for chunk in b.chunks(4) {
-        let mut n = 0u32;
-        for (i, &c) in chunk.iter().enumerate() {
-            n |= val(c)? << (18 - 6 * i);
-        }
-        let bytes = n.to_be_bytes();
-        out.extend_from_slice(&bytes[1..chunk.len()]);
-    }
-    Some(out)
-}
-
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct ExportRequest {
@@ -996,7 +969,7 @@ struct ExportRequest {
 #[tauri::command]
 async fn export_image(request: ExportRequest) -> CmdResult<usize> {
     tauri::async_runtime::spawn_blocking(move || {
-        let data = decode_base64(&request.data_base64)
+        let data = pp_exchange::base64::decode(&request.data_base64)
             .ok_or_else(|| CommandError::new("E_EXPORT", "Bilddaten nicht lesbar (Base64)"))?;
         let bytes = match &request.metadata {
             Some(m) => pp_photo::export::embed(&data, request.format, m)
@@ -1017,25 +990,6 @@ async fn export_image(request: ExportRequest) -> CmdResult<usize> {
     })
     .await
     .map_err(|e| CommandError::new("E_INTERNAL", e.to_string()))?
-}
-
-#[cfg(test)]
-mod export_tests {
-    use super::decode_base64;
-
-    #[test]
-    fn base64_round_trip() {
-        assert_eq!(decode_base64("TWFu").as_deref(), Some(&b"Man"[..]));
-        assert_eq!(decode_base64("TWE=").as_deref(), Some(&b"Ma"[..]));
-        assert_eq!(decode_base64("TQ==").as_deref(), Some(&b"M"[..]));
-        assert_eq!(decode_base64("").as_deref(), Some(&b""[..]));
-        assert_eq!(
-            decode_base64("iVBORw0KGgo=").as_deref(),
-            Some(&[0x89, b'P', b'N', b'G', 13, 10, 26, 10][..])
-        );
-        assert!(decode_base64("T").is_none());
-        assert!(decode_base64("TW!u").is_none());
-    }
 }
 
 #[derive(Debug, Deserialize)]
@@ -1181,7 +1135,14 @@ fn main() {
             skyquality::lightpollution_import,
             planets::planet_table,
             planets::planet_events_search,
-            planets::planet_events_cancel
+            planets::planet_events_cancel,
+            exchange::export_project_file,
+            exchange::read_project_file,
+            exchange::export_geo_file,
+            exchange::import_geo_file,
+            exchange::export_csv_file,
+            exchange::export_ics_file,
+            exchange::export_pdf_file
         ])
         .run(tauri::generate_context!());
     if let Err(e) = result {

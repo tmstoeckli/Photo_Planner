@@ -49,6 +49,11 @@ Desktop-Shell (`apps/desktop/src-tauri`):
 | `E_PHOTO` | Foto nicht lesbar (Datei fehlt, kein Zugriff) beim Einlesen der EXIF-Daten (PRJ-001); eine Datei ohne EXIF ist kein Fehler |
 | `E_INTERNAL` | Hintergrundrechnung unerwartet abgebrochen (z. B. Finsternissuche); erneut versuchen |
 | `E_EXPORT` | Export des Sucherbilds: Bilddaten ungültig, Metadaten zu gross oder Datei nicht schreibbar |
+| `E_EXCHANGE_INVALID_INPUT` | Export (PRJ-002): Angabe ungültig, z. B. Koordinate ausserhalb des Wertebereichs, Ende vor Beginn, doppelte Kalenderkennung, Bild kein JPEG |
+| `E_EXCHANGE_FORMAT` | Import (PRJ-002): Datei ist kein Projektexport/Projektdokument bzw. kein lesbares GPX/KML, kein UTF-8 oder grösser als 64 MB |
+| `E_EXCHANGE_NEWER_VERSION` | Import (PRJ-002): Exportversion oder Projekt-Schemaversion neuer als diese Programmversion |
+| `E_EXCHANGE_CHECKSUM` | Import (PRJ-002): Prüfsumme des Projektexports stimmt nicht – Datei nach dem Export verändert oder beschädigt; nichts importiert |
+| `E_EXCHANGE_IO` | Import/Export (PRJ-002): Datei nicht lesbar oder nicht schreibbar (Pfad, Rechte); eine Zieldatei wird erst nach vollständigem Schreiben ersetzt |
 
 Seit P3 Etappe 9 kein neuer Code: eine nicht umkehrbare Verzeichnung im Objektivprofil oder in der Kombination und
 ein ungültiges Korrekturprofil melden `E_INVALID_CONTRACT` bzw. `E_OUT_OF_RANGE` mit Feld und Grund.

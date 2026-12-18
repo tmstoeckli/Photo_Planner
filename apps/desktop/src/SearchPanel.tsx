@@ -7,6 +7,8 @@ import { Fragment, useEffect, useState } from "react";
 import type { Result, SearchCandidate, SearchProgress, SearchReport } from "./api.ts";
 import { COMPOSITIONS, DEFAULT_WEIGHTS, SUN_RANGES, type CompositionId, type SearchForm, type SunRangeId } from "./search.ts";
 import { utcToLocalSeconds } from "./timeline.ts";
+import { ExportButtons } from "./ExchangePanel.tsx";
+import { searchCalendar, searchTable } from "./exchange.ts";
 
 const fmt = (v: number, d = 2) => v.toLocaleString("de-CH", { minimumFractionDigits: d, maximumFractionDigits: d });
 const local = (utc: string) => {
@@ -280,6 +282,15 @@ export function SearchPanel(p: Props) {
               {r.explanation.map((e) => (
                 <p key={e}>{e}</p>
               ))}
+            </div>
+          )}
+          {r.candidates.length > 0 && (
+            <div className="row">
+              <ExportButtons
+                name={`Suchtreffer ${p.observerLabel ?? ""}`.trim()}
+                csv={() => searchTable(r)}
+                ics={() => searchCalendar(r, "Suche", new Date().toISOString().slice(0, 19) + "Z")}
+              />
             </div>
           )}
           {r.candidates.length > 0 && (

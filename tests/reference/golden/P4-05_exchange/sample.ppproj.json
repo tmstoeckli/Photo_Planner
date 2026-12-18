@@ -1,0 +1,171 @@
+{
+  "format": "photoplanner-pro/project-export",
+  "exportVersion": 1,
+  "application": "PhotoPlanner Pro",
+  "applicationVersion": "0.1.0",
+  "exportedAt": "2026-12-18T10:00:00Z",
+  "projectSchemaVersion": 1,
+  "projectId": "0d2b6a0e-5a7c-4f1e-8b3a-9c4d2e1f0a01",
+  "projectTitle": "Vollmond hinter Eiger (SYNTHETISCHES BEISPIEL)",
+  "sha256": "57f7cd2c795384079f351ddfc85926c65de2ca2e7e948a066ed85765466bc7ff",
+  "project": {
+    "activeScenarioId": "0d2b6a0e-5a7c-4f1e-8b3a-9c4d2e1f0a05",
+    "cameraRigs": [
+      {
+        "cropMode": "FULL_SENSOR",
+        "distortionProfileId": null,
+        "focalLengthMm": 600,
+        "id": "0d2b6a0e-5a7c-4f1e-8b3a-9c4d2e1f0a04",
+        "label": "Vollformat 36×24 mm, 600 mm",
+        "orientation": "LANDSCAPE",
+        "rollDeg": 0,
+        "schemaVersion": 1,
+        "sensorHeightMm": 24,
+        "sensorWidthMm": 36
+      }
+    ],
+    "category": "Mond",
+    "createdAt": "2026-12-14T10:00:00Z",
+    "description": "Beispielprojekt für Vertragstests. Koordinaten gerundet, keine geprüften Planungsdaten.",
+    "favorite": true,
+    "folder": "Landschaft/Berner Oberland",
+    "id": "0d2b6a0e-5a7c-4f1e-8b3a-9c4d2e1f0a01",
+    "observers": [
+      {
+        "cameraHeightAboveGroundM": 1.6,
+        "groundHeightM": 2061.0,
+        "id": "0d2b6a0e-5a7c-4f1e-8b3a-9c4d2e1f0a02",
+        "label": "Standort A",
+        "latitudeDeg": 46.585,
+        "longitudeDeg": 7.9614,
+        "schemaVersion": 1,
+        "verticalReference": "LN02"
+      }
+    ],
+    "scenarios": [
+      {
+        "cameraRigId": "0d2b6a0e-5a7c-4f1e-8b3a-9c4d2e1f0a04",
+        "composition": {
+          "targetImagePosition": {
+            "x": 0.5,
+            "y": 0.4
+          }
+        },
+        "id": "0d2b6a0e-5a7c-4f1e-8b3a-9c4d2e1f0a05",
+        "label": "Herbst 2027",
+        "observerId": "0d2b6a0e-5a7c-4f1e-8b3a-9c4d2e1f0a02",
+        "schemaVersion": 1,
+        "sourceVersions": {},
+        "targetIds": [
+          "0d2b6a0e-5a7c-4f1e-8b3a-9c4d2e1f0a03"
+        ],
+        "timeWindow": {
+          "displayTimeZone": "Europe/Zurich",
+          "endUtc": "2027-11-30T23:59:59Z",
+          "startUtc": "2027-09-01T00:00:00Z"
+        }
+      }
+    ],
+    "schemaVersion": 1,
+    "searchJobs": [],
+    "sessions": [
+      {
+        "checklist": [
+          {
+            "done": true,
+            "group": "Kamera",
+            "id": "3a7d1c20-0000-4000-8000-0000000000d1",
+            "text": "Akkus geladen"
+          },
+          {
+            "done": false,
+            "id": "3a7d1c20-0000-4000-8000-0000000000d2",
+            "text": "Stirnlampe mit Rotlicht"
+          }
+        ],
+        "displayTimeZone": "Europe/Zurich",
+        "endUtc": "2026-12-24T18:00:00Z",
+        "id": "3a7d1c20-0000-4000-8000-0000000000b1",
+        "label": "Einsatz 24.12. (SYNTHETISCH)",
+        "notes": "Beispiel für Vertragstests.",
+        "photos": [
+          {
+            "captureTimeSource": "EXIF_OFFSET",
+            "captureUtc": "2026-12-24T16:12:30Z",
+            "exif": {
+              "dateTimeOriginal": "2026-12-24T17:12:30",
+              "exposureTimeS": 0.004,
+              "fNumber": 8,
+              "focalLength35mmMm": 560,
+              "focalLengthMm": 560,
+              "gps": {
+                "altitudeM": 2061.4,
+                "directionRef": "TRUE",
+                "gpsUtc": "2026-12-24T16:12:29Z",
+                "imgDirectionDeg": 105.2,
+                "latitudeDeg": 46.585,
+                "longitudeDeg": 7.9614
+              },
+              "heightPx": 6336,
+              "iso": 400,
+              "lensModel": "FE 200-600mm F5.6-6.3 G OSS",
+              "make": "SONY",
+              "model": "ILCE-7RM5",
+              "offsetTimeOriginal": "+01:00",
+              "orientation": 1,
+              "widthPx": 9504
+            },
+            "fileName": "DSC01234.ARW",
+            "id": "3a7d1c20-0000-4000-8000-0000000000c1",
+            "note": "SYNTHETISCH",
+            "path": "D:/Fotos/2026/DSC01234.ARW",
+            "scenarioId": "0d2b6a0e-5a7c-4f1e-8b3a-9c4d2e1f0a05",
+            "sizeBytes": 61234567
+          }
+        ],
+        "scenarioIds": [
+          "0d2b6a0e-5a7c-4f1e-8b3a-9c4d2e1f0a05"
+        ],
+        "startUtc": "2026-12-24T15:00:00Z",
+        "status": "DONE",
+        "timeline": [
+          {
+            "done": true,
+            "id": "3a7d1c20-0000-4000-8000-0000000000e1",
+            "label": "Ankunft am Standort",
+            "utc": "2026-12-24T15:30:00Z"
+          },
+          {
+            "id": "3a7d1c20-0000-4000-8000-0000000000e2",
+            "label": "Mondaufgang hinter dem Eiger",
+            "note": "600 mm, Stativ",
+            "utc": "2026-12-24T16:10:00Z"
+          }
+        ]
+      }
+    ],
+    "tags": [
+      "mond",
+      "eiger"
+    ],
+    "targets": [
+      {
+        "elevation": null,
+        "geometry": {
+          "latitudeDeg": 46.5776,
+          "longitudeDeg": 8.0053,
+          "type": "Point"
+        },
+        "id": "0d2b6a0e-5a7c-4f1e-8b3a-9c4d2e1f0a03",
+        "label": "Eiger Gipfel",
+        "provenance": {
+          "note": "gerundet, ungeprüft",
+          "source": "manuell"
+        },
+        "schemaVersion": 1
+      }
+    ],
+    "title": "Vollmond hinter Eiger (SYNTHETISCHES BEISPIEL)",
+    "updatedAt": "2026-12-14T10:05:00Z"
+  }
+}

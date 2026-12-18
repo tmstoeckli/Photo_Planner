@@ -1245,3 +1245,146 @@ export const photoCalc = (settings: PhotoCalcSettings, context: PhotoCalcContext
       setups: setups.map((s) => ({ rig: CameraRig.parse(s.rig), profiles: s.profiles })),
     },
   });
+
+// ---- Import und Export (PRJ-002, P4 Etappe 2) ----
+
+export interface ExportInfo {
+  format: string;
+  exportVersion: number;
+  application: string;
+  applicationVersion: string;
+  exportedAt: string;
+  projectSchemaVersion: number;
+  projectId: string;
+  projectTitle: string;
+  sha256: string;
+}
+
+export interface ExportResult {
+  bytes: number;
+  info?: ExportInfo;
+}
+
+export interface ProjectFile {
+  /** Projektdokument (kanonische Form); Vertragsprüfung mit `migrateProject`. */
+  projectJson: string;
+  /** Angaben der Hülle; `null` bei einem blossen Projektdokument. */
+  info: ExportInfo | null;
+  notes: string[];
+  /** Fotodateien des Projekts, die auf diesem Rechner fehlen. */
+  missingPhotos: string[];
+}
+
+export type VerticalReferenceId = "ELLIPSOID_WGS84" | "ELLIPSOID_BESSEL_1841" | "LHN95" | "LN02" | "EGM2008" | "UNKNOWN";
+
+export interface GeoPoint {
+  kind: "OBSERVER" | "TARGET";
+  label: string;
+  latitudeDeg: number;
+  longitudeDeg: number;
+  height: { meters: number; reference: VerticalReferenceId } | null;
+  description: string | null;
+}
+
+export interface SightLine {
+  label: string;
+  /** [Breite, Länge] WGS84. */
+  from: [number, number];
+  to: [number, number];
+  description: string | null;
+}
+
+export interface ViewFan {
+  label: string;
+  latitudeDeg: number;
+  longitudeDeg: number;
+  azimuthDeg: number;
+  horizontalFovDeg: number;
+  radiusM: number;
+}
+
+export interface GeoExport {
+  title: string;
+  description: string | null;
+  exportedUtc: string;
+  points: GeoPoint[];
+  lines: SightLine[];
+  fans: ViewFan[];
+}
+
+export interface ImportedPoint {
+  label: string;
+  latitudeDeg: number;
+  longitudeDeg: number;
+  elevationM: number | null;
+  description: string | null;
+  kind: "OBSERVER" | "TARGET" | null;
+}
+
+export interface ImportedPoints {
+  format: string;
+  points: ImportedPoint[];
+  notes: string[];
+}
+
+export type CsvColumn =
+  | { title: string; kind: "TEXT" }
+  | { title: string; kind: "NUMBER"; unit?: string; decimals: number }
+  | { title: string; kind: "TIME" }
+  | { title: string; kind: "POSITION" };
+
+/** Werte je Zeile: Text, Zahl, UTC-Zeit, [Breite, Länge] oder null. */
+export type CsvValue = string | number | [number, number] | null;
+
+export interface CsvTable {
+  columns: CsvColumn[];
+  rows: CsvValue[][];
+}
+
+export type CsvSeparator = "COMMA" | "SEMICOLON";
+
+export interface CsvOptions {
+  separator: CsvSeparator;
+  timeZone: string;
+}
+
+export interface CalendarEvent {
+  uid: string;
+  summary: string;
+  description: string | null;
+  location: string | null;
+  geo: [number, number] | null;
+  startUtc: string;
+  endUtc: string | null;
+  categories: string[];
+}
+
+export interface Calendar {
+  name: string;
+  stampUtc: string;
+  events: CalendarEvent[];
+}
+
+export type ReportBlock =
+  | { type: "HEADING"; text: string }
+  | { type: "PARAGRAPH"; text: string }
+  | { type: "NOTE"; text: string }
+  | { type: "KEY_VALUES"; rows: [string, string][] }
+  | { type: "TABLE"; columns: { title: string; align?: "LEFT" | "RIGHT" }[]; rows: string[][] }
+  | { type: "IMAGE"; jpegBase64: string; caption: string | null; maxHeightMm: number | null };
+
+export interface Report {
+  title: string;
+  subtitle: string | null;
+  footer: string;
+  createdUtc: string;
+  blocks: ReportBlock[];
+}
+
+export const exportProjectFile = (path: string, projectJson: string) => invoke<ExportResult>("export_project_file", { path, projectJson });
+export const readProjectFile = (path: string) => invoke<ProjectFile>("read_project_file", { path });
+export const exportGeoFile = (path: string, format: "GPX" | "KML", data: GeoExport) => invoke<ExportResult>("export_geo_file", { path, format, data });
+export const importGeoFile = (path: string) => invoke<ImportedPoints>("import_geo_file", { path });
+export const exportCsvFile = (path: string, table: CsvTable, options: CsvOptions) => invoke<ExportResult>("export_csv_file", { path, table, options });
+export const exportIcsFile = (path: string, calendar: Calendar) => invoke<ExportResult>("export_ics_file", { path, calendar });
+export const exportPdfFile = (path: string, report: Report) => invoke<ExportResult>("export_pdf_file", { path, report });

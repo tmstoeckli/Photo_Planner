@@ -54,7 +54,8 @@
       "bundledInRelease": true,
       "usedIn": [
         "crates/core/src/coords/lv95.rs",
-        "crates/core/tests/reference_t01_lv95.rs"
+        "crates/core/tests/reference_t01_lv95.rs",
+        "tests/reference/tools/validate_exchange_p4.py"
       ],
       "notes": "Für cm-Genauigkeit wäre REFRAME/NTv2-Gitter nötig (eigener Registereintrag vor Nutzung)."
     },
@@ -72,7 +73,8 @@
       "status": "cleared",
       "bundledInRelease": true,
       "usedIn": [
-        "crates/core/src/time/local.rs"
+        "crates/core/src/time/local.rs",
+        "crates/exchange/src/csv.rs"
       ],
       "notes": "Die TypeScript-Seite nutzt die tzdb der Laufzeit (Intl); Versionen können abweichen."
     },
@@ -142,6 +144,29 @@
         "tests/reference/golden/P4-04_transits_nasa.json"
       ],
       "notes": "Nur Testreferenz (geozentrische Kontaktzeiten auf die Minute, von Hand übertragen), wird nicht mit der Anwendung ausgeliefert. Freigabe des Abrufs durch den Auftraggeber 2026-12-18."
+    },
+    {
+      "id": "xml-schemas-gpx-kml",
+      "name": "Offizielle XML-Schemas GPX 1.1 (TopoGrafix) und KML 2.2 (OGC, mit Atom-Auszug und OASIS xAL 2.0) als Testreferenz",
+      "kind": "dataset",
+      "origin": "https://www.topografix.com/GPX/1/1/gpx.xsd; https://schemas.opengis.net/kml/2.2.0/ogckml22.xsd und atom-author-link.xsd; https://docs.oasis-open.org/election/external/xAL.xsd",
+      "version": "GPX 1.1 (26 665 Byte), OGC KML 2.2.0 (66 132 + 1 973 Byte), xAL 2.0 (74 544 Byte); abgerufen 2026-12-18 (P4-05)",
+      "licence": "OGC-Schema mit Copyright-Vermerk des OGC (2008), GPX-Schema von TopoGrafix ohne Lizenzvermerk, xAL 2.0 von OASIS; Lizenzbedingungen nicht im Einzelnen geprüft (Bestätigung durch den Auftraggeber offen). Nur unverändert als Prüfmittel verwendet.",
+      "attribution": "GPX 1.1 Schema © TopoGrafix; OGC KML 2.2 Schema © Open Geospatial Consortium; xAL 2.0 © OASIS",
+      "offlineCaching": "yes",
+      "redistribution": "yes",
+      "commercialUse": "yes",
+      "status": "open",
+      "bundledInRelease": false,
+      "usedIn": [
+        "tests/reference/schemas/p4-exchange/gpx.xsd",
+        "tests/reference/schemas/p4-exchange/ogckml22.xsd",
+        "tests/reference/schemas/p4-exchange/atom-author-link.xsd",
+        "tests/reference/schemas/p4-exchange/xAL.xsd",
+        "tests/reference/tools/validate_exchange_p4.py",
+        "tests/reference/golden/P4-05_exchange_validation.json"
+      ],
+      "notes": "Nur Testreferenz für PRJ-002 (P4 Etappe 2): Die Exportbeispiele werden mit lxml gegen diese Schemas geprüft; die App liest sie nicht und liefert sie nicht aus. Zusammen rund 170 KB. Freigabe des Downloads durch den Auftraggeber 2026-12-18 («XSD-Schemas + Python-Prüfung»)."
     },
     {
       "id": "iers-eop-user-supplied",

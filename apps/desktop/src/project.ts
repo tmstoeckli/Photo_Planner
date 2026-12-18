@@ -161,7 +161,15 @@ export function viewTarget(plan: PlanState): TargetState | null {
 
 const round = (v: number, digits: number) => Math.round(v * 10 ** digits) / 10 ** digits;
 
-function toObserver(o: ObserverState): Observer {
+function toObserver(o: ObserverState, previous: Observer | undefined): Observer {
+  // Höhenbezug der Datei behalten, solange Ort und Höhe unverändert sind (z. B. LN02 aus einem Import, PRJ-002);
+  // neu gerechnete Höhen stammen aus dem Höhenmodell (EGM2008).
+  const unchanged =
+    previous !== undefined &&
+    previous.verticalReference !== "UNKNOWN" &&
+    previous.groundHeightM === o.groundM &&
+    previous.latitudeDeg === o.latitudeDeg &&
+    previous.longitudeDeg === o.longitudeDeg;
   return {
     schemaVersion: 1,
     id: o.id,
@@ -169,7 +177,7 @@ function toObserver(o: ObserverState): Observer {
     latitudeDeg: o.latitudeDeg,
     longitudeDeg: o.longitudeDeg,
     groundHeightM: o.groundM ?? 0,
-    verticalReference: o.groundM === null ? "UNKNOWN" : "EGM2008",
+    verticalReference: o.groundM === null ? "UNKNOWN" : unchanged ? previous.verticalReference : "EGM2008",
     cameraHeightAboveGroundM: o.cameraHeightM,
   };
 }
@@ -194,7 +202,7 @@ export function toProjectJson(plan: PlanState): string {
 export function buildProject(plan: PlanState): Project {
   const now = nowUtc();
   const base = plan.base;
-  const observers = plan.observers.map(toObserver);
+  const observers = plan.observers.map((o) => toObserver(o, base?.observers.find((b) => b.id === o.id)));
   const targets = plan.targets.map((t) => toTarget(t, base?.targets.find((b) => b.id === t.id)));
   const observerIds = new Set(observers.map((o) => o.id));
   const targetIds = new Set(targets.map((t) => t.id));
@@ -216,7 +224,11 @@ export function buildProject(plan: PlanState): Project {
         observerId: active.id,
         targetIds: targets.map((t) => t.id),
         cameraRigId: plan.rig.id,
-        timeWindow: { startUtc: plan.utc, endUtc: plan.utc, displayTimeZone: DISPLAY_TIME_ZONE },
+        // Zeitfenster der Datei behalten, solange der Zeitpunkt nicht verschoben wurde (PRJ-002, verlustfrei).
+        timeWindow:
+          previous && previous.timeWindow.startUtc === plan.utc
+            ? previous.timeWindow
+            : { startUtc: plan.utc, endUtc: plan.utc, displayTimeZone: previous?.timeWindow.displayTimeZone ?? DISPLAY_TIME_ZONE },
         ...(previous?.composition ? { composition: previous.composition } : {}),
         viewfinder: {
           targetId: vfTarget?.id ?? null,

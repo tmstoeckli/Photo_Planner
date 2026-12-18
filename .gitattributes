@@ -1,3 +1,7 @@
 * text=auto eol=lf
 *.docx binary
 *.png binary
+*.pdf binary
+*.jpg binary
+# Referenzbeispiele P4-05: Bytes unverändert (CRLF in ICS/CSV gehört zum Format, Prüfsummen im Prüfergebnis)
+tests/reference/golden/P4-05_exchange/** -text
