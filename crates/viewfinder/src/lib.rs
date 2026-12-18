@@ -3,7 +3,7 @@
 //! Setzt die Ergebnisse der Fach-Crates zu einer Szene zusammen, die die Oberfläche nur noch
 //! zeichnet: Bildfeld der Kamera, Geländehorizont im Bild, Sonne und Mond massstabsgetreu mit
 //! Verdeckung durch das Gelände, Zielpunkt; optional Sternhimmel ([`sky`]) und Hindernis-Ebenen
-//! Gebäude/Bewuchs ([`obstacles`], TER-004).
+//! Gebäude/Bewuchs ([`obstacles`], TER-004) und Planeten ([`planets`], AST-003).
 //!
 //! Konventionen: Gelände-Höhenwinkel mit terrestrischer Refraktion k, Sonne/Mond mit astronomischer
 //! Refraktion nach Sæmundsson – beides aus dem gewählten Refraktionsmodell (`pp_core::atmosphere`,
@@ -12,6 +12,7 @@
 
 pub mod events;
 pub mod obstacles;
+pub mod planets;
 pub mod sky;
 
 pub use events::{day_events, BodyEvents, DayEvents, TerrainContact};
@@ -204,6 +205,9 @@ pub struct Scene {
     /// die Gerade durch sie ist im Bild der Horizont einer waagrechten Kamera.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub level_line: Option<[ImagePoint; 2]>,
+    /// Planeten (AST-003, seit P4 Etappe 1), wenn angefordert; ergänzt mit [`planets::planet_view`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub planets: Option<planets::PlanetSceneView>,
     /// Mathematischer Horizont als Kurve über das Bild (nur mit Verzeichnung, VIS-002: dort ist er gebogen;
     /// ohne Verzeichnung ist er die Gerade durch `level_line`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -540,6 +544,7 @@ pub fn compose(input: &SceneInput, dem: &dyn ElevationModel) -> CoreResult<Calcu
             lunar_shadow,
             level_line,
             level_horizon,
+            planets: None,
         },
         units: units_map(&[
             ("pointing.azimuthDeg", "deg"),

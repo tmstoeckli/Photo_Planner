@@ -50,7 +50,9 @@ import {
   type ProjectSummary,
   type Result,
   type Scene,
+  BODY_NAMES,
   DEFAULT_SKY_OPTIONS,
+  PLANETS,
   type SkyHit,
   type SkyOptions,
   skyObjectWindow,
@@ -68,6 +70,8 @@ import { terrainEdge } from "./milkyWay.ts";
 import { SkyControls } from "./SkyControls.tsx";
 import { ObstaclePanel } from "./ObstaclePanel.tsx";
 import { EclipsePanel } from "./EclipsePanel.tsx";
+import { PlanetEventPanel, PlanetTablePanel } from "./PlanetPanel.tsx";
+import { parsePlanetOptions, type PlanetOptions } from "./planets.ts";
 import { ProjectBrowser } from "./ProjectBrowser.tsx";
 import { ScenarioPanel } from "./ScenarioPanel.tsx";
 import { SessionsPanel } from "./SessionsPanel.tsx";
@@ -125,6 +129,7 @@ import {
 
 const MAP_CONSENT_KEY = "photoplanner.onlineMapConsent";
 const SKY_OPTIONS_KEY = "photoplanner.skyOptions";
+const PLANET_OPTIONS_KEY = "photoplanner.planetOptions";
 const OBJECT_MIN_ELEVATION_KEY = "photoplanner.objectMinElevationDeg";
 const OBSTACLE_OPTIONS_KEY = "photoplanner.obstacleLayers";
 const fmt = (v: number, d = 2) => v.toLocaleString("de-CH", { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -266,6 +271,12 @@ export function App() {
     localStorage.setItem(OBSTACLE_OPTIONS_KEY, JSON.stringify(o));
   };
   const [obstacleHor, setObstacleHor] = useState<Result<ObstacleHorizon> | null>(null);
+  // Planeten im Sucher und im Horizont (AST-003), lokal gespeichert.
+  const [planetOptions, setPlanetOptions] = useState<PlanetOptions>(() => parsePlanetOptions(localStorage.getItem(PLANET_OPTIONS_KEY)));
+  const changePlanetOptions = (o: PlanetOptions) => {
+    setPlanetOptions(o);
+    localStorage.setItem(PLANET_OPTIONS_KEY, JSON.stringify(o));
+  };
   const [projects, setProjects] = useState<ProjectSummary[]>([]);
   // Projektorganisation (PRJ-001): Eingabetexte für Ordner und Tags (geprüft beim Verlassen des Felds).
   const [folderText, setFolderText] = useState("");
@@ -390,10 +401,11 @@ export function App() {
     const refraction = plan.refraction;
     const sky = { options: skyOptions, targetId: skyTarget?.id ?? null };
     const obstacles = obstacleOptions;
+    const planets = planetOptions.show ? { track: planetOptions.track } : null;
     let cancelled = false;
     const t = setTimeout(() => {
       setBusy(true);
-      computeScene({ camera, target, cameraRig: plan.rig, pointing: null, utc: plan.utc, refraction, sky, obstacles })
+      computeScene({ camera, target, cameraRig: plan.rig, pointing: null, utc: plan.utc, refraction, sky, obstacles, planets })
         .then(async (s) => {
           let res = s;
           // Neigung ausserhalb dessen, was der Kern rechnet (−89° … 89°): auf die Grenze setzen statt kein Bild.
@@ -414,6 +426,7 @@ export function App() {
               refraction,
               sky,
               obstacles,
+              planets,
             });
           }
           // Umgebung: gleiche Ausrichtung, kürzere Brennweite (nur Anzeige im Sucher).
@@ -428,6 +441,7 @@ export function App() {
               refraction,
               sky,
               obstacles,
+              planets,
             });
             wide = { scene: w.value, offset, focal: wideFocal };
           }
@@ -453,7 +467,7 @@ export function App() {
     };
     // Absichtlich nur die Felder, die die Rechnung beeinflussen (nicht Kartenausschnitt/Ebenen).
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [plan.observers, plan.targets, plan.activeObserverId, plan.viewTargetId, plan.offset, plan.rig, plan.utc, plan.refraction, dem, skyOptions, skyTarget, obstacleOptions, offStatus, wideFocal]);
+  }, [plan.observers, plan.targets, plan.activeObserverId, plan.viewTargetId, plan.offset, plan.rig, plan.utc, plan.refraction, dem, skyOptions, skyTarget, obstacleOptions, planetOptions, offStatus, wideFocal]);
 
   // Tagesereignisse von Sonne und Mond am aktiven Standort (AST-001).
   const eventDate = localTime.slice(0, 10);
@@ -1141,6 +1155,7 @@ export function App() {
             : null,
           milkyWay: mwShow.band ? (mwRes?.value.arch ?? null) : null,
           grid: mwShow.grid ? (mwGrid?.grid ?? null) : null,
+          planets: s && sceneUtc === plan.utc ? (s.planets?.planets ?? null) : null,
         }
       : null,
     timeline: events ? { events: events.value, utc: plan.utc, bodies: s && sceneUtc === plan.utc ? s.bodies : null } : null,
@@ -1804,6 +1819,31 @@ export function App() {
                       sectionValue((calcRes?.value.combos.find((x) => x.rigId === plan.rig.id) ?? calcRes?.value.combos[0])?.astro),
                     )}
                   />
+                  <div className="row">
+                    <label className="check" title="Planeten im Sucher und im Horizont 360° (AST-003)">
+                      <input
+                        type="checkbox"
+                        checked={planetOptions.show}
+                        onChange={(e) => changePlanetOptions({ ...planetOptions, show: e.target.checked })}
+                      />{" "}
+                      Planeten
+                    </label>
+                    <label title="Bahn eines Planeten ± 3 h im Sucher">
+                      Bahn
+                      <select
+                        value={planetOptions.track ?? ""}
+                        disabled={!planetOptions.show}
+                        onChange={(e) => changePlanetOptions({ ...planetOptions, track: (e.target.value || null) as PlanetOptions["track"] })}
+                      >
+                        <option value="">keine</option>
+                        {PLANETS.map((b) => (
+                          <option key={b} value={b}>
+                            {BODY_NAMES[b]}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  </div>
                   <ObstaclePanel options={obstacleOptions} onOptions={changeObstacleOptions} view={s.obstacles ?? null} />
                   {sceneRes && <ResultDetails result={sceneRes} />}
                   <p className="muted">
@@ -2001,6 +2041,7 @@ export function App() {
                     }
                     milkyWay={mwShow.band ? (mwRes?.value.arch ?? null) : null}
                     grid={mwShow.grid ? (mwGrid?.grid ?? null) : null}
+                    planets={s && sceneUtc === plan.utc ? (s.planets?.planets ?? null) : null}
                     onAim={aim}
                   />
                   )}
@@ -2046,6 +2087,26 @@ export function App() {
                 </>
               ) : (
                 <p className="muted">Standort und Höhenkachel setzen.</p>
+              )}
+            </section>
+
+            <section className="panel" {...fold("planets")}>
+              <h2>
+                <FoldToggle id="planets" label="Planeten" />
+                Planeten{obs ? ` · ${obs.label}` : ""}
+              </h2>
+              {!layout.isFolded("planets") && (
+                <PlanetTablePanel camera={obs ? groundPoint(obs, obs.cameraHeightM) : null} utc={plan.utc} date={eventDate} onPick={setUtc} />
+              )}
+            </section>
+
+            <section className="panel" {...fold("planetEvents")}>
+              <h2>
+                <FoldToggle id="planetEvents" label="Planetenereignisse" />
+                Planetenereignisse{obs ? ` · ${obs.label}` : ""}
+              </h2>
+              {!layout.isFolded("planetEvents") && (
+                <PlanetEventPanel camera={obs ? groundPoint(obs, obs.cameraHeightM) : null} fromUtc={plan.utc} onPick={setUtc} />
               )}
             </section>
 

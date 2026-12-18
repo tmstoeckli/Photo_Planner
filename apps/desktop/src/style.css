@@ -460,6 +460,27 @@ label.check input {
 .vf-track-moon path {
   stroke: #d6daf5;
 }
+.vf-track-planet path {
+  stroke: #f2c6a0;
+  stroke-dasharray: 4 3;
+}
+.vf-track-planet circle,
+.vf-track-planet text {
+  fill: #f6dcc4;
+}
+/* Planeten (AST-003): Punkt bzw. Scheibe in warmem Weiss, Name daneben. */
+.vf-planet circle {
+  fill: #fff1d6;
+  stroke: #6b4a1f;
+  stroke-width: 0.6px;
+}
+.vf-planet text {
+  font-size: 11px;
+  fill: #ffe9c7;
+  paint-order: stroke;
+  stroke: rgba(0, 0, 0, 0.55);
+  stroke-width: 2px;
+}
 .vf-track-moon circle,
 .vf-track-moon text {
   fill: #e8ebff;
@@ -710,6 +731,14 @@ label.check input {
 .pn-dot-moon {
   fill: #eef0ff;
   stroke: #3d4690;
+}
+.pn-planet circle {
+  fill: #e0a458;
+  stroke: #5b3a10;
+}
+.pn-planet text {
+  font-size: 10px;
+  fill: #8a5a1c;
 }
 .pn-compass {
   font-size: 12px;

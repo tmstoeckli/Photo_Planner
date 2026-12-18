@@ -10,6 +10,7 @@
 mod dem_store;
 mod obstacles;
 mod offline;
+mod planets;
 mod sky;
 mod skyquality;
 
@@ -73,6 +74,7 @@ pub(crate) struct AppState {
     offline: offline::OfflineState,
     sky: sky::SkyCache,
     obstacles: obstacles::ObstacleCache,
+    planets: planets::PlanetSearchControl,
 }
 
 /// Zustand der laufenden Rückwärtssuche (höchstens eine gleichzeitig).
@@ -360,6 +362,28 @@ fn terrain_height(state: tauri::State<'_, AppState>, latitude_deg: f64, longitud
     Ok(dem_read(&state)?.set().elevation_m(latitude_deg, longitude_deg)?)
 }
 
+/// Standort auf dem Gelände; ohne Höhendaten mit Höhe 0 m und Hinweis (Einfluss auf Zeiten und Richtungen am
+/// Himmel klein: Parallaxe, Horizontsenkung nicht enthalten).
+pub(crate) fn camera_or_sea_level(
+    app: &tauri::AppHandle,
+    camera: GroundPoint,
+    notes: &mut Vec<String>,
+) -> CmdResult<GeodeticPosition> {
+    let state = app.state::<AppState>();
+    let dem = dem_read(&state)?;
+    match on_ground(dem.set(), camera) {
+        Ok(c) => Ok(c),
+        Err(_) => {
+            notes.push("Keine Höhendaten am Standort: Höhe 0 m angenommen (Einfluss auf die Zeiten unter 1 s).".into());
+            Ok(GeodeticPosition::from_degrees(
+                camera.latitude_deg,
+                camera.longitude_deg,
+                Height::new(0.0, pp_core::coords::VerticalReference::EllipsoidWgs84)?,
+            )?)
+        }
+    }
+}
+
 /// Punkt auf dem Gelände plus Höhe darüber.
 #[derive(Debug, Clone, Copy, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -643,6 +667,17 @@ struct SceneRequest {
     /// Hindernis-Ebenen (TER-004); fehlt das Feld, zeigt der Sucher keine.
     #[serde(default)]
     obstacles: Option<obstacles::ObstacleOptions>,
+    /// Planeten (AST-003); fehlt das Feld, zeigt der Sucher keine.
+    #[serde(default)]
+    planets: Option<ScenePlanets>,
+}
+
+/// Planeten im Sucher: Bahn eines Planeten (optional).
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct ScenePlanets {
+    /// Planet, dessen Bahn ± 3 h gezeigt wird.
+    track: Option<pp_astro::Body>,
 }
 
 /// Himmel im Sucher: Einstellungen und gesuchtes Objekt.
@@ -703,6 +738,14 @@ async fn scene(app: tauri::AppHandle, request: SceneRequest) -> CmdResult<Calcul
                 });
             }
             result.value.sky = Some(view);
+        }
+        if let Some(p) = request.planets {
+            result.value.planets = Some(pp_viewfinder::planets::planet_view(
+                &input,
+                &result.value,
+                set,
+                p.track,
+            )?);
         }
         if let Some(options) = request.obstacles {
             let h = obstacles::horizon_at(&state, &input.camera, set, options, input.refraction)?;
@@ -1024,23 +1067,7 @@ async fn eclipses(app: tauri::AppHandle, request: EclipseRequest) -> CmdResult<E
         let from = UtcInstant::parse_iso8601(&request.from_utc)?;
         let to = from.plus_seconds(request.years * 365.25 * 86_400.0)?;
         let mut notes = Vec::new();
-        let camera = {
-            let state = app.state::<AppState>();
-            let dem = dem_read(&state)?;
-            match on_ground(dem.set(), request.camera) {
-                Ok(c) => c,
-                Err(_) => {
-                    notes.push(
-                        "Keine Höhendaten am Standort: Höhe 0 m angenommen (Einfluss auf die Zeiten unter 1 s).".into(),
-                    );
-                    GeodeticPosition::from_degrees(
-                        request.camera.latitude_deg,
-                        request.camera.longitude_deg,
-                        Height::new(0.0, pp_core::coords::VerticalReference::EllipsoidWgs84)?,
-                    )?
-                }
-            }
-        };
+        let camera = camera_or_sea_level(&app, request.camera, &mut notes)?;
         notes.push(
             "Selbst gerechnet (SOFA-Ephemeride). Abgleich mit veröffentlichten NASA-Werten: Sonnenfinsternis-Kontakte \
              ± 15 s, Mondfinsternis-Kontakte ± 45 s (Schattenmodell nach Danjon)."
@@ -1091,6 +1118,7 @@ fn main() {
                 offline: offline::OfflineState::open(&dir)?,
                 sky: sky::SkyCache::default(),
                 obstacles: obstacles::ObstacleCache::default(),
+                planets: planets::PlanetSearchControl::default(),
             });
             // Bereits importierte Kacheln im Hintergrund laden (Start nicht blockieren).
             let handle = app.handle().clone();
@@ -1150,7 +1178,10 @@ fn main() {
             skyquality::sky_quality,
             skyquality::milky_way,
             skyquality::sky_object_window,
-            skyquality::lightpollution_import
+            skyquality::lightpollution_import,
+            planets::planet_table,
+            planets::planet_events_search,
+            planets::planet_events_cancel
         ])
         .run(tauri::generate_context!());
     if let Err(e) = result {

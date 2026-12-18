@@ -108,6 +108,8 @@ pub(crate) struct Sighting {
     pub(crate) geometric: V3,
     /// Lichtzeitkorrigierte Entfernung [au].
     pub(crate) distance_au: f64,
+    /// Astrometrische Richtung (Lichtlaufzeit, ohne Aberration), Einheitsvektor.
+    pub(crate) astrometric: V3,
 }
 
 impl ObserverFrame {
@@ -191,7 +193,12 @@ impl ObserverFrame {
         for _ in 0..4 {
             let target = ephemeris.barycentric_position_au(body, (self.tt.0, self.tt.1 - tau_days))?;
             u = sub(target, self.obs_bary);
-            tau_days = norm(u) / C_AU_PER_DAY;
+            let next = norm(u) / C_AU_PER_DAY;
+            let converged = (next - tau_days).abs() < 1e-11; // < 1 µs Lichtlaufzeit
+            tau_days = next;
+            if converged {
+                break;
+            }
         }
         let v_c = scale(self.obs_vel, 1.0 / C_AU_PER_DAY);
         let bm1 = (1.0 - norm(v_c).powi(2)).sqrt();
@@ -200,6 +207,7 @@ impl ObserverFrame {
             apparent,
             geometric: unit(geometric),
             distance_au: norm(u),
+            astrometric: unit(u),
         })
     }
 
@@ -268,16 +276,18 @@ pub fn apparent_topocentric(
         "Elevation ohne atmosphärische Refraktion («airless»).",
     ));
 
-    let bound = match body {
-        Body::Moon => DIRECTION_BOUND_ARCSEC_MOON,
-        Body::Sun => DIRECTION_BOUND_ARCSEC_SUN,
-    };
+    let bound = crate::planets::direction_bound_arcsec(body);
     let ut1_known = eop.ut1_minus_utc_s.is_some();
-    let validated = (VALIDATED_JD_TT.0..VALIDATED_JD_TT.1).contains(&frame.jd_tt);
+    let (period, period_text, test) = if body.is_planet() {
+        (crate::planets::VALIDATED_JD_TT, "1972–2100", "P4-01")
+    } else {
+        (VALIDATED_JD_TT, "2000–2040", "T-03")
+    };
+    let validated = (period.0..period.1).contains(&frame.jd_tt);
     if !validated {
         warnings.push(Warning::new(
             WarningCode::ApproximateModel,
-            "Zeitpunkt ausserhalb des durch Referenztests belegten Zeitraums 2000–2040; Genauigkeit nicht nachgewiesen.",
+            format!("Zeitpunkt ausserhalb des durch Referenztests belegten Zeitraums {period_text}; Genauigkeit nicht nachgewiesen."),
         ));
     }
     let total_bound = if ut1_known {
@@ -286,7 +296,7 @@ pub fn apparent_topocentric(
         bound + UT1_UNKNOWN_BOUND_ARCSEC
     };
     let note = format!(
-        "Richtungsfehler gegen JPL DE441 im Test T-03 ≤ {bound}″ (Ephemeride, 2000–2040){}. \
+        "Richtungsfehler gegen JPL DE441 im Test {test} ≤ {bound}″ (Ephemeride, {period_text}){}. \
          Refraktion nicht enthalten: in Horizontnähe Abweichungen von mehreren Bogenminuten möglich.",
         if ut1_known {
             ""
@@ -301,7 +311,7 @@ pub fn apparent_topocentric(
             status: UncertaintyStatus::Estimated,
             magnitude: Some(total_bound),
             unit: Some("arcsec".into()),
-            note: format!("Nicht belegt (ausserhalb 2000–2040); Wert aus dem belegten Zeitraum übernommen. {note}"),
+            note: format!("Nicht belegt (ausserhalb {period_text}); Wert aus dem belegten Zeitraum übernommen. {note}"),
         }
     };
     Ok(CalculationResult {

@@ -1,0 +1,114 @@
+{
+ "testId": "P4-02",
+ "title": "Planetenereignisse aus JPL Horizons DE441, unabhängig gerechnet (AST-003)",
+ "source": {
+  "provider": "NASA/JPL Horizons API",
+  "ephemeris": [
+   "DE441",
+   "jup365_merged",
+   "mar099",
+   "sat441l"
+  ],
+  "retrieved": "2026-12-18",
+  "settings": "OBSERVER, Zeit UT (JD), APPARENT=AIRLESS, EXTRA_PREC; geo = Erdmittelpunkt, bern = topozentrisch",
+  "register": "jpl-horizons-de441"
+ },
+ "method": "make_planet_events_p4.py: Lagrange-Interpolation 4. Ordnung, Bisektion 0,1 s, Goldener Schnitt",
+ "bern": {
+  "latitudeDeg": 46.948,
+  "longitudeDeg": 7.4474,
+  "heightM": 600.0
+ },
+ "events": {
+  "oppositionMars": {
+   "utc": "2027-02-19T15:50:55.160Z",
+   "latitudeDifferenceDeg": 4.463229671861841,
+   "rateDegPerDay": 1.4061949875401751
+  },
+  "oppositionJupiter": {
+   "utc": "2027-02-11T00:28:47.572Z",
+   "latitudeDifferenceDeg": 1.0539669264209004,
+   "rateDegPerDay": 1.144914229035976
+  },
+  "oppositionSaturn": {
+   "utc": "2027-10-18T00:35:34.121Z",
+   "latitudeDifferenceDeg": -2.7836856358235176,
+   "rateDegPerDay": 1.0716736564895655
+  },
+  "inferiorConjunctionMercury": {
+   "utc": "2027-02-18T16:39:01.928Z",
+   "latitudeDifferenceDeg": 3.7142106992381088,
+   "rateDegPerDay": 2.1375832325102238
+  },
+  "superiorConjunctionVenus": {
+   "utc": "2027-08-12T00:20:53.073Z",
+   "latitudeDifferenceDeg": 1.2460532631241248,
+   "rateDegPerDay": 0.27608358006932576
+  },
+  "conjunctionVenusJupiter": {
+   "utc": "2027-08-26T02:59:41.625Z",
+   "latitudeDifferenceDeg": 0.49487933529996353,
+   "rateDegPerDay": 1.0217399600588806
+  },
+  "conjunctionVenusSaturn": {
+   "utc": "2027-05-07T18:48:04.652Z",
+   "latitudeDifferenceDeg": 0.6050366530109785,
+   "rateDegPerDay": 1.0967463703320846
+  },
+  "conjunctionMoonMars": {
+   "utc": "2027-12-29T11:58:03.215Z",
+   "latitudeDifferenceDeg": 0.5161799675837597,
+   "rateDegPerDay": 11.225802896825826
+  },
+  "greatestElongationVenus": {
+   "utc": "2027-01-03T16:50:48.136Z",
+   "elongationDeg": 46.950206414988614
+  },
+  "transitMercury2019Bern": {
+   "I": "2019-11-11T12:35:34.599Z",
+   "II": "2019-11-11T12:37:15.790Z",
+   "Max": "2019-11-11T15:19:38.755Z",
+   "III": "2019-11-11T18:02:17.314Z",
+   "IV": "2019-11-11T18:03:58.740Z",
+   "minSeparationDeg": 0.019982259954551683
+  },
+  "transitVenus2012Geo": {
+   "I": "2012-06-05T22:09:48.837Z",
+   "II": "2012-06-05T22:27:37.177Z",
+   "Max": "2012-06-06T01:29:36.683Z",
+   "III": "2012-06-06T04:31:35.947Z",
+   "IV": "2012-06-06T04:49:24.287Z",
+   "minSeparationDeg": 0.15399156847694487
+  },
+  "transitMercury2019Geo": {
+   "I": "2019-11-11T12:35:31.201Z",
+   "II": "2019-11-11T12:37:12.626Z",
+   "Max": "2019-11-11T15:19:48.100Z",
+   "III": "2019-11-11T18:02:28.798Z",
+   "IV": "2019-11-11T18:04:10.283Z",
+   "minSeparationDeg": 0.02109310385475541
+  },
+  "occultationMoonMercuryBern": {
+   "Max": "2027-12-28T18:11:36.278Z",
+   "minSeparationDeg": 0.24741685703779118,
+   "I": "2027-12-28T18:09:29.033Z",
+   "IV": "2027-12-28T18:13:37.236Z"
+  },
+  "separationMoonVenus5Bern": {
+   "crossings": [
+    "2027-03-04T12:30:36.943Z"
+   ],
+   "rateDegPerDay": [
+    8.670189710184246
+   ]
+  },
+  "closestVenusJupiterBern": {
+   "utc": "2027-08-26T02:54:59.465Z",
+   "separationDeg": 0.49429340604324373
+  },
+  "closestMoonMarsBern": {
+   "utc": "2027-12-29T12:14:10.506Z",
+   "separationDeg": 0.3254714736286366
+  }
+ }
+}

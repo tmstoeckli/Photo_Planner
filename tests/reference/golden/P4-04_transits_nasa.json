@@ -1,0 +1,21 @@
+{
+ "testId": "P4-04",
+ "title": "Merkur- und Venustransite: geozentrische Kontaktzeiten aus dem NASA-Katalog (AST-003)",
+ "source": {
+  "provider": "NASA Goddard Space Flight Center, F. Espenak: Seven Century Catalog of Mercury Transits / Six Millennium Catalog of Venus Transits",
+  "urls": [
+   "https://eclipse.gsfc.nasa.gov/transit/catalog/MercuryCatalog.html",
+   "https://eclipse.gsfc.nasa.gov/transit/catalog/VenusCatalog.html"
+  ],
+  "retrieved": "2026-12-18",
+  "note": "Zeiten in UT auf die Minute; Kontakte vom Erdmittelpunkt; nur als Testreferenz abgeschrieben (Freigabe 2026-12-18)."
+ },
+ "transits": [
+  {"planet": "mercury", "date": "2016-05-09", "I": "11:12", "II": "11:15", "Max": "14:57", "III": "18:39", "IV": "18:42"},
+  {"planet": "mercury", "date": "2019-11-11", "I": "12:35", "II": "12:37", "Max": "15:20", "III": "18:02", "IV": "18:04"},
+  {"planet": "mercury", "date": "2032-11-13", "I": "06:41", "II": "06:43", "Max": "08:54", "III": "11:05", "IV": "11:07"},
+  {"planet": "mercury", "date": "2039-11-07", "I": "07:17", "II": "07:21", "Max": "08:46", "III": "10:12", "IV": "10:15"},
+  {"planet": "venus", "date": "2004-06-08", "I": "05:13", "II": "05:33", "Max": "08:20", "III": "11:07", "IV": "11:26"},
+  {"planet": "venus", "date": "2012-06-05", "I": "22:09", "II": "22:27", "Max": "2012-06-06 01:29", "III": "2012-06-06 04:32", "IV": "2012-06-06 04:49"}
+ ]
+}

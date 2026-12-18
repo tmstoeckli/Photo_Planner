@@ -16,6 +16,20 @@ pub enum Body {
     Sun,
     /// Mond.
     Moon,
+    /// Merkur (seit P4 Etappe 1, AST-003).
+    Mercury,
+    /// Venus.
+    Venus,
+    /// Mars.
+    Mars,
+    /// Jupiter.
+    Jupiter,
+    /// Saturn.
+    Saturn,
+    /// Uranus.
+    Uranus,
+    /// Neptun.
+    Neptune,
 }
 
 impl Body {
@@ -24,15 +38,94 @@ impl Body {
         match self {
             Body::Sun => "sun",
             Body::Moon => "moon",
+            Body::Mercury => "mercury",
+            Body::Venus => "venus",
+            Body::Mars => "mars",
+            Body::Jupiter => "jupiter",
+            Body::Saturn => "saturn",
+            Body::Uranus => "uranus",
+            Body::Neptune => "neptune",
         }
     }
 
-    /// Mittlerer Radius [m] für den scheinbaren Durchmesser.
+    /// Deutscher Name.
+    pub fn name_de(self) -> &'static str {
+        match self {
+            Body::Sun => "Sonne",
+            Body::Moon => "Mond",
+            Body::Mercury => "Merkur",
+            Body::Venus => "Venus",
+            Body::Mars => "Mars",
+            Body::Jupiter => "Jupiter",
+            Body::Saturn => "Saturn",
+            Body::Uranus => "Uranus",
+            Body::Neptune => "Neptun",
+        }
+    }
+
+    /// Körper aus dem stabilen Bezeichner.
+    pub fn parse(id: &str) -> Option<Body> {
+        Body::ALL.into_iter().find(|b| b.as_str() == id)
+    }
+
+    /// Alle Körper.
+    pub const ALL: [Body; 9] = [
+        Body::Sun,
+        Body::Moon,
+        Body::Mercury,
+        Body::Venus,
+        Body::Mars,
+        Body::Jupiter,
+        Body::Saturn,
+        Body::Uranus,
+        Body::Neptune,
+    ];
+
+    /// Die sieben Planeten (ohne Erde) in der Reihenfolge des Sonnenabstands.
+    pub const PLANETS: [Body; 7] = [
+        Body::Mercury,
+        Body::Venus,
+        Body::Mars,
+        Body::Jupiter,
+        Body::Saturn,
+        Body::Uranus,
+        Body::Neptune,
+    ];
+
+    /// `true` für Merkur bis Neptun.
+    pub fn is_planet(self) -> bool {
+        !matches!(self, Body::Sun | Body::Moon)
+    }
+
+    /// Planetennummer in SOFA `plan94` (1 = Merkur … 8 = Neptun; 3 = Erde-Mond-Schwerpunkt wird nicht benutzt).
+    fn plan94_index(self) -> Option<i32> {
+        match self {
+            Body::Sun | Body::Moon => None,
+            Body::Mercury => Some(1),
+            Body::Venus => Some(2),
+            Body::Mars => Some(4),
+            Body::Jupiter => Some(5),
+            Body::Saturn => Some(6),
+            Body::Uranus => Some(7),
+            Body::Neptune => Some(8),
+        }
+    }
+
+    /// Radius [m] für den scheinbaren Durchmesser.
     /// Sonne: IAU 2015 B3 nominal 695 700 km; Mond: IAU-WGCCRE-Mittelradius 1737,4 km.
+    /// Planeten: Äquatorradius nach IAU WGCCRE 2015 (Archinal u. a. 2018), wie JPL Horizons «Ang-diam»
+    /// (bei Jupiter und Saturn 1-bar-Niveau).
     pub fn mean_radius_m(self) -> f64 {
         match self {
             Body::Sun => 695_700_000.0,
             Body::Moon => 1_737_400.0,
+            Body::Mercury => 2_440_530.0,
+            Body::Venus => 6_051_800.0,
+            Body::Mars => 3_396_190.0,
+            Body::Jupiter => 71_492_000.0,
+            Body::Saturn => 60_268_000.0,
+            Body::Uranus => 25_559_000.0,
+            Body::Neptune => 24_764_000.0,
         }
     }
 }
@@ -61,8 +154,9 @@ pub trait Ephemeris {
     fn barycentric_position_au(&self, body: Body, tt: (f64, f64)) -> CoreResult<V3>;
 }
 
-/// Ephemeride aus den IAU-SOFA-Routinen `moon98` (Mond, Meeus/ELP-basiert) und `epv00`
-/// (Erde, vereinfachte VSOP2000-Lösung). Gültig 1900–2100 (Grenze von `epv00`).
+/// Ephemeride aus den IAU-SOFA-Routinen `moon98` (Mond, Meeus/ELP-basiert), `epv00`
+/// (Erde, vereinfachte VSOP2000-Lösung) und `plan94` (Planeten Merkur bis Neptun, Simon u. a. 1994; seit P4
+/// Etappe 1). Gültig 1900–2100 (Grenze von `epv00`; `plan94` ist für 1000–3000 ausgelegt).
 #[derive(Debug, Clone, Copy, Default)]
 pub struct SofaEphemeris;
 
@@ -77,7 +171,7 @@ impl Ephemeris for SofaEphemeris {
     }
 
     fn version(&self) -> &'static str {
-        "sofars 0.6.3 (IAU SOFA moon98/epv00)"
+        "sofars 0.6.3 (IAU SOFA moon98/epv00/plan94)"
     }
 
     fn earth(&self, tt: (f64, f64)) -> CoreResult<EarthState> {
@@ -106,8 +200,38 @@ impl Ephemeris for SofaEphemeris {
             Body::Sun => crate::vector::sub(earth.barycentric_position_au, earth.heliocentric_position_au),
             // moon98 liefert geozentrisch im GCRS (Achsen wie BCRS)
             Body::Moon => add(earth.barycentric_position_au, sofars::eph::moon98(tt.0, tt.1)[0]),
+            planet => {
+                let sun = crate::vector::sub(earth.barycentric_position_au, earth.heliocentric_position_au);
+                add(sun, plan94_heliocentric_au(planet, tt)?)
+            }
         })
     }
+}
+
+/// Heliozentrische Position eines Planeten [au] aus SOFA `plan94`, gedreht von mittlerem Äquator und
+/// Äquinoktium J2000.0 in die Achsen des GCRS/BCRS (Rahmenversatz IAU 2006, `bp06`; ≈ 0,02″).
+pub fn plan94_heliocentric_au(planet: Body, tt: (f64, f64)) -> CoreResult<V3> {
+    let np = planet.plan94_index().ok_or(CoreError::EphemerisUnavailable {
+        body: "planet",
+        reason: "kein Planet",
+    })?;
+    let (pv, status) = sofars::eph::plan94(tt.0, tt.1, np).map_err(|_| CoreError::EphemerisUnavailable {
+        body: "planet",
+        reason: "plan94: ungültige Planetennummer",
+    })?;
+    if status == 2 {
+        return Err(CoreError::EphemerisUnavailable {
+            body: "planet",
+            reason: "plan94: Kepler-Gleichung nicht konvergiert",
+        });
+    }
+    Ok(crate::vector::mul_t(frame_bias(), pv[0]))
+}
+
+/// Rahmenversatz GCRS → mittleres J2000 (konstant).
+fn frame_bias() -> &'static crate::vector::M3 {
+    static RB: std::sync::OnceLock<crate::vector::M3> = std::sync::OnceLock::new();
+    RB.get_or_init(|| sofars::pnp::bp06(2_451_545.0, 0.0).0)
 }
 
 #[cfg(test)]

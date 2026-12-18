@@ -10,6 +10,8 @@
 //! * [`twilight`]: Dämmerung, goldene/blaue Stunde, frei gewählte Sonnenhöhen (AST-002, Referenz T-06b).
 //! * [`stars`]: scheinbare Örter von Sternen und festen Richtungen (AST-005, ADR-0019).
 //! * [`eclipses`]: Sonnenfinsternisse am Standort und Mondfinsternisse (VIS-004, ADR-0024).
+//! * [`planets`]: Planeten Merkur bis Neptun – Örter, Helligkeit, Durchmesser (AST-003, ADR-0029).
+//! * [`planet_events`]: Ereignisfindung (Opposition, Konjunktionen, Bedeckungen, Transite, Winkelabstände).
 //! * [`refraction`]: Näherung der astronomischen Refraktion (Standardatmosphäre) für den Sucher.
 //!
 //! `apparent_topocentric` liefert «airless»-Elevationen; Refraktion wird separat angewendet.
@@ -19,6 +21,8 @@ pub mod eclipses;
 pub mod ephemeris;
 pub mod events;
 pub mod galactic;
+pub mod planet_events;
+pub mod planets;
 pub mod refraction;
 pub mod stars;
 pub mod topocentric;

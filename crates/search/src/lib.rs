@@ -223,6 +223,12 @@ fn check_polygon(poly: &[Vertex], field: &'static str) -> CoreResult<()> {
 impl SearchRequest {
     /// Prüft den Auftrag.
     pub fn validate(&self) -> CoreResult<()> {
+        if self.body.is_planet() {
+            return Err(CoreError::InvalidContract {
+                contract: "SearchRequest",
+                reason: "Rückwärtssuche nur für Sonne und Mond (Vertrag SearchQuery v1)".into(),
+            });
+        }
         range(self.target.latitude_deg, "target.latitudeDeg", -90.0, 90.0)?;
         range(self.target.longitude_deg, "target.longitudeDeg", -180.0, 180.0)?;
         if let Some(h) = self.target.height_m {

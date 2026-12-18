@@ -21,6 +21,7 @@ import type { ImagePoint, Scene, StarView } from "./api.ts";
 import { DISPLAY_TIME_ZONE } from "./project.ts";
 import { obstacleRuns } from "./obstacles.ts";
 import { deepSkyClass, starColor, starRadius } from "./sky.ts";
+import { planetDotRadius } from "./planets.ts";
 import { DEFAULT_GUIDES, type GuideOptions, guideLines, imageX, imageY } from "./composition.ts";
 import { NO_ZOOM, zx, zy, type Zoom } from "./zoom.ts";
 import type { Crop } from "./crop.ts";
@@ -269,6 +270,53 @@ export function Viewfinder({
             </g>
           );
         })}
+        {scene.planets?.track &&
+          (() => {
+            const t = scene.planets.track;
+            const near = t.points.filter((p) => Math.abs(p.image.u) < 4 && Math.abs(p.image.v) < 4);
+            if (near.length < 2) return null;
+            const d = near
+              .map((p, i) => {
+                const gap = i > 0 && p.offsetMin - near[i - 1]!.offsetMin > 10;
+                return `${i === 0 || gap ? "M" : "L"} ${toX(p.image.u).toFixed(1)},${toY(p.image.v).toFixed(1)}`;
+              })
+              .join(" ");
+            return (
+              <g className="vf-track vf-track-planet">
+                <path d={d} />
+                {near
+                  .filter((p) => p.offsetMin !== 0 && p.offsetMin % 60 === 0)
+                  .map((p) => (
+                    <g key={p.offsetMin}>
+                      <circle cx={toX(p.image.u)} cy={toY(p.image.v)} r={2.5} />
+                      <text x={toX(p.image.u) + 5} y={toY(p.image.v) - 5}>
+                        {p.offsetMin > 0 ? "+" : "−"}
+                        {Math.abs(p.offsetMin / 60)} h
+                      </text>
+                    </g>
+                  ))}
+              </g>
+            );
+          })()}
+        {scene.planets?.planets.map((p) =>
+          p.image && Math.abs(p.image.u) < 1.5 && Math.abs(p.image.v) < 1.5 ? (
+            <g key={p.body} className="vf-planet">
+              {p.radiusMm * pxPerMm > 1.5 ? (
+                <circle cx={toX(p.image.u)} cy={toY(p.image.v)} r={p.radiusMm * pxPerMm} className="vf-planet-disc" />
+              ) : (
+                <circle cx={toX(p.image.u)} cy={toY(p.image.v)} r={planetDotRadius(p.magnitude)} />
+              )}
+              <text x={toX(p.image.u) + Math.max(p.radiusMm * pxPerMm, planetDotRadius(p.magnitude)) + 4} y={toY(p.image.v) - 4}>
+                {p.name}
+              </text>
+              <title>
+                {p.name}
+                {p.magnitude !== null ? ` ${p.magnitude.toLocaleString("de-CH", { maximumFractionDigits: 1, minimumFractionDigits: 1 })} mag` : ""},
+                Durchmesser {p.angularDiameterArcsec.toLocaleString("de-CH", { maximumFractionDigits: 1, minimumFractionDigits: 1 })}″
+              </title>
+            </g>
+          ) : null,
+        )}
         {scene.bodies.map((b) =>
           b.image ? (
             <circle

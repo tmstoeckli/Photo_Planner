@@ -885,6 +885,8 @@ fn body_name(b: Body) -> &'static str {
     match b {
         Body::Moon => "Der Mond",
         Body::Sun => "Die Sonne",
+        // Planeten werden in `validate` abgewiesen.
+        other => other.name_de(),
     }
 }
 

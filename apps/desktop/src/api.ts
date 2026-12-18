@@ -413,6 +413,8 @@ export interface Scene {
   levelLine?: [ImagePoint, ImagePoint];
   /** Mathematischer Horizont als Kurve (nur mit Verzeichnung, VIS-002). */
   levelHorizon?: ImagePoint[];
+  /** Planeten (AST-003), nur wenn mit `planets` angefordert. */
+  planets?: PlanetSceneView;
 }
 
 /** Erdschatten im Sucher (Mondfinsternis). */
@@ -494,6 +496,155 @@ export const exportImage = (path: string, format: "PNG" | "JPEG", dataBase64: st
 
 export const eclipses = (camera: GroundPoint, fromUtc: string, years: number) =>
   invoke<EclipseReport>("eclipses", { request: { camera, fromUtc, years } });
+
+// ---- Planeten (AST-003, P4 Etappe 1) ----
+
+export type PlanetBody = "mercury" | "venus" | "mars" | "jupiter" | "saturn" | "uranus" | "neptune";
+export type AnyBody = "sun" | "moon" | PlanetBody;
+
+export const PLANETS: PlanetBody[] = ["mercury", "venus", "mars", "jupiter", "saturn", "uranus", "neptune"];
+
+export const BODY_NAMES: Record<AnyBody, string> = {
+  sun: "Sonne",
+  moon: "Mond",
+  mercury: "Merkur",
+  venus: "Venus",
+  mars: "Mars",
+  jupiter: "Jupiter",
+  saturn: "Saturn",
+  uranus: "Uranus",
+  neptune: "Neptun",
+};
+
+export interface PlanetPosition {
+  body: PlanetBody;
+  azimuthDeg: number;
+  elevationAirlessDeg: number;
+  raOfDateDeg: number;
+  decOfDateDeg: number;
+  distanceAu: number;
+  heliocentricDistanceAu: number;
+  lightTimeMin: number;
+  angularDiameterArcsec: number;
+  /** Scheinbare Helligkeit [mag]; null ausserhalb des Gültigkeitsbereichs der Formel (Phasenwinkel). */
+  magnitude: number | null;
+  phaseAngleDeg: number;
+  illuminatedFraction: number;
+  elongationDeg: number;
+  eastOfSun: boolean;
+  ringTiltDeg?: number;
+}
+
+export interface PlanetDay {
+  body: PlanetBody;
+  rise: string | null;
+  transit: string | null;
+  transitElevationDeg: number | null;
+  set: string | null;
+}
+
+export interface PlanetTable {
+  positions: Result<PlanetPosition[]>;
+  days: PlanetDay[];
+  notes: string[];
+}
+
+export const planetTable = (camera: GroundPoint, utc: string, date: string, timeZone: string) =>
+  invoke<PlanetTable>("planet_table", { request: { camera, utc, date, timeZone } });
+
+export type PlanetEventKind =
+  | "OPPOSITION"
+  | "SOLAR_CONJUNCTION"
+  | "INFERIOR_CONJUNCTION"
+  | "SUPERIOR_CONJUNCTION"
+  | "GREATEST_ELONGATION_EAST"
+  | "GREATEST_ELONGATION_WEST"
+  | "PLANET_CONJUNCTION"
+  | "MOON_CONJUNCTION"
+  | "OCCULTATION"
+  | "TRANSIT"
+  | "SEPARATION";
+
+export interface PlanetEventOptions {
+  sun: boolean;
+  planets: boolean;
+  moon: boolean;
+  transits: boolean;
+}
+
+export interface BodySight {
+  body: AnyBody;
+  azimuthDeg: number;
+  /** Höhe mit Standardrefraktion [°]. */
+  elevationDeg: number;
+  magnitude?: number;
+}
+
+export interface DiskContact {
+  label: string;
+  utc: string;
+  azimuthDeg: number;
+  elevationDeg: number;
+  sunElevationDeg: number;
+  timeUncertaintyS?: number;
+}
+
+export interface PlanetEvent {
+  kind: PlanetEventKind;
+  bodies: AnyBody[];
+  utc: string;
+  /** Kennwert [°]: Konjunktion = Breitenunterschied (> 0: erster Körper nördlich); Elongation = Abstand zur Sonne; Opposition = Abstand zur Gegenrichtung der Sonne; Bedeckung, Transit, Winkelabstand = engster Abstand. */
+  valueDeg: number;
+  closest?: { utc: string; separationDeg: number };
+  contacts?: DiskContact[];
+  interval?: { start: string; end: string; startOpen: boolean; endOpen: boolean; timeUncertaintyS?: [number, number] };
+  sights: BodySight[];
+  sunElevationDeg: number;
+  timeUncertaintyS?: number;
+  angleUncertaintyArcsec: number;
+}
+
+export interface PlanetEventReport {
+  events: PlanetEvent[];
+  resolution: string[];
+  notes: string[];
+}
+
+export interface SeparationSpec {
+  a: AnyBody;
+  b: AnyBody;
+  angleDeg: number;
+}
+
+export const planetEvents = (
+  camera: GroundPoint,
+  fromUtc: string,
+  years: number,
+  options: PlanetEventOptions,
+  separation: SeparationSpec | null = null,
+) => invoke<PlanetEventReport>("planet_events_search", { request: { camera, fromUtc, years, options, separation } });
+
+export const cancelPlanetEvents = () => invoke<void>("planet_events_cancel");
+
+export interface PlanetView {
+  body: PlanetBody;
+  name: string;
+  azimuthDeg: number;
+  elevationAirlessDeg: number;
+  elevationApparentDeg: number;
+  magnitude: number | null;
+  angularDiameterArcsec: number;
+  illuminatedFraction: number;
+  terrainElevationDeg: number;
+  visibility: Visibility;
+  image: ImagePoint | null;
+  radiusMm: number;
+}
+
+export interface PlanetSceneView {
+  planets: PlanetView[];
+  track?: { body: PlanetBody; points: TrackImagePoint[] };
+}
 
 // ---- Sternhimmel (AST-005, P3 Etappe 2) ----
 
@@ -1000,6 +1151,8 @@ export interface SceneRequest {
   sky?: { options: SkyOptions; targetId: string | null };
   /** Hindernis-Ebenen (TER-004). */
   obstacles?: ObstacleOptions | null;
+  /** Planeten (AST-003): ohne Feld keine; `track` = Planet mit Bahn ± 3 h. */
+  planets?: { track: PlanetBody | null } | null;
 }
 
 export async function scene(request: SceneRequest): Promise<Result<Scene>> {
@@ -1011,6 +1164,7 @@ export async function scene(request: SceneRequest): Promise<Result<Scene>> {
       refraction: RefractionModel.parse(request.refraction ?? STANDARD_REFRACTION),
       sky: request.sky ?? null,
       obstacles: request.obstacles ?? null,
+      planets: request.planets ?? null,
     },
   });
 }

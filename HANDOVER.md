@@ -1,6 +1,6 @@
 # Übergabe – PhotoPlanner Pro
 
-Stand: 2026-12-15 · Branch `main`
+Stand: 2026-12-18 · Branch `main`
 
 ## Wo das Projekt steht
 - **P0 (technische Grundlagen): abgeschlossen.** Rust-Kern (`crates/core`) mit Einheiten,
@@ -162,6 +162,13 @@ Stand: 2026-12-15 · Branch `main`
 - **P4 vorbereitet:** [docs/p4-uebersicht.md](docs/p4-uebersicht.md) mit Anforderungen, Entscheiden vom 2026-12-18
   (ohne neue Daten zuerst; private, nicht-kommerzielle Nutzung; Ordner-Sync) und Etappenplan (8 Etappen).
   Etappe 1 (Planeten, AST-003) beginnt nach der Abnahme von G3.
+- **P4 Etappe 1 abgenommen (Planeten und Konstellationen, AST-003, 2026-12-18):** `pp_astro::planets` (SOFA plan94 in
+  der Kette von Sonne und Mond, Helligkeit nach Mallama & Hilton 2018), `pp_astro::planet_events` (Oppositionen,
+  Konjunktionen nach Länge mit engstem Abstand am Standort, Elongationen, Bedeckungen durch den Mond, Merkur-/Venus-
+  transite, frei definierter Winkelabstand; dokumentierte Suchauflösung und Unsicherheit je Ereignis), Planeten im
+  Sucher und im Horizont 360°, Abschnitte «Planeten» und «Planetenereignisse» im Bereich «Himmel». Referenzen P4-01
+  bis P4-04 (JPL Horizons, NASA-Transite). Bericht: [docs/p4-etappe1-bericht.md](docs/p4-etappe1-bericht.md),
+  [ADR-0029](docs/adr/0029-planeten-ereignisse.md) (akzeptiert, Freigabe 2026-12-18). **Abgenommen 2026-12-18** (Handtest bestanden).
 
 ## Arbeitsweise
 Entwickelt wird **nur auf diesem Rechner** (ADR-0012). Massgebend ist `main` im lokalen Repository;
@@ -169,9 +176,9 @@ keine Pull Requests, keine GitHub-CI. Vor jedem Commit `npm run verify` (alle Pr
 GitHub (`origin`) dient nur als Sicherungskopie (`git push origin main`). P1 Etappe 1+2 liegen auf `main`
 (Commit `2d6dbda`); PR #1 wurde ohne Merge geschlossen.
 
-## Prüfstand (zuletzt lokal ausgeführt 2026-12-17)
-`npm run verify`: Format, Clippy, `cargo test` (306/306), `npm run check`
-(Vitest 94/94 + 108/108, Schema-Drift, Lizenzregister), `npm audit` – alles grün (Stand Abschluss P3). P2 Etappe 1 vom Auftraggeber von Hand geprüft;
+## Prüfstand (zuletzt lokal ausgeführt 2026-12-18)
+`npm run verify`: Format, Clippy, `cargo test` (319/319), `npm run check`
+(Vitest 94/94 + 149/149, Schema-Drift, Lizenzregister), `npm audit` – alles grün (Stand P4 Etappe 1). P2 Etappe 1 vom Auftraggeber von Hand geprüft;
 Etappen 2 bis 5 ebenfalls (App `target/p2/debug/photoplanner-desktop.exe`). Copernicus-Testkacheln liegen lokal in `data/dem/` (git-ignoriert).
 
 ## Offene Punkte

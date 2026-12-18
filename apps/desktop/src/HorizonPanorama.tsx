@@ -13,7 +13,7 @@
  * die Kontakte in «Sonne und Mond» (Kern, feineres Raster).
  */
 import { useState } from "react";
-import type { BodyView, DayEvents, HorizonMask, MilkyWayArch, ObstacleHorizon, SkyGrid, TrackPoint } from "./api.ts";
+import type { BodyView, DayEvents, HorizonMask, MilkyWayArch, ObstacleHorizon, PlanetView, SkyGrid, TrackPoint } from "./api.ts";
 import { bandQuads, tileRect, tileTitle, wrappedPolygons, wrapRuns } from "./milkyWay.ts";
 import { edgeText, obstacleAt, obstacleRuns } from "./obstacles.ts";
 import { localTime } from "./SkyEvents.tsx";
@@ -86,12 +86,14 @@ interface Props {
   milkyWay?: MilkyWayArch | null;
   /** Panorama-Raster am Himmel, falls eingeschaltet. */
   grid?: SkyGrid | null;
+  /** Planeten (AST-003) zur eingestellten Zeit, falls eingeschaltet. */
+  planets?: PlanetView[] | null;
   onAim: (azimuthDeg: number) => void;
 }
 
 const COMPASS = ["N", "NO", "O", "SO", "S", "SW", "W", "NW"];
 
-export function HorizonPanorama({ mask, obstacles = null, events, bodies, targets, view, milkyWay = null, grid = null, onAim }: Props) {
+export function HorizonPanorama({ mask, obstacles = null, events, bodies, targets, view, milkyWay = null, grid = null, planets = null, onAim }: Props) {
   // G2: Azimut vergrössern (Mausrad, Knöpfe, bis 10°), Ziehen verschiebt, Klick ohne Ziehen richtet den Sucher aus.
   const z = useAxisZoom(10 / 360);
   const [hover, setHover] = useState<number | null>(null);
@@ -267,6 +269,21 @@ export function HorizonPanorama({ mask, obstacles = null, events, bodies, target
         {bodies?.map((b) => (
           <circle key={b.body} className={`pn-dot-${b.body}`} cx={x(b.azimuthDeg)} cy={y(b.elevationApparentDeg)} r={b.body === "sun" ? 6 : 5} />
         ))}
+        {planets
+          ?.filter((p) => p.elevationApparentDeg > lo && p.elevationApparentDeg < hi)
+          .map((p) => (
+            <g key={p.body} className={`pn-planet ${p.visibility === "HIDDEN" ? "pn-hidden" : ""}`}>
+              <circle cx={x(p.azimuthDeg)} cy={y(p.elevationApparentDeg)} r={3} />
+              <text x={x(p.azimuthDeg) + 5} y={y(p.elevationApparentDeg) - 4}>
+                {p.name}
+              </text>
+              <title>
+                {p.name}: Azimut {fmt(p.azimuthDeg)}°, Höhe {fmt(p.elevationApparentDeg)}°
+                {p.magnitude !== null ? `, ${fmt(p.magnitude)} mag` : ""}
+                {p.visibility === "HIDDEN" ? " (hinter dem Gelände)" : ""}
+              </title>
+            </g>
+          ))}
         {milkyWay && (
           <g className="pn-mw-marks">
             <g className={`pn-mw-center ${milkyWay.center.visible ? "" : "pn-hidden"}`}>
