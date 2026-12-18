@@ -20,6 +20,8 @@ import {
 } from "./exchange.ts";
 import { buildProject, fromProjectJson, newPlan, type PlanState } from "./project.ts";
 import { jobPercent, jobStatusText } from "./JobsPanel.tsx";
+import { ageText, attentionText, parseQuota, providerSettingsFrom, usageText } from "./DataPanel.tsx";
+import type { DataSet, ProviderView } from "./api.ts";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 const fixtures = join(root, "tests", "contracts", "valid");
@@ -275,6 +277,8 @@ describe("Anfragen an den Kern (Brücke zu Rust)", () => {
       csvOptions: { separator: "SEMICOLON", timeZone: "Europe/Zurich" },
       reminder,
       remindersCalendar: remindersCalendar([{ ...reminder, createdAt: stamp, dismissedAt: null }], stamp),
+      providerSettings: providerSettingsFrom(true, "1", "80"),
+      lifecycleRules: { expiringDays: 30, basemapStaleDays: 2 },
     };
     const file = join(root, "tests", "contracts", "desktop", "exchange-requests.json");
     const text = JSON.stringify(requests, null, 2) + "\n";
@@ -327,5 +331,50 @@ describe("Suchaufträge und Erinnerungen (SRCH-004)", () => {
     expect(cal.events).toHaveLength(1);
     expect(cal.events[0]?.alarmsMinutesBefore).toEqual([1440]);
     expect(cal.events[0]?.startUtc).toBe("2027-02-20T16:52:10Z");
+  });
+});
+
+describe("Daten und Dienste (OFF-003, EXT-001)", () => {
+  const set = (state: DataSet["state"]): DataSet => ({
+    id: state,
+    label: state,
+    category: "PACKAGE",
+    registerId: "x",
+    version: "v",
+    dataDate: null,
+    ageDays: null,
+    validUntil: null,
+    state,
+    reason: "",
+    fallback: "",
+    update: null,
+    sizeBytes: null,
+  });
+  it("Hinweis nur bei abgelaufenen, veralteten oder bald ablaufenden Daten", () => {
+    expect(attentionText([set("CURRENT"), set("UNLIMITED")])).toBeNull();
+    expect(attentionText([set("EXPIRED"), set("STALE"), set("STALE"), set("EXPIRING")])).toBe("Daten: 1 abgelaufen, 2 veraltet, 1 läuft bald ab");
+  });
+  it("Alter in Worten", () => {
+    expect(ageText(null)).toBe("–");
+    expect(ageText(0)).toBe("heute");
+    expect(ageText(3)).toBe("3 Tage");
+    expect(ageText(400)).toBe("13 Monate");
+    expect(ageText(3700)).toBe("10 Jahre");
+  });
+  it("Kontingent und Warnschwelle aus den Eingaben", () => {
+    expect(parseQuota("")).toBeNull();
+    expect(parseQuota(" 25 ")).toBe(25);
+    expect(parseQuota("0")).toBe("invalid");
+    expect(parseQuota("1.5")).toBe("invalid");
+    expect(providerSettingsFrom(false, "", "50")).toEqual({ enabled: false, dailyQuota: null, warnAtFraction: 0.5 });
+    expect(() => providerSettingsFrom(true, "x", "80")).toThrow();
+    expect(() => providerSettingsFrom(true, "1", "0")).toThrow();
+  });
+  it("Zählung in Worten", () => {
+    const p = { counted: true, usedToday: 1, settings: { enabled: true, dailyQuota: 1, warnAtFraction: 0.8 } } as ProviderView;
+    expect(usageText(p)).toBe("1 von 1 Abrufen heute");
+    expect(usageText({ ...p, settings: { ...p.settings, dailyQuota: null } })).toBe("1 Abruf heute (ohne Grenze)");
+    expect(usageText({ ...p, usedToday: 3, settings: { ...p.settings, dailyQuota: null } })).toBe("3 Abrufe heute (ohne Grenze)");
+    expect(usageText({ ...p, counted: false })).toContain("nicht gezählt");
   });
 });

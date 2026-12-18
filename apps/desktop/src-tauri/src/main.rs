@@ -7,6 +7,7 @@
 // Unter Windows im Release kein zusätzliches Konsolenfenster.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod data;
 mod dem_store;
 mod exchange;
 mod jobs;
@@ -345,7 +346,15 @@ async fn dem_import(app: tauri::AppHandle, path: String) -> CmdResult<dem_store:
         .dem
         .write()
         .map_err(|_| CommandError::new("E_DEM_STORE", "Höhenmodell ist gesperrt"))?;
-    dem.insert(name, grid)?;
+    let version = grid.source().version;
+    dem.insert(name.clone(), grid)?;
+    pp_offline::datalog::append(
+        state.offline.store().root(),
+        pp_offline::datalog::Action::Import,
+        &name,
+        &format!("Höhenkachel {name}"),
+        &format!("importiert ({version})"),
+    );
     Ok(dem.status())
 }
 
@@ -998,7 +1007,12 @@ fn main() {
                 database_path,
                 dem: RwLock::new(dem_store::DemStore::default()),
                 jobs: jobs::JobControl::default(),
-                offline: offline::OfflineState::open(&dir)?,
+                offline: {
+                    let o = offline::OfflineState::open(&dir)?;
+                    // OFF-003/EXT-001: Zählung der Dienste, geladene Schaltsekundentabelle.
+                    data::init(o.store());
+                    o
+                },
                 sky: sky::SkyCache::default(),
                 obstacles: obstacles::ObstacleCache::default(),
                 planets: planets::PlanetSearchControl::default(),
@@ -1009,6 +1023,15 @@ fn main() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            data::data_inventory,
+            data::data_set_rules,
+            data::data_log,
+            data::providers_status,
+            data::provider_set,
+            data::credential_set,
+            data::credential_delete,
+            data::leap_seconds_update,
+            data::leap_seconds_import,
             eclipses,
             aim_image_point,
             sky_grid,

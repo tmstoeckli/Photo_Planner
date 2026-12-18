@@ -42,6 +42,7 @@ import {
   dueReminders,
   dismissReminder,
   saveReminder,
+  dataInventory,
   type JobStatus,
   type Reminder,
   type SearchJobSummary,
@@ -94,6 +95,7 @@ import { nightDate, offsetFor, trailFromAstro } from "./sky.ts";
 import { MapView, MAP_STYLE_URL, type MapPoint, type SightLine } from "./MapView.tsx";
 import { SearchPanel } from "./SearchPanel.tsx";
 import { OfflinePanel } from "./OfflinePanel.tsx";
+import { DataPanel, attentionText, type BasemapUpdate } from "./DataPanel.tsx";
 import { PlaceSearch } from "./PlaceSearch.tsx";
 import { foldAttrs, FoldToggle, ThemeSelect, useFold, useLayout, WORKSPACES } from "./layout.tsx";
 import { BASEMAP_MODE_KEY, loadBasemapMode, offlineStyle, tileBase, type BasemapMode, type BBox, type OfflineStatus } from "./offline.ts";
@@ -236,6 +238,14 @@ export function App() {
   const [dem, setDem] = useState<DemStatus | null>(null);
   const [basemapMode, setBasemapMode] = useState<BasemapMode>(loadBasemapMode);
   const [offStatus, setOffStatus] = useState<OfflineStatus | null>(null);
+  // OFF-003: Hinweis auf abgelaufene/veraltete Daten; Vorgabe für das Neuladen einer Grundkarte.
+  const [dataHint, setDataHint] = useState<string | null>(null);
+  const [offlinePreset, setOfflinePreset] = useState<(BasemapUpdate & { nonce: number }) | null>(null);
+  useEffect(() => {
+    void dataInventory()
+      .then((i) => setDataHint(attentionText(i.datasets)))
+      .catch(() => undefined);
+  }, [offStatus]);
   const [mapBounds, setMapBounds] = useState<BBox | null>(null);
   const [sceneRes, setSceneRes] = useState<Result<Scene> | null>(null);
   // Sternhimmel im Sucher (AST-005): Einstellungen lokal gespeichert, gewähltes Objekt nur in der Sitzung.
@@ -1752,6 +1762,14 @@ export function App() {
 
       <main className={`content ws-${ws}`}>
         <DueReminders due={due} onDismiss={(id) => void dismissReminder(id).then(refreshReminders)} />
+        {dataHint && ws !== "settings" && (
+          <p className="data-hint warnings" role="status">
+            {dataHint} –{" "}
+            <button type="button" className="link" onClick={() => layout.setWorkspace("settings")}>
+              Einstellungen › Daten
+            </button>
+          </p>
+        )}
         <div className="split" hidden={!mapShown}>
           <div className="split-map" style={{ height: `${layout.prefs.mapVh}vh` }}>
           <div className="map-wrap">
@@ -2522,6 +2540,12 @@ export function App() {
                 setOffStatus(s);
                 void refreshDem();
               }}
+              preset={offlinePreset}
+            />
+            <DataPanel
+              packages={offStatus?.packages ?? []}
+              onUpdateBasemap={(u) => setOfflinePreset({ ...u, nonce: Date.now() })}
+              onChanged={(i) => setDataHint(attentionText(i.datasets))}
             />
 
           </>

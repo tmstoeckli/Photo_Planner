@@ -81,18 +81,17 @@ pub fn time_scales(instant: UtcInstant, ut1_minus_utc_s: Option<f64>) -> CoreRes
         warnings.push(Warning::new(
             WarningCode::LeapSecondTableExpired,
             format!(
-                "Die Schaltsekundentabelle ({}) ist nur bis {:04}-{:02}-{:02} bestätigt. \
-                 Eine später angekündigte Schaltsekunde würde TT um 1 s verschieben.",
-                leap_seconds::TABLE_VERSION,
-                leap_seconds::VALID_UNTIL.0,
-                leap_seconds::VALID_UNTIL.1,
-                leap_seconds::VALID_UNTIL.2
+                "Die Schaltsekundentabelle ({}) ist nur bis {} bestätigt. \
+                 Eine später angekündigte Schaltsekunde würde TT um 1 s verschieben. \
+                 Aktualisieren unter Einstellungen › Daten.",
+                leap_seconds::table_version(),
+                leap_seconds::current().valid_until_iso()
             ),
         ));
     }
     let mut sources = vec![DataSourceRef {
         id: "iers-leap-seconds".into(),
-        version: leap_seconds::TABLE_VERSION.into(),
+        version: leap_seconds::table_version(),
     }];
     if ut1_minus_utc_s.is_some() {
         sources.push(DataSourceRef {
@@ -175,8 +174,11 @@ mod tests {
 
     #[test]
     fn warns_beyond_table_validity() {
-        let t = UtcInstant::parse_iso8601("2027-01-01T00:00:00Z").expect("gültig");
+        let t = UtcInstant::parse_iso8601("2027-06-28T00:00:00Z").expect("gültig");
         let r = time_scales(t, None).expect("ok");
         assert_eq!(r.warnings[0].code, WarningCode::LeapSecondTableExpired);
+        assert!(r.warnings[0].message.contains("2027-06-28"));
+        let before = UtcInstant::parse_iso8601("2027-06-27T23:59:59Z").expect("gültig");
+        assert!(time_scales(before, None).expect("ok").warnings.is_empty());
     }
 }

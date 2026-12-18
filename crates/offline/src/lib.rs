@@ -9,15 +9,22 @@
 //! * [`copernicus`]: Kachelnamen und Adressen des Copernicus DEM GLO-30 (AWS Open Data).
 //! * [`relief`]: Schummerung und Höhenlinien als PNG-Kacheln aus dem lokalen Höhenmodell.
 //! * [`canopy`]: Gebietsauszug der Vegetationshöhe (ETH Global Canopy Height, Range-Anfragen, TER-004).
+//! * [`providers`]: Online-Dienste mit Freigabe, Tageskontingent und Ersatz (EXT-001, P4 Etappe 4).
+//! * [`datalog`]: Aktualisierungsprotokoll; [`lifecycle`]: Datenübersicht mit Alter und Gültigkeit;
+//!   [`leapseconds`]: Schaltsekundentabelle als Paket (OFF-003, P4 Etappe 4).
 //!
 //! Netzwerk wird nur in [`fetch`] benutzt und nur, wenn die Oberfläche einen Download auslöst.
 
 pub mod canopy;
 pub mod copernicus;
+pub mod datalog;
 pub mod fetch;
 pub mod jobs;
+pub mod leapseconds;
+pub mod lifecycle;
 pub mod lightpollution;
 pub mod pmtiles;
+pub mod providers;
 pub mod relief;
 pub mod stars;
 pub mod store;

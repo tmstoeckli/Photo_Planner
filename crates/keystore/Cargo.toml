@@ -1,0 +1,23 @@
+[package]
+name = "pp-keystore"
+description = "PhotoPlanner Pro – API-Schlüssel in der Windows-Anmeldeinformationsverwaltung (EXT-001)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+thiserror = "2"
+
+# Bereits über Tauri im Projekt (Cargo.lock); hier nur das Merkmal für die Anmeldeinformationsverwaltung.
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security_Credentials"] }
+
+# Eigene Lints statt `workspace = true`: Der Workspace verbietet `unsafe` ganz («forbid»). Dieser Crate braucht
+# es für vier Systemaufrufe (CredWriteW, CredReadW, CredDeleteW, CredFree) und erlaubt es nur dort (ADR-0032).
+[lints.rust]
+unsafe_code = "deny"
+missing_docs = "warn"
+
+[lints.clippy]
+unwrap_used = "warn"

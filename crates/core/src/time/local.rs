@@ -139,6 +139,11 @@ pub fn local_to_utc(local: NaiveDateTime, zone: TimeZoneId, policy: AmbiguityPol
     }
 }
 
+/// Version der eingebetteten IANA-Zeitzonendatenbank (z. B. `2025b`; Datenregister `iana-tzdb`).
+pub fn tzdb_version() -> &'static str {
+    chrono_tz::IANA_TZDB_VERSION
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

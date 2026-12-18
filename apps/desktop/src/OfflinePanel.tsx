@@ -42,6 +42,8 @@ interface Props {
   center: { latitudeDeg: number; longitudeDeg: number } | null;
   /** Nach jeder Änderung am Paketbestand (Karte/Höhenmodell neu laden). */
   onChanged: (s: OfflineStatus) => void;
+  /** Vorgabe aus «Daten › Aktualisieren» (Grundkarte gleiches Gebiet, gleicher Zoom); `nonce` löst sie aus. */
+  preset?: { bbox: BBox; regionName: string; maxZoom: number; nonce: number } | null;
 }
 
 const errText = (e: unknown) => (typeof e === "object" && e && "message" in e ? String((e as { message: unknown }).message) : String(e));
@@ -91,6 +93,23 @@ export function OfflinePanel(p: Props) {
     // Nur beim Öffnen.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Vorgabe übernehmen: nur Grundkarte, gleiches Gebiet und Zoom (ersetzt das Paket gleicher ID).
+  const presetNonce = p.preset?.nonce;
+  useEffect(() => {
+    if (!p.preset) return;
+    setBbox(p.preset.bbox);
+    setRegionName(p.preset.regionName);
+    setMaxZoom(p.preset.maxZoom);
+    setDem(false);
+    setBasemap(true);
+    setStars(false);
+    setCanopy(false);
+    setPlan(null);
+    document.getElementById("offline-panel")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    // Nur bei einer neuen Vorgabe.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [presetNonce]);
 
   const running = progress?.running ?? false;
   useEffect(() => {
@@ -196,7 +215,7 @@ export function OfflinePanel(p: Props) {
 
   const u = status?.usage;
   return (
-    <section className="panel offline" {...useFold("offline")}>
+    <section className="panel offline" id="offline-panel" {...useFold("offline")}>
       <h2>
         <FoldToggle id="offline" label="Offline-Pakete" />
         Offline-Pakete

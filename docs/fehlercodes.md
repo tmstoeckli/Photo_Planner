@@ -26,6 +26,12 @@ nicht auf Meldungstexte.
 | `E_SEARCH_BUSY` | es läuft bereits eine Rückwärtssuche (höchstens eine gleichzeitig) – seit P4 Etappe 3 nicht mehr vergeben: Suchen laufen als Aufträge in der Warteschlange (ADR-0031) |
 | `E_SEARCH_JOB` | Suchauftrag oder Erinnerung (SRCH-004): nicht gefunden, unzulässiger Zustandswechsel (z. B. Fortsetzen eines fertigen Auftrags, Löschen eines rechnenden), gespeicherter Stand unlesbar, Erinnerung nach dem Termin |
 | `E_DOWNLOAD` | Download fehlgeschlagen oder unterbrochen (Netz, Server); ein neuer Versuch setzt fort |
+| `E_PROVIDER_UNKNOWN` | Abruf an einen Server, der keinem Online-Dienst der App (Daten- und Lizenzregister) zugeordnet ist, wird abgewiesen (EXT-001/EXT-002) |
+| `E_PROVIDER_DISABLED` | Online-Dienst ist unter Einstellungen › Online-Dienste ausgeschaltet; die Meldung nennt den Ersatz |
+| `E_QUOTA_EXHAUSTED` | Tageskontingent eines Online-Dienstes erschöpft (Abrufe je UTC-Tag); die Meldung nennt den Ersatz |
+| `E_PROVIDER` | Einstellungen der Online-Dienste oder Regeln der Datenübersicht unlesbar oder ungültig |
+| `E_LEAP_TABLE` | Schaltsekundendatei (IERS `Leap_Second.dat`) unlesbar, widerspricht der eingebauten Tabelle oder ist älter als die verwendete |
+| `E_KEYSTORE` | Windows-Anmeldeinformationsverwaltung: Schlüssel nicht speicher-, les- oder löschbar, ungültige Dienst-ID oder leerer Schlüssel |
 | `E_DOWNLOAD_NOT_FOUND` | Datei beim Anbieter nicht vorhanden |
 | `E_DOWNLOAD_BUSY` | es läuft bereits ein Download, oder die Aktion ist während eines Downloads gesperrt |
 | `E_CHECKSUM` | Grösse oder Prüfsumme der geladenen Datei stimmt nicht; die Datei wird verworfen |

@@ -8,7 +8,7 @@
       "name": "Schaltsekunden TAI−UTC",
       "kind": "constants",
       "origin": "IERS Earth Orientation Center, Bulletin C",
-      "version": "IERS Bulletin C 70 (2025-07)",
+      "version": "IERS Bulletin C 72 (2026-07); zur Laufzeit aktualisierbar (Paket iers.leap-seconds)",
       "licence": "Faktenwerte (Zeitstandard); Quellenangabe IERS",
       "attribution": "IERS Bulletin C",
       "offlineCaching": "yes",
@@ -17,9 +17,12 @@
       "status": "cleared",
       "bundledInRelease": true,
       "usedIn": [
-        "crates/core/src/time/leap_seconds.rs"
+        "apps/desktop/src-tauri/src/data.rs",
+        "crates/core/src/time/leap_seconds.rs",
+        "crates/offline/src/leapseconds.rs",
+        "tests/reference/golden/P4-06_iers/Leap_Second.dat"
       ],
-      "notes": "Gültigkeit im Code bis 2026-06-28 hinterlegt; danach Warnung LEAP_SECOND_TABLE_EXPIRED. Aktualisierung bei jedem neuen Bulletin C nötig."
+      "notes": "Eingebaute Tabelle seit P4 Etappe 4 auf Bulletin C 72 (gültig bis 2027-06-28; Datei Leap_Second.dat vom 2026-07-06, SHA-256 6cb6f5d4…68d7, als Referenz unter tests/reference/golden/P4-06_iers/). Danach Warnung LEAP_SECOND_TABLE_EXPIRED. P4 Etappe 4 (Auftraggeber 2026-12-18: «Ja, als aktualisierbaren Datensatz»): die App lädt https://hpiers.obspm.fr/iers/bul/bulc/Leap_Second.dat nur nach Bestätigung (Einstellungen › Daten), prüft sie gegen die eingebaute Tabelle und übernimmt sie als Paket mit Ablaufdatum; Import aus Datei möglich. Abrufe laufen über die Dienstzählung (EXT-001)."
     },
     {
       "id": "geodetic-constants",
@@ -759,6 +762,13 @@
       "name": "mutate_once",
       "version": "0.1.2",
       "licence": "BSD-2-Clause",
+      "scope": "runtime"
+    },
+    {
+      "ecosystem": "cargo",
+      "name": "windows-sys",
+      "version": "0.61 (Merkmale Win32_Foundation, Win32_Security_Credentials)",
+      "licence": "MIT OR Apache-2.0",
       "scope": "runtime"
     }
   ],

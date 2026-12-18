@@ -60,6 +60,7 @@ impl RangeSource for HttpSource {
         if length == 0 {
             return Ok(Vec::new());
         }
+        crate::providers::admit(&self.url)?;
         let r = self
             .agent
             .get(&self.url)
@@ -200,6 +201,7 @@ impl<S: RangeSource> Seek for RangeReader<S> {
 
 /// Ganze (kleine) Datei laden.
 pub fn get(url: &str) -> OfflineResult<Vec<u8>> {
+    crate::providers::admit(url)?;
     let r = agent().get(url).call().map_err(net)?;
     let mut buf = Vec::new();
     r.into_reader()
@@ -266,6 +268,7 @@ pub fn http_date_to_iso(v: &str) -> Option<String> {
 
 /// Fragt Grösse und ETag ab. `Ok(None)`, wenn die Datei nicht existiert (z. B. Meereskachel).
 pub fn head(url: &str) -> OfflineResult<Option<RemoteInfo>> {
+    crate::providers::admit(url)?;
     match agent().head(url).call() {
         Ok(r) => {
             let size_bytes = r
@@ -340,6 +343,7 @@ pub fn download_file(
         have = 0;
     }
     if have < expected.size_bytes {
+        crate::providers::admit(url)?;
         let mut req = agent().get(url);
         if have > 0 {
             req = req.set("Range", &format!("bytes={have}-"));

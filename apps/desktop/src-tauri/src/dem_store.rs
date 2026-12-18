@@ -82,6 +82,15 @@ impl DemStore {
             .collect()
     }
 
+    /// Selbst importierte Kacheln mit Quellversion (Datenübersicht).
+    pub fn imports_with_version(&self) -> Vec<(String, String)> {
+        self.origins
+            .iter()
+            .filter(|(_, o)| *o == "import")
+            .filter_map(|(n, _)| self.tiles.get(n).map(|g| (n.clone(), g.source().version)))
+            .collect()
+    }
+
     /// Hat eine Kachel dieses Namens.
     pub fn contains(&self, name: &str) -> bool {
         self.tiles.contains_key(name)

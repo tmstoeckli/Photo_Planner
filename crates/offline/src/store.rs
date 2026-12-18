@@ -273,6 +273,14 @@ impl PackageStore {
         std::fs::create_dir_all(&trash)?;
         let old = trash.join(format!("{}-{}", manifest.id, now_suffix()));
         let replaced = target.exists();
+        let old_date = if replaced {
+            std::fs::read(target.join("manifest.json"))
+                .ok()
+                .and_then(|b| serde_json::from_slice::<Manifest>(&b).ok())
+                .map(|m| m.data_date)
+        } else {
+            None
+        };
         if replaced {
             std::fs::rename(&target, &old)?;
         }
@@ -286,6 +294,18 @@ impl PackageStore {
         if replaced {
             let _ = std::fs::remove_dir_all(&old);
         }
+        let day = |s: &str| s.get(..10).unwrap_or(s).to_string();
+        let (action, detail) = match old_date {
+            Some(o) => (
+                crate::datalog::Action::Replace,
+                format!("Datenstand {} → {}", day(&o), day(&manifest.data_date)),
+            ),
+            None => (
+                crate::datalog::Action::Install,
+                format!("Datenstand {}", day(&manifest.data_date)),
+            ),
+        };
+        crate::datalog::append(&self.root, action, &manifest.id, &manifest.label, &detail);
         Ok(Installed { manifest, dir: target })
     }
 
@@ -330,9 +350,15 @@ impl PackageStore {
         }
         let trash = self.root.join(".trash");
         std::fs::create_dir_all(&trash)?;
+        let label = std::fs::read(target.join("manifest.json"))
+            .ok()
+            .and_then(|b| serde_json::from_slice::<Manifest>(&b).ok())
+            .map(|m| m.label)
+            .unwrap_or_default();
         let old = trash.join(format!("{id}-{}", now_suffix()));
         std::fs::rename(&target, &old)?;
         let _ = std::fs::remove_dir_all(&old);
+        crate::datalog::append(&self.root, crate::datalog::Action::Delete, id, &label, "gelöscht");
         Ok(())
     }
 

@@ -266,5 +266,14 @@
         ]
       }
     ]
+  },
+  "providerSettings": {
+    "enabled": true,
+    "dailyQuota": 1,
+    "warnAtFraction": 0.8
+  },
+  "lifecycleRules": {
+    "expiringDays": 30,
+    "basemapStaleDays": 2
   }
 }

@@ -182,6 +182,13 @@ Stand: 2026-12-18 · Branch `main`
   Neustart, Zeiträume bis 10 Jahre; Erinnerungen in der App und als ICS mit Alarm. Bericht:
   [docs/p4-etappe3-bericht.md](docs/p4-etappe3-bericht.md), [ADR-0031](docs/adr/0031-suchauftraege-hintergrund.md)
   (akzeptiert).
+- **P4 Etappe 4 abgenommen (Datenlebenszyklus und Schlüsselablage, OFF-003, EXT-001, 2026-12-18; Handtest 1–9
+  bestanden, ADR-0032 freigegeben):** Datenübersicht mit Alter/Gültigkeit/Ersatz (`pp_offline::lifecycle`), Protokoll
+  `packages/log.jsonl`, Schaltsekunden eingebaut Bulletin C 72 und zur Laufzeit aktualisierbar (`leapseconds`), jeder
+  Abruf über `providers::admit` (Freigabe, Tageskontingent, Ersatz, `packages/providers.json`), Schlüssel in der
+  Windows-Anmeldeinformationsverwaltung (neuer Crate `pp-keystore`, einziger Ort mit `unsafe`). Bericht:
+  [docs/p4-etappe4-bericht.md](docs/p4-etappe4-bericht.md), [ADR-0032](docs/adr/0032-datenlebenszyklus-dienste-schluessel.md)
+  (akzeptiert).
 
 ## Arbeitsweise
 Entwickelt wird **nur auf diesem Rechner** (ADR-0012). Massgebend ist `main` im lokalen Repository;

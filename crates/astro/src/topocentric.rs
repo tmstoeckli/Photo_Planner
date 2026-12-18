@@ -349,7 +349,7 @@ pub fn apparent_topocentric(
             },
             DataSourceRef {
                 id: "iers-leap-seconds".into(),
-                version: pp_core::time::leap_seconds::TABLE_VERSION.into(),
+                version: pp_core::time::leap_seconds::table_version(),
             },
         ],
         uncertainty,

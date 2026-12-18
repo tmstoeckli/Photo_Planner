@@ -67,3 +67,21 @@ fn invalid_manifests_are_rejected() {
         assert!(check(&json).is_err(), "{name} wurde angenommen");
     }
 }
+
+/// Brücke zur Oberfläche: Einstellungen eines Dienstes und Regeln, wie die App sie an `provider_set` und
+/// `data_set_rules` schickt (`tests/contracts/desktop/exchange-requests.json`, von Vitest geschrieben).
+#[test]
+fn provider_settings_and_rules_from_the_desktop() {
+    let text = std::fs::read_to_string(
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/contracts/desktop/exchange-requests.json"),
+    )
+    .expect("Datei");
+    let v: serde_json::Value = serde_json::from_str(&text).expect("JSON");
+    let s: pp_offline::providers::ProviderSettings =
+        serde_json::from_value(v["providerSettings"].clone()).expect("Einstellungen lesbar");
+    assert_eq!((s.enabled, s.daily_quota), (true, Some(1)));
+    assert!((s.warn_at_fraction - 0.8).abs() < 1e-12);
+    let r: pp_offline::lifecycle::Rules = serde_json::from_value(v["lifecycleRules"].clone()).expect("Regeln lesbar");
+    assert_eq!(r.basemap_stale_days, 2);
+    r.validate().expect("gültig");
+}

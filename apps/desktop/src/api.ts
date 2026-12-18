@@ -1442,3 +1442,84 @@ export const importGeoFile = (path: string) => invoke<ImportedPoints>("import_ge
 export const exportCsvFile = (path: string, table: CsvTable, options: CsvOptions) => invoke<ExportResult>("export_csv_file", { path, table, options });
 export const exportIcsFile = (path: string, calendar: Calendar) => invoke<ExportResult>("export_ics_file", { path, calendar });
 export const exportPdfFile = (path: string, report: Report) => invoke<ExportResult>("export_pdf_file", { path, report });
+
+// ---------- Datenlebenszyklus und Online-Dienste (OFF-003, EXT-001, P4 Etappe 4) ----------
+
+export type DataState = "CURRENT" | "EXPIRING" | "EXPIRED" | "STALE" | "UNLIMITED";
+
+export interface DataSet {
+  id: string;
+  label: string;
+  category: "PACKAGE" | "DEM_IMPORT" | "BUILTIN";
+  registerId: string;
+  version: string;
+  dataDate: string | null;
+  ageDays: number | null;
+  validUntil: string | null;
+  state: DataState;
+  reason: string;
+  fallback: string;
+  update: "BASEMAP" | "LEAP_SECONDS" | null;
+  sizeBytes: number | null;
+}
+
+export interface LifecycleRules {
+  basemapStaleDays: number;
+  expiringDays: number;
+}
+
+export interface DataInventory {
+  nowUtc: string;
+  rules: LifecycleRules;
+  datasets: DataSet[];
+}
+
+export interface DataLogEntry {
+  utc: string;
+  action: "INSTALL" | "REPLACE" | "DELETE" | "IMPORT" | "BLOCKED" | "CHECKED";
+  id: string;
+  label: string;
+  detail: string;
+}
+
+export interface ProviderSettings {
+  enabled: boolean;
+  dailyQuota: number | null;
+  warnAtFraction: number;
+}
+
+export interface ProviderView {
+  id: string;
+  label: string;
+  purpose: string;
+  hosts: string[];
+  cost: string;
+  location: string;
+  fallback: string;
+  counted: boolean;
+  needsKey: boolean;
+  settings: ProviderSettings;
+  usedToday: number;
+  day: string;
+  state: "OK" | "WARN" | "EXHAUSTED" | "DISABLED";
+  keyStored: boolean;
+  keyReference: string;
+  keyError: string | null;
+}
+
+export interface LeapUpdate {
+  installed: boolean;
+  version: string;
+  validUntil: string;
+  message: string;
+}
+
+export const dataInventory = () => invoke<DataInventory>("data_inventory");
+export const dataSetRules = (rules: LifecycleRules) => invoke<DataInventory>("data_set_rules", { rules });
+export const dataLog = (limit?: number) => invoke<DataLogEntry[]>("data_log", { limit: limit ?? null });
+export const providersStatus = () => invoke<ProviderView[]>("providers_status");
+export const providerSet = (id: string, settings: ProviderSettings) => invoke<ProviderView[]>("provider_set", { id, settings });
+export const credentialSet = (providerId: string, secret: string) => invoke<ProviderView[]>("credential_set", { providerId, secret });
+export const credentialDelete = (providerId: string) => invoke<ProviderView[]>("credential_delete", { providerId });
+export const leapSecondsUpdate = () => invoke<LeapUpdate>("leap_seconds_update");
+export const leapSecondsImport = (path: string) => invoke<LeapUpdate>("leap_seconds_import", { path });
