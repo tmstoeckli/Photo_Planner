@@ -145,6 +145,16 @@ Stand: 2026-12-15 · Branch `main`
 - **P3 abgeschlossen und abgenommen (2026-12-17):** Abnahmematrix aller 16 P3-Anforderungen, Abweichungen als
   P4-Backlog, HTTPS-Lizenzen bestätigt. Bericht: [docs/p3-abschlussbericht.md](docs/p3-abschlussbericht.md).
   P4 erst nach ausdrücklichem Auftrag.
+- **Gestaltungs-Etappe G1 umgesetzt (vor P4):** Navigationsleiste mit Arbeitsbereichen (Planen, Himmel,
+  Rückwärtssuche, Rechner, Projekt, Offline-Pakete), Karte oben, Sucher und Sichtlinie darunter, beide Höhen mit
+  Trennlinien verschiebbar; Sucher und Sichtlinie mit der Maus vergrösser- und verschiebbar (nur Darstellung),
+  Vollbild; Standorte und Ziele auf der Karte ziehen.
+  Bericht: [docs/g1-gestaltung-bericht.md](docs/g1-gestaltung-bericht.md). Handtest bestanden, committet (2026-12-18).
+- **Gestaltungs-Etappe G2 umgesetzt (auf G1):** Bereich «Einstellungen» (Farbschema, Geräteprofile, Höhenmodell/
+  GeoTIFF, Refraktion, Offline-Pakete; ersetzt «Offline-Pakete»), Breite der Seitenleiste ziehbar, Sucher: Ziehen =
+  Schwenk/Neigung, Shift = Roll, rechte Maustaste/Leertaste = Ausschnitt; Beschnittrahmen mit Brennweite und Pixeln,
+  Export «nur Beschnitt»; Zeitleiste und Horizont zoombar. Freie Fensteranordnung folgt als G3.
+  Bericht: [docs/g2-gestaltung-bericht.md](docs/g2-gestaltung-bericht.md). Handtest bestanden, committet (2026-12-18).
 
 ## Arbeitsweise
 Entwickelt wird **nur auf diesem Rechner** (ADR-0012). Massgebend ist `main` im lokalen Repository;

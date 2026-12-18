@@ -11,12 +11,19 @@
  * (mathematischer Horizont); der Export rendert genau dieses SVG.
  * Seit P3 Etappe 9 (VIS-002) rechnet der Kern alle Lagen mit der Verzeichnung des Objektivprofils, wenn sie
  * eingeschaltet ist; der Horizont der Waage ist dann eine Kurve.
+ * Seit der Gestaltungs-Etappe G1 lässt sich der Sucher wie die Karte vergrössern und verschieben (`zoom`): Lagen und
+ * echte Grössen (Sonne, Mond, Erdschatten) folgen dem Massstab, Schrift, Zeichen und Linien behalten ihre Grösse.
+ * Der Export nutzt immer die ganze Zeichnung (ohne Zoom).
+ * Seit G2: Vorschau beim Ausrichten mit der Maus (`preview`, verschiebt und dreht den Inhalt, bis der Kern die neue
+ * Szene geliefert hat) und der Beschnittrahmen (`crop`); beides gehört nicht in den Export (Klasse `no-export`).
  */
 import type { ImagePoint, Scene, StarView } from "./api.ts";
 import { DISPLAY_TIME_ZONE } from "./project.ts";
 import { obstacleRuns } from "./obstacles.ts";
 import { deepSkyClass, starColor, starRadius } from "./sky.ts";
 import { DEFAULT_GUIDES, type GuideOptions, guideLines, imageX, imageY } from "./composition.ts";
+import { NO_ZOOM, zx, zy, type Zoom } from "./zoom.ts";
+import type { Crop } from "./crop.ts";
 
 /** Breite des Suchers in SVG-Einheiten (Export skaliert davon). */
 export const VIEWFINDER_WIDTH = 720;
@@ -24,12 +31,45 @@ const WIDTH = VIEWFINDER_WIDTH;
 /** Id des Sucher-SVG (für den Export). */
 export const VIEWFINDER_ID = "viewfinder-svg";
 
-export function Viewfinder({ scene, guides = DEFAULT_GUIDES }: { scene: Scene; guides?: GuideOptions }) {
+/** Höhe des Suchers in SVG-Einheiten (Breite VIEWFINDER_WIDTH, Seitenverhältnis des Bildfelds). */
+export const viewfinderHeight = (scene: Scene) => (WIDTH * scene.fieldOfView.frame.heightMm) / scene.fieldOfView.frame.widthMm;
+
+export interface ViewfinderProps {
+  scene: Scene;
+  guides?: GuideOptions;
+  /** Vergrösserung (nur Darstellung); ohne Angabe die ganze Zeichnung. */
+  zoom?: Zoom;
+  /** Id des SVG; Vorgabe VIEWFINDER_ID (Export). */
+  id?: string | null;
+  svgRef?: React.Ref<SVGSVGElement>;
+  bind?: React.SVGProps<SVGSVGElement>;
+  className?: string | undefined;
+  /** Vorschau beim Ziehen: Verschiebung (Zeichnungseinheiten) und Drehung [°] um die Bildmitte. */
+  preview?: { dx: number; dy: number; rotateDeg: number } | null;
+  /** Beschnittrahmen (Anteile des Bildfelds); `editing` zeigt die Griffe. */
+  crop?: { crop: Crop; editing: boolean } | null;
+  /** Umgebung (G2): Rahmen der gewählten Brennweite, mittig, Anteil von Breite und Höhe der Zeichnung. */
+  cameraFrame?: { w: number; h: number; label: string } | null;
+}
+
+export function Viewfinder({
+  scene,
+  guides = DEFAULT_GUIDES,
+  zoom = NO_ZOOM,
+  id = VIEWFINDER_ID,
+  svgRef,
+  bind,
+  className,
+  preview = null,
+  crop = null,
+  cameraFrame = null,
+}: ViewfinderProps) {
   const frame = scene.fieldOfView.frame;
-  const height = (WIDTH * frame.heightMm) / frame.widthMm;
-  const toX = (u: number) => imageX(u, WIDTH);
-  const toY = (v: number) => imageY(v, height);
-  const pxPerMm = WIDTH / frame.widthMm;
+  const height = viewfinderHeight(scene);
+  const toX = (u: number) => zx(zoom, imageX(u, WIDTH));
+  const toY = (v: number) => zy(zoom, imageY(v, height));
+  const pxPerMm = (WIDTH / frame.widthMm) * zoom.s;
+  const bottom = zy(zoom, height * 4);
 
   // Horizont als gefüllte Fläche bis zum unteren Rand (Punkte ausserhalb dürfen über den Rand ragen).
   const pts = scene.horizon.map((p) => `${toX(p.image.u).toFixed(1)},${toY(p.image.v).toFixed(1)}`);
@@ -37,7 +77,7 @@ export function Viewfinder({ scene, guides = DEFAULT_GUIDES }: { scene: Scene; g
   const last = scene.horizon[scene.horizon.length - 1];
   const terrain =
     first && last
-      ? `M ${toX(first.image.u).toFixed(1)},${height * 4} L ${pts.join(" L ")} L ${toX(last.image.u).toFixed(1)},${height * 4} Z`
+      ? `M ${toX(first.image.u).toFixed(1)},${bottom} L ${pts.join(" L ")} L ${toX(last.image.u).toFixed(1)},${bottom} Z`
       : "";
 
   const sky = scene.sky;
@@ -65,9 +105,11 @@ export function Viewfinder({ scene, guides = DEFAULT_GUIDES }: { scene: Scene; g
 
   return (
     <svg
-      id={VIEWFINDER_ID}
+      id={id ?? undefined}
+      ref={svgRef}
       xmlns="http://www.w3.org/2000/svg"
-      className="viewfinder"
+      className={className ? `viewfinder ${className}` : "viewfinder"}
+      {...bind}
       viewBox={`0 0 ${WIDTH} ${height}`}
       role="img"
       aria-label="Virtueller Sucher: Bildfeld mit Geländehorizont, Sonne, Mond, Sternen und Ziel"
@@ -84,6 +126,13 @@ export function Viewfinder({ scene, guides = DEFAULT_GUIDES }: { scene: Scene; g
       </defs>
       <rect x={0} y={0} width={WIDTH} height={height} className="vf-sky" />
       <g clipPath="url(#frame)">
+        <g
+          transform={
+            preview
+              ? `translate(${(preview.dx * zoom.s).toFixed(2)} ${(preview.dy * zoom.s).toFixed(2)}) rotate(${preview.rotateDeg.toFixed(3)} ${zx(zoom, WIDTH / 2).toFixed(2)} ${zy(zoom, height / 2).toFixed(2)})`
+              : undefined
+          }
+        >
         {sky?.milkyWay && (
           <g className="vf-milkyway">
             {sky.milkyWay.band.map((q, i) => (
@@ -243,9 +292,9 @@ export function Viewfinder({ scene, guides = DEFAULT_GUIDES }: { scene: Scene; g
             obstacleRuns(scene.obstacles![kind], scene.obstacles!.stepDeg).map((run, i) => {
               const a = run[0]!;
               const b = run[run.length - 1]!;
-              const d = `M ${toX(a.image.u).toFixed(1)},${height * 4} ${run
+              const d = `M ${toX(a.image.u).toFixed(1)},${bottom} ${run
                 .map((p) => `L ${toX(p.image.u).toFixed(1)},${toY(p.image.v).toFixed(1)}`)
-                .join(" ")} L ${toX(b.image.u).toFixed(1)},${height * 4} Z`;
+                .join(" ")} L ${toX(b.image.u).toFixed(1)},${bottom} Z`;
               return (
                 <path key={`${kind}${i}`} d={d} className={`vf-obstacle vf-obstacle-${kind}`}>
                   <title>{kind === "buildings" ? "Gebäude" : "Bewuchs"}</title>
@@ -288,10 +337,10 @@ export function Viewfinder({ scene, guides = DEFAULT_GUIDES }: { scene: Scene; g
         {guides.level && scene.levelLine && (
           <g className="vf-level">
             {/* Waage wie in der Kamera: Linie durch die Bildmitte, parallel zum Horizont (kippt mit Roll). */}
-            <line className="vf-level-center" {...levelEnds(scene.levelLine, toX, toY, WIDTH, height / 2)}>
+            <line className="vf-level-center" {...levelEnds(scene.levelLine, toX, toY, WIDTH, [zx(zoom, WIDTH / 2), zy(zoom, height / 2)])}>
               <title>Waage: parallel zum Horizont durch die Bildmitte</title>
             </line>
-            <text x={WIDTH - 8} y={height / 2 - 6} textAnchor="end" className="vf-level-label">
+            <text x={WIDTH - 8} y={levelY(scene.levelLine, toX, toY, [zx(zoom, WIDTH / 2), zy(zoom, height / 2)], WIDTH - 8) - 6} textAnchor="end" className="vf-level-label">
               Roll {fmtDeg(scene.pointing.rollDeg)}° · Neigung {fmtDeg(scene.pointing.elevationDeg)}°
             </text>
             {/* Mathematischer Horizont (Höhe 0°), wenn er im Bild liegt; mit Verzeichnung gebogen (VIS-002). */}
@@ -306,7 +355,10 @@ export function Viewfinder({ scene, guides = DEFAULT_GUIDES }: { scene: Scene; g
             )}
           </g>
         )}
+        </g>
       </g>
+      {cameraFrame && <CameraFrame frame={cameraFrame} zoom={zoom} width={WIDTH} height={height} />}
+      {crop && <CropOverlay crop={crop.crop} editing={crop.editing} zoom={zoom} width={WIDTH} height={height} />}
       <rect x={0.5} y={0.5} width={WIDTH - 1} height={height - 1} className="vf-border" />
     </svg>
   );
@@ -316,20 +368,73 @@ const fmtDeg = (v: number) => v.toLocaleString("de-CH", { minimumFractionDigits:
 
 /**
  * Gerade über die ganze Bildbreite mit der Richtung des mathematischen Horizonts: durch dessen Punkte oder,
- * mit `centerY`, parallel dazu durch die Bildmitte.
+ * mit `center` (Bildmitte am Bildschirm), parallel dazu durch die Bildmitte.
  */
 function levelEnds(
   l: [ImagePoint, ImagePoint],
   toX: (u: number) => number,
   toY: (v: number) => number,
   width: number,
-  centerY?: number,
+  center?: [number, number],
 ) {
   const [a, b] = l;
   let [x1, y1] = [toX(a.u), toY(a.v)];
   const [x2, y2] = [toX(b.u), toY(b.v)];
-  if (Math.abs(x2 - x1) < 1e-9) return { x1, y1: -10, x2: x1, y2: 10_000 };
+  if (Math.abs(x2 - x1) < 1e-9) return { x1: center ? center[0] : x1, y1: -10, x2: center ? center[0] : x1, y2: 10_000 };
   const k = (y2 - y1) / (x2 - x1);
-  if (centerY !== undefined) [x1, y1] = [width / 2, centerY];
+  if (center !== undefined) [x1, y1] = center;
   return { x1: -10, y1: y1 + k * (-10 - x1), x2: width + 10, y2: y1 + k * (width + 10 - x1) };
+}
+
+/** Höhe der Linie durch die Bildmitte parallel zum Horizont an der Stelle x (für die Beschriftung). */
+function levelY(l: [ImagePoint, ImagePoint], toX: (u: number) => number, toY: (v: number) => number, center: [number, number], x: number): number {
+  const [a, b] = l;
+  const dx = toX(b.u) - toX(a.u);
+  if (Math.abs(dx) < 1e-9) return center[1];
+  return center[1] + ((toY(b.v) - toY(a.v)) / dx) * (x - center[0]);
+}
+
+/** Beschnittrahmen: Fläche ausserhalb abgedunkelt, Rahmen, im Bearbeiten-Modus vier Eckgriffe (data-handle). */
+/** Rahmen der gewählten Brennweite in der Umgebung (G2), mit abgedunkelter Umgebung. */
+function CameraFrame({ frame, zoom, width, height }: { frame: { w: number; h: number; label: string }; zoom: Zoom; width: number; height: number }) {
+  const x0 = zx(zoom, (width * (1 - frame.w)) / 2);
+  const x1 = zx(zoom, (width * (1 + frame.w)) / 2);
+  const y0 = zy(zoom, (height * (1 - frame.h)) / 2);
+  const y1 = zy(zoom, (height * (1 + frame.h)) / 2);
+  const W = zx(zoom, width);
+  const H = zy(zoom, height);
+  const X = zx(zoom, 0);
+  const Y = zy(zoom, 0);
+  return (
+    <g className="vf-camera-frame">
+      <path className="vf-camera-shade" fillRule="evenodd" d={`M${X},${Y} H${W} V${H} H${X} Z M${x0},${y0} V${y1} H${x1} V${y0} Z`} />
+      <rect className="vf-camera-rect" x={x0} y={y0} width={Math.max(1, x1 - x0)} height={Math.max(1, y1 - y0)} />
+      <text className="vf-camera-label" x={x0} y={Math.max(12, y0 - 5)}>
+        {frame.label}
+      </text>
+    </g>
+  );
+}
+
+function CropOverlay({ crop, editing, zoom, width, height }: { crop: Crop; editing: boolean; zoom: Zoom; width: number; height: number }) {
+  const x1 = zx(zoom, crop.x * width);
+  const y1 = zy(zoom, crop.y * height);
+  const x2 = zx(zoom, (crop.x + crop.w) * width);
+  const y2 = zy(zoom, (crop.y + crop.h) * height);
+  const outer = `M 0,0 H ${width} V ${height} H 0 Z`;
+  const inner = `M ${x1.toFixed(1)},${y1.toFixed(1)} V ${y2.toFixed(1)} H ${x2.toFixed(1)} V ${y1.toFixed(1)} Z`;
+  const handles: ["nw" | "ne" | "sw" | "se", number, number][] = [
+    ["nw", x1, y1],
+    ["ne", x2, y1],
+    ["sw", x1, y2],
+    ["se", x2, y2],
+  ];
+  return (
+    <g className="vf-crop no-export">
+      <path d={`${outer} ${inner}`} fillRule="evenodd" className="vf-crop-shade" />
+      <rect x={x1} y={y1} width={Math.max(0, x2 - x1)} height={Math.max(0, y2 - y1)} className={editing ? "vf-crop-frame editing" : "vf-crop-frame"} data-handle={editing ? "move" : undefined} />
+      {editing &&
+        handles.map(([h, x, y]) => <rect key={h} x={x - 6} y={y - 6} width={12} height={12} className={`vf-crop-handle ${h}`} data-handle={h} />)}
+    </g>
+  );
 }

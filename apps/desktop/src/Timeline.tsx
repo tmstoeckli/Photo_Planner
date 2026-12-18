@@ -6,11 +6,16 @@
  *
  * Die Marken von Sonne und Mond am Zeitpunkt stammen aus derselben Szene wie der Sucher (gleicher
  * UTC-Zeitpunkt, gleiche Rechnung); die Kurven sind die Bahnpunkte des Kerns alle 10 min.
+ *
+ * Seit G2 lässt sich die Zeitachse vergrössern (Mausrad, Knöpfe, bis 30 min) und mit der rechten Maustaste
+ * verschieben; Teilstriche und Beschriftung passen sich dem sichtbaren Zeitfenster an.
  */
 import { useEffect, useRef, useState } from "react";
 import type { BodyView, DayEvents, SunBand } from "./api.ts";
 import { localTime } from "./SkyEvents.tsx";
 import { fractionOf, PLAY_INTERVAL_MS, SPEEDS, STEPS, utcAtFraction, type Step } from "./timeline.ts";
+import { fromView, tickStep, toView } from "./axisZoom.ts";
+import { AxisZoomButtons, pointerFraction, useAxisZoom } from "./AxisZoom.tsx";
 
 const W = 1000;
 const H = 170;
@@ -49,7 +54,6 @@ interface Props {
 }
 
 export function Timeline({ events, utc, bodies, onSet, onStep }: Props) {
-  const svg = useRef<SVGSVGElement>(null);
   const [play, setPlay] = useState<0 | 1 | -1>(0);
   const [speed, setSpeed] = useState(2);
   const stepRef = useRef(onStep);
@@ -64,28 +68,36 @@ export function Timeline({ events, utc, bodies, onSet, onStep }: Props) {
   }, [play, speed]);
 
   const { from, to } = events;
-  const x = (iso: string) => (fractionOf(iso, from, to) ?? (Date.parse(iso) < Date.parse(from) ? 0 : 1)) * W;
+  const totalMin = (Date.parse(to) - Date.parse(from)) / 60_000;
+  const z = useAxisZoom(Math.min(1, 30 / Math.max(30, totalMin)));
+  const fx = (f: number) => toView(z.win, f) * W;
+  const x = (iso: string) => fx(fractionOf(iso, from, to) ?? (Date.parse(iso) < Date.parse(from) ? 0 : 1));
   const curves = events.timeline;
   const maxEl = Math.max(10, ...curves.flatMap((c) => c.points.map((p) => p.elevationObservedDeg)));
   const hi = Math.ceil(maxEl / 10) * 10;
   const lo = -20;
   const y = (el: number) => TOP + ((hi - Math.max(lo, Math.min(hi, el))) / (hi - lo)) * (BOTTOM - TOP);
 
-  const hours: { x: number; label: string }[] = [];
-  for (let t = Date.parse(from); t <= Date.parse(to); t += 3600_000) {
+  // Teilstriche je nach sichtbarem Fenster: ganzer Tag alle 2 h (Zwischenstrich je Stunde), bis hinunter zu 5 min.
+  const stepMin = tickStep(z.win, totalMin, [120, 60, 30, 15, 10, 5]);
+  const hours: { x: number; label: string | null }[] = [];
+  const minor = stepMin >= 120 ? stepMin / 2 : stepMin;
+  for (let t = Date.parse(from); t <= Date.parse(to); t += minor * 60_000) {
     const iso = new Date(t).toISOString();
-    const label = localTime(iso).slice(0, 2);
-    hours.push({ x: x(iso), label });
+    const vx = x(iso);
+    if (vx < -1 || vx > W + 1) continue;
+    const onStep = Math.round((t - Date.parse(from)) / 60_000) % stepMin === 0;
+    hours.push({ x: vx, label: onStep ? (stepMin >= 60 ? localTime(iso).slice(0, 2) : localTime(iso).slice(0, 5)) : null });
   }
+  const winText = `${localTime(utcAtFraction(z.win.from, from, to)).slice(0, 5)}–${localTime(utcAtFraction(z.win.from + z.win.span, from, to)).slice(0, 5)}`;
   const cursor = fractionOf(utc, from, to);
+  const cx = cursor === null ? null : fx(cursor);
   const sun = bodies?.find((b) => b.body === "sun");
   const moon = bodies?.find((b) => b.body === "moon");
   const here = cursor === null ? [] : bandsAt(events, utc);
 
-  function setFromPointer(e: React.PointerEvent) {
-    const r = svg.current?.getBoundingClientRect();
-    if (!r || r.width === 0) return;
-    onSet(utcAtFraction((e.clientX - r.left) / r.width, from, to));
+  function setFromPointer(e: React.PointerEvent<SVGSVGElement>) {
+    onSet(utcAtFraction(fromView(z.win, pointerFraction(e.currentTarget, e.clientX)), from, to));
   }
 
   const markers = [
@@ -97,8 +109,12 @@ export function Timeline({ events, utc, bodies, onSet, onStep }: Props) {
 
   return (
     <div className="timeline">
+      <div className="zoom-bar">
+        <span className="muted">Mausrad: Zeitfenster vergrössern · rechte Maustaste ziehen: verschieben</span>
+        <AxisZoomButtons z={z} label={winText} />
+      </div>
       <svg
-        ref={svg}
+        ref={z.ref}
         viewBox={`0 0 ${W} ${H}`}
         preserveAspectRatio="none"
         role="slider"
@@ -108,10 +124,17 @@ export function Timeline({ events, utc, bodies, onSet, onStep }: Props) {
         aria-valuenow={cursor === null ? undefined : Math.round(cursor * 100)}
         aria-valuetext={localTime(utc, true)}
         onPointerDown={(e) => {
+          if (e.button === 2) return z.startPan(e);
+          if (e.button !== 0) return;
           e.currentTarget.setPointerCapture(e.pointerId);
           setFromPointer(e);
         }}
-        onPointerMove={(e) => e.buttons === 1 && setFromPointer(e)}
+        onPointerMove={(e) => {
+          if (z.panning()) z.movePan(e);
+          else if (e.buttons === 1) setFromPointer(e);
+        }}
+        onPointerUp={(e) => z.endPan(e)}
+        onContextMenu={(e) => e.preventDefault()}
       >
         {events.sunBands
           .filter((b) => !OVERLAY.includes(b.band))
@@ -147,18 +170,18 @@ export function Timeline({ events, utc, bodies, onSet, onStep }: Props) {
         {hours.map((h, i) => (
           <g key={i} className="tl-hour">
             <line x1={h.x} x2={h.x} y1={BOTTOM} y2={BOTTOM + 4} />
-            {i % 2 === 0 && (
+            {h.label !== null && (
               <text x={h.x} y={H - 2} textAnchor="middle">
                 {h.label}
               </text>
             )}
           </g>
         ))}
-        {cursor !== null && (
+        {cx !== null && (
           <g className="tl-cursor">
-            <line x1={cursor * W} x2={cursor * W} y1={0} y2={BOTTOM} />
-            {sun && <circle className="tl-dot-sun" cx={cursor * W} cy={y(sun.elevationApparentDeg)} r={5} />}
-            {moon && <circle className="tl-dot-moon" cx={cursor * W} cy={y(moon.elevationApparentDeg)} r={4} />}
+            <line x1={cx} x2={cx} y1={0} y2={BOTTOM} />
+            {sun && <circle className="tl-dot-sun" cx={cx} cy={y(sun.elevationApparentDeg)} r={5} />}
+            {moon && <circle className="tl-dot-moon" cx={cx} cy={y(moon.elevationApparentDeg)} r={4} />}
           </g>
         )}
       </svg>

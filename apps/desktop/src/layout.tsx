@@ -2,6 +2,9 @@
  * Oberfläche (P2 Etappe 5): Farbschema hell/dunkel/Rotlicht (UX-002), ein-/ausklappbare Seitenleiste
  * und Abschnitte (UX-001) und ein eigener Bestätigungsdialog statt der hellen Systemdialoge.
  * Einstellungen liegen lokal (localStorage) und werden nach einem Neustart wiederhergestellt.
+ * Gestaltungs-Etappe G1: Arbeitsbereiche über die Navigationsleiste oben und zwei verschiebbare Trennlinien im
+ * Bereich «Planen»: unter der Karte (Höhe der Karte) und unter Sucher/Sichtlinie (deren Höhe). Höhen in Prozent der
+ * Fensterhöhe; zusammen dürfen sie mehr als ein Fenster ergeben (die Seite scrollt dann).
  */
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
@@ -13,19 +16,51 @@ export const THEMES: ReadonlyArray<readonly [Theme, string]> = [
   ["red", "Rotlicht"],
 ];
 
+export type Workspace = "plan" | "sky" | "search" | "calc" | "project" | "settings";
+export const WORKSPACES: ReadonlyArray<readonly [Workspace, string, string]> = [
+  ["plan", "Planen", "Karte, Sucher, Sichtlinie, Zeitleiste und Horizont 360°"],
+  ["sky", "Himmel", "Sonne und Mond, Finsternisse, Himmelsqualität"],
+  ["search", "Rückwärtssuche", "Termin- und Standortsuche"],
+  ["calc", "Rechner", "Fotorechner: Schärfentiefe, Belichtung, Astro, Panorama, Zeitraffer"],
+  ["project", "Projekt", "Varianten, Fotoeinsätze, Vergleich Standorte × Ziele"],
+  ["settings", "Einstellungen", "Geräteprofile, Höhenmodell, Offline-Pakete, Refraktion, Farbschema"],
+];
+
+/** Höhe von Karte bzw. Sucher/Sichtlinie in Prozent der Fensterhöhe. */
+export const PANE_MIN = 15;
+export const PANE_MAX = 150;
+
 export interface LayoutPrefs {
   theme: Theme;
   sidebarHidden: boolean;
   /** Eingeklappte Abschnitte (IDs). */
   folded: string[];
+  workspace: Workspace;
+  /** Höhe der Karte in Prozent der Fensterhöhe (Planen, Rückwärtssuche). */
+  mapVh: number;
+  /** Höhe von Sucher und Sichtlinie in Prozent der Fensterhöhe (Planen). */
+  viewerVh: number;
+  /** Breite der Seitenleiste in Pixeln (G2). */
+  sidebarPx: number;
 }
+
+export const SIDEBAR_MIN = 220;
+export const SIDEBAR_MAX = 640;
+export const clampSidebar = (v: number) => Math.round(Math.min(SIDEBAR_MAX, Math.max(SIDEBAR_MIN, v)));
 
 export const LAYOUT_KEY = "photoplanner.layout.v1";
 export const DEFAULT_PREFS: LayoutPrefs = {
   theme: "system",
   sidebarHidden: false,
   folded: [],
+  workspace: "plan",
+  mapVh: 50,
+  viewerVh: 45,
+  sidebarPx: 320,
 };
+
+export const clampPane = (v: number) => Math.min(PANE_MAX, Math.max(PANE_MIN, v));
+const paneValue = (v: unknown, fallback: number) => (typeof v === "number" && Number.isFinite(v) ? clampPane(v) : fallback);
 
 /** Liest gespeicherte Einstellungen; Unbekanntes oder Defektes fällt auf die Vorgabe zurück. */
 export function parsePrefs(raw: string | null): LayoutPrefs {
@@ -36,6 +71,16 @@ export function parsePrefs(raw: string | null): LayoutPrefs {
       theme: THEMES.some(([t]) => t === v.theme) ? (v.theme as Theme) : DEFAULT_PREFS.theme,
       sidebarHidden: v.sidebarHidden === true,
       folded: Array.isArray(v.folded) ? v.folded.filter((x): x is string => typeof x === "string").slice(0, 100) : [],
+      // «offline» war bis G1 ein eigener Bereich und liegt seit G2 in den Einstellungen.
+      workspace:
+        (v.workspace as string) === "offline"
+          ? "settings"
+          : WORKSPACES.some(([w]) => w === v.workspace)
+            ? (v.workspace as Workspace)
+            : DEFAULT_PREFS.workspace,
+      mapVh: paneValue(v.mapVh, DEFAULT_PREFS.mapVh),
+      viewerVh: paneValue(v.viewerVh, DEFAULT_PREFS.viewerVh),
+      sidebarPx: typeof v.sidebarPx === "number" && Number.isFinite(v.sidebarPx) ? clampSidebar(v.sidebarPx) : DEFAULT_PREFS.sidebarPx,
     };
   } catch {
     return DEFAULT_PREFS;
@@ -59,6 +104,9 @@ interface LayoutApi {
   prefs: LayoutPrefs;
   setTheme: (t: Theme) => void;
   toggleSidebar: () => void;
+  setWorkspace: (w: Workspace) => void;
+  setPaneHeight: (pane: "map" | "viewer", vh: number) => void;
+  setSidebarWidth: (px: number) => void;
   isFolded: (id: string) => boolean;
   toggleFold: (id: string) => void;
   /** Bestätigung im App-Stil (statt window.confirm). */
@@ -112,6 +160,9 @@ export function LayoutProvider({ children }: { children: ReactNode }) {
       prefs,
       setTheme: (theme) => setPrefs((p) => ({ ...p, theme })),
       toggleSidebar: () => setPrefs((p) => ({ ...p, sidebarHidden: !p.sidebarHidden })),
+      setWorkspace: (workspace) => setPrefs((p) => ({ ...p, workspace })),
+      setSidebarWidth: (px) => setPrefs((p) => ({ ...p, sidebarPx: clampSidebar(px) })),
+      setPaneHeight: (pane, vh) => setPrefs((p) => (pane === "map" ? { ...p, mapVh: clampPane(vh) } : { ...p, viewerVh: clampPane(vh) })),
       isFolded: (id) => prefs.folded.includes(id),
       toggleFold: (id) =>
         setPrefs((p) => ({

@@ -23,7 +23,8 @@ import {
 } from "./composition.ts";
 import { type ImageFormat, renderViewfinder } from "./exportImage.ts";
 import { DISPLAY_TIME_ZONE } from "./project.ts";
-import { VIEWFINDER_ID } from "./Viewfinder.tsx";
+import { VIEWFINDER_ID, VIEWFINDER_WIDTH } from "./Viewfinder.tsx";
+import type { Crop } from "./crop.ts";
 
 export interface ExportSettings {
   format: ImageFormat;
@@ -32,9 +33,11 @@ export interface ExportSettings {
   quality: number;
   infoLine: boolean;
   metadata: boolean;
+  /** G2: nur den Beschnittrahmen exportieren (wenn einer gesetzt ist). */
+  cropOnly: boolean;
 }
 
-export const DEFAULT_EXPORT: ExportSettings = { format: "PNG", width: 3000, quality: 0.92, infoLine: true, metadata: true };
+export const DEFAULT_EXPORT: ExportSettings = { format: "PNG", width: 3000, quality: 0.92, infoLine: true, metadata: true, cropOnly: false };
 
 interface Props {
   guides: GuideOptions;
@@ -52,6 +55,8 @@ interface Props {
   exportSettings: ExportSettings;
   onExportSettings: (e: ExportSettings) => void;
   frame: { widthMm: number; heightMm: number };
+  /** Ein Beschnittrahmen ist gesetzt. */
+  hasCrop: boolean;
   onExport: () => void;
   exportBusy: boolean;
   message: string | null;
@@ -187,6 +192,12 @@ export function CompositionPanel(p: Props) {
           <input type="checkbox" checked={e.metadata} onChange={(ev) => p.onExportSettings({ ...e, metadata: ev.target.checked })} />
           Angaben in der Datei
         </label>
+        {p.hasCrop && (
+          <label className="check" title="Nur den Beschnittrahmen des Suchers exportieren; Breite wie gewählt, Höhe im Seitenverhältnis des Beschnitts.">
+            <input type="checkbox" checked={e.cropOnly} onChange={(ev) => p.onExportSettings({ ...e, cropOnly: ev.target.checked })} />
+            nur Beschnitt
+          </label>
+        )}
         <button type="button" disabled={p.exportBusy} onClick={p.onExport}>
           {p.exportBusy ? "exportiert …" : "Exportieren …"}
         </button>
@@ -211,6 +222,7 @@ function loadExport(): ExportSettings {
       quality: typeof raw.quality === "number" && raw.quality >= 0.5 && raw.quality <= 1 ? raw.quality : DEFAULT_EXPORT.quality,
       infoLine: raw.infoLine !== false,
       metadata: raw.metadata !== false,
+      cropOnly: raw.cropOnly === true,
     };
   } catch {
     return DEFAULT_EXPORT;
@@ -231,6 +243,8 @@ interface SectionProps {
   utc: string;
   latitudeDeg: number | null;
   longitudeDeg: number | null;
+  /** Beschnittrahmen des Suchers (G2) oder null. */
+  crop: Crop | null;
 }
 
 /** Was auf einen Bildpunkt gelegt wird: Zielpunkt, sonst Himmelsobjekt, sonst Mond (muss vor der Kamera liegen). */
@@ -309,9 +323,13 @@ export function CompositionSection(s: SectionProps) {
     if (!path) return;
     setExportBusy(true);
     try {
-      const size = exportSize(exp.width, s.scene.fieldOfView.frame);
+      const frame = s.scene.fieldOfView.frame;
+      const c = exp.cropOnly ? s.crop : null;
+      const size = exportSize(exp.width, c ? { widthMm: c.w * frame.widthMm, heightMm: c.h * frame.heightMm } : frame);
       const info = infoText(f);
-      const data = await renderViewfinder(svg, size, exp.format, exp.quality, exp.infoLine ? info : null);
+      const vh = (VIEWFINDER_WIDTH * frame.heightMm) / frame.widthMm;
+      const viewBox = c ? { x: c.x * VIEWFINDER_WIDTH, y: c.y * vh, w: c.w * VIEWFINDER_WIDTH, h: c.h * vh } : undefined;
+      const data = await renderViewfinder(svg, size, exp.format, exp.quality, exp.infoLine ? info : null, viewBox);
       const bytes = await exportImage(
         path,
         exp.format,
@@ -354,6 +372,7 @@ export function CompositionSection(s: SectionProps) {
         localStorage.setItem(EXPORT_KEY, JSON.stringify(e));
       }}
       frame={s.scene.fieldOfView.frame}
+      hasCrop={s.crop !== null}
       onExport={() => void doExport()}
       exportBusy={exportBusy}
       message={message}

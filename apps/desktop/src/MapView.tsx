@@ -10,8 +10,12 @@
  *
  * Offline (P2 Etappe 4): Grundkarte aus lokalen Protomaps-Paketen; Schummerung und Höhenlinien
  * rechnet die App aus dem lokalen Höhenmodell (Protokoll `pptiles`, kein Netz).
+ *
+ * Gestaltungs-Etappe G1: Gesetzte Standorte und Ziele lassen sich mit der Maus ziehen; während des Ziehens folgen
+ * Punkt, Sichtlinien und Richtungen von Sonne/Mond, beim Loslassen meldet `onMove` die neue Lage.
  */
 import { useEffect, useRef, useState } from "react";
+import { same, withDrag, type DragState } from "./mapDrag.ts";
 import {
   Map as MapLibreMap,
   NavigationControl,
@@ -60,7 +64,7 @@ export interface SearchOverlay {
   selectedRank: number | null;
 }
 
-interface Props {
+export interface Props {
   /** Kartenstil: URL (online) oder Stilobjekt (offline). */
   mapStyle: string | StyleSpecification;
   /** Hinweis zur Grundkarte in der Legende. */
@@ -83,7 +87,11 @@ interface Props {
   /** Sichtbarer Ausschnitt (für Offline-Pakete). */
   onBounds?: (b: BBox) => void;
   onPick: (p: MapPoint) => void;
+  /** Gesetzten Punkt gezogen und losgelassen. */
+  onMove?: (kind: "observer" | "target", id: string, p: MapPoint) => void;
 }
+
+
 
 type Feature = GeoFeature<Geometry, Record<string, unknown>>;
 
@@ -156,14 +164,14 @@ function overlay(props: Props): FeatureCollection {
   for (const o of props.observers) {
     features.push({
       type: "Feature",
-      properties: { kind: "observer", label: o.label, active: o.id === observer?.id },
+      properties: { kind: "observer", id: o.id, label: o.label, active: o.id === observer?.id },
       geometry: { type: "Point", coordinates: pt(o) },
     });
   }
   for (const t of props.targets) {
     features.push({
       type: "Feature",
-      properties: { kind: "target", label: t.label, active: t.id === props.viewTargetId },
+      properties: { kind: "target", id: t.id, label: t.label, active: t.id === props.viewTargetId },
       geometry: { type: "Point", coordinates: pt(t) },
     });
   }
@@ -220,6 +228,8 @@ export function MapView(props: Props) {
   const [ready, setReady] = useState(false);
   const latest = useRef(props);
   latest.current = props;
+  const drag = useRef<DragState | null>(null);
+  const lastDragEnd = useRef(0);
 
   useEffect(() => {
     if (!container.current) return;
@@ -235,7 +245,11 @@ export function MapView(props: Props) {
     });
     m.addControl(new NavigationControl({ visualizePitch: false }), "top-right");
     m.addControl(new ScaleControl({ unit: "metric" }), "bottom-left");
-    m.on("click", (e: MapMouseEvent) => latest.current.onPick({ latitudeDeg: e.lngLat.lat, longitudeDeg: e.lngLat.lng }));
+    m.on("click", (e: MapMouseEvent) => {
+      // Ein Klick direkt nach dem Ziehen eines Punkts setzt keinen neuen Punkt.
+      if (Date.now() - lastDragEnd.current < 400) return;
+      latest.current.onPick({ latitudeDeg: e.lngLat.lat, longitudeDeg: e.lngLat.lng });
+    });
     const reportBounds = () => {
       const b = m.getBounds();
       const r = (v: number) => Math.round(v * 1e4) / 1e4;
@@ -362,10 +376,54 @@ export function MapView(props: Props) {
       });
       applyLayers(m, latest.current.layers);
       reportBounds();
+      // Standorte und Ziele ziehen (G1): Maustaste auf dem Punkt drücken, ziehen, loslassen.
+      const canvas = m.getCanvas();
+      const redraw = () => (m.getSource("plan") as GeoJSONSource | undefined)?.setData(overlay(withDrag(latest.current, drag.current)));
+      const onDragMove = (e: MapMouseEvent) => {
+        if (!drag.current) return;
+        drag.current = { ...drag.current, to: { latitudeDeg: e.lngLat.lat, longitudeDeg: e.lngLat.wrap().lng } };
+        redraw();
+      };
+      const onDragEnd = () => {
+        m.off("mousemove", onDragMove);
+        const d = drag.current;
+        drag.current = null;
+        canvas.style.cursor = "";
+        if (d && !same(d.from, d.to)) {
+          lastDragEnd.current = Date.now();
+          latest.current.onMove?.(d.kind, d.id, d.to);
+        }
+        redraw();
+      };
+      m.on("mouseenter", "pp-points", () => {
+        if (latest.current.onMove && !drag.current) canvas.style.cursor = "move";
+      });
+      m.on("mouseleave", "pp-points", () => {
+        if (!drag.current) canvas.style.cursor = "";
+      });
+      m.on("mousedown", "pp-points", (e) => {
+        const f = e.features?.[0];
+        const kind = f?.properties?.kind;
+        const id = f?.properties?.id;
+        if (!latest.current.onMove || e.originalEvent.button !== 0 || (kind !== "observer" && kind !== "target") || typeof id !== "string") return;
+        const list: MapMarker[] = kind === "observer" ? latest.current.observers : latest.current.targets;
+        const point = list.find((x) => x.id === id);
+        if (!point) return;
+        e.preventDefault(); // keine Kartenverschiebung
+        const from = { latitudeDeg: point.latitudeDeg, longitudeDeg: point.longitudeDeg };
+        drag.current = { kind, id, from, to: from };
+        canvas.style.cursor = "grabbing";
+        m.on("mousemove", onDragMove);
+        m.once("mouseup", onDragEnd);
+      });
       setReady(true);
     });
     map.current = m;
+    // Die Karte passt sich der Grösse ihres Rahmens an (Trennlinie, Wechsel des Arbeitsbereichs, Fenster).
+    const ro = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(() => m.resize());
+    ro?.observe(container.current);
     return () => {
+      ro?.disconnect();
       setReady(false);
       m.remove();
       map.current = null;
@@ -377,7 +435,7 @@ export function MapView(props: Props) {
   useEffect(() => {
     const m = map.current;
     if (!m || !ready) return;
-    (m.getSource("plan") as GeoJSONSource | undefined)?.setData(overlay(props));
+    (m.getSource("plan") as GeoJSONSource | undefined)?.setData(overlay(withDrag(props, drag.current)));
   });
 
   useEffect(() => {

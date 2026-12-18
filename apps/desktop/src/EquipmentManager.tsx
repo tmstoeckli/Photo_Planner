@@ -77,12 +77,15 @@ export function EquipmentManager({
   projectOnly,
   onChanged,
   onClose,
+  inline = false,
 }: {
   list: EquipmentList;
   /** Profile, die nur im geöffneten Projekt liegen. */
   projectOnly: EquipmentProfile[];
   onChanged: () => Promise<void>;
-  onClose: () => void;
+  onClose?: () => void;
+  /** G2: im Bereich «Einstellungen» als Abschnitt statt als Fenster. */
+  inline?: boolean;
 }) {
   const [editing, setEditing] = useState<EquipmentProfile | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -178,13 +181,15 @@ export function EquipmentManager({
   );
 
   return (
-    <div className="modal" role="dialog" aria-modal="true" aria-label="Profile verwalten">
-      <div className="modal-box">
+    <div className={inline ? "equipment-inline" : "modal"} role={inline ? undefined : "dialog"} aria-modal={inline ? undefined : true} aria-label="Profile verwalten">
+      <div className={inline ? undefined : "modal-box"}>
         <div className="modal-head">
           <h2>Kamera- und Objektivprofile</h2>
-          <button type="button" onClick={onClose}>
-            Schliessen
-          </button>
+          {onClose && (
+            <button type="button" onClick={onClose}>
+              Schliessen
+            </button>
+          )}
         </div>
         {editing ? (
           <ProfileForm

@@ -6,6 +6,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
+import type { CameraRig, EquipmentProfile } from "@photoplanner/contracts";
 import {
   demImport,
   demStatus,
@@ -78,7 +79,7 @@ import { MapView, MAP_STYLE_URL, type MapPoint, type SightLine } from "./MapView
 import { SearchPanel } from "./SearchPanel.tsx";
 import { OfflinePanel } from "./OfflinePanel.tsx";
 import { PlaceSearch } from "./PlaceSearch.tsx";
-import { foldAttrs, FoldToggle, ThemeSelect, useFold, useLayout } from "./layout.tsx";
+import { foldAttrs, FoldToggle, ThemeSelect, useFold, useLayout, WORKSPACES } from "./layout.tsx";
 import { BASEMAP_MODE_KEY, loadBasemapMode, offlineStyle, tileBase, type BasemapMode, type BBox, type OfflineStatus } from "./offline.ts";
 import { buildQuery, defaultForm, formFromQuery, toSearchJob, type SearchForm } from "./search.ts";
 import { HorizonPanorama, type PanoramaTarget } from "./HorizonPanorama.tsx";
@@ -92,7 +93,12 @@ import { ResultDetails } from "./ResultDetails.tsx";
 import { SkyEvents } from "./SkyEvents.tsx";
 import { Timeline } from "./Timeline.tsx";
 import { parseLevels, shiftCalendar, shiftUtc, STEP_SECONDS, utcToLocalSeconds, type Step } from "./timeline.ts";
-import { Viewfinder } from "./Viewfinder.tsx";
+import { VIEWFINDER_ID, VIEWFINDER_WIDTH, Viewfinder, viewfinderHeight } from "./Viewfinder.tsx";
+import { ZoomButtons, useZoomPan } from "./ZoomPan.tsx";
+import { unzx, unzy } from "./zoom.ts";
+import { panTilt, previewShift, rollDelta, wrap180, type DragView } from "./viewfinderDrag.ts";
+import { cropInView, frameFraction, minWideFocal, stepWideFocal, wideRig } from "./wideView.ts";
+import { CROP_RATIOS, centeredCrop, cropInfo, dragCrop, fitCrop, parseCrop, type Crop, type CropRatio, type Handle } from "./crop.ts";
 import { CompositionSection } from "./CompositionPanel.tsx";
 import { DEFAULT_GUIDES, type GuideOptions } from "./composition.ts";
 import {
@@ -184,6 +190,12 @@ export function App() {
   const [maskBusy, setMaskBusy] = useState(false);
   const [moon, setMoon] = useState<Illumination | null>(null);
   const [sceneUtc, setSceneUtc] = useState<string | null>(null);
+  /** Schwenk/Neigung, mit denen die gezeigte Szene gerechnet wurde (Vorschau beim Ziehen, G2). */
+  const [sceneOffset, setSceneOffset] = useState<{ az: number; el: number } | null>(null);
+  /** Umgebung im Sucher (G2): kürzere Brennweite nur für die Anzeige; `null` = gewählte Brennweite. */
+  const [wideFocal, setWideFocal] = useState<number | null>(null);
+  /** Szene der Umgebung mit Schwenk/Neigung, mit denen sie gerechnet wurde. */
+  const [wideRes, setWideRes] = useState<{ scene: Scene; offset: { az: number; el: number }; focal: number } | null>(null);
   const [pickMode, setPickMode] = useState<PickMode>("observer");
   const [restore, setRestore] = useState({ key: 0, view: plan.map });
   const [comparison, setComparison] = useState<Comparison | null>(null);
@@ -259,7 +271,6 @@ export function App() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [equipment, setEquipment] = useState<EquipmentList>({ builtin: [], library: [] });
-  const [manageEquipment, setManageEquipment] = useState(false);
   const [fovRes, setFovRes] = useState<Result<FieldOfView> | null>(null);
   const [calcRes, setCalcRes] = useState<Result<PhotoCalcReport> | null>(null);
   const [calcError, setCalcError] = useState<string | null>(null);
@@ -382,6 +393,14 @@ export function App() {
       computeScene({ camera, target, cameraRig: plan.rig, pointing: null, utc: plan.utc, refraction, sky, obstacles })
         .then(async (s) => {
           let res = s;
+          // Neigung ausserhalb dessen, was der Kern rechnet (−89° … 89°): auf die Grenze setzen statt kein Bild.
+          const elMax = EL_LIMIT - s.value.pointing.elevationDeg;
+          const elMin = -EL_LIMIT - s.value.pointing.elevationDeg;
+          if (offset.el > elMax || offset.el < elMin) {
+            const el = Math.round(Math.max(elMin, Math.min(elMax, offset.el)) * 100) / 100;
+            if (!cancelled) setPlan((cur) => (cur.offset === offset ? { ...cur, offset: { ...offset, el } } : cur));
+            return;
+          }
           if (offset.az !== 0 || offset.el !== 0) {
             res = await computeScene({
               camera,
@@ -394,8 +413,25 @@ export function App() {
               obstacles,
             });
           }
+          // Umgebung: gleiche Ausrichtung, kürzere Brennweite (nur Anzeige im Sucher).
+          let wide: { scene: Scene; offset: { az: number; el: number }; focal: number } | null = null;
+          if (wideFocal !== null && wideFocal < plan.rig.focalLengthMm) {
+            const w = await computeScene({
+              camera,
+              target,
+              cameraRig: wideRig(plan.rig, wideFocal),
+              pointing: [res.value.pointing.azimuthDeg, res.value.pointing.elevationDeg],
+              utc: plan.utc,
+              refraction,
+              sky,
+              obstacles,
+            });
+            wide = { scene: w.value, offset, focal: wideFocal };
+          }
           if (!cancelled) {
             setSceneRes(res);
+            setWideRes(wide);
+            setSceneOffset(offset);
             setSceneUtc(utc);
             setError(null);
           }
@@ -414,7 +450,7 @@ export function App() {
     };
     // Absichtlich nur die Felder, die die Rechnung beeinflussen (nicht Kartenausschnitt/Ebenen).
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [plan.observers, plan.targets, plan.activeObserverId, plan.viewTargetId, plan.offset, plan.rig, plan.utc, plan.refraction, dem, skyOptions, skyTarget, obstacleOptions, offStatus]);
+  }, [plan.observers, plan.targets, plan.activeObserverId, plan.viewTargetId, plan.offset, plan.rig, plan.utc, plan.refraction, dem, skyOptions, skyTarget, obstacleOptions, offStatus, wideFocal]);
 
   // Tagesereignisse von Sonne und Mond am aktiven Standort (AST-001).
   const eventDate = localTime.slice(0, 10);
@@ -675,6 +711,15 @@ export function App() {
   }
 
   /** Ort aus der Ortssuche als Standort oder Ziel übernehmen. */
+  /** Gesetzten Standort oder gesetztes Ziel auf der Karte verschoben (G1): neue Lage, Geländehöhe neu. */
+  async function movePoint(kind: "observer" | "target", id: string, p: MapPoint) {
+    const r = (v: number) => Math.round(v * 1e6) / 1e6;
+    const at = { latitudeDeg: r(p.latitudeDeg), longitudeDeg: r(p.longitudeDeg) };
+    const ground = await terrainHeight(at.latitudeDeg, at.longitudeDeg).catch(() => null);
+    if (kind === "observer") updateObserver(id, { ...at, groundM: ground });
+    else updateTarget(id, { ...at, groundM: ground });
+  }
+
   async function addPlace(kind: "observer" | "target", p: MapPoint, label: string) {
     const ground = await terrainHeight(p.latitudeDeg, p.longitudeDeg).catch(() => null);
     const id = crypto.randomUUID();
@@ -953,6 +998,155 @@ export function App() {
   };
 
   const s = sceneRes?.value;
+  // Gestaltungs-Etappe G1: Sucher vergrössern/verschieben (nur Darstellung), Vollbild, Trennlinie Karte/Sucher.
+  // G2: im Sucher verschiebt die rechte Maustaste oder Leertaste + Ziehen den Ausschnitt; Ziehen richtet die Kamera aus.
+  const spaceDown = useRef(false);
+  useEffect(() => {
+    const typing = (t: EventTarget | null) => t instanceof HTMLElement && (t.isContentEditable || ["INPUT", "SELECT", "TEXTAREA"].includes(t.tagName));
+    const down = (e: KeyboardEvent) => {
+      if (e.code === "Space" && !typing(e.target)) spaceDown.current = true;
+    };
+    const up = (e: KeyboardEvent) => {
+      if (e.code === "Space") spaceDown.current = false;
+    };
+    window.addEventListener("keydown", down);
+    window.addEventListener("keyup", up);
+    return () => {
+      window.removeEventListener("keydown", down);
+      window.removeEventListener("keyup", up);
+    };
+  }, []);
+  const vfHeight = s ? viewfinderHeight(s) : VIEWFINDER_WIDTH;
+  // Umgebung (G2): Mausrad oder «−» ohne Lupe zeigt mehr als das Bildfeld, bis 120° Bildwinkel.
+  const wideMin = s ? minWideFocal(plan.rig.focalLengthMm, s.fieldOfView.horizontalDeg) : 1;
+  const widen = (f: number): boolean => {
+    if (!s) return false;
+    if (f < 1 || wideFocal !== null) {
+      setWideFocal((cur) => stepWideFocal(cur, f, plan.rig.focalLengthMm, wideMin));
+      return true;
+    }
+    return false;
+  };
+  const vfZoom = useZoomPan(
+    VIEWFINDER_WIDTH,
+    vfHeight,
+    (e) => e.button === 2 || (e.button === 0 && spaceDown.current),
+    (f, zoomed) => !zoomed && widen(f),
+  );
+  // Gewählte Brennweite geändert: Umgebung nur behalten, wenn sie noch kürzer ist.
+  useEffect(() => {
+    setWideFocal((cur) => (cur !== null && cur < plan.rig.focalLengthMm * 0.999 ? cur : null));
+  }, [plan.rig.focalLengthMm]);
+  /** Im Sucher gezeigte Szene: Umgebung, wenn eingeschaltet und gerechnet, sonst die gewählte Brennweite. */
+  const wideShown = wideFocal !== null && wideRes !== null && s ? wideRes : null;
+  const vs = wideShown ? wideShown.scene : s;
+  const vsOffset = wideShown ? wideShown.offset : sceneOffset;
+  const camFrame = wideShown && s ? frameFraction(s.fieldOfView, wideShown.scene.fieldOfView) : null;
+  const resetViewfinder = () => {
+    vfZoom.reset();
+    setWideFocal(null);
+  };
+  const [crop, setCropState] = useState<Crop | null>(() => parseCrop(localStorage.getItem("photoplanner.crop")));
+  const [cropEditing, setCropEditing] = useState(false);
+  const setCrop = (c: Crop | null) => {
+    setCropState(c);
+    if (c) localStorage.setItem("photoplanner.crop", JSON.stringify(c));
+    else localStorage.removeItem("photoplanner.crop");
+  };
+  const frameAspect = s ? s.fieldOfView.frame.widthMm / s.fieldOfView.frame.heightMm : 1.5;
+  const shownCrop = crop ? fitCrop(crop, frameAspect) : null;
+  const viewCrop = shownCrop && camFrame ? cropInView(shownCrop, camFrame) : shownCrop;
+  const dragView: DragView | null = vs
+    ? { w: VIEWFINDER_WIDTH, h: vfHeight, hFovDeg: vs.fieldOfView.horizontalDeg, rollDeg: vs.pointing.rollDeg, elevationDeg: vs.pointing.elevationDeg }
+    : null;
+  const vfPreview = (() => {
+    if (!vs || !dragView || !vsOffset) return null;
+    const dAz = plan.offset.az - vsOffset.az;
+    const dEl = plan.offset.el - vsOffset.el;
+    const dRoll = wrap180(plan.rig.rollDeg - vs.pointing.rollDeg);
+    if (Math.abs(dAz) < 1e-6 && Math.abs(dEl) < 1e-6 && Math.abs(dRoll) < 1e-6) return null;
+    return previewShift(dragView, dAz, dEl, dRoll);
+  })();
+  const camDrag = useRef<{ id: number; last: [number, number]; start: [number, number]; moved: boolean; mode: "pan" | "roll" | Handle } | null>(null);
+  /** Letzter Klick (Zeit, Bildschirmlage) für den eigenen Doppelklick: zurück auf die ganze Zeichnung. */
+  const lastClick = useRef<{ t: number; x: number; y: number } | null>(null);
+  /** Mauslage in Zeichnungseinheiten des Suchers (ohne Zoom). */
+  const vfPoint = (e: React.PointerEvent<SVGSVGElement>): [number, number] | null => {
+    const m = e.currentTarget.getScreenCTM();
+    if (!m) return null;
+    const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse());
+    return [unzx(vfZoom.zoom, p.x), unzy(vfZoom.zoom, p.y)];
+  };
+  const r2 = (v: number) => Math.round(v * 100) / 100;
+  const vfBind = {
+    ...vfZoom.bind,
+    onPointerDown: (e: React.PointerEvent<SVGSVGElement>) => {
+      if (e.button === 2 || (e.button === 0 && spaceDown.current)) return vfZoom.bind.onPointerDown(e);
+      if (e.button !== 0 || !s) return;
+      // Doppelklick (zweiter Druck innert 400 ms an fast gleicher Stelle): ganze Zeichnung, kein Ziehen.
+      const prev = lastClick.current;
+      if (prev && e.timeStamp - prev.t < 400 && Math.hypot(e.clientX - prev.x, e.clientY - prev.y) < 6) {
+        lastClick.current = null;
+        resetViewfinder();
+        return;
+      }
+      lastClick.current = { t: e.timeStamp, x: e.clientX, y: e.clientY };
+      const p = vfPoint(e);
+      if (!p) return;
+      const handle = cropEditing && e.target instanceof Element ? (e.target.getAttribute("data-handle") as Handle | null) : null;
+      e.currentTarget.setPointerCapture(e.pointerId);
+      camDrag.current = { id: e.pointerId, last: p, start: [e.clientX, e.clientY], moved: false, mode: handle ?? (e.shiftKey ? "roll" : "pan") };
+    },
+    onPointerMove: (e: React.PointerEvent<SVGSVGElement>) => {
+      vfZoom.bind.onPointerMove(e);
+      const d = camDrag.current;
+      if (!d || d.id !== e.pointerId || !dragView) return;
+      // Erst ab 3 px Bewegung ziehen, damit ein Klick oder Doppelklick die Kamera nicht verstellt.
+      if (!d.moved && Math.hypot(e.clientX - d.start[0], e.clientY - d.start[1]) < 3) return;
+      d.moved = true;
+      lastClick.current = null;
+      const p = vfPoint(e);
+      if (!p) return;
+      const last = d.last;
+      d.last = p;
+      if (d.mode === "pan") {
+        if (!s || !sceneOffset) return;
+        const { dAzDeg, dElDeg } = panTilt(dragView, last, p);
+        // Der Kern rechnet nur Neigungen von −89° bis 89° (sonst kein Bild): Schwenk-Neigung relativ zur Grundrichtung
+        // so begrenzen, dass die gesamte Neigung in diesem Bereich bleibt.
+        const baseEl = s.pointing.elevationDeg - sceneOffset.el;
+        const elRange = [-EL_LIMIT - baseEl, EL_LIMIT - baseEl] as const;
+        setPlan((cur) => ({
+          ...cur,
+          offset: { az: r2(wrap180(cur.offset.az + dAzDeg)), el: r2(Math.max(elRange[0], Math.min(elRange[1], cur.offset.el + dElDeg))) },
+        }));
+      } else if (d.mode === "roll") {
+        const dr = rollDelta(dragView, last, p);
+        setPlan((cur) => ({ ...cur, rig: { ...cur.rig, rollDeg: r2(wrap180(cur.rig.rollDeg + dr)) } }));
+      } else if (shownCrop) {
+        const fw = camFrame?.w ?? 1;
+        const fh = camFrame?.h ?? 1;
+        setCrop(dragCrop(shownCrop, d.mode, (p[0] - last[0]) / dragView.w / fw, (p[1] - last[1]) / dragView.h / fh, frameAspect));
+      }
+    },
+    onPointerUp: (e: React.PointerEvent<SVGSVGElement>) => {
+      vfZoom.bind.onPointerUp(e);
+      if (camDrag.current?.id === e.pointerId) camDrag.current = null;
+    },
+    onPointerCancel: () => {
+      vfZoom.bind.onPointerCancel();
+      camDrag.current = null;
+    },
+  };
+  const [vfFull, setVfFull] = useState(false);
+  useEffect(() => {
+    if (!vfFull) return;
+    const key = (e: KeyboardEvent) => e.key === "Escape" && setVfFull(false);
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, [vfFull]);
+  const splitDrag = useRef<{ id: number; y: number; vh: number } | null>(null);
+  const sideDrag = useRef<{ id: number; x: number; px: number } | null>(null);
   const obs = activeObserver(plan);
   const vt = viewTarget(plan);
   const obsTile = tileAt(dem, obs);
@@ -987,19 +1181,63 @@ export function App() {
     [sceneRes, los],
   );
 
+  const ws = layout.prefs.workspace;
+  const mapShown = ws === "plan" || ws === "search";
+  /** Trennlinie ziehen: Höhe der Karte bzw. von Sucher/Sichtlinie in Prozent der Fensterhöhe. */
+  const splitter = (pane: "map" | "viewer") => ({
+    onPointerDown: (e: React.PointerEvent<HTMLDivElement>) => {
+      e.currentTarget.setPointerCapture(e.pointerId);
+      splitDrag.current = { id: e.pointerId, y: e.clientY, vh: pane === "map" ? layout.prefs.mapVh : layout.prefs.viewerVh };
+    },
+    onPointerMove: (e: React.PointerEvent<HTMLDivElement>) => {
+      const d = splitDrag.current;
+      if (!d || d.id !== e.pointerId || window.innerHeight <= 0) return;
+      layout.setPaneHeight(pane, d.vh + ((e.clientY - d.y) / window.innerHeight) * 100);
+    },
+    onPointerUp: (e: React.PointerEvent<HTMLDivElement>) => {
+      if (splitDrag.current?.id === e.pointerId) splitDrag.current = null;
+    },
+    onPointerCancel: () => {
+      splitDrag.current = null;
+    },
+  });
+
   return (
-    <div className={layout.prefs.sidebarHidden ? "layout no-sidebar" : "layout"}>
+    <div className="app">
+      <header className="topbar">
+        <button
+          type="button"
+          className="icon"
+          aria-label={layout.prefs.sidebarHidden ? "Seitenleiste einblenden" : "Seitenleiste ausblenden"}
+          title={layout.prefs.sidebarHidden ? "Seitenleiste einblenden" : "Seitenleiste ausblenden"}
+          onClick={layout.toggleSidebar}
+        >
+          {layout.prefs.sidebarHidden ? "⇥" : "⇤"}
+        </button>
+        <h1>PhotoPlanner Pro</h1>
+        <nav className="workspaces" aria-label="Arbeitsbereiche">
+          {WORKSPACES.map(([id, label, title]) => (
+            <button
+              key={id}
+              type="button"
+              className={ws === id ? "active" : undefined}
+              aria-current={ws === id ? "page" : undefined}
+              title={title}
+              onClick={() => layout.setWorkspace(id)}
+            >
+              {label}
+            </button>
+          ))}
+        </nav>
+        <span className="muted topbar-status" title={status}>
+          {status}
+        </span>
+      </header>
+      <div
+        className={layout.prefs.sidebarHidden ? "layout no-sidebar" : "layout"}
+        style={layout.prefs.sidebarHidden ? undefined : { gridTemplateColumns: `${layout.prefs.sidebarPx}px 6px minmax(0, 1fr)` }}
+      >
       <aside className="sidebar" hidden={layout.prefs.sidebarHidden}>
-        <div className="sidebar-head">
-          <h1>PhotoPlanner Pro</h1>
-          <button type="button" className="icon" aria-label="Seitenleiste ausblenden" title="Seitenleiste ausblenden" onClick={layout.toggleSidebar}>
-            ⇤
-          </button>
-        </div>
-        <div className="row">
-          <ThemeSelect />
-        </div>
-        <p className="muted">P2 · {status}</p>
 
         <section {...fold("project")}>
           <h2>
@@ -1264,7 +1502,6 @@ export function App() {
           )}
         </section>
 
-        <RefractionSettings value={plan.refraction} onChange={(refraction) => setPlan((cur) => ({ ...cur, refraction }))} />
 
         <CameraPanel
           rig={plan.rig}
@@ -1295,7 +1532,7 @@ export function App() {
               return next ? { ...cur, rig: next, otherRigs: rest } : cur;
             })
           }
-          onManage={() => setManageEquipment(true)}
+          onManage={() => layout.setWorkspace("settings")}
           onChange={(rig, used) =>
             setPlan((cur) => ({
               ...cur,
@@ -1306,559 +1543,742 @@ export function App() {
           }
         />
 
-        <section {...fold("dem")}>
-          <h2>
-            <FoldToggle id="dem" label="Höhenmodell" />
-            Höhenmodell
-          </h2>
-          <p className="muted">
-            Copernicus DEM GLO-30, {dem?.tiles.length ?? 0} Kachel(n){dem?.loading ? ", wird geladen …" : ""}. Kacheln von Hand
-            herunterladen und hier importieren; Lizenz siehe Register.
-          </p>
-          {dem && dem.tiles.length > 0 && (
-            <ul className="muted">
-              {dem.tiles.map((t) => (
-                <li key={t.name}>
-                  {t.sourceVersion}: {fmt(t.southDeg, 0)}–{fmt(t.northDeg, 0)}° N, {fmt(t.westDeg, 0)}–{fmt(t.eastDeg, 0)}° O · Raster{" "}
-                  {fmt(t.spacingNorthM, 1)} m × {fmt(t.spacingEastM, 1)} m
-                </li>
-              ))}
-            </ul>
-          )}
-          <p className="muted">Höhenbezug {dem?.verticalReference ?? "EGM2008"} (Geoid), Quelle {dem?.sourceId ?? "copernicus-dem"}.</p>
-          <button type="button" onClick={() => void importDem()}>
-            GeoTIFF importieren …
-          </button>
-        </section>
       </aside>
-
-      <main className="content">
-        {layout.prefs.sidebarHidden && (
-          <div className="row content-head">
-            <button type="button" onClick={layout.toggleSidebar} aria-label="Seitenleiste einblenden">
-              ⇥ Seitenleiste
-            </button>
-            <ThemeSelect />
-          </div>
-        )}
-        <div className="map-wrap">
-          {mapConsent || basemapMode === "offline" ? (
-            <MapView
-              key={
-                basemapMode === "online"
-                  ? "online"
-                  : `offline-${JSON.stringify([offStatus?.basemapBounds ?? [], offStatus?.basemapMaxZoom ?? null, offStatus?.glyphs ?? false])}`
-              }
-              mapStyle={
-                basemapMode === "online"
-                  ? MAP_STYLE_URL
-                  : offlineStyle(offStatus ?? { basemapBounds: [], basemapMaxZoom: null, glyphs: false })
-              }
-              basemapNote={
-                basemapMode === "online"
-                  ? "Grundkarte: OpenStreetMap über OpenFreeMap, online (Quellenangabe unten rechts)."
-                  : "Grundkarte: Offline-Paket (OpenStreetMap über Protomaps), ohne Netz. Ausserhalb der Pakete bleibt sie leer."
-              }
-              localTiles={tileBase()}
-              onBounds={setMapBounds}
-              search={{
-                area: searchForm.mode === "LOCATIONS" ? searchForm.area : [],
-                exclusions: searchForm.mode === "LOCATIONS" ? searchForm.exclusions : [],
-                candidates:
-                  searchResult?.value.mode === "LOCATIONS"
-                    ? searchResult.value.candidates.map((c) => ({ ...c.observer, rank: c.rank }))
-                    : [],
-                selectedRank,
-              }}
-              observers={plan.observers}
-              targets={plan.targets}
-              activeObserverId={obs?.id ?? null}
-              viewTargetId={vt?.id ?? null}
-              sightLines={plan.layers.sightLines ? sightLines : []}
-              bodies={bodies}
-              tiles={dem?.tiles ?? []}
-              layers={plan.layers}
-              onLayersChange={(layers) => setPlan((cur) => ({ ...cur, layers }))}
-              restore={{ key: restore.key, view: plan.map ?? restore.view }}
-              onViewChange={(map) => setPlan((cur) => ({ ...cur, map }))}
-              onPick={(p) => void pick(p)}
-            />
-          ) : (
-            <div className="map consent">
-              <p>
-                Die Karte lädt Kartenkacheln von <strong>OpenFreeMap</strong> ({new URL(MAP_STYLE_URL).host}). Der Anbieter sieht
-                dabei, welchen Kartenausschnitt du anschaust. Ohne Karte kannst du Koordinaten links von Hand eingeben oder
-                unter «Offline-Pakete» die Grundkarte «Offline aus Paketen» wählen (kein Netz).
-              </p>
-              <button
-                type="button"
-                onClick={() => {
-                  localStorage.setItem(MAP_CONSENT_KEY, "yes");
-                  setMapConsent(true);
-                }}
-              >
-                Online-Karte aktivieren
-              </button>
-            </div>
-          )}
-        </div>
-
-        <SearchPanel
-          form={searchForm}
-          onChange={setSearchForm}
-          targets={plan.targets}
-          observerLabel={obs?.label ?? null}
-          drawing={pickMode === "area" || pickMode === "exclusion" ? pickMode : null}
-          onDraw={draw}
-          running={searchRunning}
-          progress={searchProg}
-          result={searchResult}
-          error={searchError}
-          selectedRank={selectedRank}
-          onStart={() => void startSearch()}
-          onCancel={() => void cancelSearch()}
-          onSelect={(c) => setSelectedRank(c.rank)}
-          onApply={applyCandidate}
-        />
-
-        <OfflinePanel
-          mode={basemapMode}
-          onModeChange={(m) => {
-            localStorage.setItem(BASEMAP_MODE_KEY, m);
-            setBasemapMode(m);
+      {!layout.prefs.sidebarHidden && (
+        <div
+          className="sidebar-resizer"
+          role="separator"
+          aria-orientation="vertical"
+          aria-label="Breite der Seitenleiste ändern"
+          title="Ziehen: Breite der Seitenleiste ändern"
+          onPointerDown={(e) => {
+            e.currentTarget.setPointerCapture(e.pointerId);
+            sideDrag.current = { id: e.pointerId, x: e.clientX, px: layout.prefs.sidebarPx };
           }}
-          mapBounds={mapBounds}
-          center={obs ? { latitudeDeg: obs.latitudeDeg, longitudeDeg: obs.longitudeDeg } : null}
-          onChanged={(s) => {
-            setOffStatus(s);
-            void refreshDem();
+          onPointerMove={(e) => {
+            const d = sideDrag.current;
+            if (d && d.id === e.pointerId) layout.setSidebarWidth(d.px + e.clientX - d.x);
           }}
+          onPointerUp={() => (sideDrag.current = null)}
+          onPointerCancel={() => (sideDrag.current = null)}
+          onDoubleClick={() => layout.setSidebarWidth(320)}
         />
+      )}
 
-        <section className="panel" {...fold("timeline")}>
-          <h2>
-            <FoldToggle id="timeline" label="Zeitleiste" />
-            Zeitleiste {eventDate.split("-").reverse().join(".")} {eventsBusy && <span className="muted">· rechnet …</span>}
-          </h2>
-          {events ? (
-            <Timeline
-              events={events.value}
-              utc={plan.utc}
-              bodies={s && sceneUtc === plan.utc ? s.bodies : null}
-              onSet={setUtc}
-              onStep={(st, d) => void step(st, d)}
-            />
-          ) : (
-            <p className="muted">Standort und Höhenkachel setzen.</p>
-          )}
-        </section>
-
-        <section className="panel" {...fold("horizon")}>
-          <h2>
-            <FoldToggle id="horizon" label="Horizont" />
-            Horizont 360°{obs ? ` · ${obs.label}` : ""} {maskBusy && <span className="muted">· rechnet …</span>}
-          </h2>
-          {mask ? (
-            <>
-              <HorizonPanorama
-                mask={mask.value}
-                obstacles={obstacleHor?.value ?? null}
-                events={events?.value ?? null}
-                bodies={s && sceneUtc === plan.utc ? s.bodies : null}
-                targets={panoramaTargets}
-                view={
-                  s
-                    ? {
-                        azimuthDeg: s.pointing.azimuthDeg,
-                        elevationDeg: s.pointing.elevationDeg,
-                        horizontalDeg: s.fieldOfView.horizontalDeg,
-                        verticalDeg: s.fieldOfView.verticalDeg,
-                      }
-                    : null
+      <main className={`content ws-${ws}`}>
+        <div className="split" hidden={!mapShown}>
+          <div className="split-map" style={{ height: `${layout.prefs.mapVh}vh` }}>
+          <div className="map-wrap">
+            {mapConsent || basemapMode === "offline" ? (
+              <MapView
+                key={
+                  basemapMode === "online"
+                    ? "online"
+                    : `offline-${JSON.stringify([offStatus?.basemapBounds ?? [], offStatus?.basemapMaxZoom ?? null, offStatus?.glyphs ?? false])}`
                 }
-                milkyWay={mwShow.band ? (mwRes?.value.arch ?? null) : null}
-                grid={mwShow.grid ? (mwGrid?.grid ?? null) : null}
-                onAim={aim}
+                mapStyle={
+                  basemapMode === "online"
+                    ? MAP_STYLE_URL
+                    : offlineStyle(offStatus ?? { basemapBounds: [], basemapMaxZoom: null, glyphs: false })
+                }
+                basemapNote={
+                  basemapMode === "online"
+                    ? "Grundkarte: OpenStreetMap über OpenFreeMap, online (Quellenangabe unten rechts)."
+                    : "Grundkarte: Offline-Paket (OpenStreetMap über Protomaps), ohne Netz. Ausserhalb der Pakete bleibt sie leer."
+                }
+                localTiles={tileBase()}
+                onBounds={setMapBounds}
+                search={{
+                  area: searchForm.mode === "LOCATIONS" ? searchForm.area : [],
+                  exclusions: searchForm.mode === "LOCATIONS" ? searchForm.exclusions : [],
+                  candidates:
+                    searchResult?.value.mode === "LOCATIONS"
+                      ? searchResult.value.candidates.map((c) => ({ ...c.observer, rank: c.rank }))
+                      : [],
+                  selectedRank,
+                }}
+                observers={plan.observers}
+                targets={plan.targets}
+                activeObserverId={obs?.id ?? null}
+                viewTargetId={vt?.id ?? null}
+                sightLines={plan.layers.sightLines ? sightLines : []}
+                bodies={bodies}
+                tiles={dem?.tiles ?? []}
+                layers={plan.layers}
+                onLayersChange={(layers) => setPlan((cur) => ({ ...cur, layers }))}
+                restore={{ key: restore.key, view: plan.map ?? restore.view }}
+                onViewChange={(map) => setPlan((cur) => ({ ...cur, map }))}
+                onPick={(p) => void pick(p)}
+              onMove={(kind, id, p) => void movePoint(kind, id, p)}
               />
-              <ResultDetails result={mask} />
-              <MilkyWayPanel
-                report={mwRes?.value ?? null}
-                quality={quality?.value ?? null}
-                showBand={mwShow.band}
-                showGrid={mwShow.grid}
-                onShow={(band, grid) => setMwShow({ band, grid })}
-                extent={mwUsedExtent}
-                isProposal={mwExtent === null}
-                onExtent={setMwExtent}
-                overlap={plan.photoCalc.panorama.overlap}
-                onOverlap={(overlap) => setPlan((cur) => ({ ...cur, photoCalc: { ...cur.photoCalc, panorama: { ...cur.photoCalc.panorama, overlap } } }))}
-                grid={mwShow.grid ? mwGrid : null}
-                gridError={mwShow.grid ? mwGridError : null}
-                camera={mwCamera}
-                onPick={setUtc}
-              />
-              {mwRes && mwOn && <ResultDetails result={mwRes} />}
-            </>
-          ) : (
-            <p className="muted">Standort und Höhenkachel setzen.</p>
-          )}
-        </section>
-
-        <div className="panels">
-          <PhotoCalcPanel
-            settings={plan.photoCalc}
-            onChange={(photoCalc) => setPlan((cur) => ({ ...cur, photoCalc }))}
-            result={calcRes}
-            error={calcError}
-            activeRigId={plan.rig.id}
-            contextText={[
-              calcObserver ? `Standort ${calcObserver.label} (Breite ${fmt(calcObserver.latitudeDeg, 3)}°)` : "kein Standort",
-              calcPointing
-                ? `Ausrichtung Sucher ${fmt(calcPointing.azimuthDeg, 1)}° / ${fmt(calcPointing.elevationDeg, 1)}°`
-                : "keine Sucher-Ausrichtung (braucht Standort und Höhenmodell)",
-              `Zeit ${new Date(plan.utc).toLocaleString("de-CH")}`,
-            ].join(" · ")}
-          />
-          <section className="panel" {...fold("viewfinder")}>
-            <h2>
-              <FoldToggle id="viewfinder" label="Sucher" />
-              Sucher {busy && <span className="muted">· rechnet …</span>}
-            </h2>
-            {!dem?.tiles.length && <p className="muted">Für Horizont und Sichtlinie zuerst eine Höhenkachel importieren.</p>}
-            {obs && dem && dem.tiles.length > 0 && !dem.loading && !obsTile && (
-              <p className="notice">
-                {obs.label} liegt ausserhalb der importierten Höhendaten. Horizont und Sichtlinie werden dort nicht berechnet; es wird
-                kein Gelände angenommen. Passende Kachel importieren oder Standort verschieben.
-              </p>
-            )}
-            {s && (
-              <>
-                <Viewfinder scene={s} guides={guides} />
-                <CompositionSection
-                  scene={s}
-                  rig={plan.rig}
-                  onRig={(rig) => setPlan((cur) => ({ ...cur, rig }))}
-                  guides={guides}
-                  onGuides={changeGuides}
-                  onAim={(azimuthDeg, elevationDeg) =>
-                    setPlan((cur) => ({ ...cur, offset: offsetFor(s.pointing, cur.offset, { azimuthDeg, elevationDeg }, 6) }))
-                  }
-                  targetLabel={vt?.label ?? null}
-                  title={plan.title}
-                  utc={plan.utc}
-                  latitudeDeg={obs?.latitudeDeg ?? null}
-                  longitudeDeg={obs?.longitudeDeg ?? null}
-                />
-                <SkyControls
-                  options={skyOptions}
-                  onOptions={changeSkyOptions}
-                  target={skyTarget}
-                  onTarget={setSkyTarget}
-                  view={s.sky ?? null}
-                  onAim={(azimuthDeg, elevationDeg) =>
-                    setPlan((cur) => ({ ...cur, offset: offsetFor(s.pointing, cur.offset, { azimuthDeg, elevationDeg }) }))
-                  }
-                  objectWindow={objectWindow}
-                  windowBusy={objectWindowBusy}
-                  minElevationDeg={objectMinElevation}
-                  onMinElevation={changeObjectMinElevation}
-                  onPick={setUtc}
-                  rigLabel={plan.rig.label}
-                  astroTrail={trailFromAstro(
-                    sectionValue((calcRes?.value.combos.find((x) => x.rigId === plan.rig.id) ?? calcRes?.value.combos[0])?.astro),
-                  )}
-                />
-                <ObstaclePanel options={obstacleOptions} onOptions={changeObstacleOptions} view={s.obstacles ?? null} />
-                {sceneRes && <ResultDetails result={sceneRes} />}
-                <p className="muted">
-                  Blick {fmt(s.pointing.azimuthDeg)}° / {fmt(s.pointing.elevationDeg)}°{!s.horizonComplete && " · Horizont unvollständig (Höhendaten fehlen)"}
-                </p>
-                <div className="row">
-                  <label
-                    className="check"
-                    title="Objektivprofil (VIS-002): radiale Verzeichnung aus den eigenen Werten des Objektivprofils. Gilt für alle Lagen im Sucher, für «… legen auf», den Export und den Bildwinkel im Rechner; Azimut und Höhe ändern sich nicht."
-                  >
-                    <input
-                      type="checkbox"
-                      disabled={!plan.rig.distortion}
-                      checked={plan.rig.distortion?.enabled ?? false}
-                      onChange={(e) =>
-                        setPlan((cur) =>
-                          cur.rig.distortion ? { ...cur, rig: { ...cur.rig, distortion: { ...cur.rig.distortion, enabled: e.target.checked } } } : cur,
-                        )
-                      }
-                    />
-                    Objektivprofil (Verzeichnung) anwenden
-                  </label>
-                  <span className="muted">
-                    {distortionSummary(plan.rig)}
-                    {plan.rig.distortion && !plan.rig.distortion.enabled ? " · aus (Lochkamera)" : ""}
-                  </span>
-                </div>
-                <div className="row">
-                  <label>
-                    Schwenk Azimut [°]
-                    <input
-                      type="number"
-                      step={0.1}
-                      value={plan.offset.az}
-                      onChange={(e) => setPlan({ ...plan, offset: { ...plan.offset, az: Number(e.target.value) } })}
-                    />
-                  </label>
-                  <label>
-                    Neigung [°]
-                    <input
-                      type="number"
-                      step={0.1}
-                      value={plan.offset.el}
-                      onChange={(e) => setPlan({ ...plan, offset: { ...plan.offset, el: Number(e.target.value) } })}
-                    />
-                  </label>
-                  <label title="Drehung der Kamera um die optische Achse, von hinten gesehen; positiv = im Uhrzeigersinn (der Horizont erscheint dann rechts höher). −180° bis 180°.">
-                    Drehung (Roll) [°]
-                    <input
-                      type="number"
-                      step={0.5}
-                      min={-180}
-                      max={180}
-                      value={plan.rig.rollDeg}
-                      onChange={(e) => {
-                        const v = Number(e.target.value);
-                        if (Number.isFinite(v) && v >= -180 && v <= 180) setPlan((cur) => ({ ...cur, rig: { ...cur.rig, rollDeg: v } }));
-                      }}
-                    />
-                  </label>
-                </div>
-                <table className="bodies">
-                  <thead>
-                    <tr>
-                      <th />
-                      <th>Azimut</th>
-                      <th>Höhe (scheinbar)</th>
-                      <th>Gelände</th>
-                      <th>Hindernis</th>
-                      <th>Sicht</th>
-                      <th>Refraktionsband</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {bodies.map((b) => (
-                      <tr key={b.body}>
-                        <td>{b.body === "sun" ? "Sonne" : "Mond"}</td>
-                        <td>{fmt(b.azimuthDeg)}°</td>
-                        <td>{fmt(b.elevationApparentDeg)}°</td>
-                        <td>{fmt(b.terrainElevationDeg)}°</td>
-                        <td>{obstacleCell(s.obstacles?.bodies.find((o) => o.body === b.body))}</td>
-                        <td>{visibilityCell(b.visibility, s.obstacles?.bodies.find((o) => o.body === b.body))}</td>
-                        <td className={bandText(b.visibility, b.visibilityBand).startsWith("unsicher") ? "warn" : ""}>
-                          {bandText(b.visibility, b.visibilityBand)}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </>
-            )}
-          </section>
-
-          <section className="panel" {...fold("los")}>
-            <h2>
-              <FoldToggle id="los" label="Sichtlinie" />
-              Sichtlinie{obs && vt ? ` ${obs.label} → ${vt.label}` : ""}
-            </h2>
-            {los ? (
-              <>
-                <p className={los.value.visible ? "ok" : "error"}>
-                  {los.value.visible ? "Ziel sichtbar" : "Ziel verdeckt"} · {fmt(los.value.distanceM / 1000)} km · Azimut{" "}
-                  {fmt(los.value.azimuthDeg)}° · Höhenwinkel {fmt(los.value.elevationApparentDeg)}°
-                </p>
-                <Profile los={los.value} />
-                {los.value.obstacles && (
-                  <p className={los.value.obstacles.blocked ? "error" : "notice"}>
-                    Gebäude/Bewuchs: {los.value.obstacles.statement}
-                  </p>
-                )}
-                <p className="muted">
-                  Kleinste Freiheit {fmt(los.value.minClearanceM, 1)} m bei {fmt(los.value.minClearanceDistanceM / 1000)} km
-                  {los.value.firstObstruction && ` · erste Abschattung bei ${fmt(los.value.firstObstruction.distanceM / 1000)} km`} · Refraktion
-                  k = {fmt(los.value.refractionCoefficient)}
-                </p>
-                <table className="compare">
-                  <thead>
-                    <tr>
-                      <th>Refraktion</th>
-                      <th>k</th>
-                      <th>Höhenwinkel</th>
-                      <th>Kleinste Freiheit</th>
-                      <th>Sicht</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {los.value.variants.map((v) => (
-                      <tr key={v.id} className={v.id === "model" ? "current" : ""}>
-                        <td>{VARIANT_TEXT[v.id]}</td>
-                        <td>{fmt(v.terrainK)}</td>
-                        <td>{fmt(v.elevationApparentDeg, 3)}°</td>
-                        <td>{fmt(v.minClearanceM, 1)} m</td>
-                        <td className={v.visible ? "ok" : "error"}>
-                          {v.visible ? "frei" : `verdeckt ab ${fmt((v.firstObstructionDistanceM ?? 0) / 1000)} km`}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-                <p className="muted">
-                  Höhenmodell: {los.sources.map((x) => `${x.id} ${x.version}`).join(", ")}
-                  {obsTile && ` · Raster ${fmt(obsTile.spacingNorthM, 1)} m × ${fmt(obsTile.spacingEastM, 1)} m`} · Abtastung{" "}
-                  {fmt(los.value.sampleSpacingM, 1)} m
-                </p>
-                <ResultDetails result={los} />
-              </>
             ) : (
-              <p className="muted">Standort und Ziel (im Sucher) setzen.</p>
+              <div className="map consent">
+                <p>
+                  Die Karte lädt Kartenkacheln von <strong>OpenFreeMap</strong> ({new URL(MAP_STYLE_URL).host}). Der Anbieter sieht
+                  dabei, welchen Kartenausschnitt du anschaust. Ohne Karte kannst du Koordinaten links von Hand eingeben oder
+                  unter «Offline-Pakete» die Grundkarte «Offline aus Paketen» wählen (kein Netz).
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    localStorage.setItem(MAP_CONSENT_KEY, "yes");
+                    setMapConsent(true);
+                  }}
+                >
+                  Online-Karte aktivieren
+                </button>
+              </div>
             )}
-          </section>
+          </div>
+
+          </div>
+          <div
+            className="splitter"
+            role="separator"
+            aria-orientation="horizontal"
+            aria-label="Trennlinie zwischen Karte und Sucher verschieben"
+            title="Ziehen: Höhe der Karte ändern"
+            {...splitter("map")}
+          />
+          <div className={`split-bottom ws-${ws}`} style={ws === "plan" ? { height: `${layout.prefs.viewerVh}vh` } : undefined}>
+            {ws === "plan" && (
+              <div className="viewers">
+                <div className={vfFull ? "viewer vf-viewer fullscreen" : "viewer vf-viewer"}>
+                  <div className="viewer-head">
+                    <strong>Sucher</strong>
+                    {busy && <span className="muted">rechnet …</span>}
+                    {s && (
+                      <span className="muted">
+                        Blick {fmt(s.pointing.azimuthDeg, 1)}° / {fmt(s.pointing.elevationDeg, 1)}° · Bildwinkel {fmt(s.fieldOfView.horizontalDeg, 1)}° ×{" "}
+                        {fmt(s.fieldOfView.verticalDeg, 1)}°
+                      </span>
+                    )}
+                    <label className="crop-select" title="Beschnittrahmen: späterer Beschnitt des Fotos, kleiner als das Bildfeld">
+                      Beschnitt
+                      <select
+                        value={crop?.ratio ?? "off"}
+                        onChange={(e) => {
+                          const v = e.target.value;
+                          if (v === "off") {
+                            setCrop(null);
+                            setCropEditing(false);
+                          } else {
+                            const r = v as CropRatio;
+                            setCrop(shownCrop ? fitCrop({ ...shownCrop, ratio: r }, frameAspect) : centeredCrop(r, frameAspect));
+                            setCropEditing(true);
+                          }
+                        }}
+                      >
+                        <option value="off">aus</option>
+                        {CROP_RATIOS.map(([r, t]) => (
+                          <option key={r} value={r}>
+                            {t}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    {crop && (
+                      <button type="button" className={cropEditing ? "active" : undefined} onClick={() => setCropEditing((v) => !v)}>
+                        {cropEditing ? "Rahmen fertig" : "Rahmen bearbeiten"}
+                      </button>
+                    )}
+                    <ZoomButtons
+                      zoom={vfZoom.zoom}
+                      onStep={(f) => {
+                        if (!vfZoom.zoomed && widen(f)) return;
+                        vfZoom.step(f);
+                      }}
+                      onReset={resetViewfinder}
+                      outEnabled={vfZoom.zoomed || (s !== undefined && (wideFocal ?? plan.rig.focalLengthMm) > wideMin * 1.001)}
+                      resetEnabled={vfZoom.zoomed || wideFocal !== null}
+                    >
+                      {wideFocal !== null && <span className="muted">Umgebung wie {fmt(wideFocal, 0)} mm</span>}
+                      <button type="button" onClick={() => setVfFull((v) => !v)} title="Sucher über das ganze Fenster (Esc beendet)">
+                        {vfFull ? "Vollbild beenden" : "Vollbild"}
+                      </button>
+                    </ZoomButtons>
+                  </div>
+                  <div className="viewer-area">
+                    {s && vs ? (
+                      <Viewfinder
+                        scene={vs}
+                        guides={wideShown ? { ...guides, thirds: false, golden: false, diagonals: false, center: false } : guides}
+                        zoom={vfZoom.zoom}
+                        id={vfZoom.zoomed || wideShown ? null : VIEWFINDER_ID}
+                        svgRef={vfZoom.ref}
+                        bind={vfBind}
+                        className={cropEditing ? "aiming crop-editing" : "aiming"}
+                        preview={vfPreview}
+                        crop={viewCrop ? { crop: viewCrop, editing: cropEditing } : null}
+                        cameraFrame={
+                          camFrame && wideShown ? { ...camFrame, label: `${fmt(plan.rig.focalLengthMm, 0)} mm (Umgebung wie ${fmt(wideShown.focal, 0)} mm)` } : null
+                        }
+                      />
+                    ) : (
+                      <p className="muted">Standort und Ziel setzen; für das Gelände eine Höhenkachel importieren.</p>
+                    )}
+                  </div>
+                  <p className="muted viewer-hint">
+                    {cropEditing
+                      ? "Rahmen ziehen: verschieben · Ecken: Grösse · Mausrad: Lupe"
+                      : "Ziehen: Schwenk und Neigung · Shift + Ziehen: Drehen (Roll) · Mausrad: Lupe, unter 1:1 Umgebung mit Rahmen der Brennweite · rechte Maustaste oder Leertaste + Ziehen: Ausschnitt verschieben · Doppelklick: zurück auf das Bildfeld"}
+                    {s && shownCrop && <span className="crop-info"> · {cropText(shownCrop, s, plan.rig, allProfiles)}</span>}
+                  </p>
+                  {/* Export immer aus der ganzen Zeichnung (ohne Zoom). */}
+                  {s && (vfZoom.zoomed || wideShown) && (
+                    <div hidden>
+                      <Viewfinder scene={s} guides={guides} />
+                    </div>
+                  )}
+                </div>
+                <div className="viewer los-viewer">
+                  <div className="viewer-head">
+                    <strong>Sichtlinie{obs && vt ? ` ${obs.label} → ${vt.label}` : ""}</strong>
+                  </div>
+                  {los ? (
+                    <>
+                      <p className={los.value.visible ? "ok" : "error"}>
+                        {los.value.visible ? "Ziel sichtbar" : "Ziel verdeckt"} · {fmt(los.value.distanceM / 1000)} km · Azimut{" "}
+                        {fmt(los.value.azimuthDeg)}° · Höhenwinkel {fmt(los.value.elevationApparentDeg)}°
+                      </p>
+                      <Profile los={los.value} fill />
+                    </>
+                  ) : (
+                    <p className="muted">Standort und Ziel setzen; für das Gelände eine Höhenkachel importieren.</p>
+                  )}
+                </div>
+              </div>
+            )}
+            {ws === "search" && (
+              <div className="split-scroll">
+                <SearchPanel
+                  form={searchForm}
+                  onChange={setSearchForm}
+                  targets={plan.targets}
+                  observerLabel={obs?.label ?? null}
+                  drawing={pickMode === "area" || pickMode === "exclusion" ? pickMode : null}
+                  onDraw={draw}
+                  running={searchRunning}
+                  progress={searchProg}
+                  result={searchResult}
+                  error={searchError}
+                  selectedRank={selectedRank}
+                  onStart={() => void startSearch()}
+                  onCancel={() => void cancelSearch()}
+                  onSelect={(c) => setSelectedRank(c.rank)}
+                  onApply={applyCandidate}
+                />
+
+              </div>
+            )}
+          </div>
+          {ws === "plan" && (
+            <div
+              className="splitter"
+              role="separator"
+              aria-orientation="horizontal"
+              aria-label="Trennlinie unter Sucher und Sichtlinie verschieben"
+              title="Ziehen: Höhe von Sucher und Sichtlinie ändern"
+              {...splitter("viewer")}
+            />
+          )}
         </div>
 
-        <section className="panel" {...fold("events")}>
-          <h2>
-            <FoldToggle id="events" label="Sonne und Mond" />
-            Sonne und Mond am {eventDate.split("-").reverse().join(".")}
-            {obs ? ` · ${obs.label}` : ""} {eventsBusy && <span className="muted">· rechnet …</span>}
-          </h2>
-          {events ? (
-            <>
-              <SkyEvents events={events.value} moon={moon} onPick={setUtc} />
-              <ResultDetails result={events} />
-            </>
-          ) : (
-            <p className="muted">Standort und Höhenkachel setzen.</p>
-          )}
-        </section>
-
-        <section className="panel" {...fold("eclipses")}>
-          <h2>
-            <FoldToggle id="eclipses" label="Finsternisse" />
-            Finsternisse{obs ? ` · ${obs.label}` : ""}
-          </h2>
-          {!layout.isFolded("eclipses") && (
-            <EclipsePanel camera={obs ? groundPoint(obs, obs.cameraHeightM) : null} fromUtc={plan.utc} onPick={setUtc} />
-          )}
-        </section>
-
-        <section className="panel" {...fold("skyquality")}>
-          <h2>
-            <FoldToggle id="skyquality" label="Himmelsqualität" />
-            Himmelsqualität und Milchstrasse
-            {obs ? ` · ${obs.label}` : ""} {qualityBusy && <span className="muted">· rechnet …</span>}
-          </h2>
-          {quality ? (
-            <>
-              <SkyQualityPanel report={quality.value} onPick={setUtc} />
-              <ResultDetails result={quality} />
-            </>
-          ) : (
-            <p className="muted">Standort und Höhenkachel setzen.</p>
-          )}
-        </section>
-
-        <section className="panel" {...fold("scenarios")}>
-          <h2>
-            <FoldToggle id="scenarios" label="Varianten" />
-            Varianten {project ? <span className="muted">· {project.scenarios.length}</span> : null}
-          </h2>
-          <ScenarioPanel
-            project={project}
-            onActivate={(id) => applyScenarioChange((p) => switchScenario(p, id))}
-            onDuplicate={(label) => applyScenarioChange((p) => duplicateScenario(p, label))}
-            onRename={(id, label) => applyScenarioChange((p) => renameScenario(p, id, label))}
-            onDelete={(id) => applyScenarioChange((p) => deleteScenario(p, id))}
-          />
-        </section>
-
-        <section className="panel" {...fold("sessions")}>
-          <h2>
-            <FoldToggle id="sessions" label="Einsätze" />
-            Fotoeinsätze {plan.sessions.length > 0 && <span className="muted">· {plan.sessions.length}</span>}
-          </h2>
-          <SessionsPanel
-            project={project}
-            sessions={plan.sessions}
-            onChange={(sessions) => setPlan((cur) => ({ ...cur, sessions }))}
-            activeScenarioId={project?.activeScenarioId ?? null}
-            activePosition={obs ? { latitudeDeg: obs.latitudeDeg, longitudeDeg: obs.longitudeDeg } : null}
-            onPick={setUtc}
-            onError={setError}
-            find={findProfile}
-            onPlanFromPhoto={(sid, pid) => void planFromPhotoConfirmed(sid, pid)}
-          />
-        </section>
-
-        <section className="panel" {...fold("compare")}>
-          <h2>
-            <FoldToggle id="compare" label="Vergleich" />
-            Vergleich Standorte × Ziele
-          </h2>
-          {outside.length > 0 && (
-            <p className="notice">
-              Ausserhalb der importierten Höhendaten: {outside.join(", ")}. Für diese Punkte gibt es keine Höhen-, Winkel- oder
-              Sichtangaben; es wird kein Gelände angenommen.
-            </p>
-          )}
-          {comparison ? (
-            <>
-              <table className="compare">
-                <thead>
-                  <tr>
-                    <th>Standort</th>
-                    <th>Ziel</th>
-                    <th>Distanz</th>
-                    <th>Azimut</th>
-                    <th>Höhenunterschied</th>
-                    <th>Höhenwinkel</th>
-                    <th>Sicht</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {comparison.cells.map((c) => {
-                    const o = plan.observers[c.observerIndex];
-                    const t = plan.targets[c.targetIndex];
-                    if (!o || !t) return null;
-                    const m = c.measurement;
-                    return (
-                      <tr key={`${o.id}-${t.id}`} className={o.id === obs?.id && t.id === vt?.id ? "current" : ""}>
-                        <td>{o.label}</td>
-                        <td>{t.label}</td>
-                        {m ? (
-                          <>
-                            <td>{fmt(m.geodesicDistanceM / 1000, 3)} km</td>
-                            <td>{fmt(m.azimuthDeg, 2)}°</td>
-                            <td>{fmt(m.heightDifferenceM, 1)} m</td>
-                            <td>{fmt(m.elevationApparentDeg, 2)}°</td>
-                            <td className={c.visible ? "ok" : "error"}>
-                              {c.visible ? "frei" : `verdeckt${c.firstObstructionDistanceM !== null ? ` ab ${fmt(c.firstObstructionDistanceM / 1000, 1)} km` : ""}`}
-                            </td>
-                          </>
-                        ) : (
-                          <td colSpan={5} className="muted">
-                            {c.error?.code === "E_DEM_NO_DATA" ? "keine Höhendaten – keine Aussage" : c.error ? explain(c.error) : "–"}
-                          </td>
-                        )}
+        {ws === "plan" && (
+          <>
+          <section className="panel" {...fold("viewfinder")}>
+              <h2>
+                <FoldToggle id="viewfinder" label="Sucher-Einstellungen" />
+                Sucher: Ausrichtung, Himmel, Komposition und Export
+              </h2>
+              {!dem?.tiles.length && <p className="muted">Für Horizont und Sichtlinie zuerst eine Höhenkachel importieren.</p>}
+              {obs && dem && dem.tiles.length > 0 && !dem.loading && !obsTile && (
+                <p className="notice">
+                  {obs.label} liegt ausserhalb der importierten Höhendaten. Horizont und Sichtlinie werden dort nicht berechnet; es wird
+                  kein Gelände angenommen. Passende Kachel importieren oder Standort verschieben.
+                </p>
+              )}
+              {s && (
+                <>
+                  <CompositionSection
+                    scene={s}
+                    rig={plan.rig}
+                    onRig={(rig) => setPlan((cur) => ({ ...cur, rig }))}
+                    guides={guides}
+                    onGuides={changeGuides}
+                    onAim={(azimuthDeg, elevationDeg) =>
+                      setPlan((cur) => ({ ...cur, offset: offsetFor(s.pointing, cur.offset, { azimuthDeg, elevationDeg }, 6) }))
+                    }
+                    targetLabel={vt?.label ?? null}
+                    title={plan.title}
+                    utc={plan.utc}
+                    latitudeDeg={obs?.latitudeDeg ?? null}
+                    longitudeDeg={obs?.longitudeDeg ?? null}
+                    crop={shownCrop}
+                  />
+                  <SkyControls
+                    options={skyOptions}
+                    onOptions={changeSkyOptions}
+                    target={skyTarget}
+                    onTarget={setSkyTarget}
+                    view={s.sky ?? null}
+                    onAim={(azimuthDeg, elevationDeg) =>
+                      setPlan((cur) => ({ ...cur, offset: offsetFor(s.pointing, cur.offset, { azimuthDeg, elevationDeg }) }))
+                    }
+                    objectWindow={objectWindow}
+                    windowBusy={objectWindowBusy}
+                    minElevationDeg={objectMinElevation}
+                    onMinElevation={changeObjectMinElevation}
+                    onPick={setUtc}
+                    rigLabel={plan.rig.label}
+                    astroTrail={trailFromAstro(
+                      sectionValue((calcRes?.value.combos.find((x) => x.rigId === plan.rig.id) ?? calcRes?.value.combos[0])?.astro),
+                    )}
+                  />
+                  <ObstaclePanel options={obstacleOptions} onOptions={changeObstacleOptions} view={s.obstacles ?? null} />
+                  {sceneRes && <ResultDetails result={sceneRes} />}
+                  <p className="muted">
+                    Blick {fmt(s.pointing.azimuthDeg)}° / {fmt(s.pointing.elevationDeg)}°{!s.horizonComplete && " · Horizont unvollständig (Höhendaten fehlen)"}
+                  </p>
+                  <div className="row">
+                    <label
+                      className="check"
+                      title="Objektivprofil (VIS-002): radiale Verzeichnung aus den eigenen Werten des Objektivprofils. Gilt für alle Lagen im Sucher, für «… legen auf», den Export und den Bildwinkel im Rechner; Azimut und Höhe ändern sich nicht."
+                    >
+                      <input
+                        type="checkbox"
+                        disabled={!plan.rig.distortion}
+                        checked={plan.rig.distortion?.enabled ?? false}
+                        onChange={(e) =>
+                          setPlan((cur) =>
+                            cur.rig.distortion ? { ...cur, rig: { ...cur.rig, distortion: { ...cur.rig.distortion, enabled: e.target.checked } } } : cur,
+                          )
+                        }
+                      />
+                      Objektivprofil (Verzeichnung) anwenden
+                    </label>
+                    <span className="muted">
+                      {distortionSummary(plan.rig)}
+                      {plan.rig.distortion && !plan.rig.distortion.enabled ? " · aus (Lochkamera)" : ""}
+                    </span>
+                  </div>
+                  <div className="row">
+                    <label>
+                      Schwenk Azimut [°]
+                      <input
+                        type="number"
+                        step={0.1}
+                        value={plan.offset.az}
+                        onChange={(e) => setPlan({ ...plan, offset: { ...plan.offset, az: Number(e.target.value) } })}
+                      />
+                    </label>
+                    <label>
+                      Neigung [°]
+                      <input
+                        type="number"
+                        step={0.1}
+                        value={plan.offset.el}
+                        onChange={(e) => setPlan({ ...plan, offset: { ...plan.offset, el: Number(e.target.value) } })}
+                      />
+                    </label>
+                    <label title="Drehung der Kamera um die optische Achse, von hinten gesehen; positiv = im Uhrzeigersinn (der Horizont erscheint dann rechts höher). −180° bis 180°.">
+                      Drehung (Roll) [°]
+                      <input
+                        type="number"
+                        step={0.5}
+                        min={-180}
+                        max={180}
+                        value={plan.rig.rollDeg}
+                        onChange={(e) => {
+                          const v = Number(e.target.value);
+                          if (Number.isFinite(v) && v >= -180 && v <= 180) setPlan((cur) => ({ ...cur, rig: { ...cur.rig, rollDeg: v } }));
+                        }}
+                      />
+                    </label>
+                  </div>
+                  <table className="bodies">
+                    <thead>
+                      <tr>
+                        <th />
+                        <th>Azimut</th>
+                        <th>Höhe (scheinbar)</th>
+                        <th>Gelände</th>
+                        <th>Hindernis</th>
+                        <th>Sicht</th>
+                        <th>Refraktionsband</th>
                       </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+                    </thead>
+                    <tbody>
+                      {bodies.map((b) => (
+                        <tr key={b.body}>
+                          <td>{b.body === "sun" ? "Sonne" : "Mond"}</td>
+                          <td>{fmt(b.azimuthDeg)}°</td>
+                          <td>{fmt(b.elevationApparentDeg)}°</td>
+                          <td>{fmt(b.terrainElevationDeg)}°</td>
+                          <td>{obstacleCell(s.obstacles?.bodies.find((o) => o.body === b.body))}</td>
+                          <td>{visibilityCell(b.visibility, s.obstacles?.bodies.find((o) => o.body === b.body))}</td>
+                          <td className={bandText(b.visibility, b.visibilityBand).startsWith("unsicher") ? "warn" : ""}>
+                            {bandText(b.visibility, b.visibilityBand)}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </>
+              )}
+            </section>
+
+
+            <section className="panel" {...fold("los")}>
+              <h2>
+                <FoldToggle id="los" label="Sichtlinie: Einzelheiten" />
+                Sichtlinie: Einzelheiten{obs && vt ? ` ${obs.label} → ${vt.label}` : ""}
+              </h2>
+              {los ? (
+                <>
+                  {los.value.obstacles && (
+                    <p className={los.value.obstacles.blocked ? "error" : "notice"}>
+                      Gebäude/Bewuchs: {los.value.obstacles.statement}
+                    </p>
+                  )}
+                  <p className="muted">
+                    Kleinste Freiheit {fmt(los.value.minClearanceM, 1)} m bei {fmt(los.value.minClearanceDistanceM / 1000)} km
+                    {los.value.firstObstruction && ` · erste Abschattung bei ${fmt(los.value.firstObstruction.distanceM / 1000)} km`} · Refraktion
+                    k = {fmt(los.value.refractionCoefficient)}
+                  </p>
+                  <table className="compare">
+                    <thead>
+                      <tr>
+                        <th>Refraktion</th>
+                        <th>k</th>
+                        <th>Höhenwinkel</th>
+                        <th>Kleinste Freiheit</th>
+                        <th>Sicht</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {los.value.variants.map((v) => (
+                        <tr key={v.id} className={v.id === "model" ? "current" : ""}>
+                          <td>{VARIANT_TEXT[v.id]}</td>
+                          <td>{fmt(v.terrainK)}</td>
+                          <td>{fmt(v.elevationApparentDeg, 3)}°</td>
+                          <td>{fmt(v.minClearanceM, 1)} m</td>
+                          <td className={v.visible ? "ok" : "error"}>
+                            {v.visible ? "frei" : `verdeckt ab ${fmt((v.firstObstructionDistanceM ?? 0) / 1000)} km`}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                  <p className="muted">
+                    Höhenmodell: {los.sources.map((x) => `${x.id} ${x.version}`).join(", ")}
+                    {obsTile && ` · Raster ${fmt(obsTile.spacingNorthM, 1)} m × ${fmt(obsTile.spacingEastM, 1)} m`} · Abtastung{" "}
+                    {fmt(los.value.sampleSpacingM, 1)} m
+                  </p>
+                  <ResultDetails result={los} />
+                </>
+              ) : (
+                <p className="muted">Standort und Ziel (im Sucher) setzen.</p>
+              )}
+            </section>
+
+            <section className="panel" {...fold("timeline")}>
+              <h2>
+                <FoldToggle id="timeline" label="Zeitleiste" />
+                Zeitleiste {eventDate.split("-").reverse().join(".")} {eventsBusy && <span className="muted">· rechnet …</span>}
+              </h2>
+              {events ? (
+                <Timeline
+                  events={events.value}
+                  utc={plan.utc}
+                  bodies={s && sceneUtc === plan.utc ? s.bodies : null}
+                  onSet={setUtc}
+                  onStep={(st, d) => void step(st, d)}
+                />
+              ) : (
+                <p className="muted">Standort und Höhenkachel setzen.</p>
+              )}
+            </section>
+
+            <section className="panel" {...fold("horizon")}>
+              <h2>
+                <FoldToggle id="horizon" label="Horizont" />
+                Horizont 360°{obs ? ` · ${obs.label}` : ""} {maskBusy && <span className="muted">· rechnet …</span>}
+              </h2>
+              {mask ? (
+                <>
+                  <HorizonPanorama
+                    mask={mask.value}
+                    obstacles={obstacleHor?.value ?? null}
+                    events={events?.value ?? null}
+                    bodies={s && sceneUtc === plan.utc ? s.bodies : null}
+                    targets={panoramaTargets}
+                    view={
+                      s
+                        ? {
+                            azimuthDeg: s.pointing.azimuthDeg,
+                            elevationDeg: s.pointing.elevationDeg,
+                            horizontalDeg: s.fieldOfView.horizontalDeg,
+                            verticalDeg: s.fieldOfView.verticalDeg,
+                          }
+                        : null
+                    }
+                    milkyWay={mwShow.band ? (mwRes?.value.arch ?? null) : null}
+                    grid={mwShow.grid ? (mwGrid?.grid ?? null) : null}
+                    onAim={aim}
+                  />
+                  <ResultDetails result={mask} />
+                  <MilkyWayPanel
+                    report={mwRes?.value ?? null}
+                    quality={quality?.value ?? null}
+                    showBand={mwShow.band}
+                    showGrid={mwShow.grid}
+                    onShow={(band, grid) => setMwShow({ band, grid })}
+                    extent={mwUsedExtent}
+                    isProposal={mwExtent === null}
+                    onExtent={setMwExtent}
+                    overlap={plan.photoCalc.panorama.overlap}
+                    onOverlap={(overlap) => setPlan((cur) => ({ ...cur, photoCalc: { ...cur.photoCalc, panorama: { ...cur.photoCalc.panorama, overlap } } }))}
+                    grid={mwShow.grid ? mwGrid : null}
+                    gridError={mwShow.grid ? mwGridError : null}
+                    camera={mwCamera}
+                    onPick={setUtc}
+                  />
+                  {mwRes && mwOn && <ResultDetails result={mwRes} />}
+                </>
+              ) : (
+                <p className="muted">Standort und Höhenkachel setzen.</p>
+              )}
+            </section>
+
+          </>
+        )}
+
+        {ws === "sky" && (
+          <>
+            <section className="panel" {...fold("events")}>
+              <h2>
+                <FoldToggle id="events" label="Sonne und Mond" />
+                Sonne und Mond am {eventDate.split("-").reverse().join(".")}
+                {obs ? ` · ${obs.label}` : ""} {eventsBusy && <span className="muted">· rechnet …</span>}
+              </h2>
+              {events ? (
+                <>
+                  <SkyEvents events={events.value} moon={moon} onPick={setUtc} />
+                  <ResultDetails result={events} />
+                </>
+              ) : (
+                <p className="muted">Standort und Höhenkachel setzen.</p>
+              )}
+            </section>
+
+            <section className="panel" {...fold("eclipses")}>
+              <h2>
+                <FoldToggle id="eclipses" label="Finsternisse" />
+                Finsternisse{obs ? ` · ${obs.label}` : ""}
+              </h2>
+              {!layout.isFolded("eclipses") && (
+                <EclipsePanel camera={obs ? groundPoint(obs, obs.cameraHeightM) : null} fromUtc={plan.utc} onPick={setUtc} />
+              )}
+            </section>
+
+            <section className="panel" {...fold("skyquality")}>
+              <h2>
+                <FoldToggle id="skyquality" label="Himmelsqualität" />
+                Himmelsqualität und Milchstrasse
+                {obs ? ` · ${obs.label}` : ""} {qualityBusy && <span className="muted">· rechnet …</span>}
+              </h2>
+              {quality ? (
+                <>
+                  <SkyQualityPanel report={quality.value} onPick={setUtc} />
+                  <ResultDetails result={quality} />
+                </>
+              ) : (
+                <p className="muted">Standort und Höhenkachel setzen.</p>
+              )}
+            </section>
+
+          </>
+        )}
+
+        {ws === "calc" && (
+          <>
+              <PhotoCalcPanel
+                settings={plan.photoCalc}
+                onChange={(photoCalc) => setPlan((cur) => ({ ...cur, photoCalc }))}
+                result={calcRes}
+                error={calcError}
+                activeRigId={plan.rig.id}
+                contextText={[
+                  calcObserver ? `Standort ${calcObserver.label} (Breite ${fmt(calcObserver.latitudeDeg, 3)}°)` : "kein Standort",
+                  calcPointing
+                    ? `Ausrichtung Sucher ${fmt(calcPointing.azimuthDeg, 1)}° / ${fmt(calcPointing.elevationDeg, 1)}°`
+                    : "keine Sucher-Ausrichtung (braucht Standort und Höhenmodell)",
+                  `Zeit ${new Date(plan.utc).toLocaleString("de-CH")}`,
+                ].join(" · ")}
+              />
+          </>
+        )}
+
+        {ws === "project" && (
+          <>
+            <section className="panel" {...fold("scenarios")}>
+              <h2>
+                <FoldToggle id="scenarios" label="Varianten" />
+                Varianten {project ? <span className="muted">· {project.scenarios.length}</span> : null}
+              </h2>
+              <ScenarioPanel
+                project={project}
+                onActivate={(id) => applyScenarioChange((p) => switchScenario(p, id))}
+                onDuplicate={(label) => applyScenarioChange((p) => duplicateScenario(p, label))}
+                onRename={(id, label) => applyScenarioChange((p) => renameScenario(p, id, label))}
+                onDelete={(id) => applyScenarioChange((p) => deleteScenario(p, id))}
+              />
+            </section>
+
+            <section className="panel" {...fold("sessions")}>
+              <h2>
+                <FoldToggle id="sessions" label="Einsätze" />
+                Fotoeinsätze {plan.sessions.length > 0 && <span className="muted">· {plan.sessions.length}</span>}
+              </h2>
+              <SessionsPanel
+                project={project}
+                sessions={plan.sessions}
+                onChange={(sessions) => setPlan((cur) => ({ ...cur, sessions }))}
+                activeScenarioId={project?.activeScenarioId ?? null}
+                activePosition={obs ? { latitudeDeg: obs.latitudeDeg, longitudeDeg: obs.longitudeDeg } : null}
+                onPick={setUtc}
+                onError={setError}
+                find={findProfile}
+                onPlanFromPhoto={(sid, pid) => void planFromPhotoConfirmed(sid, pid)}
+              />
+            </section>
+
+            <section className="panel" {...fold("compare")}>
+              <h2>
+                <FoldToggle id="compare" label="Vergleich" />
+                Vergleich Standorte × Ziele
+              </h2>
+              {outside.length > 0 && (
+                <p className="notice">
+                  Ausserhalb der importierten Höhendaten: {outside.join(", ")}. Für diese Punkte gibt es keine Höhen-, Winkel- oder
+                  Sichtangaben; es wird kein Gelände angenommen.
+                </p>
+              )}
+              {comparison ? (
+                <>
+                  <table className="compare">
+                    <thead>
+                      <tr>
+                        <th>Standort</th>
+                        <th>Ziel</th>
+                        <th>Distanz</th>
+                        <th>Azimut</th>
+                        <th>Höhenunterschied</th>
+                        <th>Höhenwinkel</th>
+                        <th>Sicht</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {comparison.cells.map((c) => {
+                        const o = plan.observers[c.observerIndex];
+                        const t = plan.targets[c.targetIndex];
+                        if (!o || !t) return null;
+                        const m = c.measurement;
+                        return (
+                          <tr key={`${o.id}-${t.id}`} className={o.id === obs?.id && t.id === vt?.id ? "current" : ""}>
+                            <td>{o.label}</td>
+                            <td>{t.label}</td>
+                            {m ? (
+                              <>
+                                <td>{fmt(m.geodesicDistanceM / 1000, 3)} km</td>
+                                <td>{fmt(m.azimuthDeg, 2)}°</td>
+                                <td>{fmt(m.heightDifferenceM, 1)} m</td>
+                                <td>{fmt(m.elevationApparentDeg, 2)}°</td>
+                                <td className={c.visible ? "ok" : "error"}>
+                                  {c.visible ? "frei" : `verdeckt${c.firstObstructionDistanceM !== null ? ` ab ${fmt(c.firstObstructionDistanceM / 1000, 1)} km` : ""}`}
+                                </td>
+                              </>
+                            ) : (
+                              <td colSpan={5} className="muted">
+                                {c.error?.code === "E_DEM_NO_DATA" ? "keine Höhendaten – keine Aussage" : c.error ? explain(c.error) : "–"}
+                              </td>
+                            )}
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                  <p className="muted">
+                    Distanz und Azimut auf dem WGS84-Ellipsoid (Geodäte), Höhenwinkel scheinbar mit Refraktion k = {fmt(comparison.refractionCoefficient)},
+                    Ziel auf Geländehöhe, Kamera über Grund. Höhen aus {comparison.sources.map((x) => `${x.id} ${x.version}`).join(", ")} (EGM2008;
+                    Geoidneigung nicht berücksichtigt).
+                  </p>
+                </>
+              ) : (
+                <p className="muted">Mindestens einen Standort, ein Ziel und eine Höhenkachel setzen.</p>
+              )}
+            </section>
+
+          </>
+        )}
+
+        {ws === "settings" && (
+          <>
+            <section className="panel" {...fold("theme")}>
+              <h2>
+                <FoldToggle id="theme" label="Farbschema" />
+                Farbschema
+              </h2>
+              <ThemeSelect />
+              <p className="muted">«Rotlicht» schont das Nachtsehen; «System» folgt der Einstellung von Windows.</p>
+            </section>
+            <section className="panel" {...fold("equipment")}>
+              <EquipmentManager list={equipment} projectOnly={projectOnly} onChanged={refreshEquipment} inline />
+            </section>
+            <section className="panel" {...fold("dem")}>
+              <h2>
+                <FoldToggle id="dem" label="Höhenmodell" />
+                Höhenmodell
+              </h2>
               <p className="muted">
-                Distanz und Azimut auf dem WGS84-Ellipsoid (Geodäte), Höhenwinkel scheinbar mit Refraktion k = {fmt(comparison.refractionCoefficient)},
-                Ziel auf Geländehöhe, Kamera über Grund. Höhen aus {comparison.sources.map((x) => `${x.id} ${x.version}`).join(", ")} (EGM2008;
-                Geoidneigung nicht berücksichtigt).
+                Copernicus DEM GLO-30, {dem?.tiles.length ?? 0} Kachel(n){dem?.loading ? ", wird geladen …" : ""}. Kacheln von Hand
+                herunterladen und hier importieren; Lizenz siehe Register.
               </p>
-            </>
-          ) : (
-            <p className="muted">Mindestens einen Standort, ein Ziel und eine Höhenkachel setzen.</p>
-          )}
-        </section>
+              {dem && dem.tiles.length > 0 && (
+                <ul className="muted">
+                  {dem.tiles.map((t) => (
+                    <li key={t.name}>
+                      {t.sourceVersion}: {fmt(t.southDeg, 0)}–{fmt(t.northDeg, 0)}° N, {fmt(t.westDeg, 0)}–{fmt(t.eastDeg, 0)}° O · Raster{" "}
+                      {fmt(t.spacingNorthM, 1)} m × {fmt(t.spacingEastM, 1)} m
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <p className="muted">Höhenbezug {dem?.verticalReference ?? "EGM2008"} (Geoid), Quelle {dem?.sourceId ?? "copernicus-dem"}.</p>
+              <button type="button" onClick={() => void importDem()}>
+                GeoTIFF importieren …
+              </button>
+            </section>
+            <div className="panel">
+              <RefractionSettings value={plan.refraction} onChange={(refraction) => setPlan((cur) => ({ ...cur, refraction }))} />
+            </div>
+            <OfflinePanel
+              mode={basemapMode}
+              onModeChange={(m) => {
+                localStorage.setItem(BASEMAP_MODE_KEY, m);
+                setBasemapMode(m);
+              }}
+              mapBounds={mapBounds}
+              center={obs ? { latitudeDeg: obs.latitudeDeg, longitudeDeg: obs.longitudeDeg } : null}
+              onChanged={(s) => {
+                setOffStatus(s);
+                void refreshDem();
+              }}
+            />
+
+          </>
+        )}
 
         {warnings.length > 0 && (
           <ul className="warnings">
@@ -1875,15 +2295,24 @@ export function App() {
           </p>
         )}
       </main>
-      {manageEquipment && (
-        <EquipmentManager
-          list={equipment}
-          projectOnly={projectOnly}
-          onChanged={refreshEquipment}
-          onClose={() => setManageEquipment(false)}
-        />
-      )}
+      </div>
     </div>
+  );
+}
+
+/** Grösste Neigung beim Ziehen im Sucher; der Kern lässt −89° bis 89° zu (Rundung auf 0,01° bleibt darin). */
+const EL_LIMIT = 88.99;
+
+/** Kennzahlen des Beschnittrahmens (G2): Brennweite mit gleichem Bildwinkel, Bildwinkel, Pixel. */
+function cropText(c: Crop, scene: Scene, rig: CameraRig, profiles: EquipmentProfile[]): string {
+  const body = profiles.find((p) => p.id === rig.cameraBodyId);
+  const px = body && body.kind === "CAMERA_BODY" && body.pixelsWide && body.pixelsHigh ? { w: body.pixelsWide, h: body.pixelsHigh } : null;
+  const sensor = px ? (rig.orientation === "PORTRAIT" ? { wide: px.h, high: px.w } : { wide: px.w, high: px.h }) : null;
+  const i = cropInfo(c, rig.focalLengthMm, scene.fieldOfView, sensor);
+  const f1 = (v: number) => v.toLocaleString("de-CH", { maximumFractionDigits: 1 });
+  return (
+    `Beschnitt ${Math.round(c.w * 100)} % × ${Math.round(c.h * 100)} % · wie ${f1(i.equivalentFocalMm)} mm · Bildwinkel ${f1(i.horizontalDeg)}° × ${f1(i.verticalDeg)}° (mittig)` +
+    (i.pixels ? ` · ${i.pixels.wide} × ${i.pixels.high} px (${f1(i.pixels.megapixels)} MP)` : " · Pixelzahl unbekannt (Kameraprofil)")
   );
 }
 

@@ -12,11 +12,13 @@
  * wird für die Darstellung zwischen zwei Maskenpunkten linear interpoliert – massgebend für Zeiten sind
  * die Kontakte in «Sonne und Mond» (Kern, feineres Raster).
  */
-import { useRef, useState } from "react";
+import { useState } from "react";
 import type { BodyView, DayEvents, HorizonMask, MilkyWayArch, ObstacleHorizon, SkyGrid, TrackPoint } from "./api.ts";
 import { bandQuads, tileRect, tileTitle, wrappedPolygons, wrapRuns } from "./milkyWay.ts";
 import { edgeText, obstacleAt, obstacleRuns } from "./obstacles.ts";
 import { localTime } from "./SkyEvents.tsx";
+import { fromView, tickStep, toView } from "./axisZoom.ts";
+import { AxisZoomButtons, pointerFraction, useAxisZoom } from "./AxisZoom.tsx";
 
 const W = 1000;
 const TOP = 8;
@@ -90,9 +92,16 @@ interface Props {
 const COMPASS = ["N", "NO", "O", "SO", "S", "SW", "W", "NW"];
 
 export function HorizonPanorama({ mask, obstacles = null, events, bodies, targets, view, milkyWay = null, grid = null, onAim }: Props) {
-  const svg = useRef<SVGSVGElement>(null);
+  // G2: Azimut vergrössern (Mausrad, Knöpfe, bis 10°), Ziehen verschiebt, Klick ohne Ziehen richtet den Sucher aus.
+  const z = useAxisZoom(10 / 360);
   const [hover, setHover] = useState<number | null>(null);
-  const pts = mask.points.filter((p) => p.elevationDeg > -89);
+  const norm = (az: number) => ((az % 360) + 360) % 360;
+  const inView = (az: number) => {
+    const v = toView(z.win, norm(az) / 360);
+    return v >= -0.02 && v <= 1.02;
+  };
+  // Höhenachse aus dem sichtbaren Ausschnitt (vergrössert: nur das Gelände im Fenster).
+  const pts = mask.points.filter((p) => p.elevationDeg > -89 && (!z.zoomed || inView(p.azimuthDeg)));
   // Nahe Hindernisse können sehr hoch stehen; die Skala reicht für sie höchstens bis 45°.
   const obstacleMax = obstacles
     ? Math.min(45, Math.max(-90, ...obstacles.buildings.points.map((p) => p.elevationDeg), ...obstacles.vegetation.points.map((p) => p.elevationDeg)))
@@ -101,7 +110,7 @@ export function HorizonPanorama({ mask, obstacles = null, events, bodies, target
     0,
     obstacleMax,
     ...pts.map((p) => p.elevationBandDeg?.[1] ?? p.elevationDeg),
-    ...targets.map((t) => t.elevationDeg),
+    ...targets.filter((t) => !z.zoomed || inView(t.azimuthDeg)).map((t) => t.elevationDeg),
   );
   const minH = Math.min(-1, ...pts.map((p) => p.elevationDeg), ...(grid ? [grid.extent.elevationFromDeg] : []));
   const lo = Math.floor(minH) - 1;
@@ -113,16 +122,18 @@ export function HorizonPanorama({ mask, obstacles = null, events, bodies, target
   const hi = Math.min(90, Math.max(10, Math.ceil(maxH + 8), Math.ceil(skyTop)));
   const H = milkyWay || grid ? H_HIGH : H_LOW;
   const BOTTOM = H - 25;
-  const x = (az: number) => ((((az % 360) + 360) % 360) / 360) * W;
+  const x = (az: number) => toView(z.win, norm(az) / 360) * W;
   /** Ohne Umbruch (für stetig gemachte Flächen; ausserhalb 0…360° schneidet die Zeichnung ab). */
-  const xr = (az: number) => (az / 360) * W;
+  const xr = (az: number) => toView(z.win, az / 360) * W;
+  /** Breite eines Winkels in Zeichnungseinheiten. */
+  const dw = (deg: number) => (deg / 360 / z.win.span) * W;
   const poly = (ps: [number, number][]) => ps.map(([a, e]) => `${xr(a).toFixed(1)},${y(e).toFixed(1)}`).join(" ");
   const y = (el: number) => TOP + ((hi - Math.max(lo - 2, Math.min(hi + 2, el))) / (hi - lo)) * (BOTTOM - TOP);
   const edge = (p: { elevationDeg: number }) => (p.elevationDeg > -89 ? p.elevationDeg : lo - 2);
 
   const n = mask.points.length;
   const closed = n > 0 ? [...mask.points, { ...mask.points[0]!, azimuthDeg: 360 }] : [];
-  const terrain = `M0,${BOTTOM} ${closed.map((p) => `L${x(p.azimuthDeg === 360 ? 359.9999 : p.azimuthDeg).toFixed(1)},${y(edge(p)).toFixed(1)}`).join(" ")} L${W},${y(edge(closed.at(-1) ?? { elevationDeg: -90 })).toFixed(1)} L${W},${BOTTOM} Z`;
+  const terrain = `M${xr(0).toFixed(1)},${BOTTOM} ${closed.map((p) => `L${x(p.azimuthDeg === 360 ? 359.9999 : p.azimuthDeg).toFixed(1)},${y(edge(p)).toFixed(1)}`).join(" ")} L${xr(360).toFixed(1)},${y(edge(closed.at(-1) ?? { elevationDeg: -90 })).toFixed(1)} L${xr(360).toFixed(1)},${BOTTOM} Z`;
   const band = closed.every((p) => p.elevationBandDeg)
     ? `M${closed.map((p) => `${x(p.azimuthDeg === 360 ? 359.9999 : p.azimuthDeg).toFixed(1)},${y(p.elevationBandDeg![1]).toFixed(1)}`).join(" L")} L${[...closed]
         .reverse()
@@ -131,30 +142,49 @@ export function HorizonPanorama({ mask, obstacles = null, events, bodies, target
     : null;
   const gaps = mask.points.filter((p) => p.coverageM < mask.maxDistanceM);
 
-  function azFromPointer(e: React.PointerEvent): number | null {
-    const r = svg.current?.getBoundingClientRect();
-    if (!r || r.width === 0) return null;
-    return Math.min(359.99, Math.max(0, ((e.clientX - r.left) / r.width) * 360));
+  function azFromPointer(e: React.PointerEvent<SVGSVGElement>): number | null {
+    const r = e.currentTarget.getBoundingClientRect();
+    if (r.width === 0) return null;
+    return Math.min(359.99, Math.max(0, fromView(z.win, pointerFraction(e.currentTarget, e.clientX)) * 360));
   }
+  // Teilstriche: ganz alle 45° (Himmelsrichtungen), vergrössert feiner (bis 1°).
+  const tick = tickStep(z.win, 360, [45, 15, 10, 5, 2, 1], 10);
+  const ticks: number[] = [];
+  for (let a = Math.ceil((z.win.from * 360) / tick) * tick; a <= (z.win.from + z.win.span) * 360 + 1e-9; a += tick) ticks.push(a);
+  const tickLabel = (a: number) => (a % 45 === 0 ? (COMPASS[(a / 45) % 8] ?? "N") + (z.zoomed ? ` ${a % 360}°` : "") : `${a}°`);
 
   const hoverEdge = hover === null ? null : maskAt(mask, hover);
   const hoverPoint = hover === null ? null : mask.points[Math.round(hover / mask.stepDeg) % n];
 
   return (
     <div className="panorama">
+      <div className="zoom-bar">
+        <span className="muted">Mausrad: Azimut vergrössern · Ziehen: verschieben · Klick: Sucher ausrichten</span>
+        <AxisZoomButtons z={z} label={`${Math.round(z.win.from * 360)}°–${Math.round((z.win.from + z.win.span) * 360)}°`} />
+      </div>
       <svg
-        ref={svg}
+        ref={z.ref}
         viewBox={`0 0 ${W} ${H}`}
         preserveAspectRatio="none"
         style={{ height: `${H}px` }}
         role="img"
         aria-label="360°-Horizont: Klick richtet den Sucher auf diesen Azimut aus"
-        onPointerMove={(e) => setHover(azFromPointer(e))}
+        className={z.zoomed ? "zoomed" : undefined}
+        onPointerMove={(e) => {
+          if (z.panning()) z.movePan(e);
+          setHover(azFromPointer(e));
+        }}
         onPointerLeave={() => setHover(null)}
         onPointerDown={(e) => {
+          if (e.button === 0 || e.button === 2) z.startPan(e);
+        }}
+        onPointerUp={(e) => {
+          const moved = z.endPan(e);
+          if (moved || e.button !== 0) return;
           const az = azFromPointer(e);
           if (az !== null) onAim(Math.round(az * 10) / 10);
         }}
+        onContextMenu={(e) => e.preventDefault()}
       >
         <rect className="pn-sky" x={0} y={0} width={W} height={BOTTOM} />
         {view && (
@@ -162,7 +192,7 @@ export function HorizonPanorama({ mask, obstacles = null, events, bodies, target
             className="pn-view"
             x={x(view.azimuthDeg - view.horizontalDeg / 2)}
             y={y(view.elevationDeg + view.verticalDeg / 2)}
-            width={Math.max(2, (view.horizontalDeg / 360) * W)}
+            width={Math.max(2, dw(view.horizontalDeg))}
             height={Math.max(2, y(view.elevationDeg - view.verticalDeg / 2) - y(view.elevationDeg + view.verticalDeg / 2))}
           />
         )}
@@ -196,15 +226,14 @@ export function HorizonPanorama({ mask, obstacles = null, events, bodies, target
               const b = run[run.length - 1]!;
               const d = `M${x(a.azimuthDeg).toFixed(1)},${BOTTOM} ${run
                 .map((p) => `L${x(p.azimuthDeg).toFixed(1)},${y(p.elevationDeg).toFixed(1)}`)
-                .join(" ")} L${(x(b.azimuthDeg) + (obstacles.stepDeg / 360) * W).toFixed(1)},${y(b.elevationDeg).toFixed(1)} L${(
-                x(b.azimuthDeg) +
-                (obstacles.stepDeg / 360) * W
+                .join(" ")} L${(x(b.azimuthDeg) + dw(obstacles.stepDeg)).toFixed(1)},${y(b.elevationDeg).toFixed(1)} L${(
+                x(b.azimuthDeg) + dw(obstacles.stepDeg)
               ).toFixed(1)},${BOTTOM} Z`;
               return <path key={`${kind}${i}`} className={`pn-obstacle pn-obstacle-${kind}`} d={d} />;
             }),
           )}
         {gaps.map((p) => (
-          <rect key={p.azimuthDeg} className="pn-gap" x={x(p.azimuthDeg)} y={BOTTOM - 4} width={Math.max(1, (mask.stepDeg / 360) * W)} height={4} />
+          <rect key={p.azimuthDeg} className="pn-gap" x={x(p.azimuthDeg)} y={BOTTOM - 4} width={Math.max(1, dw(mask.stepDeg))} height={4} />
         ))}
         {events?.timeline.map((c) =>
           trackSegments(c.points, mask).map((s, i) => (
@@ -259,11 +288,18 @@ export function HorizonPanorama({ mask, obstacles = null, events, bodies, target
             )}
           </g>
         )}
-        {COMPASS.map((c, i) => (
-          <text key={c} className="pn-compass" x={x(i * 45) + (i === 0 ? 4 : 0)} y={H - 6} textAnchor={i === 0 ? "start" : "middle"}>
-            {c}
-          </text>
-        ))}
+        {ticks.map((a) => {
+          const tx = xr(a);
+          const anchor = tx < 12 ? "start" : tx > W - 12 ? "end" : "middle";
+          return (
+            <g key={a} className="pn-tick">
+              <line x1={tx} x2={tx} y1={BOTTOM} y2={BOTTOM + 4} />
+              <text className="pn-compass" x={tx + (anchor === "start" ? 4 : anchor === "end" ? -4 : 0)} y={H - 6} textAnchor={anchor}>
+                {tickLabel(a)}
+              </text>
+            </g>
+          );
+        })}
         {hover !== null && <line className="pn-cursor" x1={x(hover)} x2={x(hover)} y1={0} y2={BOTTOM} />}
       </svg>
       <p className="muted pn-readout">

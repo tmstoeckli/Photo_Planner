@@ -8,12 +8,20 @@ describe("Layout-Einstellungen (UX-001/002)", () => {
         theme: "red",
         sidebarHidden: true,
         folded: ["horizon", "search"],
+        workspace: "calc",
+        mapVh: 63,
+        viewerVh: 120,
+        sidebarPx: 410,
       }),
     );
     expect(p).toEqual({
       theme: "red",
       sidebarHidden: true,
       folded: ["horizon", "search"],
+      workspace: "calc",
+      mapVh: 63,
+      viewerVh: 120,
+      sidebarPx: 410,
     });
   });
 
@@ -26,12 +34,20 @@ describe("Layout-Einstellungen (UX-001/002)", () => {
           theme: "pink",
           sidebarHidden: "ja",
           folded: [1, "x"],
+          workspace: "kueche",
+          mapVh: 400,
+          viewerVh: "gross",
+          sidebarPx: 5,
         }),
       ),
     ).toEqual({
       theme: "system",
       sidebarHidden: false,
       folded: ["x"],
+      workspace: "plan",
+      mapVh: 150,
+      viewerVh: 45,
+      sidebarPx: 220,
     });
   });
 
@@ -48,5 +64,9 @@ describe("Layout-Einstellungen (UX-001/002)", () => {
       "data-folded": "",
     });
     expect(foldAttrs(false, "time")).toEqual({ "data-fold": "time" });
+  });
+
+  it("früherer Bereich «Offline-Pakete» öffnet die Einstellungen (G2)", () => {
+    expect(parsePrefs(JSON.stringify({ workspace: "offline" })).workspace).toBe("settings");
   });
 });
