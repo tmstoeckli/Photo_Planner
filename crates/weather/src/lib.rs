@@ -8,7 +8,9 @@
 //! Grundsatz (MET-004): Ausserhalb des Horizonts aller Modelle gibt es keine konkrete Wettervorhersage; [`Forecast::regime`]
 //! sagt das ausdrücklich.
 
+pub mod day;
 pub mod fog;
+pub mod outlook;
 
 use pp_core::time::UtcInstant;
 use serde::Serialize;
@@ -91,7 +93,7 @@ pub struct Parameter {
 }
 
 /// Wetterwerte der Anzeige.
-pub const PARAMETERS: [Parameter; 11] = [
+pub const PARAMETERS: [Parameter; 12] = [
     Parameter {
         key: "temperature",
         api: "temperature_2m",
@@ -179,6 +181,14 @@ pub const PARAMETERS: [Parameter; 11] = [
         unit: "m",
         decimals: 0,
         agree_spread: 300.0,
+    },
+    Parameter {
+        key: "jetWind",
+        api: "wind_speed_250hPa",
+        label: "Höhenwind 250 hPa",
+        unit: "km/h",
+        decimals: 0,
+        agree_spread: 30.0,
     },
 ];
 

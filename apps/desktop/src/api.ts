@@ -1887,3 +1887,80 @@ export const weatherUpdate = (latitudeDeg: number, longitudeDeg: number) =>
   invoke<WeatherUpdate>("weather_update", { latitudeDeg, longitudeDeg });
 export const weatherImport = (path: string) => invoke<WeatherUpdate>("weather_import", { path });
 export const weatherReport = (request: WeatherQuery) => invoke<WeatherReport>("weather_report", { request });
+
+export type ChanceLevel = "LOW" | "MEDIUM" | "HIGH";
+export type ChanceKind = "FOG_SEA" | "ALPENGLOW" | "CLOUD_BREAKS" | "BACKLIGHT" | "DRAMATIC_CLOUDS";
+export type ChanceReliability = "AGREE" | "DIFFER" | "SINGLE" | "NONE";
+export type IndicatorRating = "POOR" | "MODERATE" | "GOOD";
+
+export interface WeatherModelChance {
+  modelId: string;
+  label: string;
+  level: ChanceLevel | null;
+  reason: string;
+}
+
+export interface WeatherChance {
+  kind: ChanceKind;
+  label: string;
+  level: ChanceLevel | null;
+  reliability: ChanceReliability;
+  models: WeatherModelChance[];
+  summary: string;
+}
+
+export interface WeatherEventChances {
+  event: "SUNRISE" | "SUNSET" | "APP_TIME";
+  label: string;
+  t: number;
+  sunElevationDeg: number;
+  sunAzimuthDeg: number;
+  regime: { kind: WeatherRegimeKind; text: string };
+  chances: WeatherChance[];
+}
+
+export interface WeatherRange {
+  values: (number | null)[];
+  min: number | null;
+  max: number | null;
+}
+
+export interface WeatherAstroHour {
+  t: number;
+  sunElevationDeg: number;
+  dark: boolean;
+  moonElevationDeg: number;
+  moonIllumination: number;
+  cloud: WeatherRange;
+  wind: WeatherRange;
+  jetWind: WeatherRange;
+  transparencyModels: (IndicatorRating | null)[];
+  transparency: IndicatorRating | null;
+  windRating: IndicatorRating | null;
+  airUnrestHint: IndicatorRating | null;
+  cloudReliability: ChanceReliability;
+  seeing: null;
+}
+
+export interface WeatherOutlook {
+  available: boolean;
+  message: string | null;
+  observerHeightM: number | null;
+  events?: WeatherEventChances[];
+  night?: WeatherAstroHour[];
+  bestHour?: number | null;
+  seeing: string;
+  notes: string[];
+}
+
+export interface WeatherOutlookQuery {
+  latitudeDeg: number;
+  longitudeDeg: number;
+  date: string;
+  timeZone: string;
+  utc: string;
+  heightAboveGroundM: number;
+  viewAzimuthDeg: number | null;
+}
+
+export const weatherOutlook = (request: WeatherOutlookQuery) => invoke<WeatherOutlook>("weather_outlook", { request });

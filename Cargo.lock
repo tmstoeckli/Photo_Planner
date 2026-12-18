@@ -2565,6 +2565,7 @@ dependencies = [
 name = "pp-weather"
 version = "0.1.0"
 dependencies = [
+ "pp-astro",
  "pp-core",
  "serde",
  "serde_json",

@@ -1,5 +1,5 @@
 /**
- * Wetter (MET-001, MET-004, P4 Etappe 6, ADR-0034): Prognose mehrerer Modelle am Standort zur Zeit der App, mit
+ * Wetter (MET-001, MET-004, MET-002, MET-003, P4 Etappe 6 und 7, ADR-0034, ADR-0035): Prognose mehrerer Modelle am Standort zur Zeit der App, mit
  * Anbieter, Modelllauf, Gültigkeit und Lizenzstatus, Modellvergleich, Prognosehorizont, Nebelobergrenze (Schätzung)
  * und Tagesverlauf. Die Prognose liegt als Paket im Speicher und steht damit auch offline zur Verfügung.
  */
@@ -16,6 +16,7 @@ import {
   type WeatherUpdate,
 } from "./api.ts";
 import { useLayout } from "./layout.tsx";
+import { OutlookSection } from "./OutlookSection.tsx";
 import { DISPLAY_TIME_ZONE } from "./project.ts";
 import { AGREEMENT_TEXT, fogRangeText, forecastStateLine, REGIME_TITLE, resolutionText, weatherValue } from "./weather.ts";
 
@@ -33,10 +34,14 @@ interface Props {
   location: { latitudeDeg: number; longitudeDeg: number } | null;
   /** Zeit der App (UTC). */
   utc: string;
+  /** Höhe der Kamera über Grund [m]. */
+  cameraHeightM: number;
+  /** Blickrichtung des Suchers [°], wenn bekannt. */
+  viewAzimuthDeg: number | null;
   onPick: (utc: string) => void;
 }
 
-export function WeatherPanel({ location, utc, onPick }: Props) {
+export function WeatherPanel({ location, utc, cameraHeightM, viewAzimuthDeg, onPick }: Props) {
   const { confirm } = useLayout();
   const [catalog, setCatalog] = useState<WeatherCatalog | null>(null);
   const [report, setReport] = useState<WeatherReport | null>(null);
@@ -166,6 +171,17 @@ export function WeatherPanel({ location, utc, onPick }: Props) {
             </p>
           ))}
 
+          {location && (
+            <OutlookSection
+              location={location}
+              utc={utc}
+              cameraHeightM={cameraHeightM}
+              viewAzimuthDeg={viewAzimuthDeg}
+              version={version}
+              onPick={onPick}
+            />
+          )}
+
           <h3>Modelle</h3>
           <table className="bodies" aria-label="Modelle">
             <thead>
@@ -194,8 +210,8 @@ export function WeatherPanel({ location, utc, onPick }: Props) {
             </tbody>
           </table>
           <p className="muted">
-            Lizenzstatus: Modelldaten laut Anbieter, Zugang über Open-Meteo (CC BY 4.0, nichtkommerziell); die Bestätigung steht im Daten- und
-            Lizenzregister noch offen.
+            Lizenzstatus: Modelldaten laut Anbieter, Zugang über Open-Meteo (CC BY 4.0); die Nutzung ist im Daten- und Lizenzregister
+            bestätigt (nichtkommerziell, 2026-12-18).
           </p>
 
           <h3>Modellvergleich · {local(utc, true)}</h3>

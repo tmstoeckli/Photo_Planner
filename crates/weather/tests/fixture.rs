@@ -29,7 +29,12 @@ fn iso(t: f64) -> String {
 
 #[test]
 fn the_request_of_the_reference_is_the_request_of_the_app() {
-    let recorded = std::fs::read_to_string(format!("{}request.txt", dir())).unwrap();
+    // Etappe 7: die Referenz P4-09 enthält zusätzlich den Höhenwind 250 hPa (Etappe 6: P4-08 ohne).
+    let recorded = std::fs::read_to_string(format!(
+        "{}request.txt",
+        dir().replace("P4-08_weather", "P4-09_astroweather")
+    ))
+    .unwrap();
     assert_eq!(recorded.trim(), request_url(46.948, 7.4474));
 }
 

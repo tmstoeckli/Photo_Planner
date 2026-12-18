@@ -1119,6 +1119,7 @@ fn main() {
             weather::weather_update,
             weather::weather_import,
             weather::weather_report,
+            weather::weather_outlook,
             planets::planet_events_search,
             planets::planet_events_cancel,
             exchange::export_project_file,

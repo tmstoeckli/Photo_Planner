@@ -3,11 +3,12 @@
 //! (`pp_offline::weather`) und steht damit auch offline zur Verfügung.
 
 use crate::planets::local_day;
-use crate::{AppState, CmdResult, CommandError};
+use crate::{dem_read, on_ground, AppState, CmdResult, CommandError, GroundPoint};
 use pp_core::time::UtcInstant;
 use pp_offline::jobs::HttpNet;
 use pp_offline::lifecycle::{assess, Rules, State};
 use pp_offline::weather::{self, WeatherUpdate, EXPIRES_AFTER_H, MAX_DISTANCE_KM, STALE_AFTER_H};
+use pp_weather::day::{day_outlook, DayOutlook};
 use pp_weather::fog::{fog_top, FogEstimate};
 use pp_weather::{Agreement, Parameter, Regime, MODELS, PARAMETERS, SHORT_RANGE_H};
 use serde::{Deserialize, Serialize};
@@ -83,7 +84,7 @@ pub struct ModelCatalogEntry {
 
 fn licence_status(m: &pp_weather::ModelInfo) -> String {
     format!(
-        "{} – Lizenz laut Anbieter; Bestätigung im Register offen; Zugang über Open-Meteo (CC BY 4.0, nichtkommerziell)",
+        "{} – Nutzung über Open-Meteo bestätigt (nichtkommerziell, CC BY 4.0; Bestätigung des Auftraggebers 2026-12-18)",
         m.licence
     )
 }
@@ -411,6 +412,124 @@ pub fn weather_report(state: tauri::State<'_, AppState>, request: WeatherRequest
     })
 }
 
+/// Anfrage für Astrowetter und Chancen eines Tages.
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct OutlookRequest {
+    latitude_deg: f64,
+    longitude_deg: f64,
+    /// Lokales Datum `YYYY-MM-DD`.
+    date: String,
+    time_zone: String,
+    /// Zeit der App (UTC, ISO 8601).
+    utc: String,
+    /// Höhe der Kamera über Grund [m].
+    #[serde(default)]
+    height_above_ground_m: f64,
+    /// Blickrichtung [°] für Gegenlicht, wenn bekannt.
+    view_azimuth_deg: Option<f64>,
+}
+
+/// Astrowetter und Chancen eines Tages (MET-002, MET-003).
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OutlookReport {
+    available: bool,
+    message: Option<String>,
+    /// Höhe des Standorts über Meer [m], wenn aus den Höhendaten bekannt.
+    observer_height_m: Option<f64>,
+    #[serde(flatten)]
+    outlook: Option<DayOutlook>,
+    /// Immer «keine Angabe»: es gibt keine Datenquelle für Seeing.
+    seeing: &'static str,
+    notes: Vec<String>,
+}
+
+/// Astrowetter (Nachtstunden) und fotografische Chancen für Sonnenaufgang, Sonnenuntergang und die Zeit der App.
+#[tauri::command]
+pub fn weather_outlook(state: tauri::State<'_, AppState>, request: OutlookRequest) -> CmdResult<OutlookReport> {
+    let store = state.offline.store();
+    let now = now_s()?;
+    let seeing = "keine Angabe";
+    let Some((_, forecast)) = weather::nearest(store, request.latitude_deg, request.longitude_deg) else {
+        return Ok(OutlookReport {
+            available: false,
+            message: Some(
+                "Keine gespeicherte Prognose für diesen Standort (Umkreis 15 km): keine Chancen und kein Astrowetter. \
+                 Unter «Wetter» die Prognose laden."
+                    .into(),
+            ),
+            observer_height_m: None,
+            outlook: None,
+            seeing,
+            notes: vec![ATTRIBUTION.into()],
+        });
+    };
+    let mut notes = Vec::new();
+    let ground = GroundPoint {
+        latitude_deg: request.latitude_deg,
+        longitude_deg: request.longitude_deg,
+        height_above_ground_m: request.height_above_ground_m,
+    };
+    let dem = dem_read(&state)?;
+    let (observer, height) = match on_ground(dem.set(), ground) {
+        Ok(o) => {
+            let h = o.height.meters;
+            (o, Some(h))
+        }
+        Err(_) => {
+            notes.push(
+                "Keine Höhendaten am Standort: Sonnenzeiten mit Höhe 0 m; die Nebelmeer-Chance braucht die Höhe und \
+                 bleibt «keine Angabe»."
+                    .into(),
+            );
+            (
+                pp_core::coords::GeodeticPosition::from_degrees(
+                    request.latitude_deg,
+                    request.longitude_deg,
+                    pp_core::coords::Height::new(0.0, pp_core::coords::VerticalReference::EllipsoidWgs84)?,
+                )?,
+                None,
+            )
+        }
+    };
+    drop(dem);
+    let (from, to) = local_day(&request.date, &request.time_zone)?;
+    let app_t = UtcInstant::parse_iso8601(&request.utc)?.unix_seconds();
+    let outlook = day_outlook(
+        &forecast,
+        &observer,
+        height,
+        request.view_azimuth_deg,
+        from.unix_seconds(),
+        to.unix_seconds(),
+        app_t,
+        now,
+    )?;
+    notes.extend(outlook.notes.iter().cloned());
+    notes.extend([
+        "Chancen sind regelbasierte Stufen (gering, mittel, hoch) mit Begründung aus den Wetterwerten, keine statistischen \
+         Wahrscheinlichkeiten. Die Regeln und Schwellen stehen in ADR-0035."
+            .into(),
+        "Seeing: keine Angabe. Dafür gibt es keine Datenquelle; die Hinweise zu Höhenwind (Jetstream), Bodenwind und \
+         Transparenz sind getrennt ausgewiesen und ersetzen kein Seeing."
+            .into(),
+        "Sonnenauf- und -untergang am glatten Horizont; Berge am Horizont verschieben die Zeiten (Sucher und Tageszeiten rechnen mit Gelände)."
+            .into(),
+        "Standorthöhe ist die Höhe der Höhendaten plus Kamerahöhe; die Nebelmeer-Regel vergleicht sie mit der geschätzten Obergrenze (Genauigkeit der Schätzung: einige hundert Meter)."
+            .into(),
+        ATTRIBUTION.into(),
+    ]);
+    Ok(OutlookReport {
+        available: true,
+        message: None,
+        observer_height_m: height,
+        outlook: Some(outlook),
+        seeing,
+        notes,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -423,5 +542,16 @@ mod tests {
         .expect("Anfrage");
         assert_eq!(find_parameter(&r.parameter).api, "cloud_cover");
         assert_eq!(find_parameter("unbekannt").key, "cloudCover");
+    }
+
+    #[test]
+    fn outlook_requests_are_read_and_strict() {
+        let r: OutlookRequest = serde_json::from_str(
+            r#"{"latitudeDeg":46.948,"longitudeDeg":7.4474,"date":"2026-12-19","timeZone":"Europe/Zurich","utc":"2026-12-19T06:00:00Z","viewAzimuthDeg":250}"#,
+        )
+        .expect("Anfrage");
+        assert_eq!(r.view_azimuth_deg, Some(250.0));
+        assert_eq!(r.height_above_ground_m, 0.0);
+        assert!(serde_json::from_str::<OutlookRequest>(r#"{"latitudeDeg":1,"extra":1}"#).is_err());
     }
 }

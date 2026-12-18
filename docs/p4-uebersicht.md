@@ -56,4 +56,5 @@ Datenalterung (Etappe 4 mit 5 und 6) und Lizenzprüfung (Register, EXT-002) funk
 | 4 Datenlebenszyklus und Schlüsselablage | abgenommen 2026-12-18 (Handtest bestanden, ADR-0032 freigegeben, committet) | [p4-etappe4-bericht.md](p4-etappe4-bericht.md) |
 | 5 Satelliten, Kometen, Meteorströme, Mondkonstellationen | abgenommen 2026-12-18 (Handtest bestanden, ADR-0033 freigegeben, committet) | [p4-etappe5-bericht.md](p4-etappe5-bericht.md) |
 | 6 Wetter | abgenommen 2026-12-18 (Handtest bestanden, ADR-0034 freigegeben, committet) | [p4-etappe6-bericht.md](p4-etappe6-bericht.md) |
-| 7–8 | offen | – |
+| 7 Astrowetter und fotografische Chancen | abgenommen 2026-12-18 (Handtest bestanden, ADR-0035 freigegeben, committet) | [p4-etappe7-bericht.md](p4-etappe7-bericht.md) |
+| 8 | offen | – |

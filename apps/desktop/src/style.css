@@ -1934,3 +1934,13 @@ table.compact td {
   text-align: right;
   white-space: nowrap;
 }
+
+.outlook details summary {
+  cursor: pointer;
+}
+.outlook tr.best td {
+  background: color-mix(in srgb, var(--accent, #3b82f6) 14%, transparent);
+}
+.outlook table caption {
+  text-align: left;
+}

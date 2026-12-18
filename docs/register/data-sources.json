@@ -565,7 +565,7 @@
       "offlineCaching": "yes",
       "redistribution": "unknown",
       "commercialUse": "no",
-      "status": "open",
+      "status": "cleared",
       "bundledInRelease": false,
       "usedIn": [
         "crates/weather/src/lib.rs",
@@ -575,7 +575,7 @@
         "tests/reference/golden/P4-08_weather/forecast_bern.json",
         "tests/reference/tools/fetch_openmeteo_p4_weather.py"
       ],
-      "notes": "P4 Etappe 6 (Auftraggeber 2026-12-18: «Open-Meteo», Modelle ICON-CH, ECMWF, GFS): die App lädt die Prognose nur nach Bestätigung; übertragen werden Breite und Länge, auf 0,01° gerundet. Je Aktualisierung 5 Abrufe (Prognose und die meta.json der 4 Modelle); Kontingent voreingestellt 60 Abrufe/Tag. Nicht ausgeliefert; Testreferenz (Bern, abgerufen 2026-12-18, 279 KB) im Repository. Kommerzielle Nutzung wäre mit einem Abonnement des Anbieters zu klären. Lizenzbestätigung durch den Auftraggeber offen."
+      "notes": "P4 Etappe 6 (Auftraggeber 2026-12-18: «Open-Meteo», Modelle ICON-CH, ECMWF, GFS): die App lädt die Prognose nur nach Bestätigung; übertragen werden Breite und Länge, auf 0,01° gerundet. Je Aktualisierung 5 Abrufe (Prognose und die meta.json der 4 Modelle); Kontingent voreingestellt 60 Abrufe/Tag. Nicht ausgeliefert; Testreferenz (Bern, abgerufen 2026-12-18, 279 KB) im Repository. Kommerzielle Nutzung wäre mit einem Abonnement des Anbieters zu klären. Lizenzbestätigung durch den Auftraggeber am 2026-12-18 erteilt (Open-Meteo und Modelle, nichtkommerzielle Nutzung); bei kommerzieller Nutzung Abonnement nötig."
     },
     {
       "id": "imo-meteor-showers",

@@ -1,5 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { ageHoursText, AGREEMENT_TEXT, fogRangeText, forecastStateLine, resolutionText, weatherValue } from "./weather.ts";
+import {
+  ageHoursText,
+  AGREEMENT_TEXT,
+  airText,
+  chanceText,
+  fogRangeText,
+  forecastStateLine,
+  moonPercent,
+  rangeText,
+  ratingText,
+  resolutionText,
+  weatherValue,
+} from "./weather.ts";
 
 const n = (v: number, d: number) => v.toLocaleString("de-CH", { minimumFractionDigits: d, maximumFractionDigits: d });
 
@@ -31,5 +43,22 @@ describe("weather texts", () => {
     expect(fogRangeText(511, 667, 511)).toBe(`bodennah, unter ${n(667, 0)} m`);
     expect(fogRangeText(1480, null, 511)).toBe(`mindestens ${n(1480, 0)} m`);
     expect(fogRangeText(null, null, 511)).toBe("–");
+  });
+
+  it("never turns missing data into a value (MET-002, MET-003)", () => {
+    expect(chanceText(null)).toBe("keine Angabe");
+    expect(chanceText("HIGH")).toBe("hoch");
+    expect(ratingText(null)).toBe("keine Angabe");
+    expect(airText(null)).toBe("keine Angabe");
+    expect(airText("POOR")).toBe("unruhig");
+    expect(ratingText("GOOD")).toBe("günstig");
+  });
+
+  it("writes ranges over the models and the moon", () => {
+    expect(rangeText(null, null)).toBe("–");
+    expect(rangeText(100, 100)).toBe("100");
+    expect(rangeText(98, 100)).toBe("98–100");
+    expect(rangeText(111.5, 196.8)).toBe(`${n(111.5, 0)}–${n(196.8, 0)}`);
+    expect(moonPercent(0.761)).toBe("76 %");
   });
 });

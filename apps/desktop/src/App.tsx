@@ -2320,6 +2320,8 @@ export function App() {
                 <WeatherPanel
                   location={obs ? { latitudeDeg: obs.latitudeDeg, longitudeDeg: obs.longitudeDeg } : null}
                   utc={plan.utc}
+                  cameraHeightM={obs?.cameraHeightM ?? 0}
+                  viewAzimuthDeg={calcPointing ? calcPointing.azimuthDeg : null}
                   onPick={setUtc}
                 />
               )}

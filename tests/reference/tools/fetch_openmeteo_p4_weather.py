@@ -1,7 +1,9 @@
-"""Holt die Wetter-Referenzdaten für P4 Etappe 6 (ADR-0034) von Open-Meteo.
+"""Holt die Wetter-Referenzdaten für P4 Etappe 7 (ADR-0035, Astrowetter) von Open-Meteo.
+
+(Etappe 6, ADR-0034: dieselbe Abfrage ohne Höhenwind 250 hPa, abgelegt unter golden/P4-08_weather/.)
 
 Ablauf wie die App: eine Prognoseabfrage mit allen Modellen (gerundeter Standort Bern 46.948 / 7.4474 -> 46.95 / 7.45)
-und die Angaben zu Lauf und Horizont je Modell (meta.json). Ergebnis in tests/reference/golden/P4-08_weather/:
+und die Angaben zu Lauf und Horizont je Modell (meta.json). Ergebnis in tests/reference/golden/P4-09_astroweather/:
 forecast_bern.json, models.json, request.txt (die Adresse; ein Test vergleicht sie mit pp_weather::request_url).
 Daten: Open-Meteo.com, CC BY 4.0, nichtkommerzielle Nutzung; Modelle MeteoSchweiz ICON, ECMWF IFS, NOAA GFS.
 """
@@ -11,11 +13,11 @@ import sys
 import time
 import urllib.request
 
-OUT = pathlib.Path(__file__).resolve().parents[1] / "golden" / "P4-08_weather"
+OUT = pathlib.Path(__file__).resolve().parents[1] / "golden" / "P4-09_astroweather"
 MODELS = ["meteoswiss_icon_ch1", "meteoswiss_icon_ch2", "ecmwf_ifs025", "gfs_global"]
 PARAMS = ["temperature_2m", "relative_humidity_2m", "cloud_cover", "cloud_cover_low", "cloud_cover_mid",
           "cloud_cover_high", "precipitation", "wind_speed_10m", "wind_gusts_10m", "visibility",
-          "freezing_level_height"]
+          "freezing_level_height", "wind_speed_250hPa"]
 LEVELS = [1000, 975, 950, 925, 900, 850, 800, 700]
 
 

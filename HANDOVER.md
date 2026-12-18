@@ -203,6 +203,12 @@ Stand: 2026-12-18 · Branch `main`
   nach 48 h nach dem Modelllauf), Dienst `open-meteo` (Standort auf 0,01° gerundet, 5 Abrufe je Aktualisierung, Kontingent 60/Tag), Abschnitt
   «Wetter» in der App. Referenz: echte Antwort vom 2026-12-18 in `tests/reference/golden/P4-08_weather/`. Bericht:
   [docs/p4-etappe6-bericht.md](docs/p4-etappe6-bericht.md), [ADR-0034](docs/adr/0034-wetter-modellvergleich-horizont.md) (akzeptiert).
+- **P4 Etappe 7 abgenommen (Astrowetter und fotografische Chancen, MET-002, MET-003, 2026-12-18; Handtest 1–8 bestanden, ADR-0035 freigegeben):** Seeing bleibt
+  ausdrücklich «keine Angabe»; getrennte Hinweise je Nachtstunde (Wolken, Wind, Höhenwind 250 hPa, Transparenz, Mond); fünf Chancen (Nebelmeer, Alpenglühen,
+  Wolkenlücken, Gegenlicht, dramatische Wolken) als Stufe mit Begründung je Modell und Modellübereinstimmung, für Sonnenaufgang, Sonnenuntergang und die Zeit
+  der App (`pp_weather::outlook`, `pp_weather::day`, Befehl `weather_outlook`, `OutlookSection.tsx`). Abfrage neu mit `wind_speed_250hPa`; Referenz
+  `tests/reference/golden/P4-09_astroweather/`. Lizenz Open-Meteo im Register bestätigt («cleared»). Bericht:
+  [docs/p4-etappe7-bericht.md](docs/p4-etappe7-bericht.md), [ADR-0035](docs/adr/0035-astrowetter-chancen.md) (akzeptiert).
 
 ## Arbeitsweise
 Entwickelt wird **nur auf diesem Rechner** (ADR-0012). Massgebend ist `main` im lokalen Repository;
