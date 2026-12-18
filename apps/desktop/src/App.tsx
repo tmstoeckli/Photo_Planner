@@ -93,12 +93,15 @@ import { ResultDetails } from "./ResultDetails.tsx";
 import { SkyEvents } from "./SkyEvents.tsx";
 import { Timeline } from "./Timeline.tsx";
 import { parseLevels, shiftCalendar, shiftUtc, STEP_SECONDS, utcToLocalSeconds, type Step } from "./timeline.ts";
-import { VIEWFINDER_ID, VIEWFINDER_WIDTH, Viewfinder, viewfinderHeight } from "./Viewfinder.tsx";
-import { ZoomButtons, useZoomPan } from "./ZoomPan.tsx";
-import { unzx, unzy } from "./zoom.ts";
-import { panTilt, previewShift, rollDelta, wrap180, type DragView } from "./viewfinderDrag.ts";
-import { cropInView, frameFraction, minWideFocal, stepWideFocal, wideRig } from "./wideView.ts";
-import { CROP_RATIOS, centeredCrop, cropInfo, dragCrop, fitCrop, parseCrop, type Crop, type CropRatio, type Handle } from "./crop.ts";
+import { memo } from "react";
+import { VIEWFINDER_ID, Viewfinder } from "./Viewfinder.tsx";
+import { wrap180 } from "./viewfinderDrag.ts";
+import { wideRig } from "./wideView.ts";
+import { cropInfo, fitCrop, parseCrop, type Crop } from "./crop.ts";
+import { ViewfinderPane, type ViewfinderActions, type ViewfinderState, type WideScene } from "./ViewfinderPane.tsx";
+import { LosPane, type PaneAction, type PaneStates } from "./PaneApp.tsx";
+import { PANE_TITLE, inTauri, outsideWindow, readPanePrefs, withOpen, writePanePrefs, type PaneKind } from "./paneWindows.ts";
+import { closePane, listenHere, openPane, sendState } from "./paneHost.ts";
 import { CompositionSection } from "./CompositionPanel.tsx";
 import { DEFAULT_GUIDES, type GuideOptions } from "./composition.ts";
 import {
@@ -195,7 +198,7 @@ export function App() {
   /** Umgebung im Sucher (G2): kürzere Brennweite nur für die Anzeige; `null` = gewählte Brennweite. */
   const [wideFocal, setWideFocal] = useState<number | null>(null);
   /** Szene der Umgebung mit Schwenk/Neigung, mit denen sie gerechnet wurde. */
-  const [wideRes, setWideRes] = useState<{ scene: Scene; offset: { az: number; el: number }; focal: number } | null>(null);
+  const [wideRes, setWideRes] = useState<WideScene | null>(null);
   const [pickMode, setPickMode] = useState<PickMode>("observer");
   const [restore, setRestore] = useState({ key: 0, view: plan.map });
   const [comparison, setComparison] = useState<Comparison | null>(null);
@@ -414,7 +417,7 @@ export function App() {
             });
           }
           // Umgebung: gleiche Ausrichtung, kürzere Brennweite (nur Anzeige im Sucher).
-          let wide: { scene: Scene; offset: { az: number; el: number }; focal: number } | null = null;
+          let wide: WideScene | null = null;
           if (wideFocal !== null && wideFocal < plan.rig.focalLengthMm) {
             const w = await computeScene({
               camera,
@@ -998,54 +1001,11 @@ export function App() {
   };
 
   const s = sceneRes?.value;
-  // Gestaltungs-Etappe G1: Sucher vergrössern/verschieben (nur Darstellung), Vollbild, Trennlinie Karte/Sucher.
-  // G2: im Sucher verschiebt die rechte Maustaste oder Leertaste + Ziehen den Ausschnitt; Ziehen richtet die Kamera aus.
-  const spaceDown = useRef(false);
-  useEffect(() => {
-    const typing = (t: EventTarget | null) => t instanceof HTMLElement && (t.isContentEditable || ["INPUT", "SELECT", "TEXTAREA"].includes(t.tagName));
-    const down = (e: KeyboardEvent) => {
-      if (e.code === "Space" && !typing(e.target)) spaceDown.current = true;
-    };
-    const up = (e: KeyboardEvent) => {
-      if (e.code === "Space") spaceDown.current = false;
-    };
-    window.addEventListener("keydown", down);
-    window.addEventListener("keyup", up);
-    return () => {
-      window.removeEventListener("keydown", down);
-      window.removeEventListener("keyup", up);
-    };
-  }, []);
-  const vfHeight = s ? viewfinderHeight(s) : VIEWFINDER_WIDTH;
-  // Umgebung (G2): Mausrad oder «−» ohne Lupe zeigt mehr als das Bildfeld, bis 120° Bildwinkel.
-  const wideMin = s ? minWideFocal(plan.rig.focalLengthMm, s.fieldOfView.horizontalDeg) : 1;
-  const widen = (f: number): boolean => {
-    if (!s) return false;
-    if (f < 1 || wideFocal !== null) {
-      setWideFocal((cur) => stepWideFocal(cur, f, plan.rig.focalLengthMm, wideMin));
-      return true;
-    }
-    return false;
-  };
-  const vfZoom = useZoomPan(
-    VIEWFINDER_WIDTH,
-    vfHeight,
-    (e) => e.button === 2 || (e.button === 0 && spaceDown.current),
-    (f, zoomed) => !zoomed && widen(f),
-  );
+  // Sucher (G1–G3): Bedienung in ViewfinderPane; hier Zustand, Bedienungen und Begrenzungen.
   // Gewählte Brennweite geändert: Umgebung nur behalten, wenn sie noch kürzer ist.
   useEffect(() => {
     setWideFocal((cur) => (cur !== null && cur < plan.rig.focalLengthMm * 0.999 ? cur : null));
   }, [plan.rig.focalLengthMm]);
-  /** Im Sucher gezeigte Szene: Umgebung, wenn eingeschaltet und gerechnet, sonst die gewählte Brennweite. */
-  const wideShown = wideFocal !== null && wideRes !== null && s ? wideRes : null;
-  const vs = wideShown ? wideShown.scene : s;
-  const vsOffset = wideShown ? wideShown.offset : sceneOffset;
-  const camFrame = wideShown && s ? frameFraction(s.fieldOfView, wideShown.scene.fieldOfView) : null;
-  const resetViewfinder = () => {
-    vfZoom.reset();
-    setWideFocal(null);
-  };
   const [crop, setCropState] = useState<Crop | null>(() => parseCrop(localStorage.getItem("photoplanner.crop")));
   const [cropEditing, setCropEditing] = useState(false);
   const setCrop = (c: Crop | null) => {
@@ -1055,88 +1015,38 @@ export function App() {
   };
   const frameAspect = s ? s.fieldOfView.frame.widthMm / s.fieldOfView.frame.heightMm : 1.5;
   const shownCrop = crop ? fitCrop(crop, frameAspect) : null;
-  const viewCrop = shownCrop && camFrame ? cropInView(shownCrop, camFrame) : shownCrop;
-  const dragView: DragView | null = vs
-    ? { w: VIEWFINDER_WIDTH, h: vfHeight, hFovDeg: vs.fieldOfView.horizontalDeg, rollDeg: vs.pointing.rollDeg, elevationDeg: vs.pointing.elevationDeg }
-    : null;
-  const vfPreview = (() => {
-    if (!vs || !dragView || !vsOffset) return null;
-    const dAz = plan.offset.az - vsOffset.az;
-    const dEl = plan.offset.el - vsOffset.el;
-    const dRoll = wrap180(plan.rig.rollDeg - vs.pointing.rollDeg);
-    if (Math.abs(dAz) < 1e-6 && Math.abs(dEl) < 1e-6 && Math.abs(dRoll) < 1e-6) return null;
-    return previewShift(dragView, dAz, dEl, dRoll);
-  })();
-  const camDrag = useRef<{ id: number; last: [number, number]; start: [number, number]; moved: boolean; mode: "pan" | "roll" | Handle } | null>(null);
-  /** Letzter Klick (Zeit, Bildschirmlage) für den eigenen Doppelklick: zurück auf die ganze Zeichnung. */
-  const lastClick = useRef<{ t: number; x: number; y: number } | null>(null);
-  /** Mauslage in Zeichnungseinheiten des Suchers (ohne Zoom). */
-  const vfPoint = (e: React.PointerEvent<SVGSVGElement>): [number, number] | null => {
-    const m = e.currentTarget.getScreenCTM();
-    if (!m) return null;
-    const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse());
-    return [unzx(vfZoom.zoom, p.x), unzy(vfZoom.zoom, p.y)];
-  };
   const r2 = (v: number) => Math.round(v * 100) / 100;
-  const vfBind = {
-    ...vfZoom.bind,
-    onPointerDown: (e: React.PointerEvent<SVGSVGElement>) => {
-      if (e.button === 2 || (e.button === 0 && spaceDown.current)) return vfZoom.bind.onPointerDown(e);
-      if (e.button !== 0 || !s) return;
-      // Doppelklick (zweiter Druck innert 400 ms an fast gleicher Stelle): ganze Zeichnung, kein Ziehen.
-      const prev = lastClick.current;
-      if (prev && e.timeStamp - prev.t < 400 && Math.hypot(e.clientX - prev.x, e.clientY - prev.y) < 6) {
-        lastClick.current = null;
-        resetViewfinder();
-        return;
-      }
-      lastClick.current = { t: e.timeStamp, x: e.clientX, y: e.clientY };
-      const p = vfPoint(e);
-      if (!p) return;
-      const handle = cropEditing && e.target instanceof Element ? (e.target.getAttribute("data-handle") as Handle | null) : null;
-      e.currentTarget.setPointerCapture(e.pointerId);
-      camDrag.current = { id: e.pointerId, last: p, start: [e.clientX, e.clientY], moved: false, mode: handle ?? (e.shiftKey ? "roll" : "pan") };
+  const vfState: ViewfinderState = {
+    scene: s ?? null,
+    wide: wideRes,
+    sceneOffset,
+    planOffset: plan.offset,
+    rollDeg: plan.rig.rollDeg,
+    focalMm: plan.rig.focalLengthMm,
+    wideFocal,
+    crop,
+    cropEditing,
+    guides,
+    busy,
+    cropText: s && shownCrop ? cropText(shownCrop, s, plan.rig, allProfiles) : null,
+  };
+  const vfActions: ViewfinderActions = {
+    move: (dAz, dEl) => {
+      if (!s || !sceneOffset) return;
+      // Der Kern rechnet nur Neigungen von −89° bis 89° (sonst kein Bild): Schwenk-Neigung relativ zur Grundrichtung
+      // so begrenzen, dass die gesamte Neigung in diesem Bereich bleibt.
+      const baseEl = s.pointing.elevationDeg - sceneOffset.el;
+      const lo = -EL_LIMIT - baseEl;
+      const hi = EL_LIMIT - baseEl;
+      setPlan((cur) => ({
+        ...cur,
+        offset: { az: r2(wrap180(cur.offset.az + dAz)), el: r2(Math.max(lo, Math.min(hi, cur.offset.el + dEl))) },
+      }));
     },
-    onPointerMove: (e: React.PointerEvent<SVGSVGElement>) => {
-      vfZoom.bind.onPointerMove(e);
-      const d = camDrag.current;
-      if (!d || d.id !== e.pointerId || !dragView) return;
-      // Erst ab 3 px Bewegung ziehen, damit ein Klick oder Doppelklick die Kamera nicht verstellt.
-      if (!d.moved && Math.hypot(e.clientX - d.start[0], e.clientY - d.start[1]) < 3) return;
-      d.moved = true;
-      lastClick.current = null;
-      const p = vfPoint(e);
-      if (!p) return;
-      const last = d.last;
-      d.last = p;
-      if (d.mode === "pan") {
-        if (!s || !sceneOffset) return;
-        const { dAzDeg, dElDeg } = panTilt(dragView, last, p);
-        // Der Kern rechnet nur Neigungen von −89° bis 89° (sonst kein Bild): Schwenk-Neigung relativ zur Grundrichtung
-        // so begrenzen, dass die gesamte Neigung in diesem Bereich bleibt.
-        const baseEl = s.pointing.elevationDeg - sceneOffset.el;
-        const elRange = [-EL_LIMIT - baseEl, EL_LIMIT - baseEl] as const;
-        setPlan((cur) => ({
-          ...cur,
-          offset: { az: r2(wrap180(cur.offset.az + dAzDeg)), el: r2(Math.max(elRange[0], Math.min(elRange[1], cur.offset.el + dElDeg))) },
-        }));
-      } else if (d.mode === "roll") {
-        const dr = rollDelta(dragView, last, p);
-        setPlan((cur) => ({ ...cur, rig: { ...cur.rig, rollDeg: r2(wrap180(cur.rig.rollDeg + dr)) } }));
-      } else if (shownCrop) {
-        const fw = camFrame?.w ?? 1;
-        const fh = camFrame?.h ?? 1;
-        setCrop(dragCrop(shownCrop, d.mode, (p[0] - last[0]) / dragView.w / fw, (p[1] - last[1]) / dragView.h / fh, frameAspect));
-      }
-    },
-    onPointerUp: (e: React.PointerEvent<SVGSVGElement>) => {
-      vfZoom.bind.onPointerUp(e);
-      if (camDrag.current?.id === e.pointerId) camDrag.current = null;
-    },
-    onPointerCancel: () => {
-      vfZoom.bind.onPointerCancel();
-      camDrag.current = null;
-    },
+    roll: (d) => setPlan((cur) => ({ ...cur, rig: { ...cur.rig, rollDeg: r2(wrap180(cur.rig.rollDeg + d)) } })),
+    setCrop,
+    setCropEditing,
+    setWideFocal,
   };
   const [vfFull, setVfFull] = useState(false);
   useEffect(() => {
@@ -1181,6 +1091,144 @@ export function App() {
     [sceneRes, los],
   );
 
+  // G3: gelöste Fenster. Beim Start die zuletzt gelösten wieder öffnen.
+  const [panes, setPanes] = useState<PaneKind[]>(() => (inTauri() ? readPanePrefs().open : []));
+  const detached = (k: PaneKind) => panes.includes(k);
+  const markPane = useCallback((k: PaneKind, open: boolean) => {
+    writePanePrefs(withOpen(readPanePrefs(), k, open));
+    setPanes((cur) => (open ? [...cur.filter((x) => x !== k), k] : cur.filter((x) => x !== k)));
+  }, []);
+  const detach = useCallback(
+    (k: PaneKind, at?: { x: number; y: number }) => {
+      if (!inTauri()) return;
+      markPane(k, true);
+      void openPane(k, () => markPane(k, false), at);
+    },
+    [markPane],
+  );
+  const reattach = (k: PaneKind) => {
+    void closePane(k);
+    markPane(k, false);
+  };
+  useEffect(() => {
+    if (!inTauri()) return;
+    for (const k of readPanePrefs().open) void openPane(k, () => markPane(k, false));
+  }, [markPane]);
+  const paneStates: PaneStates = {
+    viewfinder: vfState,
+    los: {
+      title: `Sichtlinie${obs && vt ? ` ${obs.label} → ${vt.label}` : ""}`,
+      summary: los
+        ? `${los.value.visible ? "Ziel sichtbar" : "Ziel verdeckt"} · ${fmt(los.value.distanceM / 1000)} km · Azimut ${fmt(los.value.azimuthDeg)}° · Höhenwinkel ${fmt(los.value.elevationApparentDeg)}°`
+        : null,
+      visible: los?.value.visible ?? false,
+      los: los?.value ?? null,
+    },
+    horizon: mask
+      ? {
+          mask: mask.value,
+          obstacles: obstacleHor?.value ?? null,
+          events: events?.value ?? null,
+          bodies: s && sceneUtc === plan.utc ? s.bodies : null,
+          targets: panoramaTargets,
+          view: s
+            ? {
+                azimuthDeg: s.pointing.azimuthDeg,
+                elevationDeg: s.pointing.elevationDeg,
+                horizontalDeg: s.fieldOfView.horizontalDeg,
+                verticalDeg: s.fieldOfView.verticalDeg,
+              }
+            : null,
+          milkyWay: mwShow.band ? (mwRes?.value.arch ?? null) : null,
+          grid: mwShow.grid ? (mwGrid?.grid ?? null) : null,
+        }
+      : null,
+    timeline: events ? { events: events.value, utc: plan.utc, bodies: s && sceneUtc === plan.utc ? s.bodies : null } : null,
+  };
+  // Daten an die gelösten Fenster schicken, sobald sie sich ändern (und wenn ein Fenster «bereit» meldet).
+  const [readyTick, setReadyTick] = useState(0);
+  const sentRef = useRef<Partial<Record<PaneKind, string>>>({});
+  useEffect(() => {
+    for (const k of panes) {
+      const json = JSON.stringify(paneStates[k]);
+      if (sentRef.current[k] === json) continue;
+      sentRef.current[k] = json;
+      sendState(k, paneStates[k]);
+    }
+  });
+  // Bedienungen aus den Fenstern (immer mit den neuesten Funktionen dieses Renders).
+  const actionRef = useRef<(k: PaneKind, a: PaneAction) => void>(() => {});
+  actionRef.current = (_k, a) => {
+    switch (a.type) {
+      case "move":
+        return vfActions.move(a.dAz, a.dEl);
+      case "roll":
+        return vfActions.roll(a.d);
+      case "crop":
+        return setCrop(a.crop);
+      case "cropEditing":
+        return setCropEditing(a.on);
+      case "wideFocal":
+        return setWideFocal(a.f);
+      case "aim":
+        return aim(a.az);
+      case "setUtc":
+        return setUtc(a.utc);
+      case "step":
+        return void step(a.step, a.dir);
+    }
+  };
+  useEffect(() => {
+    let offA = () => {};
+    let offR = () => {};
+    void listenHere<{ kind: PaneKind; action: PaneAction }>("pane-action", ({ kind, action }) => actionRef.current(kind, action)).then((u) => (offA = u));
+    void listenHere<{ kind: PaneKind }>("pane-ready", ({ kind }) => {
+      delete sentRef.current[kind];
+      setReadyTick((t) => t + 1);
+    }).then((u) => (offR = u));
+    return () => {
+      offA();
+      offR();
+    };
+  }, []);
+  void readyTick;
+  /** Kopfzeile einer Ansicht: über den Rand des Hauptfensters ziehen löst sie an dieser Stelle (G3). */
+  const headDrag = useRef<{ id: number } | null>(null);
+  const headBind = (k: PaneKind): React.HTMLAttributes<HTMLDivElement> =>
+    inTauri()
+      ? {
+          title: "Kopfzeile über den Rand des Fensters ziehen: als eigenes Fenster lösen",
+          onPointerDown: (e) => {
+            if (e.button !== 0 || (e.target instanceof Element && e.target.closest("button, select, input, label"))) return;
+            e.currentTarget.setPointerCapture(e.pointerId);
+            headDrag.current = { id: e.pointerId };
+          },
+          onPointerUp: (e) => {
+            if (headDrag.current?.id !== e.pointerId) return;
+            headDrag.current = null;
+            if (outsideWindow(e.clientX, e.clientY, window.innerWidth, window.innerHeight)) detach(k, { x: e.screenX - 60, y: e.screenY - 16 });
+          },
+          onPointerCancel: () => {
+            headDrag.current = null;
+          },
+        }
+      : {};
+  const detachButton = (k: PaneKind) =>
+    inTauri() ? (
+      <button type="button" className="detach" title={`${PANE_TITLE[k]} als eigenes Fenster öffnen`} onClick={() => detach(k)}>
+        ↗ Eigenes Fenster
+      </button>
+    ) : null;
+  const detachedNote = (k: PaneKind) => (
+    <p className="muted detached-note">
+      {PANE_TITLE[k]} ist in einem eigenen Fenster.{" "}
+      <button type="button" onClick={() => reattach(k)}>
+        Zurückholen
+      </button>
+    </p>
+  );
+
+  const bothDetached = detached("viewfinder") && detached("los");
   const ws = layout.prefs.workspace;
   const mapShown = ws === "plan" || ws === "search";
   /** Trennlinie ziehen: Höhe der Karte bzw. von Sucher/Sichtlinie in Prozent der Fensterhöhe. */
@@ -1640,113 +1688,33 @@ export function App() {
             title="Ziehen: Höhe der Karte ändern"
             {...splitter("map")}
           />
-          <div className={`split-bottom ws-${ws}`} style={ws === "plan" ? { height: `${layout.prefs.viewerVh}vh` } : undefined}>
+          <div className={`split-bottom ws-${ws}`} style={ws === "plan" && !bothDetached ? { height: `${layout.prefs.viewerVh}vh` } : undefined}>
             {ws === "plan" && (
               <div className="viewers">
-                <div className={vfFull ? "viewer vf-viewer fullscreen" : "viewer vf-viewer"}>
-                  <div className="viewer-head">
-                    <strong>Sucher</strong>
-                    {busy && <span className="muted">rechnet …</span>}
-                    {s && (
-                      <span className="muted">
-                        Blick {fmt(s.pointing.azimuthDeg, 1)}° / {fmt(s.pointing.elevationDeg, 1)}° · Bildwinkel {fmt(s.fieldOfView.horizontalDeg, 1)}° ×{" "}
-                        {fmt(s.fieldOfView.verticalDeg, 1)}°
-                      </span>
-                    )}
-                    <label className="crop-select" title="Beschnittrahmen: späterer Beschnitt des Fotos, kleiner als das Bildfeld">
-                      Beschnitt
-                      <select
-                        value={crop?.ratio ?? "off"}
-                        onChange={(e) => {
-                          const v = e.target.value;
-                          if (v === "off") {
-                            setCrop(null);
-                            setCropEditing(false);
-                          } else {
-                            const r = v as CropRatio;
-                            setCrop(shownCrop ? fitCrop({ ...shownCrop, ratio: r }, frameAspect) : centeredCrop(r, frameAspect));
-                            setCropEditing(true);
-                          }
-                        }}
-                      >
-                        <option value="off">aus</option>
-                        {CROP_RATIOS.map(([r, t]) => (
-                          <option key={r} value={r}>
-                            {t}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                    {crop && (
-                      <button type="button" className={cropEditing ? "active" : undefined} onClick={() => setCropEditing((v) => !v)}>
-                        {cropEditing ? "Rahmen fertig" : "Rahmen bearbeiten"}
-                      </button>
-                    )}
-                    <ZoomButtons
-                      zoom={vfZoom.zoom}
-                      onStep={(f) => {
-                        if (!vfZoom.zoomed && widen(f)) return;
-                        vfZoom.step(f);
-                      }}
-                      onReset={resetViewfinder}
-                      outEnabled={vfZoom.zoomed || (s !== undefined && (wideFocal ?? plan.rig.focalLengthMm) > wideMin * 1.001)}
-                      resetEnabled={vfZoom.zoomed || wideFocal !== null}
-                    >
-                      {wideFocal !== null && <span className="muted">Umgebung wie {fmt(wideFocal, 0)} mm</span>}
-                      <button type="button" onClick={() => setVfFull((v) => !v)} title="Sucher über das ganze Fenster (Esc beendet)">
-                        {vfFull ? "Vollbild beenden" : "Vollbild"}
-                      </button>
-                    </ZoomButtons>
+                {detached("viewfinder") ? (
+                  <div className="viewer vf-viewer detached-card">{detachedNote("viewfinder")}</div>
+                ) : (
+                  <div className={vfFull ? "viewer vf-viewer fullscreen" : "viewer vf-viewer"}>
+                    <ViewfinderPane
+                      state={vfState}
+                      actions={vfActions}
+                      headBind={headBind("viewfinder")}
+                      headExtra={
+                        <>
+                          <button type="button" onClick={() => setVfFull((v) => !v)} title="Sucher über das ganze Fenster (Esc beendet)">
+                            {vfFull ? "Vollbild beenden" : "Vollbild"}
+                          </button>
+                          {detachButton("viewfinder")}
+                        </>
+                      }
+                    />
                   </div>
-                  <div className="viewer-area">
-                    {s && vs ? (
-                      <Viewfinder
-                        scene={vs}
-                        guides={wideShown ? { ...guides, thirds: false, golden: false, diagonals: false, center: false } : guides}
-                        zoom={vfZoom.zoom}
-                        id={vfZoom.zoomed || wideShown ? null : VIEWFINDER_ID}
-                        svgRef={vfZoom.ref}
-                        bind={vfBind}
-                        className={cropEditing ? "aiming crop-editing" : "aiming"}
-                        preview={vfPreview}
-                        crop={viewCrop ? { crop: viewCrop, editing: cropEditing } : null}
-                        cameraFrame={
-                          camFrame && wideShown ? { ...camFrame, label: `${fmt(plan.rig.focalLengthMm, 0)} mm (Umgebung wie ${fmt(wideShown.focal, 0)} mm)` } : null
-                        }
-                      />
-                    ) : (
-                      <p className="muted">Standort und Ziel setzen; für das Gelände eine Höhenkachel importieren.</p>
-                    )}
-                  </div>
-                  <p className="muted viewer-hint">
-                    {cropEditing
-                      ? "Rahmen ziehen: verschieben · Ecken: Grösse · Mausrad: Lupe"
-                      : "Ziehen: Schwenk und Neigung · Shift + Ziehen: Drehen (Roll) · Mausrad: Lupe, unter 1:1 Umgebung mit Rahmen der Brennweite · rechte Maustaste oder Leertaste + Ziehen: Ausschnitt verschieben · Doppelklick: zurück auf das Bildfeld"}
-                    {s && shownCrop && <span className="crop-info"> · {cropText(shownCrop, s, plan.rig, allProfiles)}</span>}
-                  </p>
-                  {/* Export immer aus der ganzen Zeichnung (ohne Zoom). */}
-                  {s && (vfZoom.zoomed || wideShown) && (
-                    <div hidden>
-                      <Viewfinder scene={s} guides={guides} />
-                    </div>
-                  )}
-                </div>
-                <div className="viewer los-viewer">
-                  <div className="viewer-head">
-                    <strong>Sichtlinie{obs && vt ? ` ${obs.label} → ${vt.label}` : ""}</strong>
-                  </div>
-                  {los ? (
-                    <>
-                      <p className={los.value.visible ? "ok" : "error"}>
-                        {los.value.visible ? "Ziel sichtbar" : "Ziel verdeckt"} · {fmt(los.value.distanceM / 1000)} km · Azimut{" "}
-                        {fmt(los.value.azimuthDeg)}° · Höhenwinkel {fmt(los.value.elevationApparentDeg)}°
-                      </p>
-                      <Profile los={los.value} fill />
-                    </>
-                  ) : (
-                    <p className="muted">Standort und Ziel setzen; für das Gelände eine Höhenkachel importieren.</p>
-                  )}
-                </div>
+                )}
+                {detached("los") ? (
+                  <div className="viewer los-viewer detached-card">{detachedNote("los")}</div>
+                ) : (
+                  <LosPane state={paneStates.los} headBind={headBind("los")} headExtra={detachButton("los")} />
+                )}
               </div>
             )}
             {ws === "search" && (
@@ -1772,7 +1740,8 @@ export function App() {
               </div>
             )}
           </div>
-          {ws === "plan" && (
+          {s && <ExportCopy scene={s} guides={guides} />}
+          {ws === "plan" && !bothDetached && (
             <div
               className="splitter"
               role="separator"
@@ -1986,8 +1955,11 @@ export function App() {
               <h2>
                 <FoldToggle id="timeline" label="Zeitleiste" />
                 Zeitleiste {eventDate.split("-").reverse().join(".")} {eventsBusy && <span className="muted">· rechnet …</span>}
+                {!detached("timeline") && detachButton("timeline")}
               </h2>
-              {events ? (
+              {detached("timeline") ? (
+                detachedNote("timeline")
+              ) : events ? (
                 <Timeline
                   events={events.value}
                   utc={plan.utc}
@@ -2004,9 +1976,13 @@ export function App() {
               <h2>
                 <FoldToggle id="horizon" label="Horizont" />
                 Horizont 360°{obs ? ` · ${obs.label}` : ""} {maskBusy && <span className="muted">· rechnet …</span>}
+                {!detached("horizon") && detachButton("horizon")}
               </h2>
               {mask ? (
                 <>
+                  {detached("horizon") ? (
+                    detachedNote("horizon")
+                  ) : (
                   <HorizonPanorama
                     mask={mask.value}
                     obstacles={obstacleHor?.value ?? null}
@@ -2027,6 +2003,7 @@ export function App() {
                     grid={mwShow.grid ? (mwGrid?.grid ?? null) : null}
                     onAim={aim}
                   />
+                  )}
                   <ResultDetails result={mask} />
                   <MilkyWayPanel
                     report={mwRes?.value ?? null}
@@ -2299,6 +2276,15 @@ export function App() {
     </div>
   );
 }
+
+/** Unsichtbare Kopie des Suchers ohne Lupe und Umgebung, aus der «Komposition und Export» das Bild nimmt (G1–G3). */
+const ExportCopy = memo(function ExportCopy({ scene, guides }: { scene: Scene; guides: GuideOptions }) {
+  return (
+    <div hidden>
+      <Viewfinder scene={scene} guides={guides} id={VIEWFINDER_ID} />
+    </div>
+  );
+});
 
 /** Grösste Neigung beim Ziehen im Sucher; der Kern lässt −89° bis 89° zu (Rundung auf 0,01° bleibt darin). */
 const EL_LIMIT = 88.99;

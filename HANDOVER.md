@@ -155,6 +155,13 @@ Stand: 2026-12-15 · Branch `main`
   Schwenk/Neigung, Shift = Roll, rechte Maustaste/Leertaste = Ausschnitt; Beschnittrahmen mit Brennweite und Pixeln,
   Export «nur Beschnitt»; Zeitleiste und Horizont zoombar. Freie Fensteranordnung folgt als G3.
   Bericht: [docs/g2-gestaltung-bericht.md](docs/g2-gestaltung-bericht.md). Handtest bestanden, committet (2026-12-18).
+- **Gestaltungs-Etappe G3 umgesetzt:** Sucher, Sichtlinie, Horizont 360° und Zeitleiste als eigene Fenster
+  (Knopf oder Kopfzeile über den Rand ziehen), voll bedienbar, gerechnet nur im Hauptfenster; Lage gespeichert und
+  beim Start wiederhergestellt. [ADR-0028](docs/adr/0028-geloeste-fenster.md) (freigegeben 2026-12-18).
+  Bericht: [docs/g3-gestaltung-bericht.md](docs/g3-gestaltung-bericht.md). Handtest bestanden, committet (2026-12-18).
+- **P4 vorbereitet:** [docs/p4-uebersicht.md](docs/p4-uebersicht.md) mit Anforderungen, Entscheiden vom 2026-12-18
+  (ohne neue Daten zuerst; private, nicht-kommerzielle Nutzung; Ordner-Sync) und Etappenplan (8 Etappen).
+  Etappe 1 (Planeten, AST-003) beginnt nach der Abnahme von G3.
 
 ## Arbeitsweise
 Entwickelt wird **nur auf diesem Rechner** (ADR-0012). Massgebend ist `main` im lokalen Repository;

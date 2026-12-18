@@ -1704,3 +1704,39 @@ svg.viewfinder.crop-editing {
   stroke-width: 3px;
   pointer-events: none;
 }
+/* G3: gelöste Fenster. */
+.pane-window {
+  height: 100vh;
+  box-sizing: border-box;
+  padding: 0.5rem;
+  display: flex;
+  flex-direction: column;
+  overflow: auto;
+}
+.pane-window > .viewer {
+  flex: 1;
+  min-height: 0;
+}
+.pane-wait {
+  padding: 1rem;
+}
+button.detach {
+  font-size: 0.75rem;
+  margin-left: 0.4rem;
+}
+.viewer-head[title] {
+  cursor: grab;
+}
+.detached-note {
+  margin: 0.5rem 0;
+  font-size: 0.85rem;
+}
+.viewers:has(> .detached-card) {
+  display: flex;
+}
+.viewers:has(> .detached-card) > .viewer {
+  flex: 1;
+}
+.viewers > .viewer.detached-card {
+  flex: 0 0 14rem;
+}

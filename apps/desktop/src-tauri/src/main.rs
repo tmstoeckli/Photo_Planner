@@ -1063,6 +1063,15 @@ async fn eclipses(app: tauri::AppHandle, request: EclipseRequest) -> CmdResult<E
 fn main() {
     let result = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        // Gestaltungs-Etappe G3: gelöste Fenster (Sucher, Sichtlinie, Horizont, Zeitleiste) halten die App nicht offen;
+        // wird das Hauptfenster geschlossen, endet die App (die gelösten Fenster öffnen beim nächsten Start wieder).
+        .on_window_event(|window, event| {
+            if window.label() == "main" {
+                if let tauri::WindowEvent::Destroyed = event {
+                    window.app_handle().exit(0);
+                }
+            }
+        })
         // Lokale Offline-Kacheln (Grundkarte, Schriften, Relief); Antworten in eigenen Threads.
         .register_asynchronous_uri_scheme_protocol("pptiles", |ctx, request, responder| {
             let app = ctx.app_handle().clone();

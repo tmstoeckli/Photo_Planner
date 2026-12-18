@@ -1,0 +1,120 @@
+/**
+ * Gelöstes Fenster (G3): zeigt eine Ansicht mit den Daten aus dem Hauptfenster und meldet Bedienungen zurück.
+ * Rechnet nichts selbst.
+ */
+import { useEffect, useState } from "react";
+import { HorizonPanorama } from "./HorizonPanorama.tsx";
+import { listenHere, sendAction, sendReady, trackGeometry } from "./paneHost.ts";
+import { PANE_TITLE, type PaneKind } from "./paneWindows.ts";
+import { Profile } from "./Profile.tsx";
+import { Timeline } from "./Timeline.tsx";
+import type { Step } from "./timeline.ts";
+import { ViewfinderPane, type ViewfinderState } from "./ViewfinderPane.tsx";
+import type { Crop } from "./crop.ts";
+import type { LineOfSight } from "./api.ts";
+
+type HorizonProps = React.ComponentProps<typeof HorizonPanorama>;
+type TimelineProps = React.ComponentProps<typeof Timeline>;
+
+/** Daten je Ansicht (Hauptfenster → Fenster); `null` = noch nichts zu zeigen. */
+export interface PaneStates {
+  viewfinder: ViewfinderState;
+  los: { title: string; summary: string | null; visible: boolean; los: LineOfSight | null };
+  horizon: Omit<HorizonProps, "onAim"> | null;
+  timeline: Omit<TimelineProps, "onSet" | "onStep"> | null;
+}
+
+/** Bedienungen (Fenster → Hauptfenster). */
+export type PaneAction =
+  | { type: "move"; dAz: number; dEl: number }
+  | { type: "roll"; d: number }
+  | { type: "crop"; crop: Crop | null }
+  | { type: "cropEditing"; on: boolean }
+  | { type: "wideFocal"; f: number | null }
+  | { type: "aim"; az: number }
+  | { type: "setUtc"; utc: string }
+  | { type: "step"; step: Step; dir: 1 | -1 };
+
+export function PaneApp({ kind }: { kind: PaneKind }) {
+  const [state, setState] = useState<unknown>(undefined);
+  useEffect(() => {
+    document.title = `${PANE_TITLE[kind]} – PhotoPlanner Pro`;
+    let off = () => {};
+    let offGeo = () => {};
+    void listenHere<unknown>("pane-state", setState).then((u) => {
+      off = u;
+      sendReady(kind);
+    });
+    void trackGeometry(kind).then((u) => (offGeo = u));
+    return () => {
+      off();
+      offGeo();
+    };
+  }, [kind]);
+  const act = (a: PaneAction) => sendAction(kind, a);
+
+  if (state === undefined) return <p className="muted pane-wait">Warte auf das Hauptfenster …</p>;
+  return (
+    <div className={`pane-window pane-${kind}`}>
+      {kind === "viewfinder" && (
+        <div className="viewer vf-viewer">
+          <ViewfinderPane
+            state={state as ViewfinderState}
+            actions={{
+              move: (dAz, dEl) => act({ type: "move", dAz, dEl }),
+              roll: (d) => act({ type: "roll", d }),
+              setCrop: (crop) => act({ type: "crop", crop }),
+              setCropEditing: (on) => act({ type: "cropEditing", on }),
+              setWideFocal: (f) => act({ type: "wideFocal", f }),
+            }}
+          />
+        </div>
+      )}
+      {kind === "los" && <LosPane state={state as PaneStates["los"]} />}
+      {kind === "horizon" &&
+        (state ? (
+          <HorizonPanorama {...(state as NonNullable<PaneStates["horizon"]>)} onAim={(az) => act({ type: "aim", az })} />
+        ) : (
+          <p className="muted">Standort und Höhenkachel setzen.</p>
+        ))}
+      {kind === "timeline" &&
+        (state ? (
+          <Timeline
+            {...(state as NonNullable<PaneStates["timeline"]>)}
+            onSet={(utc) => act({ type: "setUtc", utc })}
+            onStep={(step, dir) => act({ type: "step", step, dir })}
+          />
+        ) : (
+          <p className="muted">Standort und Höhenkachel setzen.</p>
+        ))}
+    </div>
+  );
+}
+
+/** Sichtlinie: Kurzbefund und Profil. */
+export function LosPane({
+  state,
+  headBind,
+  headExtra,
+}: {
+  state: PaneStates["los"];
+  headBind?: React.HTMLAttributes<HTMLDivElement>;
+  headExtra?: React.ReactNode;
+}) {
+  return (
+    <div className="viewer los-viewer">
+      <div className="viewer-head" {...headBind}>
+        <strong>{state.title}</strong>
+        {headExtra}
+      </div>
+      {state.los ? (
+        <>
+          {state.summary && <p className={state.visible ? "ok" : "error"}>{state.summary}</p>}
+          <Profile los={state.los} fill />
+        </>
+      ) : (
+        <p className="muted">Standort und Ziel setzen; für das Gelände eine Höhenkachel importieren.</p>
+      )}
+    </div>
+  );
+}
