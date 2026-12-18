@@ -7,6 +7,7 @@
 // Unter Windows im Release kein zusätzliches Konsolenfenster.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod backup;
 mod data;
 mod dem_store;
 mod exchange;
@@ -1010,6 +1011,8 @@ fn main() {
             let mut store = ProjectStore::open(&database_path).map_err(|e| e.to_string())?;
             // SRCH-004: Aufträge, die beim Beenden liefen, als unterbrochen markieren (Fortsetzen per Klick).
             jobs::interrupt_on_start(&mut store);
+            // PRJ-003: tägliche Sicherung, alte Sicherungen und alten Papierkorb aufräumen.
+            backup::startup(&mut store, &database_path);
             app.manage(AppState {
                 store: Mutex::new(store),
                 database_path,
@@ -1120,6 +1123,17 @@ fn main() {
             weather::weather_import,
             weather::weather_report,
             weather::weather_outlook,
+            backup::safety_status,
+            backup::safety_set_settings,
+            backup::backup_now,
+            backup::backup_restore,
+            backup::project_versions,
+            backup::project_restore_version,
+            backup::trash_restore,
+            backup::trash_delete,
+            backup::sync_set_folder,
+            backup::sync_run,
+            backup::sync_resolve,
             planets::planet_events_search,
             planets::planet_events_cancel,
             exchange::export_project_file,

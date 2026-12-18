@@ -1944,3 +1944,15 @@ table.compact td {
 .outlook table caption {
   text-align: left;
 }
+
+.safety .conflict {
+  border-left: 3px solid var(--warn, #d97706);
+  padding-left: 0.6rem;
+  margin: 0.4rem 0;
+}
+.safety .settings-row label {
+  margin-right: 0.8rem;
+}
+.safety input.num {
+  width: 5rem;
+}

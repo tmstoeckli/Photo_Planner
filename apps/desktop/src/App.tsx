@@ -98,6 +98,7 @@ import { nightDate, offsetFor, trailFromAstro } from "./sky.ts";
 import { MapView, MAP_STYLE_URL, type MapPoint, type SightLine } from "./MapView.tsx";
 import { SearchPanel } from "./SearchPanel.tsx";
 import { OfflinePanel } from "./OfflinePanel.tsx";
+import { SafetyPanel } from "./SafetyPanel.tsx";
 import { DataPanel, attentionText, type BasemapUpdate } from "./DataPanel.tsx";
 import { PlaceSearch } from "./PlaceSearch.tsx";
 import { foldAttrs, FoldToggle, ThemeSelect, useFold, useLayout, WORKSPACES } from "./layout.tsx";
@@ -1537,8 +1538,8 @@ export function App() {
                   danger: true,
                   body: (
                     <p>
-                      «{p.title}»{p.sessions ? ` mit ${p.sessions === 1 ? "einem Einsatz" : `${p.sessions} Einsätzen`}` : ""} wird aus der Projektdatenbank gelöscht. Fotodateien bleiben
-                      unberührt.
+                      «{p.title}»{p.sessions ? ` mit ${p.sessions === 1 ? "einem Einsatz" : `${p.sessions} Einsätzen`}` : ""} wird in den Papierkorb gelegt und lässt sich dort wiederherstellen (siehe «Sicherung und Sync»). Fotodateien
+                      bleiben unberührt.
                     </p>
                   ),
                 })
@@ -2636,6 +2637,10 @@ export function App() {
               packages={offStatus?.packages ?? []}
               onUpdateBasemap={(u) => setOfflinePreset({ ...u, nonce: Date.now() })}
               onChanged={(i) => setDataHint(attentionText(i.datasets))}
+            />
+            <SafetyPanel
+              projects={projects}
+              onProjectsChanged={() => void listProjects().then(setProjects).catch((e: unknown) => setError(describeError(e)))}
             />
 
           </>

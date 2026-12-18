@@ -1,0 +1,348 @@
+/**
+ * Sicherung und Sync (PRJ-003, P4 Etappe 8, ADR-0036): Ordner-Sync mit Konflikterkennung, automatische Sicherungen mit
+ * Wiederherstellung, Versionen je Projekt, Papierkorb. Nichts wird still überschrieben: jede unterlegene Fassung bleibt
+ * als Version erhalten.
+ */
+import { open } from "@tauri-apps/plugin-dialog";
+import { useCallback, useEffect, useState } from "react";
+import {
+  backupNow,
+  backupRestore,
+  describeError,
+  projectRestoreVersion,
+  projectVersions,
+  safetySetSettings,
+  safetyStatus,
+  syncResolve,
+  syncRun,
+  syncSetFolder,
+  trashDelete,
+  trashRestore,
+  type ProjectSummary,
+  type SafetySettings,
+  type SafetyStatus,
+  type SyncReport,
+  type VersionInfo,
+} from "./api.ts";
+import { FoldToggle, useFold, useLayout } from "./layout.tsx";
+import { formatBytes } from "./offline.ts";
+import { conflictChoices, CONFLICT_TEXT, conflictSides, restoreSummary, stamp, syncSummary } from "./safety.ts";
+
+interface Props {
+  projects: ProjectSummary[];
+  /** Nach einer Änderung an den Projekten: Liste neu holen. */
+  onProjectsChanged: () => void;
+}
+
+export function SafetyPanel({ projects, onProjectsChanged }: Props) {
+  const { confirm } = useLayout();
+  const fold = useFold("safety");
+  const [status, setStatus] = useState<SafetyStatus | null>(null);
+  const [report, setReport] = useState<SyncReport | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [versionsFor, setVersionsFor] = useState("");
+  const [versions, setVersions] = useState<VersionInfo[]>([]);
+  const [draft, setDraft] = useState<SafetySettings | null>(null);
+
+  const refresh = useCallback(async () => {
+    try {
+      const s = await safetyStatus();
+      setStatus(s);
+      setDraft((d) => d ?? s.settings);
+    } catch (e) {
+      setError(describeError(e));
+    }
+  }, []);
+  useEffect(() => {
+    void refresh();
+  }, [refresh]);
+  useEffect(() => {
+    if (!versionsFor) {
+      setVersions([]);
+      return;
+    }
+    projectVersions(versionsFor)
+      .then(setVersions)
+      .catch((e: unknown) => setError(describeError(e)));
+  }, [versionsFor, projects]);
+
+  const run = async (f: () => Promise<string | null>) => {
+    setBusy(true);
+    setError(null);
+    try {
+      setMessage(await f());
+    } catch (e) {
+      setError(describeError(e));
+    } finally {
+      setBusy(false);
+      await refresh();
+      onProjectsChanged();
+    }
+  };
+
+  const chooseFolder = async () => {
+    const path = await open({ directory: true, multiple: false, title: "Sync-Ordner wählen" });
+    if (typeof path === "string")
+      await run(async () => {
+        await syncSetFolder(path);
+        return `Sync-Ordner: ${path}`;
+      });
+  };
+
+  const sync = () =>
+    run(async () => {
+      const r = await syncRun();
+      setReport(r);
+      return syncSummary(r);
+    });
+
+  const restoreBackup = async (name: string) => {
+    const ok = await confirm({
+      title: "Aus Sicherung wiederherstellen?",
+      ok: "Wiederherstellen",
+      danger: true,
+      body: (
+        <>
+          <p>
+            Die Projekte werden auf den Stand von <code>{name}</code> gesetzt. Vorher wird der aktuelle Stand gesichert.
+          </p>
+          <p>
+            Geänderte Projekte bleiben als Version erhalten, Projekte, die es in der Sicherung nicht gab, kommen in den Papierkorb. Nichts geht
+            verloren. Profile und Vorlagen werden nur ergänzt.
+          </p>
+        </>
+      ),
+    });
+    if (ok) await run(async () => restoreSummary(await backupRestore(name)));
+  };
+
+  const saveSettings = () => draft && run(async () => (await safetySetSettings(draft), "Einstellungen gespeichert."));
+  const num = (v: number, set: (n: number) => void, label: string, min: number, max: number) => (
+    <label>
+      {label}{" "}
+      <input type="number" className="num" min={min} max={max} value={v} onChange={(e) => set(Number(e.target.value))} />
+    </label>
+  );
+
+  return (
+    <section className="panel safety" {...fold}>
+      <h2>
+        <FoldToggle id="safety" label="Sicherung und Sync" />
+        Sicherung und Sync{status && status.conflicts.length > 0 ? <span className="warn-text"> · {status.conflicts.length} Konflikt(e)</span> : ""}
+      </h2>
+      {message && <p className="ok">{message}</p>}
+      {error && <p className="error">{error}</p>}
+      {status && (
+        <>
+          <h3>Sync-Ordner</h3>
+          <p>
+            <button type="button" disabled={busy} onClick={() => void chooseFolder()}>
+              Ordner wählen …
+            </button>{" "}
+            {status.syncFolder && (
+              <>
+                <button type="button" disabled={busy} onClick={() => void sync()}>
+                  Jetzt abgleichen
+                </button>{" "}
+                <button type="button" disabled={busy} onClick={() => void run(async () => (await syncSetFolder(null), "Sync ausgeschaltet."))}>
+                  Ausschalten
+                </button>{" "}
+                <code>{status.syncFolder}</code>
+              </>
+            )}
+            {!status.syncFolder && <span className="muted">Kein Sync-Ordner gewählt (Netzlaufwerk oder Ordner eines Cloud-Clients).</span>}
+          </p>
+          <p className="muted">
+            Jedes Projekt liegt als eigene Datei im Ordner, gelöschte als Löschmarke. Das Programm hat kein Konto und keinen eigenen Cloud-Dienst; die
+            Übertragung besorgt das Laufwerk oder der Cloud-Client. Abgeglichen werden die Projekte; Profile und Vorlagen sind über die Sicherungen
+            geschützt.
+          </p>
+          {report && report.problems.length > 0 && (
+            <ul className="warn">
+              {report.problems.map((p) => (
+                <li key={p}>{p}</li>
+              ))}
+            </ul>
+          )}
+          {report && report.foreignFiles > 0 && <p className="muted">{report.foreignFiles} Datei(en) im Ordner sind keine Projekte und werden ignoriert.</p>}
+          {status.conflicts.length > 0 && (
+            <>
+              <h3>Konflikte</h3>
+              {status.conflicts.map((c) => (
+                <div key={c.projectId} className="conflict">
+                  <p>
+                    <strong>{c.localTitle ?? c.remoteTitle ?? c.projectId}</strong> · {CONFLICT_TEXT[c.kind]} (erkannt {stamp(c.detectedAt)})
+                    <br />
+                    <span className="muted">{conflictSides(c)}</span>
+                  </p>
+                  <p>
+                    {conflictChoices(c.kind).map((o) => (
+                      <button
+                        key={o.choice}
+                        type="button"
+                        disabled={busy}
+                        title={o.hint}
+                        onClick={() =>
+                          void run(async () => {
+                            const r = await syncResolve(c.projectId, o.choice);
+                            return `${o.label}: ${o.hint}${r.copyId ? " Die Kopie ist angelegt." : ""}`;
+                          })
+                        }
+                      >
+                        {o.label}
+                      </button>
+                    ))}
+                  </p>
+                </div>
+              ))}
+            </>
+          )}
+
+          <h3>Sicherungen</h3>
+          <p>
+            <button type="button" disabled={busy} onClick={() => void run(async () => `Sicherung ${await backupNow()} angelegt.`)}>
+              Jetzt sichern
+            </button>{" "}
+            <span className="muted">
+              Täglich beim ersten Start, {status.settings.backupDays} Tage aufbewahrt, in <code>{status.backupDir}</code>.
+            </span>
+          </p>
+          {status.backups.length === 0 ? (
+            <p className="muted">Noch keine Sicherung.</p>
+          ) : (
+            <table className="bodies" aria-label="Sicherungen">
+              <thead>
+                <tr>
+                  <th>Sicherung</th>
+                  <th>Grösse</th>
+                  <th />
+                </tr>
+              </thead>
+              <tbody>
+                {status.backups.map((b) => (
+                  <tr key={b.name}>
+                    <td>{b.name}</td>
+                    <td className="num">{formatBytes(b.sizeBytes)}</td>
+                    <td>
+                      <button type="button" disabled={busy} onClick={() => void restoreBackup(b.name)}>
+                        Wiederherstellen …
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+
+          <h3>Versionen</h3>
+          <p>
+            <select value={versionsFor} onChange={(e) => setVersionsFor(e.target.value)} aria-label="Projekt für Versionen">
+              <option value="">Projekt wählen …</option>
+              {projects.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.title}
+                </option>
+              ))}
+            </select>{" "}
+            <span className="muted">Bei jedem Speichern bleibt die bisherige Fassung erhalten (die letzten {status.settings.versionsKeep}).</span>
+          </p>
+          {versionsFor && versions.length === 0 && <p className="muted">Keine früheren Fassungen.</p>}
+          {versions.length > 0 && (
+            <table className="bodies" aria-label="Versionen">
+              <thead>
+                <tr>
+                  <th>Nr.</th>
+                  <th>Titel</th>
+                  <th>Fassung vom</th>
+                  <th>Abgelegt</th>
+                  <th>Anlass</th>
+                  <th />
+                </tr>
+              </thead>
+              <tbody>
+                {versions.map((v) => (
+                  <tr key={v.versionNo}>
+                    <td className="num">{v.versionNo}</td>
+                    <td>{v.title}</td>
+                    <td>{stamp(v.updatedAt)}</td>
+                    <td>{stamp(v.savedAt)}</td>
+                    <td>{v.reason}</td>
+                    <td>
+                      <button
+                        type="button"
+                        disabled={busy}
+                        title="Die aktuelle Fassung bleibt als Version erhalten"
+                        onClick={() => void run(async () => `Version ${v.versionNo} von «${(await projectRestoreVersion(v.projectId, v.versionNo)).title}» wiederhergestellt.`)}
+                      >
+                        Wiederherstellen
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+
+          <h3>Papierkorb</h3>
+          {status.trash.length === 0 ? (
+            <p className="muted">Leer. Gelöschte Projekte bleiben {status.settings.trashDays} Tage wiederherstellbar.</p>
+          ) : (
+            <table className="bodies" aria-label="Papierkorb">
+              <thead>
+                <tr>
+                  <th>Projekt</th>
+                  <th>Gelöscht</th>
+                  <th>Anlass</th>
+                  <th />
+                </tr>
+              </thead>
+              <tbody>
+                {status.trash.map((t) => (
+                  <tr key={t.id}>
+                    <td>{t.title}</td>
+                    <td>{stamp(t.deletedAt)}</td>
+                    <td>{t.reason}</td>
+                    <td>
+                      <button type="button" disabled={busy} onClick={() => void run(async () => `«${(await trashRestore(t.id)).title}» wiederhergestellt.`)}>
+                        Wiederherstellen
+                      </button>{" "}
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() =>
+                          void confirm({
+                            title: "Endgültig löschen?",
+                            ok: "Endgültig löschen",
+                            danger: true,
+                            body: <p>«{t.title}» wird aus dem Papierkorb entfernt und lässt sich nicht mehr wiederherstellen (frühere Versionen bleiben bis zu ihrer Grenze).</p>,
+                          }).then((ok) => {
+                            if (ok) void run(async () => (await trashDelete(t.id), `«${t.title}» endgültig gelöscht.`));
+                          })
+                        }
+                      >
+                        Endgültig löschen
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+
+          {draft && (
+            <p className="settings-row">
+              {num(draft.versionsKeep, (n) => setDraft({ ...draft, versionsKeep: n }), "Versionen je Projekt", 1, 200)}{" "}
+              {num(draft.backupDays, (n) => setDraft({ ...draft, backupDays: n }), "Sicherungen (Tage)", 1, 90)}{" "}
+              {num(draft.trashDays, (n) => setDraft({ ...draft, trashDays: n }), "Papierkorb (Tage)", 1, 365)}{" "}
+              <button type="button" disabled={busy} onClick={() => void saveSettings()}>
+                Speichern
+              </button>
+            </p>
+          )}
+        </>
+      )}
+    </section>
+  );
+}

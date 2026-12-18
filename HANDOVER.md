@@ -209,6 +209,11 @@ Stand: 2026-12-18 · Branch `main`
   der App (`pp_weather::outlook`, `pp_weather::day`, Befehl `weather_outlook`, `OutlookSection.tsx`). Abfrage neu mit `wind_speed_250hPa`; Referenz
   `tests/reference/golden/P4-09_astroweather/`. Lizenz Open-Meteo im Register bestätigt («cleared»). Bericht:
   [docs/p4-etappe7-bericht.md](docs/p4-etappe7-bericht.md), [ADR-0035](docs/adr/0035-astrowetter-chancen.md) (akzeptiert).
+- **P4 Etappe 8 abgenommen (Synchronisation und Sicherung, PRJ-003, 2026-12-18; Handtest 1–9 bestanden, ADR-0036 freigegeben):** Datenbankversion 6 (`project_versions`,
+  `trash`, `sync_base`, `sync_conflicts`, `settings`); Versionen je Projekt (20), Papierkorb (30 Tage), tägliche Sicherung (7 Tage) mit Wiederherstellung,
+  Ordner-Sync mit einer Datei je Projekt, Löschmarken und Dreiwegevergleich über Hashes (`pp_storage::{safety, sync}`, Befehle in `backup.rs`, Oberfläche
+  `SafetyPanel.tsx` unter Einstellungen). Konflikt: nichts wird überschrieben, Entscheid meine/Ordner/beide. Nur Projekte werden abgeglichen (Profile über Sicherungen
+  geschützt). Bericht: [docs/p4-etappe8-bericht.md](docs/p4-etappe8-bericht.md), [ADR-0036](docs/adr/0036-sicherung-sync-versionen.md) (akzeptiert).
 
 ## Arbeitsweise
 Entwickelt wird **nur auf diesem Rechner** (ADR-0012). Massgebend ist `main` im lokalen Repository;

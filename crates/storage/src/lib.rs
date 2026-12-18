@@ -21,7 +21,9 @@ use std::path::Path;
 use thiserror::Error;
 use uuid::Uuid;
 
+pub mod safety;
 pub mod search_jobs;
+pub mod sync;
 
 /// Unterstützte Schemaversion des Projektvertrags.
 pub const PROJECT_SCHEMA_VERSION: u64 = 1;
@@ -87,6 +89,40 @@ const MIGRATIONS: &[&str] = &[
         created_at   TEXT NOT NULL
     ) STRICT;
     CREATE INDEX reminders_due ON reminders(remind_utc);",
+    // 6: Versionen, Papierkorb, Sync-Stand und Einstellungen (PRJ-003, P4 Etappe 8, ADR-0036).
+    "CREATE TABLE project_versions (
+        project_id TEXT NOT NULL,
+        version_no INTEGER NOT NULL,
+        saved_at   TEXT NOT NULL,
+        title      TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        reason     TEXT NOT NULL,
+        document   TEXT NOT NULL,
+        PRIMARY KEY (project_id, version_no)
+    ) STRICT;
+    CREATE TABLE trash (
+        id         TEXT PRIMARY KEY NOT NULL,
+        title      TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        deleted_at TEXT NOT NULL,
+        reason     TEXT NOT NULL,
+        document   TEXT NOT NULL
+    ) STRICT;
+    CREATE TABLE sync_base (
+        project_id TEXT PRIMARY KEY NOT NULL,
+        base_hash  TEXT NOT NULL,
+        synced_at  TEXT NOT NULL
+    ) STRICT;
+    CREATE TABLE sync_conflicts (
+        project_id      TEXT PRIMARY KEY NOT NULL,
+        kind            TEXT NOT NULL,
+        remote_document TEXT,
+        detected_at     TEXT NOT NULL
+    ) STRICT;
+    CREATE TABLE settings (
+        key   TEXT PRIMARY KEY NOT NULL,
+        value TEXT NOT NULL
+    ) STRICT;",
 ];
 
 /// Aktuelle Datenbankversion.
@@ -115,6 +151,9 @@ pub enum StorageError {
     /// Suchauftrag fehlt oder ist im falschen Zustand für die Aktion.
     #[error("{0}")]
     SearchJob(String),
+    /// Sicherung, Version, Papierkorb oder Sync-Ordner (PRJ-003).
+    #[error("{0}")]
+    Safety(String),
 }
 
 impl StorageError {
@@ -126,6 +165,7 @@ impl StorageError {
             StorageError::BuiltinProfile(_) => "E_STORAGE_BUILTIN_PROFILE",
             StorageError::Database(_) => "E_STORAGE_DATABASE",
             StorageError::SearchJob(_) => "E_SEARCH_JOB",
+            StorageError::Safety(_) => "E_SAFETY",
         }
     }
 }
@@ -274,7 +314,10 @@ impl ProjectStore {
     /// Speichert ein Projekt (neu oder Überschreiben derselben ID). Der Text wird unverändert abgelegt.
     pub fn save_project(&mut self, json: &str) -> StorageResult<ProjectSummary> {
         let summary = inspect_project(json)?;
+        let keep = self.settings()?.versions_keep;
         let tx = self.conn.transaction()?;
+        // PRJ-003: Die bisherige Fassung bleibt als Version erhalten (wenn sie sich unterscheidet).
+        safety::snapshot(&tx, &summary.id, Some(json), "Speichern", keep)?;
         tx.execute(
             "INSERT INTO projects (id, schema_version, title, updated_at, document)
              VALUES (?1, ?2, ?3, ?4, ?5)
@@ -335,10 +378,14 @@ impl ProjectStore {
         Ok(rows.collect::<Result<Vec<_>, _>>()?)
     }
 
-    /// Löscht ein Projekt. `true`, wenn es existierte.
+    /// Löscht ein Projekt: Es wandert in den Papierkorb (PRJ-003) und lässt sich dort wiederherstellen.
+    /// `true`, wenn es existierte.
     pub fn delete_project(&mut self, id: &str) -> StorageResult<bool> {
         let id = normalize_id(id)?;
-        Ok(self.conn.execute("DELETE FROM projects WHERE id = ?1", [id])? > 0)
+        let tx = self.conn.transaction()?;
+        let moved = safety::move_to_trash(&tx, &id, "Gelöscht")?;
+        tx.commit()?;
+        Ok(moved)
     }
 }
 

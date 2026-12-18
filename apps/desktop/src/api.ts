@@ -1964,3 +1964,84 @@ export interface WeatherOutlookQuery {
 }
 
 export const weatherOutlook = (request: WeatherOutlookQuery) => invoke<WeatherOutlook>("weather_outlook", { request });
+
+// ---------- Sicherung und Sync (PRJ-003, P4 Etappe 8) ----------
+
+export interface SafetySettings {
+  versionsKeep: number;
+  backupDays: number;
+  trashDays: number;
+}
+export interface BackupFile {
+  name: string;
+  date: string;
+  sizeBytes: number;
+}
+export interface TrashItem {
+  id: string;
+  title: string;
+  updatedAt: string;
+  deletedAt: string;
+  reason: string;
+}
+export type ConflictKind = "BOTH_CHANGED" | "DELETED_REMOTE_CHANGED_LOCAL" | "DELETED_LOCAL_CHANGED_REMOTE";
+export type ConflictChoice = "LOCAL" | "REMOTE" | "BOTH";
+export interface ConflictInfo {
+  projectId: string;
+  kind: ConflictKind;
+  localTitle: string | null;
+  localUpdatedAt: string | null;
+  remoteTitle: string | null;
+  remoteUpdatedAt: string | null;
+  detectedAt: string;
+}
+export interface SafetyStatus {
+  settings: SafetySettings;
+  backupDir: string;
+  backups: BackupFile[];
+  trash: TrashItem[];
+  syncFolder: string | null;
+  conflicts: ConflictInfo[];
+}
+export interface SyncItem {
+  id: string;
+  title: string;
+}
+export interface SyncReport {
+  pushed: SyncItem[];
+  pulled: SyncItem[];
+  trashed: SyncItem[];
+  tombstoned: SyncItem[];
+  unchanged: number;
+  conflicts: ConflictInfo[];
+  problems: string[];
+  foreignFiles: number;
+}
+export interface RestoreReport {
+  projects: number;
+  replaced: number;
+  movedToTrash: number;
+  libraryAdded: number;
+}
+export interface VersionInfo {
+  projectId: string;
+  versionNo: number;
+  savedAt: string;
+  title: string;
+  updatedAt: string;
+  reason: string;
+}
+
+export const safetyStatus = () => invoke<SafetyStatus>("safety_status");
+export const safetySetSettings = (settings: SafetySettings) => invoke<SafetySettings>("safety_set_settings", { settings });
+export const backupNow = () => invoke<string>("backup_now");
+export const backupRestore = (name: string) => invoke<RestoreReport>("backup_restore", { name });
+export const projectVersions = (id: string) => invoke<VersionInfo[]>("project_versions", { id });
+export const projectRestoreVersion = (id: string, versionNo: number) =>
+  invoke<ProjectSummary>("project_restore_version", { id, versionNo });
+export const trashRestore = (id: string) => invoke<ProjectSummary>("trash_restore", { id });
+export const trashDelete = (id: string) => invoke<boolean>("trash_delete", { id });
+export const syncSetFolder = (path: string | null) => invoke<string | null>("sync_set_folder", { path });
+export const syncRun = () => invoke<SyncReport>("sync_run");
+export const syncResolve = (id: string, choice: ConflictChoice) =>
+  invoke<{ copyId: string | null }>("sync_resolve", { id, choice });
