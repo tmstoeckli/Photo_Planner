@@ -169,13 +169,13 @@ Stand: 2026-12-18 · Branch `main`
   Sucher und im Horizont 360°, Abschnitte «Planeten» und «Planetenereignisse» im Bereich «Himmel». Referenzen P4-01
   bis P4-04 (JPL Horizons, NASA-Transite). Bericht: [docs/p4-etappe1-bericht.md](docs/p4-etappe1-bericht.md),
   [ADR-0029](docs/adr/0029-planeten-ereignisse.md) (akzeptiert, Freigabe 2026-12-18). **Abgenommen 2026-12-18** (Handtest bestanden).
-- **P4 Etappe 2 umgesetzt und committet (Import und Export, PRJ-002, 2026-12-18):**
+- **P4 Etappe 2 abgenommen (Import und Export, PRJ-002, 2026-12-18):**
   Baustein `pp-exchange` (Projekt-JSON mit Hülle und SHA-256, GPX 1.1, KML 2.2, CSV mit UTC/Ortszeit und WGS84/LV95,
   ICS in UTC, eigener PDF-Schreiber), Abschnitt «Import und Export» im Bereich «Projekt», CSV/ICS-Knöpfe bei
   Planetenereignissen, Finsternissen und Suchtreffern, «Bericht (PDF) …» beim Sucher. Referenz P4-05 (offizielle
   XSD-Schemas, unabhängiger Python-Prüfer). Bericht: [docs/p4-etappe2-bericht.md](docs/p4-etappe2-bericht.md),
-  [ADR-0030](docs/adr/0030-import-export.md) (akzeptiert, Freigabe 2026-12-18). Handtest begonnen (PDF-Fehler
-  behoben), abschliessendes Ergebnis noch nicht gemeldet. Register `xml-schemas-gpx-kml` offen (Lizenzangaben).
+  [ADR-0030](docs/adr/0030-import-export.md) (akzeptiert, Freigabe 2026-12-18). **Abgenommen 2026-12-18**
+  (Handtest 1–10 bestanden). Register `xml-schemas-gpx-kml` offen (Lizenzangaben).
 
 ## Arbeitsweise
 Entwickelt wird **nur auf diesem Rechner** (ADR-0012). Massgebend ist `main` im lokalen Repository;

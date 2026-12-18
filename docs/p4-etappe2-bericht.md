@@ -114,7 +114,7 @@ Gipfel 46.5776 N, 8.0053 O), Projekt gespeichert.
 
 ## Abnahme
 
-- Handtest durch den Auftraggeber: begonnen; Fehler beim PDF-Bericht gemeldet und behoben (siehe «Prüfungen»).
-  Ein abschliessendes Ergebnis der Schritte 1–10 ist nicht gemeldet.
+- Handtest durch den Auftraggeber: **bestanden** (Schritte 1–10, 2026-12-18), nach Behebung des Fehlers beim
+  PDF-Bericht (siehe «Prüfungen»).
 - Freigabe ADR-0030 und Commit durch den Auftraggeber: 2026-12-18.
 - `.gitattributes` ergänzt (Freigabe 2026-12-18): Beispieldateien P4-05 byte-genau, PDF und JPEG binär.
