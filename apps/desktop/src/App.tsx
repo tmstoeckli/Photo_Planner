@@ -99,7 +99,7 @@ import { BLOCKER_TEXT, parseObstacleOptions } from "./obstacles.ts";
 import { SkyQualityPanel } from "./SkyQualityPanel.tsx";
 import { nightDate, offsetFor, trailFromAstro } from "./sky.ts";
 import { MapArea, type MapAreaActions, type MapAreaState } from "./MapArea.tsx";
-import type { MapPoint, SightLine } from "./MapView.tsx";
+import type { MapPoint, PluginMapOverlay, SightLine } from "./MapView.tsx";
 import { SearchPanel } from "./SearchPanel.tsx";
 import { OfflinePanel } from "./OfflinePanel.tsx";
 import { SafetyPanel } from "./SafetyPanel.tsx";
@@ -256,6 +256,8 @@ export function App() {
       .catch(() => undefined);
   }, [offStatus]);
   const [mapBounds, setMapBounds] = useState<BBox | null>(null);
+  // Objekte aus Karten-Plugins (nur auf Knopfdruck geholt, nicht Teil des Projekts).
+  const [pluginMap, setPluginMap] = useState<PluginMapOverlay[]>([]);
   const [sceneRes, setSceneRes] = useState<Result<Scene> | null>(null);
   // Sternhimmel im Sucher (AST-005): Einstellungen lokal gespeichert, gewähltes Objekt nur in der Sitzung.
   const [skyOptions, setSkyOptions] = useState<SkyOptions>(() => {
@@ -1285,6 +1287,7 @@ export function App() {
     tiles: dem?.tiles ?? [],
     layers: plan.layers,
     restore: { key: restore.key, view: plan.map ?? restore.view },
+    pluginFeatures: pluginMap,
   };
   const mapActions: MapAreaActions = {
     onConsent: () => {
@@ -2705,6 +2708,29 @@ export function App() {
               {!layout.isFolded("plugins") && (
                 <PluginsPanel
                   location={obs ? { latitudeDeg: obs.latitudeDeg, longitudeDeg: obs.longitudeDeg, label: obs.label } : null}
+                  bounds={
+                    mapBounds
+                      ? { westDeg: mapBounds.minLongitudeDeg, southDeg: mapBounds.minLatitudeDeg, eastDeg: mapBounds.maxLongitudeDeg, northDeg: mapBounds.maxLatitudeDeg }
+                      : null
+                  }
+                  mapOverlays={pluginMap}
+                  onMapOverlay={(pluginId, overlay) =>
+                    setPluginMap((cur) => {
+                      const rest = cur.filter((o) => o.pluginId !== pluginId);
+                      return overlay ? [...rest, overlay] : rest.length === cur.length ? cur : rest;
+                    })
+                  }
+                  planning={
+                    obs
+                      ? {
+                          latitudeDeg: obs.latitudeDeg,
+                          longitudeDeg: obs.longitudeDeg,
+                          cameraHeightM: obs.cameraHeightM,
+                          utc: plan.utc,
+                          target: vt ? [vt.latitudeDeg, vt.longitudeDeg] : null,
+                        }
+                      : null
+                  }
                 />
               )}
             </section>

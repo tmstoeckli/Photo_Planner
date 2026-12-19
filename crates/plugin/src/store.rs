@@ -26,6 +26,9 @@ pub struct PluginState {
     /// Freigegebene Hosts (Teilmenge der angefragten).
     #[serde(default)]
     pub granted_network: Vec<String>,
+    /// Planungswerte freigegeben (nur wirksam, wenn das Manifest sie angefragt hat).
+    #[serde(default)]
+    pub granted_planning: bool,
 }
 
 /// Eintrag der Liste.
@@ -220,6 +223,20 @@ impl PluginStore {
         Self::write_state(&dir, &state)
     }
 
+    /// Gibt Planungswerte frei oder nimmt die Freigabe zurück. Nur möglich, wenn das Manifest sie angefragt hat.
+    pub fn grant_planning(&self, id: &str, granted: bool) -> PluginResult<()> {
+        let dir = self.existing(id)?;
+        let (manifest, _) = read_plugin(&dir)?;
+        if granted && !manifest.permissions.planning {
+            return Err(PluginError::Permission(
+                "Das Plugin hat Planungswerte nicht angefragt; sie lassen sich nicht freigeben".into(),
+            ));
+        }
+        let mut state = Self::read_state(&dir);
+        state.granted_planning = granted;
+        Self::write_state(&dir, &state)
+    }
+
     /// Entfernt ein Plugin samt Zustand. Berührt nur den Ordner des Plugins.
     pub fn remove(&self, id: &str) -> PluginResult<()> {
         let dir = self.existing(id)?;
@@ -240,6 +257,6 @@ impl PluginStore {
             .filter(|h| manifest.permissions.network.contains(h))
             .collect();
         let sandbox = Sandbox::new(&wasm, hosts, fetcher)?;
-        Ok(Provider::new(manifest, sandbox))
+        Ok(Provider::new(manifest, sandbox).with_planning(state.granted_planning))
     }
 }

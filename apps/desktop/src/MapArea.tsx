@@ -4,7 +4,7 @@
  * (als Ereignis übertragbar), Bedienungen laufen über die Rückrufe.
  */
 import type { BodyView, TileInfo } from "./api.ts";
-import { MapView, MAP_STYLE_URL, type MapMarker, type MapPoint, type SearchOverlay, type SightLine } from "./MapView.tsx";
+import { MapView, MAP_STYLE_URL, type MapMarker, type MapPoint, type PluginMapOverlay, type SearchOverlay, type SightLine } from "./MapView.tsx";
 import { offlineStyle, tileBase, type BasemapMode, type BBox, type OfflineStatus } from "./offline.ts";
 import type { LayerId, MapViewState } from "./project.ts";
 
@@ -24,6 +24,8 @@ export interface MapAreaState {
   tiles: TileInfo[];
   layers: Record<LayerId, boolean>;
   restore: { key: number; view: MapViewState | null };
+  /** Objekte aus Karten-Plugins (auf Knopfdruck geholt). */
+  pluginFeatures: PluginMapOverlay[];
 }
 
 /** Bedienungen der Karte. */
@@ -63,6 +65,7 @@ export function MapArea({ state: st, actions }: { state: MapAreaState; actions: 
           layers={st.layers}
           onLayersChange={actions.onLayersChange}
           restore={st.restore}
+          pluginFeatures={st.pluginFeatures}
           onViewChange={actions.onViewChange}
           onPick={actions.onPick}
           onMove={actions.onMove}

@@ -1,0 +1,16 @@
+{
+  "apiVersion": 1,
+  "author": "PhotoPlanner Pro (Beispiel)",
+  "description": "Liefert immer dieselben Objekte rund um Grindelwald (ein Ort, ein Weg, ein Gebiet), unabhängig vom Kartenausschnitt.",
+  "id": "beispiel.karte",
+  "kind": "map",
+  "licence": "UNLICENSED",
+  "name": "Beispiel-Karte",
+  "permissions": {
+    "network": []
+  },
+  "schemaVersion": 1,
+  "version": "1.0.0",
+  "wasm": "plugin.wasm",
+  "wasmSha256": "85815370b5284c9dcfb53606198802932915e2e01d8635219482f8a6b0353523"
+}

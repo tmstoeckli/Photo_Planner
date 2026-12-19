@@ -1182,6 +1182,15 @@ export interface CalibrationRequest {
   landmarks: CalibrationLandmarkInput[];
 }
 
+export interface PluginCalculatorInput {
+  key: string;
+  label: string;
+  unit: string;
+  default: number;
+  min: number;
+  max: number;
+}
+
 /** Manifest eines Plugins (SEC-002, `plugin.json`). */
 export interface PluginManifest {
   schemaVersion: number;
@@ -1189,11 +1198,13 @@ export interface PluginManifest {
   name: string;
   version: string;
   apiVersion: number;
-  kind: "catalog" | "weather";
+  kind: "catalog" | "weather" | "map" | "calculator";
   description: string;
   author: string;
   licence: string;
-  permissions: { network: string[] };
+  permissions: { network: string[]; planning?: boolean };
+  /** Nur bei Rechnern: die Eingaben der Maske. */
+  calculator?: { inputs: PluginCalculatorInput[] };
   wasm: string;
   wasmSha256: string;
 }
@@ -1201,7 +1212,7 @@ export interface PluginManifest {
 export interface PluginInfo {
   id: string;
   manifest: PluginManifest | null;
-  state: { enabled: boolean; grantedNetwork: string[] };
+  state: { enabled: boolean; grantedNetwork: string[]; grantedPlanning?: boolean };
   problem: string | null;
 }
 export interface PluginProvided<T> {
@@ -1227,6 +1238,44 @@ export interface PluginWeatherSeries {
   validToUnix: number;
   points: { timeUnix: number; temperatureC?: number | null; cloudCoverPct?: number | null; precipitationMm?: number | null; windSpeedMs?: number | null }[];
 }
+/** Kartenausschnitt für Karten-Plugins [°]. */
+export interface PluginMapBounds {
+  westDeg: number;
+  southDeg: number;
+  eastDeg: number;
+  northDeg: number;
+}
+export type PluginMapGeometry =
+  | { type: "point"; latitudeDeg: number; longitudeDeg: number }
+  | { type: "line"; points: [number, number][] }
+  | { type: "area"; points: [number, number][] };
+export interface PluginMapFeature {
+  id: string;
+  name: string;
+  kind: string;
+  geometry: PluginMapGeometry;
+  note?: string | null;
+}
+/** Planungswerte für Rechner-Plugins; sie gehen nur mit Freigabe an das Plugin. */
+export interface PluginPlanningContext {
+  latitudeDeg: number;
+  longitudeDeg: number;
+  cameraHeightM: number;
+  utc: string;
+  /** Ort des Ziels `[Breite, Länge]` oder `null`. */
+  target: [number, number] | null;
+}
+export interface PluginCalcOutput {
+  key: string;
+  label: string;
+  value: number;
+  unit: string;
+  note?: string | null;
+}
+export interface PluginCalcResult {
+  outputs: PluginCalcOutput[];
+  planningUsed: boolean;
+}
 export const pluginList = () => invoke<PluginInfo[]>("plugin_list");
 /** Installiert ein Plugin aus einem Ordner; es bleibt ausgeschaltet und ohne Freigaben. */
 export const pluginInstall = (path: string) => invoke<PluginManifest>("plugin_install", { path });
@@ -1234,6 +1283,12 @@ export const pluginRemove = (id: string) => invoke<void>("plugin_remove", { id }
 export const pluginSetEnabled = (id: string, enabled: boolean) => invoke<void>("plugin_set_enabled", { id, enabled });
 /** Gibt Hosts frei (nur die angefragten); die leere Liste nimmt alle Freigaben zurück. */
 export const pluginGrantNetwork = (id: string, hosts: string[]) => invoke<void>("plugin_grant_network", { id, hosts });
+/** Gibt Planungswerte frei oder nimmt die Freigabe zurück (nur bei Plugins, die sie angefragt haben). */
+export const pluginGrantPlanning = (id: string, granted: boolean) => invoke<void>("plugin_grant_planning", { id, granted });
+export const pluginMapFeatures = (id: string, bounds: PluginMapBounds, limit = 200) =>
+  invoke<PluginProvided<PluginMapFeature[]>>("plugin_map_features", { id, bounds, limit });
+export const pluginCalculate = (id: string, inputs: Record<string, number>, context: PluginPlanningContext | null) =>
+  invoke<PluginProvided<PluginCalcResult>>("plugin_calculate", { id, inputs, context });
 export const pluginCatalogSearch = (id: string, query: string, limit = 50) =>
   invoke<PluginProvided<PluginCatalogObject[]>>("plugin_catalog_search", { id, query, limit });
 export const pluginWeatherForecast = (id: string, latitudeDeg: number, longitudeDeg: number) =>

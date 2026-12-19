@@ -106,3 +106,24 @@ describe("Plugin-Ziele und Plugin-Prognose in der App", () => {
     expect(pluginPointAt(series, 5001 * 1000)).toBeNull();
   });
 });
+
+describe("Karten- und Rechner-Plugins (P5 Etappe 6)", () => {
+  it("benennt die vier Arten", () => {
+    expect([kindLabel("catalog"), kindLabel("weather"), kindLabel("map"), kindLabel("calculator")]).toEqual(["Katalog", "Wetter", "Karte", "Rechner"]);
+  });
+  it("sagt klar, ob Planungswerte freigegeben sind", () => {
+    const calc = (granted: boolean, network: string[] = []): PluginInfo => {
+      const i = info(network, []);
+      return {
+        ...i,
+        manifest: { ...(i.manifest as NonNullable<PluginInfo["manifest"]>), kind: "calculator", permissions: { network, planning: true } },
+        state: { enabled: true, grantedNetwork: [], grantedPlanning: granted },
+      };
+    };
+    expect(permissionText(calc(false))).toContain("Möchte Planungswerte lesen");
+    expect(permissionText(calc(false))).toContain("freigegeben ist nichts");
+    expect(permissionText(calc(true))).toContain("Darf Planungswerte lesen");
+    expect(permissionText(calc(true))).toContain("kein Netz");
+    expect(permissionText(calc(true, ["api.example.org"]))).toContain("api.example.org");
+  });
+});

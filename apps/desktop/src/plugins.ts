@@ -3,12 +3,25 @@
  */
 import type { PluginCatalogObject, PluginInfo, PluginManifest, PluginWeatherSeries, SkyHit } from "./api.ts";
 
-export const kindLabel = (kind: PluginManifest["kind"]) => (kind === "catalog" ? "Katalog" : "Wetter");
+const KIND_LABEL: Record<PluginManifest["kind"], string> = { catalog: "Katalog", weather: "Wetter", map: "Karte", calculator: "Rechner" };
+
+export const kindLabel = (kind: PluginManifest["kind"]) => KIND_LABEL[kind];
 
 /** Kurzer Satz zu den angefragten und freigegebenen Rechten eines Plugins. */
 export function permissionText(info: PluginInfo): string {
   const asked = info.manifest?.permissions.network ?? [];
+  if (info.manifest?.permissions.planning)
+    return (
+      (info.state.grantedPlanning
+        ? "Darf Planungswerte lesen (Standort, Kamerahöhe, Zeit, Ziel der Planung)"
+        : "Möchte Planungswerte lesen (Standort, Kamerahöhe, Zeit, Ziel der Planung); freigegeben ist nichts") +
+      (asked.length > 0 ? `; ${networkText(info, asked)}` : "; kein Netz, keine Dateien, kein Zugriff auf Projekte.")
+    );
   if (asked.length === 0) return "Fragt keine Rechte an: kein Netz, keine Dateien, kein Zugriff auf Projekte.";
+  return networkText(info, asked);
+}
+
+function networkText(info: PluginInfo, asked: string[]): string {
   const granted = info.state.grantedNetwork.filter((h) => asked.includes(h));
   if (granted.length === 0) return `Möchte Verbindungen zu ${asked.join(", ")} aufbauen. Freigegeben ist nichts.`;
   if (granted.length === asked.length) return `Darf Verbindungen zu ${granted.join(", ")} aufbauen.`;

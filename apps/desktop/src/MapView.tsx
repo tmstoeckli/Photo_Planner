@@ -30,7 +30,7 @@ import "maplibre-gl/dist/maplibre-gl.css";
 // MapLibre 6 lädt seinen Web-Worker aus einer eigenen Datei. Vite muss sie als Asset mitliefern,
 // sonst bleiben Vektorkacheln und eigene Ebenen leer (nur Rasterschummerung sichtbar).
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
-import type { BodyView, TileInfo } from "./api.ts";
+import type { BodyView, PluginMapFeature, TileInfo } from "./api.ts";
 import type { BBox } from "./offline.ts";
 import { LAYERS, type LayerId, type MapViewState } from "./project.ts";
 
@@ -54,6 +54,13 @@ export interface SightLine {
   to: MapPoint;
   /** `null` = nicht berechnet (z. B. ausserhalb der Höhendaten). */
   visible: boolean | null;
+}
+
+/** Ergebnis eines Karten-Plugins für die Karte. */
+export interface PluginMapOverlay {
+  pluginId: string;
+  pluginName: string;
+  features: PluginMapFeature[];
 }
 
 /** Rückwärtssuche: Suchgebiet, Ausschlusszonen und Treffer (SRCH-001). */
@@ -86,6 +93,8 @@ export interface Props {
   onViewChange: (view: MapViewState) => void;
   /** Sichtbarer Ausschnitt (für Offline-Pakete). */
   onBounds?: (b: BBox) => void;
+  /** Orte, Linien und Flächen aus Karten-Plugins (nur auf Knopfdruck geholt). */
+  pluginFeatures?: PluginMapOverlay[];
   onPick: (p: MapPoint) => void;
   /** Gesetzten Punkt gezogen und losgelassen. */
   onMove?: (kind: "observer" | "target", id: string, p: MapPoint) => void;
@@ -175,6 +184,25 @@ function overlay(props: Props): FeatureCollection {
       geometry: { type: "Point", coordinates: pt(t) },
     });
   }
+  for (const o of props.pluginFeatures ?? []) {
+    for (const f of o.features) {
+      const properties = { label: f.name, plugin: o.pluginName };
+      const g = f.geometry;
+      if (g.type === "point")
+        features.push({ type: "Feature", properties: { kind: "plug-point", ...properties }, geometry: { type: "Point", coordinates: [g.longitudeDeg, g.latitudeDeg] } });
+      else if (g.type === "line")
+        features.push({
+          type: "Feature",
+          properties: { kind: "plug-line", ...properties },
+          geometry: { type: "LineString", coordinates: g.points.map(([lat, lon]) => [lon, lat]) },
+        });
+      else {
+        const ring = g.points.map(([lat, lon]) => [lon, lat]);
+        if (ring.length > 0) ring.push(ring[0] as number[]);
+        features.push({ type: "Feature", properties: { kind: "plug-area", ...properties }, geometry: { type: "Polygon", coordinates: [ring] } });
+      }
+    }
+  }
   return { type: "FeatureCollection", features };
 }
 
@@ -220,6 +248,7 @@ const LEGEND: { swatch: string; dashed?: boolean; dot?: boolean; text: string }[
   { swatch: "#8e44ad", text: "Suchgebiet" },
   { swatch: "#555555", dashed: true, text: "Ausschlusszone" },
   { swatch: "#8e44ad", dot: true, text: "Treffer der Suche (Rang)" },
+  { swatch: "#0f9d8a", dot: true, text: "Objekte aus Plugins" },
 ];
 
 export function MapView(props: Props) {
@@ -374,6 +403,41 @@ export function MapView(props: Props) {
         layout: { "text-field": ["get", "label"], "text-font": ["Noto Sans Regular"], "text-size": 10, "text-allow-overlap": true },
         paint: { "text-color": "#ffffff" },
       });
+      m.addLayer({
+        id: "pp-plug-area",
+        type: "fill",
+        source: "plan",
+        filter: ["==", ["get", "kind"], "plug-area"],
+        paint: { "fill-color": "#0f9d8a", "fill-opacity": 0.18, "fill-outline-color": "#0f9d8a" },
+      });
+      m.addLayer({
+        id: "pp-plug-line",
+        type: "line",
+        source: "plan",
+        filter: ["in", ["get", "kind"], ["literal", ["plug-line", "plug-area"]]],
+        paint: { "line-color": "#0f9d8a", "line-width": 2.5 },
+      });
+      m.addLayer({
+        id: "pp-plug-point",
+        type: "circle",
+        source: "plan",
+        filter: ["==", ["get", "kind"], "plug-point"],
+        paint: { "circle-radius": 6, "circle-color": "#0f9d8a", "circle-stroke-color": "#ffffff", "circle-stroke-width": 2 },
+      });
+      m.addLayer({
+        id: "pp-plug-label",
+        type: "symbol",
+        source: "plan",
+        filter: ["in", ["get", "kind"], ["literal", ["plug-point", "plug-line", "plug-area"]]],
+        layout: {
+          "text-field": ["get", "label"],
+          "text-font": ["Noto Sans Regular"],
+          "text-size": 11,
+          "text-offset": [0, 1],
+          "text-anchor": "top",
+        },
+        paint: { "text-color": "#0b5d52", "text-halo-color": "#ffffff", "text-halo-width": 1.5 },
+      });
       applyLayers(m, latest.current.layers);
       reportBounds();
       // Standorte und Ziele ziehen (G1): Maustaste auf dem Punkt drücken, ziehen, loslassen.
@@ -465,7 +529,7 @@ export function MapView(props: Props) {
           </label>
         ))}
         <ul>
-          {LEGEND.map((l) => (
+          {LEGEND.filter((l) => l.text !== "Objekte aus Plugins" || (props.pluginFeatures ?? []).some((o) => o.features.length > 0)).map((l) => (
             <li key={l.text}>
               <span
                 className={l.dot ? "swatch dot" : "swatch"}

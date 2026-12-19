@@ -16,6 +16,10 @@ pub enum Kind {
     Catalog,
     /// Wetterprognose für einen Ort.
     Weather,
+    /// Orte, Linien und Flächen für einen Kartenausschnitt.
+    Map,
+    /// Rechner mit Eingabemaske.
+    Calculator,
 }
 
 /// Berechtigungen, die ein Plugin anfragt. Ohne Freigabe des Benutzers gilt keine davon.
@@ -26,10 +30,40 @@ pub struct Permissions {
     /// Dabei können Angaben der Anfrage (z. B. Koordinaten) an diese Hosts gehen.
     #[serde(default)]
     pub network: Vec<String>,
+    /// Will Planungswerte lesen (Standort, Kamerahöhe, Zeit, Ziel der Planung); nur Rechner. Ohne Freigabe bekommt das Plugin nichts davon.
+    #[serde(default)]
+    pub planning: bool,
+}
+
+/// Eine Eingabe eines Rechners (die App baut daraus die Eingabemaske).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct CalculatorInput {
+    /// Schlüssel in der Anfrage (`[a-z][A-Za-z0-9]{0,23}`).
+    pub key: String,
+    /// Beschriftung.
+    pub label: String,
+    /// Einheit (höchstens 12 Zeichen, auch leer).
+    #[serde(default)]
+    pub unit: String,
+    /// Vorgabewert.
+    pub default: f64,
+    /// Kleinster Wert.
+    pub min: f64,
+    /// Grösster Wert.
+    pub max: f64,
+}
+
+/// Beschreibung eines Rechners.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct CalculatorSpec {
+    /// Eingaben (1 bis 12).
+    pub inputs: Vec<CalculatorInput>,
 }
 
 /// Manifest Version 1.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Manifest {
     /// Version des Manifestformats (1).
@@ -56,6 +90,9 @@ pub struct Manifest {
     /// Angefragte Berechtigungen.
     #[serde(default)]
     pub permissions: Permissions,
+    /// Nur bei Rechnern: die Eingaben.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub calculator: Option<CalculatorSpec>,
     /// Dateiname des Moduls im Plugin-Ordner.
     pub wasm: String,
     /// SHA-256 des Moduls (hexadezimal, 64 Zeichen).
@@ -166,6 +203,58 @@ impl Manifest {
                 return Err(bad(format!("permissions.network: «{h}» ist kein gültiger Hostname (kleingeschrieben, ohne Muster und Zahlenadressen)")));
             }
         }
+        if self.permissions.planning && self.kind != Kind::Calculator {
+            return Err(bad("permissions.planning ist nur für Rechner möglich"));
+        }
+        match (self.kind, &self.calculator) {
+            (Kind::Calculator, Some(c)) => validate_calculator(c)?,
+            (Kind::Calculator, None) => {
+                return Err(bad(
+                    "Ein Rechner braucht den Abschnitt «calculator» mit seinen Eingaben",
+                ))
+            }
+            (_, Some(_)) => return Err(bad("«calculator» ist nur bei Plugins der Art calculator erlaubt")),
+            (_, None) => {}
+        }
         Ok(())
     }
+}
+
+/// Schlüssel einer Eingabe oder Ausgabe: `[a-z][A-Za-z0-9]{0,23}`.
+pub fn valid_key(k: &str) -> bool {
+    let b = k.as_bytes();
+    (1..=24).contains(&b.len()) && b[0].is_ascii_lowercase() && b.iter().all(u8::is_ascii_alphanumeric)
+}
+
+fn validate_calculator(c: &CalculatorSpec) -> PluginResult<()> {
+    if c.inputs.is_empty() || c.inputs.len() > 12 {
+        return Err(bad("calculator.inputs: 1 bis 12 Eingaben"));
+    }
+    let mut seen = Vec::new();
+    for i in &c.inputs {
+        if !valid_key(&i.key) || seen.contains(&i.key) {
+            return Err(bad(format!(
+                "calculator.inputs: Schlüssel «{}» ungültig oder doppelt",
+                i.key
+            )));
+        }
+        seen.push(i.key.clone());
+        let text_ok = |s: &str, max: usize| s.chars().count() <= max && !s.chars().any(char::is_control);
+        if i.label.trim().is_empty() || !text_ok(&i.label, 60) || !text_ok(&i.unit, 12) {
+            return Err(bad(format!(
+                "calculator.inputs «{}»: Beschriftung 1 bis 60, Einheit höchstens 12 Zeichen",
+                i.key
+            )));
+        }
+        let finite = [i.default, i.min, i.max]
+            .iter()
+            .all(|v| v.is_finite() && v.abs() <= 1e12);
+        if !finite || i.min >= i.max || i.default < i.min || i.default > i.max {
+            return Err(bad(format!(
+                "calculator.inputs «{}»: min < max und Vorgabewert dazwischen, alle endlich",
+                i.key
+            )));
+        }
+    }
+    Ok(())
 }

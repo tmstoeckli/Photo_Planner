@@ -48,6 +48,7 @@ fachlichen und technischen Freigabe durch den Auftraggeber (Masterprompt §3, Ra
 | [0038](0038-3d-szene-threejs.md) | 3D-Szene (VIS-003): Three.js (ADR-03 entschieden), Polargitter aus dem Kern mit derselben Richtungsrechnung wie der Sucher, Präzisions- und Fotoaussehen auf denselben Koordinaten, drei Ansichten | **Akzeptiert** (P5 Etappe 2) |
 | [0039](0039-plugins-webassembly.md) | Plugins (SEC-002): WebAssembly-Module (wasmtime) mit Manifest, Berechtigungen nur nach Freigabe, Treibstoff- und Speichergrenzen, frische Instanz je Aufruf, Antwortprüfung durch den Host; Katalog und Wetter | **Angenommen** (P5 Etappe 3) |
 | [0040](0040-weitere-geloeste-fenster.md) | Weitere gelöste Fenster: 3D-Szene, Foto-Overlay, Wetter, Karte (P5 Mehrmonitor); Klarstellung zu den Rechten gelöster Fenster | **Angenommen** (P5 Etappe 5) |
+| [0041](0041-plugins-karte-rechner.md) | Plugins: Karten- und Rechner-Provider; Berechtigung «Planungswerte» nur nach Freigabe (SEC-002, P5 Etappe 6) | **Angenommen** (P5 Etappe 6) |
 | ADR-01 (Konzept) | Desktop-/Mobile-Shell (Tauri 2 oder Alternative) | **Entschieden → [ADR-0008](0008-desktop-shell-tauri.md)** (Mobile offen) | Gate A |
 | ADR-02 (Konzept) | Astronomiebibliothek, Ephemeriden, Zeitskalen-Präzision | **Entschieden → [ADR-0007](0007-astronomiebibliothek.md)** | Gate B |
 | ADR-03 (Konzept) | CesiumJS vs. Three.js, Offline-Terrain | **P1: 2D → [ADR-0009](0009-sucher-2d.md)**; 3D offen | vor P5 |

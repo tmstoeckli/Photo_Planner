@@ -1,20 +1,29 @@
-//! Providerarten der Schnittstelle Version 1: Katalog und Wetter. Der Host stellt die Anfrage, das Plugin antwortet mit JSON;
+//! Providerarten der Schnittstelle Version 1: Katalog, Wetter, Karte und Rechner. Der Host stellt die Anfrage, das Plugin antwortet mit JSON;
 //! der Host prüft die Antwort auf Form und Wertebereich (ein Plugin kann «nicht gefunden» sagen, aber keine unsinnigen
 //! Werte einschleusen) und versieht sie mit der Herkunft.
 //!
 //! Anfrage: `{"api":1,"method":"catalog.search"|"weather.forecast","params":{…}}`.
 //! Antwort: `{"ok":true,"result":{…}}` oder `{"ok":false,"error":{"code":"…","message":"…"}}`.
 
-use crate::manifest::{Kind, Manifest};
+use crate::manifest::{valid_key, Kind, Manifest};
 use crate::sandbox::{CallOutput, Sandbox};
 use crate::{PluginError, PluginResult, API_VERSION};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
+use std::collections::BTreeMap;
 
 /// Höchste Zahl Katalogtreffer je Anfrage.
 pub const MAX_CATALOG_RESULTS: usize = 200;
 /// Höchste Zahl Wetterpunkte je Antwort.
 pub const MAX_WEATHER_POINTS: usize = 500;
+/// Höchste Zahl Kartenobjekte je Antwort.
+pub const MAX_MAP_FEATURES: usize = 500;
+/// Höchste Zahl Stützpunkte einer Linie oder Fläche.
+pub const MAX_MAP_POINTS: usize = 500;
+/// Grösste Seitenlänge eines Kartenausschnitts [°].
+pub const MAX_MAP_SPAN_DEG: f64 = 20.0;
+/// Höchste Zahl Ergebnisse eines Rechners.
+pub const MAX_CALC_OUTPUTS: usize = 50;
 
 /// Treffer eines Katalog-Plugins.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -75,6 +84,110 @@ pub struct WeatherSeries {
     pub points: Vec<WeatherPoint>,
 }
 
+/// Kartenausschnitt in Grad (ohne Datumsgrenze: West < Ost).
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct MapBounds {
+    /// Westgrenze [°], −180 bis 180.
+    pub west_deg: f64,
+    /// Südgrenze [°], −90 bis 90.
+    pub south_deg: f64,
+    /// Ostgrenze [°].
+    pub east_deg: f64,
+    /// Nordgrenze [°].
+    pub north_deg: f64,
+}
+
+/// Form eines Kartenobjekts. Stützpunkte als `[Breite, Länge]` in Grad.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(
+    tag = "type",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase",
+    deny_unknown_fields
+)]
+pub enum MapGeometry {
+    /// Einzelner Ort.
+    Point {
+        /// Breite [°].
+        latitude_deg: f64,
+        /// Länge [°].
+        longitude_deg: f64,
+    },
+    /// Linie (2 bis 500 Punkte).
+    Line {
+        /// Stützpunkte `[Breite, Länge]`.
+        points: Vec<[f64; 2]>,
+    },
+    /// Fläche (3 bis 500 Punkte, die App schliesst sie).
+    Area {
+        /// Stützpunkte `[Breite, Länge]`.
+        points: Vec<[f64; 2]>,
+    },
+}
+
+/// Objekt eines Karten-Plugins.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct MapFeature {
+    /// Kennung im Plugin (höchstens 64 Zeichen).
+    pub id: String,
+    /// Bezeichnung (höchstens 120 Zeichen).
+    pub name: String,
+    /// Art (frei, höchstens 16 Zeichen, z. B. `Aussicht`).
+    pub kind: String,
+    /// Form.
+    pub geometry: MapGeometry,
+    /// Bemerkung (höchstens 200 Zeichen).
+    #[serde(default)]
+    pub note: Option<String>,
+}
+
+/// Planungswerte, die ein Rechner mit Freigabe bekommt.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct PlanningContext {
+    /// Standort [°].
+    pub latitude_deg: f64,
+    /// Standort [°].
+    pub longitude_deg: f64,
+    /// Kamerahöhe über Grund [m], −500 bis 10000.
+    pub camera_height_m: f64,
+    /// Zeit der Planung (UTC, ISO 8601, höchstens 32 Zeichen).
+    pub utc: String,
+    /// Ort des gewählten Ziels der Planung (`None` ohne Ziel).
+    #[serde(default)]
+    pub target: Option<[f64; 2]>,
+}
+
+/// Ein Ergebnis eines Rechners.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct CalcOutput {
+    /// Schlüssel (`[a-z][A-Za-z0-9]{0,23}`), eindeutig.
+    pub key: String,
+    /// Beschriftung (höchstens 80 Zeichen).
+    pub label: String,
+    /// Wert (endlich, Betrag höchstens 1e12).
+    pub value: f64,
+    /// Einheit (höchstens 12 Zeichen, auch leer).
+    #[serde(default)]
+    pub unit: String,
+    /// Bemerkung (höchstens 200 Zeichen).
+    #[serde(default)]
+    pub note: Option<String>,
+}
+
+/// Ergebnis eines Rechners mit der Angabe, ob Planungswerte übergeben wurden.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CalcResult {
+    /// Ergebnisse.
+    pub outputs: Vec<CalcOutput>,
+    /// Hat das Plugin Planungswerte bekommen?
+    pub planning_used: bool,
+}
+
 /// Ergebnis mit Herkunft: der Host hält fest, welches Plugin geantwortet hat.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -96,6 +209,7 @@ pub struct Provided<T> {
 pub struct Provider {
     manifest: Manifest,
     sandbox: Sandbox,
+    planning_granted: bool,
 }
 
 fn bad(m: impl Into<String>) -> PluginError {
@@ -116,7 +230,18 @@ fn check_opt(v: Option<f64>, lo: f64, hi: f64, what: &str) -> PluginResult<()> {
 impl Provider {
     /// Verbindet Manifest und Sandbox.
     pub fn new(manifest: Manifest, sandbox: Sandbox) -> Self {
-        Self { manifest, sandbox }
+        Self {
+            manifest,
+            sandbox,
+            planning_granted: false,
+        }
+    }
+
+    /// Gibt dem Plugin die Planungswerte frei (nur wirksam, wenn das Manifest sie angefragt hat).
+    #[must_use]
+    pub fn with_planning(mut self, granted: bool) -> Self {
+        self.planning_granted = granted && self.manifest.permissions.planning;
+        self
     }
 
     /// Manifest des Plugins.
@@ -216,6 +341,180 @@ impl Provider {
         validate_series(&series)?;
         Ok(self.stamp(series, out))
     }
+}
+
+impl Provider {
+    /// Orte, Linien und Flächen für einen Kartenausschnitt (nur für Plugins der Art `map`).
+    pub fn map_features(&self, bounds: MapBounds, limit: usize) -> PluginResult<Provided<Vec<MapFeature>>> {
+        if self.manifest.kind != Kind::Map {
+            return Err(PluginError::Permission("Dieses Plugin ist kein Karten-Provider".into()));
+        }
+        let ok = in_range(bounds.south_deg, -90.0, 90.0)
+            && in_range(bounds.north_deg, -90.0, 90.0)
+            && in_range(bounds.west_deg, -180.0, 180.0)
+            && in_range(bounds.east_deg, -180.0, 180.0)
+            && bounds.south_deg < bounds.north_deg
+            && bounds.west_deg < bounds.east_deg
+            && bounds.north_deg - bounds.south_deg <= MAX_MAP_SPAN_DEG
+            && bounds.east_deg - bounds.west_deg <= MAX_MAP_SPAN_DEG;
+        if !ok {
+            return Err(bad(format!(
+                "Kartenausschnitt ungültig oder grösser als {MAX_MAP_SPAN_DEG}° (zuerst hineinzoomen)"
+            )));
+        }
+        let limit = limit.clamp(1, MAX_MAP_FEATURES);
+        let (result, out) = self.request("map.features", json!({ "bounds": bounds, "limit": limit }))?;
+        let features = result
+            .get("features")
+            .cloned()
+            .ok_or_else(|| bad("Die Antwort enthält kein «features»"))?;
+        let features: Vec<MapFeature> = serde_json::from_value(features)
+            .map_err(|e| bad(format!("Objekte haben nicht die vereinbarte Form: {e}")))?;
+        if features.len() > limit {
+            return Err(bad(format!(
+                "Das Plugin lieferte {} Objekte, verlangt waren höchstens {limit}",
+                features.len()
+            )));
+        }
+        for f in &features {
+            validate_feature(f)?;
+        }
+        Ok(self.stamp(features, out))
+    }
+
+    /// Rechnet mit den Eingaben der Maske (nur für Plugins der Art `calculator`). Planungswerte gehen nur mit Freigabe mit.
+    pub fn calculate(
+        &self,
+        inputs: &BTreeMap<String, f64>,
+        context: Option<&PlanningContext>,
+    ) -> PluginResult<Provided<CalcResult>> {
+        let Some(spec) = self
+            .manifest
+            .calculator
+            .as_ref()
+            .filter(|_| self.manifest.kind == Kind::Calculator)
+        else {
+            return Err(PluginError::Permission("Dieses Plugin ist kein Rechner".into()));
+        };
+        for key in inputs.keys() {
+            if !spec.inputs.iter().any(|i| &i.key == key) {
+                return Err(bad(format!("Eingabe «{key}» gibt es bei diesem Rechner nicht")));
+            }
+        }
+        for i in &spec.inputs {
+            let v = inputs
+                .get(&i.key)
+                .ok_or_else(|| bad(format!("Eingabe «{}» fehlt", i.label)))?;
+            if !in_range(*v, i.min, i.max) {
+                return Err(bad(format!(
+                    "«{}»: {v} liegt ausserhalb von {} bis {}",
+                    i.label, i.min, i.max
+                )));
+            }
+        }
+        let context = if self.planning_granted { context } else { None };
+        if let Some(c) = context {
+            validate_context(c)?;
+        }
+        let (result, out) = self.request("calc.run", json!({ "inputs": inputs, "context": context }))?;
+        let outputs = result
+            .get("outputs")
+            .cloned()
+            .ok_or_else(|| bad("Die Antwort enthält kein «outputs»"))?;
+        let outputs: Vec<CalcOutput> = serde_json::from_value(outputs)
+            .map_err(|e| bad(format!("Ergebnisse haben nicht die vereinbarte Form: {e}")))?;
+        if outputs.is_empty() || outputs.len() > MAX_CALC_OUTPUTS {
+            return Err(bad(format!("Rechner: 1 bis {MAX_CALC_OUTPUTS} Ergebnisse")));
+        }
+        let mut seen: Vec<&str> = Vec::new();
+        for o in &outputs {
+            validate_output(o)?;
+            if seen.contains(&o.key.as_str()) {
+                return Err(bad(format!("Rechner: Schlüssel «{}» doppelt", o.key)));
+            }
+            seen.push(&o.key);
+        }
+        Ok(self.stamp(
+            CalcResult {
+                outputs,
+                planning_used: context.is_some(),
+            },
+            out,
+        ))
+    }
+}
+
+fn text_ok(s: &str, max: usize) -> bool {
+    !s.trim().is_empty() && s.chars().count() <= max && !s.chars().any(char::is_control)
+}
+
+fn latlon_ok(p: &[f64; 2]) -> bool {
+    in_range(p[0], -90.0, 90.0) && in_range(p[1], -180.0, 180.0)
+}
+
+fn validate_feature(f: &MapFeature) -> PluginResult<()> {
+    if !text_ok(&f.id, 64) || !text_ok(&f.name, 120) || !text_ok(&f.kind, 16) {
+        return Err(bad(format!(
+            "Objekt «{}»: Kennung, Name oder Art fehlt oder ist zu lang",
+            f.id
+        )));
+    }
+    if let Some(n) = &f.note {
+        if n.chars().count() > 200 || n.chars().any(char::is_control) {
+            return Err(bad(format!("Objekt «{}»: Bemerkung zu lang", f.id)));
+        }
+    }
+    let shape_ok = match &f.geometry {
+        MapGeometry::Point {
+            latitude_deg,
+            longitude_deg,
+        } => latlon_ok(&[*latitude_deg, *longitude_deg]),
+        MapGeometry::Line { points } => (2..=MAX_MAP_POINTS).contains(&points.len()) && points.iter().all(latlon_ok),
+        MapGeometry::Area { points } => (3..=MAX_MAP_POINTS).contains(&points.len()) && points.iter().all(latlon_ok),
+    };
+    if shape_ok {
+        Ok(())
+    } else {
+        Err(bad(format!(
+            "Objekt «{}»: Koordinaten ausserhalb des Wertebereichs oder falsche Zahl Stützpunkte",
+            f.id
+        )))
+    }
+}
+
+fn validate_context(c: &PlanningContext) -> PluginResult<()> {
+    let ok = latlon_ok(&[c.latitude_deg, c.longitude_deg])
+        && in_range(c.camera_height_m, -500.0, 10_000.0)
+        && c.utc.chars().count() <= 32
+        && !c.utc.chars().any(char::is_control)
+        && c.target.as_ref().is_none_or(latlon_ok);
+    if ok {
+        Ok(())
+    } else {
+        Err(bad("Planungswerte ausserhalb des Wertebereichs"))
+    }
+}
+
+fn validate_output(o: &CalcOutput) -> PluginResult<()> {
+    if !valid_key(&o.key)
+        || !text_ok(&o.label, 80)
+        || o.unit.chars().count() > 12
+        || o.unit.chars().any(char::is_control)
+    {
+        return Err(bad(format!(
+            "Ergebnis «{}»: Schlüssel, Beschriftung oder Einheit ungültig",
+            o.key
+        )));
+    }
+    if !in_range(o.value, -1e12, 1e12) {
+        return Err(bad(format!("Ergebnis «{}»: Wert nicht endlich oder zu gross", o.key)));
+    }
+    if let Some(n) = &o.note {
+        if n.chars().count() > 200 || n.chars().any(char::is_control) {
+            return Err(bad(format!("Ergebnis «{}»: Bemerkung zu lang", o.key)));
+        }
+    }
+    Ok(())
 }
 
 fn validate_object(o: &CatalogObject) -> PluginResult<()> {

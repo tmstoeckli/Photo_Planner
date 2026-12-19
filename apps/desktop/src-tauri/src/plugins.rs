@@ -1,15 +1,17 @@
 //! Plugins (SEC-002, P5 Etappe 3, ADR-0039): Verwaltung und Aufrufe. Die Sandbox und die Prüfungen liegen in `pp_plugin`;
 //! hier nur Ablageort, die Netzverbindung für freigegebene Hosts und die Umsetzung der Fehler.
 //!
-//! Ein Plugin sieht nie ein Projekt: Es bekommt nur die Anfrage (Suchtext oder Koordinate) und, falls freigegeben, HTTPS-Zugriff
+//! Ein Plugin sieht nie ein Projekt: Es bekommt nur die Anfrage (Suchtext, Koordinate, Kartenausschnitt, Eingaben des Rechners und,
+//! nur nach Freigabe, Planungswerte) und, falls freigegeben, HTTPS-Zugriff
 //! auf seine Hosts. Plugins werden nie von selbst aufgerufen, nur auf Knopfdruck.
 
 use crate::{AppState, CmdResult, CommandError};
 use pp_plugin::manifest::Manifest;
-use pp_plugin::provider::{CatalogObject, Provided, WeatherSeries};
+use pp_plugin::provider::{CalcResult, CatalogObject, MapBounds, MapFeature, PlanningContext, Provided, WeatherSeries};
 use pp_plugin::sandbox::Fetcher;
 use pp_plugin::store::{PluginInfo, PluginStore};
 use pp_plugin::PluginError;
+use std::collections::BTreeMap;
 use std::io::Read;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -94,6 +96,12 @@ pub fn plugin_grant_network(app: tauri::AppHandle, id: String, hosts: Vec<String
     Ok(store(&app).grant_network(&id, &hosts)?)
 }
 
+/// Gibt Planungswerte (Standort, Kamerahöhe, Zeit, Ziel) frei oder nimmt die Freigabe zurück; nur bei Plugins, die sie angefragt haben.
+#[tauri::command]
+pub fn plugin_grant_planning(app: tauri::AppHandle, id: String, granted: bool) -> CmdResult<()> {
+    Ok(store(&app).grant_planning(&id, granted)?)
+}
+
 /// Katalogsuche über ein Plugin.
 #[tauri::command]
 pub async fn plugin_catalog_search(
@@ -121,6 +129,38 @@ pub async fn plugin_weather_forecast(
     tauri::async_runtime::spawn_blocking(move || {
         let provider = store(&app).load(&id, Arc::new(UreqFetcher))?;
         Ok(provider.weather_forecast(latitude_deg, longitude_deg)?)
+    })
+    .await
+    .map_err(|e| CommandError::new("E_INTERNAL", e.to_string()))?
+}
+
+/// Orte, Linien und Flächen eines Karten-Plugins für einen Ausschnitt (der Ausschnitt geht nur an die freigegebenen Hosts).
+#[tauri::command]
+pub async fn plugin_map_features(
+    app: tauri::AppHandle,
+    id: String,
+    bounds: MapBounds,
+    limit: Option<usize>,
+) -> CmdResult<Provided<Vec<MapFeature>>> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let provider = store(&app).load(&id, Arc::new(UreqFetcher))?;
+        Ok(provider.map_features(bounds, limit.unwrap_or(200))?)
+    })
+    .await
+    .map_err(|e| CommandError::new("E_INTERNAL", e.to_string()))?
+}
+
+/// Rechnet über ein Rechner-Plugin. Planungswerte (`context`) bekommt das Plugin nur, wenn es sie angefragt hat und sie freigegeben sind.
+#[tauri::command]
+pub async fn plugin_calculate(
+    app: tauri::AppHandle,
+    id: String,
+    inputs: BTreeMap<String, f64>,
+    context: Option<PlanningContext>,
+) -> CmdResult<Provided<CalcResult>> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let provider = store(&app).load(&id, Arc::new(UreqFetcher))?;
+        Ok(provider.calculate(&inputs, context.as_ref())?)
     })
     .await
     .map_err(|e| CommandError::new("E_INTERNAL", e.to_string()))?

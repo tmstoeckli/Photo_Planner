@@ -3,12 +3,13 @@
 #![allow(missing_docs, clippy::unwrap_used)]
 
 use pp_plugin::manifest::{Kind, Manifest, Permissions};
-use pp_plugin::provider::Provider;
+use pp_plugin::provider::{MapBounds, MapGeometry, PlanningContext, Provider};
 use pp_plugin::sandbox::{Fetcher, NoNetwork, Sandbox};
 use pp_plugin::store::PluginStore;
 use pp_plugin::PluginError;
 use pp_storage::ProjectStore;
 use sha2::{Digest, Sha256};
+use std::collections::BTreeMap;
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 
@@ -267,6 +268,7 @@ fn manifest(kind: Kind) -> Manifest {
         author: String::new(),
         licence: String::new(),
         permissions: Permissions::default(),
+        calculator: None,
         wasm: "plugin.wasm".into(),
         wasm_sha256: "0".repeat(64),
     }
@@ -513,7 +515,7 @@ fn bad_manifests_are_refused() {
         ("permissions", serde_json::json!({ "network": ["192.168.0.1"] })),
         ("permissions", serde_json::json!({ "network": ["Example.org"] })),
         ("permissions", serde_json::json!({ "files": ["/"] })),
-        ("kind", serde_json::json!("map")),
+        ("kind", serde_json::json!("satellite")),
     ] {
         let src = tmp.path().join("src");
         let _ = std::fs::remove_dir_all(&src);
@@ -631,6 +633,8 @@ fn the_committed_example_plugins_behave_as_documented() {
     for id in [
         "beispiel.katalog",
         "beispiel.wetter",
+        "beispiel.karte",
+        "beispiel.rechner",
         "fehler.absturz",
         "fehler.endlos",
         "fehler.unsinn",
@@ -655,9 +659,298 @@ fn the_committed_example_plugins_behave_as_documented() {
     );
     assert_eq!(w.points[2].temperature_c, None);
 
+    let f = load("beispiel.karte").map_features(GRINDELWALD, 100).unwrap().value;
+    assert_eq!(f.len(), 3);
+    assert!(matches!(f[0].geometry, MapGeometry::Point { .. }));
+    assert!(matches!(&f[1].geometry, MapGeometry::Line { points } if points.len() == 4));
+    assert!(matches!(&f[2].geometry, MapGeometry::Area { points } if points.len() == 4));
+
+    // Rechner: rechnet im Plugin; Planungswerte nur nach Freigabe.
+    let inputs = BTreeMap::from([("n".to_string(), 12.5)]);
+    let r = load("beispiel.rechner")
+        .calculate(&inputs, Some(&context()))
+        .unwrap()
+        .value;
+    assert_eq!(
+        (r.outputs[0].value, r.outputs[1].value, r.planning_used),
+        (156.25, 0.0, false)
+    );
+    store.grant_planning("beispiel.rechner", true).unwrap();
+    let r = load("beispiel.rechner")
+        .calculate(&inputs, Some(&context()))
+        .unwrap()
+        .value;
+    assert_eq!(
+        (r.outputs[0].value, r.outputs[1].value, r.planning_used),
+        (156.25, 1.0, true)
+    );
+    // Freigegeben, aber der Aufrufer schickt keine: auch dann nichts.
+    let r = load("beispiel.rechner").calculate(&inputs, None).unwrap().value;
+    assert_eq!((r.outputs[1].value, r.planning_used), (0.0, false));
+    store.grant_planning("beispiel.rechner", false).unwrap();
+    assert!(
+        !load("beispiel.rechner")
+            .calculate(&inputs, Some(&context()))
+            .unwrap()
+            .value
+            .planning_used
+    );
+
     assert_eq!(code(load("fehler.absturz").catalog_search("x", 5)), "E_PLUGIN_TRAPPED");
     assert_eq!(code(load("fehler.endlos").catalog_search("x", 5)), "E_PLUGIN_LIMIT");
     let e = load("fehler.unsinn").catalog_search("x", 5).unwrap_err();
     assert_eq!(e.code(), "E_PLUGIN_RESPONSE");
     assert!(e.to_string().contains("999"));
+}
+
+// ---------- Karten- und Rechner-Provider (P5 Etappe 6) ----------
+
+const GRINDELWALD: MapBounds = MapBounds {
+    west_deg: 7.9,
+    south_deg: 46.5,
+    east_deg: 8.2,
+    north_deg: 46.7,
+};
+
+fn context() -> PlanningContext {
+    PlanningContext {
+        latitude_deg: 46.6244,
+        longitude_deg: 8.0411,
+        camera_height_m: 1.6,
+        utc: "2026-12-19T06:00:00Z".into(),
+        target: Some([46.5775, 8.0053]),
+    }
+}
+
+fn calc_manifest(planning: bool) -> Manifest {
+    let mut m = manifest(Kind::Calculator);
+    m.permissions.planning = planning;
+    m.calculator = Some(
+        serde_json::from_str(
+            r#"{"inputs":[{"key":"n","label":"Zahl n","unit":"m","default":3.0,"min":0.0,"max":10.0}]}"#,
+        )
+        .unwrap(),
+    );
+    m
+}
+
+fn calc_provider(planning: bool, response: &str) -> Provider {
+    Provider::new(calc_manifest(planning), sandbox(&fixed(response)).unwrap())
+}
+
+const GOOD_MAP: &str = r#"{"ok":true,"result":{"features":[{"id":"a","name":"Ort","kind":"Ort","geometry":{"type":"point","latitudeDeg":46.6,"longitudeDeg":8.0}},{"id":"b","name":"Weg","kind":"Weg","geometry":{"type":"line","points":[[46.6,8.0],[46.7,8.1]]}}]}}"#;
+
+#[test]
+fn map_results_are_validated_and_stamped() {
+    let p = provider(Kind::Map, GOOD_MAP).map_features(GRINDELWALD, 50).unwrap();
+    assert_eq!((p.plugin_id.as_str(), p.value.len()), ("test.plugin", 2));
+    // Falsche Art, ungültiger oder zu grosser Ausschnitt.
+    assert_eq!(
+        code(provider(Kind::Catalog, GOOD_MAP).map_features(GRINDELWALD, 50)),
+        "E_PLUGIN_PERMISSION"
+    );
+    for b in [
+        MapBounds {
+            west_deg: 8.2,
+            east_deg: 7.9,
+            ..GRINDELWALD
+        },
+        MapBounds {
+            south_deg: 46.7,
+            north_deg: 46.5,
+            ..GRINDELWALD
+        },
+        MapBounds {
+            north_deg: 91.0,
+            ..GRINDELWALD
+        },
+        MapBounds {
+            west_deg: -30.0,
+            east_deg: 30.0,
+            ..GRINDELWALD
+        },
+        MapBounds {
+            west_deg: f64::NAN,
+            ..GRINDELWALD
+        },
+    ] {
+        assert_eq!(
+            code(provider(Kind::Map, GOOD_MAP).map_features(b, 50)),
+            "E_PLUGIN_RESPONSE",
+            "{b:?}"
+        );
+    }
+    // Mehr Objekte als verlangt.
+    assert_eq!(
+        code(provider(Kind::Map, GOOD_MAP).map_features(GRINDELWALD, 1)),
+        "E_PLUGIN_RESPONSE"
+    );
+}
+
+#[test]
+fn nonsense_map_values_are_refused() {
+    let wrap = |g: &str| {
+        format!(r#"{{"ok":true,"result":{{"features":[{{"id":"x","name":"n","kind":"k","geometry":{g}}}]}}}}"#)
+    };
+    for g in [
+        r#"{"type":"point","latitudeDeg":95.0,"longitudeDeg":8.0}"#,
+        r#"{"type":"point","latitudeDeg":46.0,"longitudeDeg":181.0}"#,
+        r#"{"type":"line","points":[[46.0,8.0]]}"#,
+        r#"{"type":"area","points":[[46.0,8.0],[46.1,8.1]]}"#,
+        r#"{"type":"line","points":[[46.0,8.0],[46.1,500.0]]}"#,
+        r#"{"type":"circle","latitudeDeg":46.0,"longitudeDeg":8.0}"#,
+        r#"{"type":"point","latitudeDeg":46.0,"longitudeDeg":8.0,"extra":1}"#,
+    ] {
+        assert_eq!(
+            code(provider(Kind::Map, &wrap(g)).map_features(GRINDELWALD, 10)),
+            "E_PLUGIN_RESPONSE",
+            "{g}"
+        );
+    }
+    let empty_name = r#"{"ok":true,"result":{"features":[{"id":"x","name":" ","kind":"k","geometry":{"type":"point","latitudeDeg":46.0,"longitudeDeg":8.0}}]}}"#;
+    assert_eq!(
+        code(provider(Kind::Map, empty_name).map_features(GRINDELWALD, 10)),
+        "E_PLUGIN_RESPONSE"
+    );
+}
+
+const GOOD_CALC: &str = r#"{"ok":true,"result":{"outputs":[{"key":"y","label":"Ergebnis","value":9.0,"unit":"m"}]}}"#;
+
+#[test]
+fn calculator_checks_inputs_against_the_manifest_and_validates_outputs() {
+    let ok = BTreeMap::from([("n".to_string(), 3.0)]);
+    let p = calc_provider(false, GOOD_CALC).calculate(&ok, None).unwrap();
+    assert_eq!((p.value.outputs.len(), p.value.planning_used), (1, false));
+    for (inputs, why) in [
+        (BTreeMap::new(), "Eingabe fehlt"),
+        (BTreeMap::from([("n".to_string(), 11.0)]), "über dem Bereich"),
+        (BTreeMap::from([("n".to_string(), f64::NAN)]), "nicht endlich"),
+        (
+            BTreeMap::from([("n".to_string(), 1.0), ("q".to_string(), 2.0)]),
+            "unbekannte Eingabe",
+        ),
+    ] {
+        assert_eq!(
+            code(calc_provider(false, GOOD_CALC).calculate(&inputs, None)),
+            "E_PLUGIN_RESPONSE",
+            "{why}"
+        );
+    }
+    // Kein Rechner.
+    assert_eq!(
+        code(provider(Kind::Catalog, GOOD_CALC).calculate(&ok, None)),
+        "E_PLUGIN_PERMISSION"
+    );
+    for bad in [
+        r#"{"ok":true,"result":{"outputs":[]}}"#,
+        r#"{"ok":true,"result":{"outputs":[{"key":"Y","label":"x","value":1.0}]}}"#,
+        r#"{"ok":true,"result":{"outputs":[{"key":"y","label":"x","value":1e30}]}}"#,
+        r#"{"ok":true,"result":{"outputs":[{"key":"y","label":"x","value":1.0},{"key":"y","label":"z","value":2.0}]}}"#,
+        r#"{"ok":true,"result":{"outputs":[{"key":"y","label":"","value":1.0}]}}"#,
+        r#"{"ok":true,"result":{"outputs":[{"key":"y","label":"x","value":1.0,"unit":"0123456789abc"}]}}"#,
+    ] {
+        assert_eq!(
+            code(calc_provider(false, bad).calculate(&ok, None)),
+            "E_PLUGIN_RESPONSE",
+            "{bad}"
+        );
+    }
+}
+
+#[test]
+fn planning_values_reach_a_calculator_only_with_request_and_grant() {
+    let ok = BTreeMap::from([("n".to_string(), 3.0)]);
+    let c = context();
+    // Angefragt und freigegeben: übergeben. Sonst nie.
+    let used = |asked: bool, granted: bool| {
+        let p = Provider::new(calc_manifest(asked), sandbox(&fixed(GOOD_CALC)).unwrap()).with_planning(granted);
+        p.calculate(&ok, Some(&c)).unwrap().value.planning_used
+    };
+    assert!(used(true, true));
+    assert!(!used(true, false));
+    assert!(!used(false, true), "nicht angefragt: auch eine Freigabe wirkt nicht");
+    assert!(!used(false, false));
+    // Unsinnige Planungswerte werden abgewiesen, bevor das Plugin sie sieht.
+    let bad = PlanningContext {
+        latitude_deg: 123.0,
+        ..c
+    };
+    let p = Provider::new(calc_manifest(true), sandbox(&fixed(GOOD_CALC)).unwrap()).with_planning(true);
+    assert_eq!(code(p.calculate(&ok, Some(&bad))), "E_PLUGIN_RESPONSE");
+}
+
+#[test]
+fn manifests_of_the_new_kinds_are_checked() {
+    let base = |extra: &str| {
+        format!(
+            r#"{{"schemaVersion":1,"id":"my.calc","name":"X","version":"1.0.0","apiVersion":1,"kind":"calculator",{extra}"wasm":"plugin.wasm","wasmSha256":"{}"}}"#,
+            "0".repeat(64)
+        )
+    };
+    let inputs = |i: &str| format!(r#""calculator":{{"inputs":[{i}]}},"#);
+    let good = r#"{"key":"n","label":"N","unit":"m","default":1.0,"min":0.0,"max":2.0}"#;
+    assert!(Manifest::parse(base(&inputs(good)).as_bytes()).is_ok());
+    // Rechner ohne Eingaben, mit zu vielen, mit schlechtem Schlüssel, mit Bereichsfehlern.
+    assert!(Manifest::parse(base("").as_bytes()).is_err());
+    assert!(Manifest::parse(base(&inputs("")).as_bytes()).is_err());
+    let many = vec![good; 13].join(",");
+    assert!(Manifest::parse(base(&inputs(&many)).as_bytes()).is_err());
+    for bad in [
+        r#"{"key":"N","label":"N","default":1.0,"min":0.0,"max":2.0}"#,
+        r#"{"key":"n","label":"N","default":5.0,"min":0.0,"max":2.0}"#,
+        r#"{"key":"n","label":"N","default":1.0,"min":2.0,"max":2.0}"#,
+        r#"{"key":"n","label":"","default":1.0,"min":0.0,"max":2.0}"#,
+        r#"{"key":"n","label":"N","default":1.0,"min":0.0,"max":2.0,"extra":1}"#,
+    ] {
+        assert!(Manifest::parse(base(&inputs(bad)).as_bytes()).is_err(), "{bad}");
+    }
+    assert!(
+        Manifest::parse(
+            base(&format!(
+                "{}{good_dup}",
+                inputs(&format!("{good},{good}")),
+                good_dup = ""
+            ))
+            .as_bytes()
+        )
+        .is_err(),
+        "doppelter Schlüssel"
+    );
+    // «planning» nur bei Rechnern; «calculator» nur bei Rechnern.
+    let map = format!(
+        r#"{{"schemaVersion":1,"id":"my.map","name":"X","version":"1.0.0","apiVersion":1,"kind":"map","permissions":{{"planning":true}},"wasm":"plugin.wasm","wasmSha256":"{}"}}"#,
+        "0".repeat(64)
+    );
+    assert!(Manifest::parse(map.as_bytes()).is_err());
+    let map_with_calc = format!(
+        r#"{{"schemaVersion":1,"id":"my.map","name":"X","version":"1.0.0","apiVersion":1,"kind":"map",{}"wasm":"plugin.wasm","wasmSha256":"{}"}}"#,
+        inputs(good),
+        "0".repeat(64)
+    );
+    assert!(Manifest::parse(map_with_calc.as_bytes()).is_err());
+}
+
+#[test]
+fn planning_grant_needs_the_request_and_is_off_by_default() {
+    let examples = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/reference/plugins");
+    let tmp = tempfile::tempdir().unwrap();
+    let store = PluginStore::new(tmp.path().join("plugins"));
+    for id in ["beispiel.rechner", "beispiel.katalog"] {
+        store.install(&examples.join(id)).unwrap();
+    }
+    let info = |id: &str| store.list().into_iter().find(|p| p.id == id).unwrap();
+    assert!(!info("beispiel.rechner").state.granted_planning, "neu: keine Freigabe");
+    store.grant_planning("beispiel.rechner", true).unwrap();
+    assert!(info("beispiel.rechner").state.granted_planning);
+    store.grant_planning("beispiel.rechner", false).unwrap();
+    assert!(!info("beispiel.rechner").state.granted_planning);
+    // Der Katalog hat Planungswerte nicht angefragt.
+    assert_eq!(
+        code(store.grant_planning("beispiel.katalog", true)),
+        "E_PLUGIN_PERMISSION"
+    );
+    // Ein beschädigter Zustand nimmt die Freigabe zurück.
+    store.grant_planning("beispiel.rechner", true).unwrap();
+    std::fs::write(tmp.path().join("plugins/beispiel.rechner/state.json"), b"{kaputt").unwrap();
+    assert!(!info("beispiel.rechner").state.granted_planning);
 }

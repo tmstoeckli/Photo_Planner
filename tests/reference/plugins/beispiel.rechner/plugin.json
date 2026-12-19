@@ -1,0 +1,29 @@
+{
+  "apiVersion": 1,
+  "author": "PhotoPlanner Pro (Beispiel)",
+  "calculator": {
+    "inputs": [
+      {
+        "default": 3.0,
+        "key": "n",
+        "label": "Zahl n",
+        "max": 1000.0,
+        "min": 0.0,
+        "unit": ""
+      }
+    ]
+  },
+  "description": "Quadriert die Eingabe n und meldet, ob es Planungswerte (Standort, Zeit, Ziel) bekommen hat. Fragt Planungswerte an, bekommt sie aber nur nach Ihrer Freigabe.",
+  "id": "beispiel.rechner",
+  "kind": "calculator",
+  "licence": "UNLICENSED",
+  "name": "Beispiel-Rechner",
+  "permissions": {
+    "network": [],
+    "planning": true
+  },
+  "schemaVersion": 1,
+  "version": "1.0.0",
+  "wasm": "plugin.wasm",
+  "wasmSha256": "83795157f7a9f2b22a831393f00c94370cec7ced2118cda4026fc71808855471"
+}
