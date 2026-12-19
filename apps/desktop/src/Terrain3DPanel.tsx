@@ -129,10 +129,13 @@ function paintDome(dome: Mesh, top: string, horizon: string) {
   g.setAttribute("color", new BufferAttribute(colors, 3));
 }
 
+/** Was die 3D-Szene von der Sucher-Szene braucht (klein genug, um es einem gelösten Fenster zu schicken). */
+export type Scene3DInput = Pick<Scene, "bodies" | "pointing" | "fieldOfView">;
+
 export interface Terrain3DProps {
   camera: GroundPoint | null;
   refraction: RefractionModel;
-  scene: Scene | null;
+  scene: Scene3DInput | null;
   hasDem: boolean;
 }
 

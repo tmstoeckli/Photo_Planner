@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { outsideWindow, paneFromHash, parsePanePrefs, placeWindow, withGeometry, withOpen } from "./paneWindows.ts";
+import { PANE_KINDS, PANE_TITLE, DEFAULT_SIZE, outsideWindow, paneFromHash, paneLabel, parsePanePrefs, placeWindow, withGeometry, withOpen } from "./paneWindows.ts";
 
 const MAIN = { x: 100, y: 50, w: 1360, h: 900 };
 const ONE = [{ x: 0, y: 0, w: 1920, h: 1080 }];
@@ -55,5 +55,25 @@ describe("Freie Fensteranordnung (G3)", () => {
     expect(outsideWindow(-1, 300, 1360, 900)).toBe(true);
     expect(outsideWindow(1361, 300, 1360, 900)).toBe(true);
     expect(outsideWindow(600, 300, 1360, 900)).toBe(false);
+  });
+});
+
+describe("Weitere gelöste Ansichten (P5, Mehrmonitor)", () => {
+  it("3D-Szene, Foto-Overlay, Wetter und Karte sind gelöst bedienbar und haben Titel und Grösse", () => {
+    for (const k of ["scene", "photo", "weather", "map"] as const) {
+      expect(PANE_KINDS).toContain(k);
+      expect(PANE_TITLE[k].length).toBeGreaterThan(2);
+      expect(DEFAULT_SIZE[k].w).toBeGreaterThanOrEqual(900);
+      expect(paneFromHash(`#pane=${k}`)).toBe(k);
+      expect(paneLabel(k)).toBe(`pane-${k}`);
+    }
+    // Jede Ansicht hat einen eigenen Titel und ein eigenes Label.
+    expect(new Set(PANE_KINDS.map((k) => PANE_TITLE[k])).size).toBe(PANE_KINDS.length);
+    expect(new Set(PANE_KINDS.map(paneLabel)).size).toBe(PANE_KINDS.length);
+  });
+  it("gespeicherte Anordnung mit den neuen Ansichten wird gelesen, alte bleibt gültig", () => {
+    const p = parsePanePrefs(JSON.stringify({ open: ["map", "scene", "timeline", "karte"], geo: { map: { x: 2000, y: 0, w: 1200, h: 800 } } }));
+    expect(p.open).toEqual(["map", "scene", "timeline"]);
+    expect(p.geo.map).toEqual({ x: 2000, y: 0, w: 1200, h: 800 });
   });
 });

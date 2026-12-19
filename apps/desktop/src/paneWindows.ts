@@ -8,15 +8,19 @@
  * der App (im Browser bleibt alles im Hauptfenster).
  */
 
-export type PaneKind = "viewfinder" | "los" | "horizon" | "timeline";
+export type PaneKind = "viewfinder" | "los" | "horizon" | "timeline" | "scene" | "photo" | "weather" | "map";
 
-export const PANE_KINDS: PaneKind[] = ["viewfinder", "los", "horizon", "timeline"];
+export const PANE_KINDS: PaneKind[] = ["viewfinder", "los", "horizon", "timeline", "scene", "photo", "weather", "map"];
 
 export const PANE_TITLE: Record<PaneKind, string> = {
   viewfinder: "Sucher",
   los: "Sichtlinie",
   horizon: "Horizont 360°",
   timeline: "Zeitleiste",
+  scene: "3D-Szene",
+  photo: "Foto-Overlay",
+  weather: "Wetter",
+  map: "Karte",
 };
 
 /** Lage und Grösse in logischen Pixeln (wie `screenX` im Browser). */
@@ -39,6 +43,10 @@ export const DEFAULT_SIZE: Record<PaneKind, { w: number; h: number }> = {
   los: { w: 760, h: 420 },
   horizon: { w: 1100, h: 520 },
   timeline: { w: 1100, h: 360 },
+  scene: { w: 1000, h: 700 },
+  photo: { w: 1100, h: 760 },
+  weather: { w: 900, h: 760 },
+  map: { w: 1200, h: 800 },
 };
 
 const isKind = (v: unknown): v is PaneKind => typeof v === "string" && (PANE_KINDS as string[]).includes(v);

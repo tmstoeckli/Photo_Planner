@@ -42,4 +42,4 @@ Hauptfenster**; **Lage, Grösse und gelöste Ansichten werden gespeichert und be
 - Keine neue Bibliothek (`@tauri-apps/api` ist schon da), keine Vertragsänderung, keine neuen Daten.
 - Im Browser (Entwicklung ohne Tauri) gibt es keine gelösten Fenster; die Knöpfe fehlen dort.
 - Ein gelöstes Fenster zeigt Änderungen einen Ereignis-Umlauf später als das Hauptfenster (lokal, Millisekunden).
-- Die Karte bleibt im Hauptfenster.
+- Die Karte bleibt im Hauptfenster. *(Seit P5 gelöst: [ADR-0040](0040-weitere-geloeste-fenster.md); dort auch die Klarstellung, dass «keine Commands des Kerns» von Tauri nicht erzwungen wird.)*

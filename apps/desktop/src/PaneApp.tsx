@@ -6,15 +6,24 @@ import { useEffect, useState } from "react";
 import { HorizonPanorama } from "./HorizonPanorama.tsx";
 import { listenHere, sendAction, sendReady, trackGeometry } from "./paneHost.ts";
 import { PANE_TITLE, type PaneKind } from "./paneWindows.ts";
+import { MapArea, type MapAreaState } from "./MapArea.tsx";
+import type { MapPoint } from "./MapView.tsx";
+import type { BBox } from "./offline.ts";
+import type { LayerId, MapViewState } from "./project.ts";
+import { PhotoCalibrationPanel } from "./PhotoCalibrationPanel.tsx";
 import { Profile } from "./Profile.tsx";
+import { Terrain3DPanel, type Scene3DInput } from "./Terrain3DPanel.tsx";
 import { Timeline } from "./Timeline.tsx";
+import { WeatherPanel } from "./WeatherPanel.tsx";
 import type { Step } from "./timeline.ts";
 import { ViewfinderPane, type ViewfinderState } from "./ViewfinderPane.tsx";
 import type { Crop } from "./crop.ts";
-import type { LineOfSight } from "./api.ts";
+import type { GroundPoint, LineOfSight, RefractionModel } from "./api.ts";
 
 type HorizonProps = React.ComponentProps<typeof HorizonPanorama>;
 type TimelineProps = React.ComponentProps<typeof Timeline>;
+type PhotoProps = React.ComponentProps<typeof PhotoCalibrationPanel>;
+type WeatherProps = React.ComponentProps<typeof WeatherPanel>;
 
 /** Daten je Ansicht (Hauptfenster → Fenster); `null` = noch nichts zu zeigen. */
 export interface PaneStates {
@@ -22,6 +31,11 @@ export interface PaneStates {
   los: { title: string; summary: string | null; visible: boolean; los: LineOfSight | null };
   horizon: Omit<HorizonProps, "onAim"> | null;
   timeline: Omit<TimelineProps, "onSet" | "onStep"> | null;
+  /** 3D-Szene: das Gelände holt das Fenster selbst vom Kern, Sonne, Mond und Blick kommen aus dem Hauptfenster. */
+  scene: { camera: GroundPoint | null; refraction: RefractionModel; scene: Scene3DInput | null; hasDem: boolean };
+  photo: PhotoProps;
+  weather: Omit<WeatherProps, "onPick">;
+  map: MapAreaState;
 }
 
 /** Bedienungen (Fenster → Hauptfenster). */
@@ -33,7 +47,13 @@ export type PaneAction =
   | { type: "wideFocal"; f: number | null }
   | { type: "aim"; az: number }
   | { type: "setUtc"; utc: string }
-  | { type: "step"; step: Step; dir: 1 | -1 };
+  | { type: "step"; step: Step; dir: 1 | -1 }
+  | { type: "mapConsent" }
+  | { type: "mapBounds"; bounds: BBox }
+  | { type: "mapLayers"; layers: Record<LayerId, boolean> }
+  | { type: "mapView"; view: MapViewState }
+  | { type: "mapPick"; point: MapPoint }
+  | { type: "mapMove"; kind: "observer" | "target"; id: string; point: MapPoint };
 
 export function PaneApp({ kind }: { kind: PaneKind }) {
   const [state, setState] = useState<unknown>(undefined);
@@ -71,6 +91,22 @@ export function PaneApp({ kind }: { kind: PaneKind }) {
         </div>
       )}
       {kind === "los" && <LosPane state={state as PaneStates["los"]} />}
+      {kind === "map" && (
+        <MapArea
+          state={state as PaneStates["map"]}
+          actions={{
+            onConsent: () => act({ type: "mapConsent" }),
+            onBounds: (bounds) => act({ type: "mapBounds", bounds }),
+            onLayersChange: (layers) => act({ type: "mapLayers", layers }),
+            onViewChange: (view) => act({ type: "mapView", view }),
+            onPick: (point) => act({ type: "mapPick", point }),
+            onMove: (k, id, point) => act({ type: "mapMove", kind: k, id, point }),
+          }}
+        />
+      )}
+      {kind === "scene" && <Terrain3DPanel {...(state as PaneStates["scene"])} />}
+      {kind === "photo" && <PhotoCalibrationPanel {...(state as PaneStates["photo"])} />}
+      {kind === "weather" && <WeatherPanel {...(state as PaneStates["weather"])} onPick={(utc) => act({ type: "setUtc", utc })} />}
       {kind === "horizon" &&
         (state ? (
           <HorizonPanorama {...(state as NonNullable<PaneStates["horizon"]>)} onAim={(az) => act({ type: "aim", az })} />

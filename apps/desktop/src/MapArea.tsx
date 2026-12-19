@@ -1,0 +1,84 @@
+/**
+ * Kartenfläche (Online-Zustimmung, Online- oder Offline-Grundkarte, Ebenen und Punkte). Wird im Hauptfenster und im
+ * gelösten Kartenfenster (P5, Mehrmonitor) gleich verwendet: alles, was die Karte zeigt, steht in `MapAreaState`
+ * (als Ereignis übertragbar), Bedienungen laufen über die Rückrufe.
+ */
+import type { BodyView, TileInfo } from "./api.ts";
+import { MapView, MAP_STYLE_URL, type MapMarker, type MapPoint, type SearchOverlay, type SightLine } from "./MapView.tsx";
+import { offlineStyle, tileBase, type BasemapMode, type BBox, type OfflineStatus } from "./offline.ts";
+import type { LayerId, MapViewState } from "./project.ts";
+
+/** Was die Karte zeigt (Hauptfenster → Kartenfenster). */
+export interface MapAreaState {
+  basemapMode: BasemapMode;
+  /** Zustimmung zur Online-Karte. */
+  consent: boolean;
+  basemap: Pick<OfflineStatus, "basemapBounds" | "basemapMaxZoom" | "glyphs"> | null;
+  search: SearchOverlay;
+  observers: MapMarker[];
+  targets: MapMarker[];
+  activeObserverId: string | null;
+  viewTargetId: string | null;
+  sightLines: SightLine[];
+  bodies: BodyView[];
+  tiles: TileInfo[];
+  layers: Record<LayerId, boolean>;
+  restore: { key: number; view: MapViewState | null };
+}
+
+/** Bedienungen der Karte. */
+export interface MapAreaActions {
+  onConsent: () => void;
+  onBounds: (b: BBox) => void;
+  onLayersChange: (layers: Record<LayerId, boolean>) => void;
+  onViewChange: (view: MapViewState) => void;
+  onPick: (p: MapPoint) => void;
+  onMove: (kind: "observer" | "target", id: string, p: MapPoint) => void;
+}
+
+export function MapArea({ state: st, actions }: { state: MapAreaState; actions: MapAreaActions }) {
+  const basemap = st.basemap ?? { basemapBounds: [], basemapMaxZoom: null, glyphs: false };
+  const online = st.basemapMode === "online";
+  return (
+    <div className="map-wrap">
+      {st.consent || st.basemapMode === "offline" ? (
+        <MapView
+          key={online ? "online" : `offline-${JSON.stringify([basemap.basemapBounds, basemap.basemapMaxZoom, basemap.glyphs])}`}
+          mapStyle={online ? MAP_STYLE_URL : offlineStyle(basemap)}
+          basemapNote={
+            online
+              ? "Grundkarte: OpenStreetMap über OpenFreeMap, online (Quellenangabe unten rechts)."
+              : "Grundkarte: Offline-Paket (OpenStreetMap über Protomaps), ohne Netz. Ausserhalb der Pakete bleibt sie leer."
+          }
+          localTiles={tileBase()}
+          onBounds={actions.onBounds}
+          search={st.search}
+          observers={st.observers}
+          targets={st.targets}
+          activeObserverId={st.activeObserverId}
+          viewTargetId={st.viewTargetId}
+          sightLines={st.sightLines}
+          bodies={st.bodies}
+          tiles={st.tiles}
+          layers={st.layers}
+          onLayersChange={actions.onLayersChange}
+          restore={st.restore}
+          onViewChange={actions.onViewChange}
+          onPick={actions.onPick}
+          onMove={actions.onMove}
+        />
+      ) : (
+        <div className="map consent">
+          <p>
+            Die Karte lädt Kartenkacheln von <strong>OpenFreeMap</strong> ({new URL(MAP_STYLE_URL).host}). Der Anbieter sieht dabei, welchen
+            Kartenausschnitt du anschaust. Ohne Karte kannst du Koordinaten links von Hand eingeben oder unter «Offline-Pakete» die Grundkarte
+            «Offline aus Paketen» wählen (kein Netz).
+          </p>
+          <button type="button" onClick={actions.onConsent}>
+            Online-Karte aktivieren
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}

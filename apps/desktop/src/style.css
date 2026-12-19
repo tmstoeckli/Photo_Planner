@@ -1821,6 +1821,20 @@ button.detach {
   font-size: 0.86rem;
   margin-left: 0.4rem;
 }
+/* Gelöstes Kartenfenster (P5, Mehrmonitor): die Karte füllt das Fenster. */
+.pane-map .map-wrap {
+  flex: 1;
+  height: auto;
+  min-height: 0;
+}
+.map-tools {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 0.2rem;
+}
+.split-map .map-tools + .map-wrap {
+  height: calc(100% - 2rem);
+}
 .viewer-head[title] {
   cursor: grab;
 }

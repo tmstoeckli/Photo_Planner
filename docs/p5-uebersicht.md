@@ -12,7 +12,7 @@ Exit-Kriterium P5 laut Pflichtenheft: **plattformspezifische Abnahme und Sicherh
 | SEC-002 | Plugins: versionierte Schnittstellen für Karten-, Wetter-, Katalog-, Rechnerprovider; Rechtebeschränkung und Fehlerisolation | fehlerhaftes Plugin beschädigt kein Projekt | **Etappen 3 und 4 umgesetzt** für Katalog und Wetter ([Bericht 3](p5-etappe3-bericht.md), [Bericht 4: Einbindung in Suche und Wetter](p5-etappe4-bericht.md)); Karten- und Rechner-Provider offen |
 | SRCH-005 / AI-001 | Natürlichsprachliche Planung, Hybrid-KI (KI erfindet keine Ephemeriden) | – | offen; ADR-08 vorher; Schlüsselablage aus P4 vorhanden |
 | VIS-006 | Mobile AR | Sensorgenauigkeit, Landmarken-Kalibrierung | offen; **ADR-07**; Android zuerst, iOS erst mit Mac |
-| (Exit) | Mehrmonitor, plattformspezifische Abnahme, Sicherheitsprüfung | – | offen |
+| (Exit) | Mehrmonitor (**umgesetzt**, [Bericht](p5-etappe5-bericht.md)), plattformspezifische Abnahme, Sicherheitsprüfung | – | Mehrmonitor abgenommen, übrige Abnahmen offen |
 
 ## 2. Entscheide des Auftraggebers (2026-12-19)
 
@@ -35,6 +35,7 @@ Entscheide vom 2026-12-19 zu Etappe 3: **WebAssembly (wasmtime)**, Providerarten
 | 3b | Plugins in die App einbinden (Himmelssuche, Wetterbereich) | erledigt ([Bericht](p5-etappe4-bericht.md), als vierte Arbeitsetappe gezählt) |
 | 4 | SRCH-005 und AI-001 | ADR-08; Anbieter und Schlüssel nur mit Freigabe |
 | 5 | VIS-006 Mobile AR (Android) | ADR-07; Android-Toolchain, Freigabe |
-| 6 | Mehrmonitor, Plattform- und Sicherheitsabnahme, Abschlussbericht | – |
+| 5b | Mehrmonitor: 3D-Szene, Foto-Overlay, Wetter und Karte als gelöste Fenster (ADR-0040) | erledigt, Handtest bestanden ([Bericht](p5-etappe5-bericht.md)) |
+| 6 | Plattform- und Sicherheitsabnahme, Abschlussbericht | – |
 
 Die Reihenfolge nach Etappe 1 kann der Auftraggeber ändern.

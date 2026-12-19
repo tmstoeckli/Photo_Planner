@@ -98,7 +98,8 @@ import { parseFolder, parseTags, PLAN_SOURCE_TEXT, planFromPhoto } from "./sessi
 import { BLOCKER_TEXT, parseObstacleOptions } from "./obstacles.ts";
 import { SkyQualityPanel } from "./SkyQualityPanel.tsx";
 import { nightDate, offsetFor, trailFromAstro } from "./sky.ts";
-import { MapView, MAP_STYLE_URL, type MapPoint, type SightLine } from "./MapView.tsx";
+import { MapArea, type MapAreaActions, type MapAreaState } from "./MapArea.tsx";
+import type { MapPoint, SightLine } from "./MapView.tsx";
 import { SearchPanel } from "./SearchPanel.tsx";
 import { OfflinePanel } from "./OfflinePanel.tsx";
 import { SafetyPanel } from "./SafetyPanel.tsx";
@@ -1261,6 +1262,42 @@ export function App() {
     [sceneRes, los],
   );
 
+  // Karte (Hauptfenster und gelöstes Kartenfenster gleich): Zustand zum Anzeigen, Rückrufe zum Bedienen.
+  const mapState: MapAreaState = {
+    basemapMode,
+    consent: mapConsent,
+    basemap: offStatus
+      ? { basemapBounds: offStatus.basemapBounds, basemapMaxZoom: offStatus.basemapMaxZoom, glyphs: offStatus.glyphs }
+      : null,
+    search: {
+      area: searchForm.mode === "LOCATIONS" ? searchForm.area : [],
+      exclusions: searchForm.mode === "LOCATIONS" ? searchForm.exclusions : [],
+      candidates:
+        searchResult?.value.mode === "LOCATIONS" ? searchResult.value.candidates.map((c) => ({ ...c.observer, rank: c.rank })) : [],
+      selectedRank,
+    },
+    observers: plan.observers,
+    targets: plan.targets,
+    activeObserverId: obs?.id ?? null,
+    viewTargetId: vt?.id ?? null,
+    sightLines: plan.layers.sightLines ? sightLines : [],
+    bodies,
+    tiles: dem?.tiles ?? [],
+    layers: plan.layers,
+    restore: { key: restore.key, view: plan.map ?? restore.view },
+  };
+  const mapActions: MapAreaActions = {
+    onConsent: () => {
+      localStorage.setItem(MAP_CONSENT_KEY, "yes");
+      setMapConsent(true);
+    },
+    onBounds: setMapBounds,
+    onLayersChange: (layers) => setPlan((cur) => ({ ...cur, layers })),
+    onViewChange: (map) => setPlan((cur) => ({ ...cur, map })),
+    onPick: (p) => void pick(p),
+    onMove: (kind, id, p) => void movePoint(kind, id, p),
+  };
+
   // G3: gelöste Fenster. Beim Start die zuletzt gelösten wieder öffnen.
   const [panes, setPanes] = useState<PaneKind[]>(() => (inTauri() ? readPanePrefs().open : []));
   const detached = (k: PaneKind) => panes.includes(k);
@@ -1315,6 +1352,28 @@ export function App() {
         }
       : null,
     timeline: events ? { events: events.value, utc: plan.utc, bodies: s && sceneUtc === plan.utc ? s.bodies : null } : null,
+    scene: {
+      camera: obs ? groundPoint(obs, obs.cameraHeightM) : null,
+      refraction: plan.refraction,
+      scene: s ? { bodies: s.bodies, pointing: s.pointing, fieldOfView: s.fieldOfView } : null,
+      hasDem: !!obsTile,
+    },
+    photo: {
+      camera: obs ? groundPoint(obs, obs.cameraHeightM) : null,
+      cameraLabel: obs?.label ?? "",
+      rig: plan.rig,
+      refraction: plan.refraction,
+      targets: plan.targets.map((t) => ({ id: t.id, label: t.label, latitudeDeg: t.latitudeDeg, longitudeDeg: t.longitudeDeg, groundM: t.groundM })),
+      utc: plan.utc,
+      timeZone: DISPLAY_TIME_ZONE,
+    },
+    map: mapState,
+    weather: {
+      location: obs ? { latitudeDeg: obs.latitudeDeg, longitudeDeg: obs.longitudeDeg } : null,
+      utc: plan.utc,
+      cameraHeightM: obs?.cameraHeightM ?? 0,
+      viewAzimuthDeg: calcPointing ? calcPointing.azimuthDeg : null,
+    },
   };
   // Daten an die gelösten Fenster schicken, sobald sie sich ändern (und wenn ein Fenster «bereit» meldet).
   const [readyTick, setReadyTick] = useState(0);
@@ -1345,6 +1404,18 @@ export function App() {
         return aim(a.az);
       case "setUtc":
         return setUtc(a.utc);
+      case "mapConsent":
+        return mapActions.onConsent();
+      case "mapBounds":
+        return mapActions.onBounds(a.bounds);
+      case "mapLayers":
+        return mapActions.onLayersChange(a.layers);
+      case "mapView":
+        return mapActions.onViewChange(a.view);
+      case "mapPick":
+        return mapActions.onPick(a.point);
+      case "mapMove":
+        return mapActions.onMove(a.kind, a.id, a.point);
       case "step":
         return void step(a.step, a.dir);
     }
@@ -1828,68 +1899,14 @@ export function App() {
         )}
         <div className="split" hidden={!mapShown}>
           <div className="split-map" style={{ height: `${layout.prefs.mapVh}vh` }}>
-          <div className="map-wrap">
-            {mapConsent || basemapMode === "offline" ? (
-              <MapView
-                key={
-                  basemapMode === "online"
-                    ? "online"
-                    : `offline-${JSON.stringify([offStatus?.basemapBounds ?? [], offStatus?.basemapMaxZoom ?? null, offStatus?.glyphs ?? false])}`
-                }
-                mapStyle={
-                  basemapMode === "online"
-                    ? MAP_STYLE_URL
-                    : offlineStyle(offStatus ?? { basemapBounds: [], basemapMaxZoom: null, glyphs: false })
-                }
-                basemapNote={
-                  basemapMode === "online"
-                    ? "Grundkarte: OpenStreetMap über OpenFreeMap, online (Quellenangabe unten rechts)."
-                    : "Grundkarte: Offline-Paket (OpenStreetMap über Protomaps), ohne Netz. Ausserhalb der Pakete bleibt sie leer."
-                }
-                localTiles={tileBase()}
-                onBounds={setMapBounds}
-                search={{
-                  area: searchForm.mode === "LOCATIONS" ? searchForm.area : [],
-                  exclusions: searchForm.mode === "LOCATIONS" ? searchForm.exclusions : [],
-                  candidates:
-                    searchResult?.value.mode === "LOCATIONS"
-                      ? searchResult.value.candidates.map((c) => ({ ...c.observer, rank: c.rank }))
-                      : [],
-                  selectedRank,
-                }}
-                observers={plan.observers}
-                targets={plan.targets}
-                activeObserverId={obs?.id ?? null}
-                viewTargetId={vt?.id ?? null}
-                sightLines={plan.layers.sightLines ? sightLines : []}
-                bodies={bodies}
-                tiles={dem?.tiles ?? []}
-                layers={plan.layers}
-                onLayersChange={(layers) => setPlan((cur) => ({ ...cur, layers }))}
-                restore={{ key: restore.key, view: plan.map ?? restore.view }}
-                onViewChange={(map) => setPlan((cur) => ({ ...cur, map }))}
-                onPick={(p) => void pick(p)}
-              onMove={(kind, id, p) => void movePoint(kind, id, p)}
-              />
-            ) : (
-              <div className="map consent">
-                <p>
-                  Die Karte lädt Kartenkacheln von <strong>OpenFreeMap</strong> ({new URL(MAP_STYLE_URL).host}). Der Anbieter sieht
-                  dabei, welchen Kartenausschnitt du anschaust. Ohne Karte kannst du Koordinaten links von Hand eingeben oder
-                  unter «Offline-Pakete» die Grundkarte «Offline aus Paketen» wählen (kein Netz).
-                </p>
-                <button
-                  type="button"
-                  onClick={() => {
-                    localStorage.setItem(MAP_CONSENT_KEY, "yes");
-                    setMapConsent(true);
-                  }}
-                >
-                  Online-Karte aktivieren
-                </button>
-              </div>
-            )}
-          </div>
+          {detached("map") ? (
+            detachedNote("map")
+          ) : (
+            <>
+              {inTauri() && <div className="map-tools">{detachButton("map")}</div>}
+              <MapArea state={mapState} actions={mapActions} />
+            </>
+          )}
 
           </div>
           <div
@@ -2186,8 +2203,10 @@ export function App() {
               <h2>
                 <FoldToggle id="scene3d" label="3D-Szene" />
                 3D-Szene: Relief, Sonne und Mond{obs ? ` · ${obs.label}` : ""}
+                {detachButton("scene")}
               </h2>
-              {!layout.isFolded("scene3d") && (
+              {!layout.isFolded("scene3d") && detached("scene") && detachedNote("scene")}
+              {!layout.isFolded("scene3d") && !detached("scene") && (
                 <Terrain3DPanel
                   camera={obs ? groundPoint(obs, obs.cameraHeightM) : null}
                   refraction={plan.refraction}
@@ -2374,8 +2393,10 @@ export function App() {
               <h2>
                 <FoldToggle id="weather" label="Wetter" />
                 Wetter{obs ? ` · ${obs.label}` : ""}
+                {detachButton("weather")}
               </h2>
-              {!layout.isFolded("weather") && (
+              {!layout.isFolded("weather") && detached("weather") && detachedNote("weather")}
+              {!layout.isFolded("weather") && !detached("weather") && (
                 <WeatherPanel
                   location={obs ? { latitudeDeg: obs.latitudeDeg, longitudeDeg: obs.longitudeDeg } : null}
                   utc={plan.utc}
@@ -2533,8 +2554,10 @@ export function App() {
               <h2>
                 <FoldToggle id="photocal" label="Foto-Overlay" />
                 Foto-Overlay und Kalibrierung
+                {detachButton("photo")}
               </h2>
-              {!layout.isFolded("photocal") && (
+              {!layout.isFolded("photocal") && detached("photo") && detachedNote("photo")}
+              {!layout.isFolded("photocal") && !detached("photo") && (
                 <PhotoCalibrationPanel
                   camera={obs ? groundPoint(obs, obs.cameraHeightM) : null}
                   cameraLabel={obs?.label ?? ""}
