@@ -801,6 +801,20 @@
       "scope": "dev"
     },
     {
+      "ecosystem": "npm",
+      "name": "three",
+      "version": "0.187.0",
+      "licence": "MIT",
+      "scope": "runtime"
+    },
+    {
+      "ecosystem": "npm",
+      "name": "@types/three",
+      "version": "0.187.0",
+      "licence": "MIT",
+      "scope": "dev"
+    },
+    {
       "ecosystem": "cargo",
       "name": "ureq",
       "version": "2.12.1",

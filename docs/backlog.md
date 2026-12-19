@@ -7,7 +7,7 @@ Nicht erneut am Code geprüft. «Freigabe» heisst: braucht vor Beginn eine ausd
 
 | ID | Titel | Hinweis |
 |---|---|---|
-| VIS-003 | 3D-Szenen und Licht | fotorealistische 3D-Vorschau; Präzisions- und Fotomodus getrennt (Risiko im Pflichtenheft) |
+| VIS-003 | 3D-Szenen und Licht | **Relief und Licht umgesetzt (2026-12-19)**, [Bericht](p5-etappe2-bericht.md); offen: Satellitentextur, Atmosphäre, Kamerafahrten und Wege, Gelände-LOD, Hindernisse in 3D |
 | VIS-005 | Foto-Overlay und Kalibrierung | **Etappe 1 umgesetzt (2026-12-19)**, [Bericht](p5-etappe1-bericht.md); offen: Speichern im Projekt, Ausrichtung in die Planung übernehmen |
 | VIS-006 | Mobile AR | braucht mobile Plattformen, Sensorgenauigkeit, Landmarken-Kalibrierung |
 | SRCH-005 | Natürlichsprachliche Planung | Hybrid-KI; KI darf keine Ephemeriden erfinden |

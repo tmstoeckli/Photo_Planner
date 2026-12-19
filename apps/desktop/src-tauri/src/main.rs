@@ -19,6 +19,7 @@ mod planets;
 mod sky;
 mod skyobjects;
 mod skyquality;
+mod terrain_3d;
 mod weather;
 
 use pp_astro::{moon_illumination, Illumination, SofaEphemeris};
@@ -1109,6 +1110,7 @@ fn main() {
             skyquality::lightpollution_import,
             photo_calibration::photo_image,
             photo_calibration::photo_calibrate,
+            terrain_3d::terrain_mesh_3d,
             planets::planet_table,
             skyobjects::orbit_catalog,
             skyobjects::satellites_update,

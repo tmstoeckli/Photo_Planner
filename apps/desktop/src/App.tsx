@@ -89,6 +89,7 @@ import { parseSkyObjectOptions, sceneSkyObjects, type SkyObjectOptions } from ".
 import { CometPanel, MeteorPanel, MoonSpecialPanel, SatellitePanel, useOrbitCatalog } from "./SkyObjectsPanel.tsx";
 import { WeatherPanel } from "./WeatherPanel.tsx";
 import { PhotoCalibrationPanel } from "./PhotoCalibrationPanel.tsx";
+import { Terrain3DPanel } from "./Terrain3DPanel.tsx";
 import { ProjectBrowser } from "./ProjectBrowser.tsx";
 import { ScenarioPanel } from "./ScenarioPanel.tsx";
 import { SessionsPanel } from "./SessionsPanel.tsx";
@@ -2179,6 +2180,21 @@ export function App() {
               )}
             </section>
 
+
+            <section className="panel" {...fold("scene3d")}>
+              <h2>
+                <FoldToggle id="scene3d" label="3D-Szene" />
+                3D-Szene: Relief, Sonne und Mond{obs ? ` · ${obs.label}` : ""}
+              </h2>
+              {!layout.isFolded("scene3d") && (
+                <Terrain3DPanel
+                  camera={obs ? groundPoint(obs, obs.cameraHeightM) : null}
+                  refraction={plan.refraction}
+                  scene={s ?? null}
+                  hasDem={!!obsTile}
+                />
+              )}
+            </section>
 
             <section className="panel" {...fold("los")}>
               <h2>

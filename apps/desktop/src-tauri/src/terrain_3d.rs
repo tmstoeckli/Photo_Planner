@@ -1,0 +1,60 @@
+//! 3D-Szene (VIS-003, P5 Etappe 2, ADR-0038): Geländegitter für die Darstellung. Gerechnet wird im Kern
+//! (`pp_viewfinder::terrain3d`); hier nur Höhenmodell und Binärformat.
+
+use crate::{dem_read, on_ground, AppState, CmdResult, CommandError, GroundPoint};
+use pp_core::atmosphere::RefractionModel;
+use pp_viewfinder::terrain3d::{terrain_mesh, TerrainMeshOptions};
+use serde::Deserialize;
+use tauri::Manager;
+
+/// Anfrage des Geländegitters.
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TerrainMeshRequest {
+    camera: GroundPoint,
+    radius_m: Option<f64>,
+    rings: Option<usize>,
+    azimuth_steps: Option<usize>,
+    refraction: Option<RefractionModel>,
+}
+
+/// Geländegitter als Binärantwort (alles little-endian): `u32` Ringe, `u32` Azimutschritte, `u32` Ecken ohne Daten,
+/// `f32` Kamerahöhe [m], dann Ringe × `f32` horizontaler Abstand [m], dann Ringe · Schritte · 3 `f32` (Ost, oben, Nord)
+/// relativ zur Kamera; `NaN` = keine Höhendaten.
+#[tauri::command]
+pub async fn terrain_mesh_3d(app: tauri::AppHandle, request: TerrainMeshRequest) -> CmdResult<tauri::ipc::Response> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<AppState>();
+        let dem = dem_read(&state)?;
+        let set = dem.set();
+        let camera = on_ground(set, request.camera)?;
+        let defaults = TerrainMeshOptions::default();
+        let k = request
+            .refraction
+            .unwrap_or_default()
+            .validate()?
+            .atmosphere()
+            .terrain_k;
+        let options = TerrainMeshOptions {
+            radius_m: request.radius_m.unwrap_or(defaults.radius_m),
+            rings: request.rings.unwrap_or(defaults.rings),
+            azimuth_steps: request.azimuth_steps.unwrap_or(defaults.azimuth_steps),
+            refraction_k: k,
+        };
+        let mesh = terrain_mesh(&camera, set, options)?;
+        let mut out = Vec::with_capacity(16 + 4 * (mesh.rings + mesh.positions.len()));
+        out.extend_from_slice(&(mesh.rings as u32).to_le_bytes());
+        out.extend_from_slice(&(mesh.azimuth_steps as u32).to_le_bytes());
+        out.extend_from_slice(&(mesh.missing as u32).to_le_bytes());
+        out.extend_from_slice(&(camera.height.meters as f32).to_le_bytes());
+        for d in &mesh.ring_distance_m {
+            out.extend_from_slice(&(*d as f32).to_le_bytes());
+        }
+        for v in &mesh.positions {
+            out.extend_from_slice(&v.to_le_bytes());
+        }
+        Ok(tauri::ipc::Response::new(out))
+    })
+    .await
+    .map_err(|e| CommandError::new("E_INTERNAL", e.to_string()))?
+}

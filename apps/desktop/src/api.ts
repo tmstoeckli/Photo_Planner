@@ -6,6 +6,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { CameraRig, EquipmentProfile, PhotoCalcSettings, RefractionModel, SearchQuery, type PhotoExif } from "@photoplanner/contracts";
 import type { PhotoCalcReport } from "./photoCalc.ts";
 import type { BBox } from "./offline.ts";
+import { parseTerrainMesh, type TerrainMesh } from "./terrain3d.ts";
 
 export { RefractionModel };
 /** Standardatmosphäre (k = 0,13; 1010 hPa; 10 °C) – wie P1. */
@@ -1180,6 +1181,22 @@ export interface CalibrationRequest {
   refraction?: RefractionModel;
   landmarks: CalibrationLandmarkInput[];
 }
+
+/** Anfrage des Geländegitters der 3D-Szene (VIS-003). */
+export interface TerrainMeshRequest {
+  camera: GroundPoint;
+  radiusM?: number;
+  rings?: number;
+  azimuthSteps?: number;
+  refraction?: RefractionModel;
+}
+/** Geländegitter um den Standort für die 3D-Szene; Lagen aus derselben Richtungsrechnung wie der Sucher. */
+export const terrainMesh = async (request: TerrainMeshRequest): Promise<TerrainMesh> =>
+  parseTerrainMesh(
+    await invoke<ArrayBuffer>("terrain_mesh_3d", {
+      request: { ...request, refraction: RefractionModel.parse(request.refraction ?? STANDARD_REFRACTION) },
+    }),
+  );
 
 /** Bytes eines Fotos (JPEG, PNG, WebP) zur Anzeige. */
 export const photoImage = (path: string) => invoke<ArrayBuffer>("photo_image", { path });

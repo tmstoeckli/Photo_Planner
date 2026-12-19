@@ -16,6 +16,7 @@ pub mod obstacles;
 pub mod planets;
 pub mod sky;
 pub mod skyobjects;
+pub mod terrain3d;
 
 pub use events::{day_events, BodyEvents, DayEvents, TerrainContact};
 

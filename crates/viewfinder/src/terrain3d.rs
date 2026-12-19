@@ -1,0 +1,318 @@
+//! Geländegitter für die 3D-Szene (VIS-003, P5 Etappe 2, ADR-0038).
+//!
+//! Das Gitter liegt in Polarform um den Standort: Ringe mit wachsendem Abstand (nah fein, fern grob) mal gleich grosse
+//! Azimutschritte. Jede Ecke wird mit derselben Richtungsrechnung wie im Sucher ([`crate::direction_to`]) in
+//! Azimut, scheinbare Höhe und Schrägdistanz umgesetzt und daraus in einen kartesischen Rahmen um die Kamera
+//! gelegt. Damit verwenden 3D-Szene (Foto- und Präzisionsmodus) und 2D-Sucher dieselben Koordinaten.
+
+use crate::direction_to;
+use pp_core::coords::{GeodeticPosition, Height};
+use pp_core::{CoreError, CoreResult};
+use pp_geo::ElevationModel;
+use serde::{Deserialize, Serialize};
+
+/// Mittlerer Erdradius [m] für die Verschiebung der Gitterpunkte (nur Probenlage; die Richtung rechnet der Kern genau).
+const EARTH_RADIUS_M: f64 = 6_371_008.8;
+/// Kleinster Ringabstand [m].
+pub const NEAREST_RING_M: f64 = 40.0;
+/// Grenzen der Gittergrösse.
+pub const MAX_RINGS: usize = 200;
+/// Grenzen der Azimutschritte.
+pub const MAX_AZIMUTH_STEPS: usize = 1440;
+/// Grösster Radius [m].
+pub const MAX_RADIUS_M: f64 = 100_000.0;
+
+/// Wahl des Gitters.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TerrainMeshOptions {
+    /// Radius [m], 1000 bis 100000.
+    pub radius_m: f64,
+    /// Anzahl Ringe (4 bis 200).
+    pub rings: usize,
+    /// Anzahl Azimutschritte (12 bis 1440).
+    pub azimuth_steps: usize,
+    /// Refraktionskoeffizient des Geländes (wie im Sucher).
+    pub refraction_k: f64,
+}
+
+impl Default for TerrainMeshOptions {
+    fn default() -> Self {
+        Self {
+            radius_m: 20_000.0,
+            rings: 96,
+            azimuth_steps: 576,
+            refraction_k: 0.13,
+        }
+    }
+}
+
+/// Geländegitter. Ecke `(ring, schritt)` steht bei `positions[3 · (ring · azimuth_steps + schritt)..][..3]`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct TerrainMesh {
+    /// Anzahl Ringe.
+    pub rings: usize,
+    /// Anzahl Azimutschritte (der letzte schliesst an den ersten an).
+    pub azimuth_steps: usize,
+    /// Horizontale Abstände der Ringe [m].
+    pub ring_distance_m: Vec<f64>,
+    /// Lagen als (Ost, oben, Nord) [m] relativ zur Kamera, im Rahmen der scheinbaren Richtung; `NaN` = keine Höhendaten.
+    pub positions: Vec<f32>,
+    /// Anzahl Ecken ohne Höhendaten.
+    pub missing: usize,
+}
+
+/// Abstand des Rings `i` von `n` (geometrisch von [`NEAREST_RING_M`] bis `radius_m`).
+fn ring_distance(i: usize, n: usize, radius_m: f64) -> f64 {
+    let t = i as f64 / (n - 1) as f64;
+    NEAREST_RING_M * (radius_m / NEAREST_RING_M).powf(t)
+}
+
+/// Baut das Gitter um `camera`.
+pub fn terrain_mesh(
+    camera: &GeodeticPosition,
+    dem: &dyn ElevationModel,
+    options: TerrainMeshOptions,
+) -> CoreResult<TerrainMesh> {
+    let bad = |field: &'static str, reason: &'static str| CoreError::ValueOutOfRange { field, reason };
+    if !options.radius_m.is_finite() || !(1_000.0..=MAX_RADIUS_M).contains(&options.radius_m) {
+        return Err(bad("radiusM", "zulässig: 1000 m bis 100000 m"));
+    }
+    if !(4..=MAX_RINGS).contains(&options.rings) {
+        return Err(bad("rings", "zulässig: 4 bis 200"));
+    }
+    if !(12..=MAX_AZIMUTH_STEPS).contains(&options.azimuth_steps) {
+        return Err(bad("azimuthSteps", "zulässig: 12 bis 1440"));
+    }
+    if !options.refraction_k.is_finite() || !(-1.0..=1.0).contains(&options.refraction_k) {
+        return Err(bad("refractionK", "zulässig: −1 bis 1"));
+    }
+    let lat0 = camera.latitude().degrees();
+    let lon0 = camera.longitude().degrees();
+    let cos_lat = lat0.to_radians().cos().max(1e-6);
+    let reference = dem.vertical_reference();
+
+    let ring_distance_m: Vec<f64> = (0..options.rings)
+        .map(|i| ring_distance(i, options.rings, options.radius_m))
+        .collect();
+    let mut positions = Vec::with_capacity(options.rings * options.azimuth_steps * 3);
+    let mut missing = 0;
+    for &d in &ring_distance_m {
+        for j in 0..options.azimuth_steps {
+            let az = 360.0 * j as f64 / options.azimuth_steps as f64;
+            let (s, c) = az.to_radians().sin_cos();
+            let lat = lat0 + (d * c / EARTH_RADIUS_M).to_degrees();
+            let lon = lon0 + (d * s / (EARTH_RADIUS_M * cos_lat)).to_degrees();
+            match dem.elevation_m(lat, lon)? {
+                Some(h) => {
+                    let p = GeodeticPosition::from_degrees(lat, lon, Height::new(h, reference)?)?;
+                    let (az_t, el_t, range) = direction_to(camera, &p, options.refraction_k);
+                    let (sa, ca) = az_t.to_radians().sin_cos();
+                    let (se, ce) = el_t.to_radians().sin_cos();
+                    positions.push((range * ce * sa) as f32);
+                    positions.push((range * se) as f32);
+                    positions.push((range * ce * ca) as f32);
+                }
+                None => {
+                    missing += 1;
+                    positions.extend([f32::NAN; 3]);
+                }
+            }
+        }
+    }
+    Ok(TerrainMesh {
+        rings: options.rings,
+        azimuth_steps: options.azimuth_steps,
+        ring_distance_m,
+        positions,
+        missing,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use pp_core::coords::VerticalReference;
+    use pp_core::provenance::DataSourceRef;
+
+    /// Ebene auf konstanter Höhe, ausser einem Streifen nördlich von 46,55° (Berg) und einem Loch im Osten.
+    struct Synthetic;
+    impl ElevationModel for Synthetic {
+        fn elevation_m(&self, lat: f64, lon: f64) -> CoreResult<Option<f64>> {
+            if lon > 8.2 {
+                return Ok(None);
+            }
+            Ok(Some(if lat > 46.55 { 1_500.0 } else { 500.0 }))
+        }
+        fn vertical_reference(&self) -> VerticalReference {
+            VerticalReference::EllipsoidWgs84
+        }
+        fn ground_spacing_m(&self) -> f64 {
+            30.0
+        }
+        fn source(&self) -> DataSourceRef {
+            DataSourceRef {
+                id: "synthetic-test-data".into(),
+                version: "terrain3d".into(),
+            }
+        }
+    }
+
+    fn camera() -> GeodeticPosition {
+        GeodeticPosition::from_degrees(
+            46.5,
+            8.0,
+            Height::new(502.0, VerticalReference::EllipsoidWgs84).unwrap(),
+        )
+        .unwrap()
+    }
+
+    fn vertex(m: &TerrainMesh, ring: usize, step: usize) -> [f32; 3] {
+        let i = 3 * (ring * m.azimuth_steps + step);
+        [m.positions[i], m.positions[i + 1], m.positions[i + 2]]
+    }
+
+    #[test]
+    fn rings_are_geometric_from_the_nearest_to_the_radius() {
+        let m = terrain_mesh(
+            &camera(),
+            &Synthetic,
+            TerrainMeshOptions {
+                radius_m: 10_000.0,
+                rings: 40,
+                azimuth_steps: 72,
+                refraction_k: 0.13,
+            },
+        )
+        .unwrap();
+        assert!((m.ring_distance_m[0] - NEAREST_RING_M).abs() < 1e-9);
+        assert!((m.ring_distance_m[39] - 10_000.0).abs() < 1e-6);
+        let ratio = m.ring_distance_m[1] / m.ring_distance_m[0];
+        assert!((m.ring_distance_m[20] / m.ring_distance_m[19] - ratio).abs() < 1e-9);
+    }
+
+    /// Jede Ecke liegt genau dort, wo der Sucher die Richtung rechnet: Azimut, scheinbare Höhe und Distanz stimmen.
+    #[test]
+    fn vertices_follow_the_viewfinder_directions() {
+        let opt = TerrainMeshOptions {
+            radius_m: 8_000.0,
+            rings: 30,
+            azimuth_steps: 72,
+            refraction_k: 0.13,
+        };
+        let m = terrain_mesh(&camera(), &Synthetic, opt).unwrap();
+        // Schritt 18 = 90° (Ost, Gelände unverändert 500 m), Ring 20.
+        let v = vertex(&m, 20, 18);
+        let (az, el) = (
+            f64::from(v[0]).atan2(f64::from(v[2])).to_degrees(),
+            f64::from(v[1])
+                .atan2(f64::from(v[0]).hypot(f64::from(v[2])))
+                .to_degrees(),
+        );
+        let d = m.ring_distance_m[20];
+        let p = GeodeticPosition::from_degrees(
+            46.5 + 0.0,
+            8.0 + (d / (EARTH_RADIUS_M * 46.5_f64.to_radians().cos())).to_degrees(),
+            Height::new(500.0, VerticalReference::EllipsoidWgs84).unwrap(),
+        )
+        .unwrap();
+        let (az2, el2, _) = direction_to(&camera(), &p, 0.13);
+        assert!((az - az2).abs() < 1e-3, "{az} {az2}");
+        assert!((el - el2).abs() < 1e-3, "{el} {el2}");
+        // Ebene unter der Kamera (2 m tiefer) sinkt mit der Erdkrümmung: Höhenwinkel < 0.
+        assert!(el < 0.0);
+    }
+
+    /// Der Berg im Norden (1000 m über der Ebene) erscheint dort, nicht anderswo, und ragt über den Horizont.
+    #[test]
+    fn the_mountain_stands_where_the_terrain_is() {
+        let m = terrain_mesh(
+            &camera(),
+            &Synthetic,
+            TerrainMeshOptions {
+                radius_m: 20_000.0,
+                rings: 60,
+                azimuth_steps: 360,
+                refraction_k: 0.13,
+            },
+        )
+        .unwrap();
+        // Ring in rund 15 km: Norden (Schritt 0) liegt im Berg, Süden (Schritt 180) nicht.
+        let ring = (0..m.rings)
+            .min_by(|&a, &b| {
+                (m.ring_distance_m[a] - 15_000.0)
+                    .abs()
+                    .total_cmp(&(m.ring_distance_m[b] - 15_000.0).abs())
+            })
+            .unwrap();
+        let north = vertex(&m, ring, 0);
+        let south = vertex(&m, ring, 180);
+        assert!(north[1] > 800.0, "{north:?}");
+        assert!(south[1] < 0.0, "{south:?}");
+        assert!(north[2] > 14_000.0 && north[0].abs() < 50.0);
+        assert!(south[2] < -14_000.0);
+    }
+
+    #[test]
+    fn missing_data_gives_nan_and_is_counted() {
+        let m = terrain_mesh(
+            &camera(),
+            &Synthetic,
+            TerrainMeshOptions {
+                radius_m: 30_000.0,
+                rings: 50,
+                azimuth_steps: 120,
+                refraction_k: 0.13,
+            },
+        )
+        .unwrap();
+        assert!(m.missing > 0);
+        let east_far = vertex(&m, 49, 30);
+        assert!(east_far[0].is_nan() && east_far[1].is_nan() && east_far[2].is_nan());
+        let nan = m.positions.iter().filter(|v| v.is_nan()).count();
+        assert_eq!(nan, 3 * m.missing);
+    }
+
+    #[test]
+    fn refraction_raises_far_vertices() {
+        let flat = |k| {
+            terrain_mesh(
+                &camera(),
+                &Synthetic,
+                TerrainMeshOptions {
+                    radius_m: 20_000.0,
+                    rings: 20,
+                    azimuth_steps: 24,
+                    refraction_k: k,
+                },
+            )
+            .unwrap()
+        };
+        let (a, b) = (flat(0.0), flat(0.13));
+        assert!(vertex(&b, 19, 12)[1] > vertex(&a, 19, 12)[1]);
+    }
+
+    #[test]
+    fn rejects_out_of_range_options() {
+        let cam = camera();
+        let ok = TerrainMeshOptions::default();
+        for bad in [
+            TerrainMeshOptions { radius_m: 500.0, ..ok },
+            TerrainMeshOptions {
+                radius_m: f64::NAN,
+                ..ok
+            },
+            TerrainMeshOptions { rings: 3, ..ok },
+            TerrainMeshOptions {
+                azimuth_steps: 5000,
+                ..ok
+            },
+            TerrainMeshOptions {
+                refraction_k: 2.0,
+                ..ok
+            },
+        ] {
+            assert!(terrain_mesh(&cam, &Synthetic, bad).is_err());
+        }
+    }
+}

@@ -8,7 +8,7 @@ Exit-Kriterium P5 laut Pflichtenheft: **plattformspezifische Abnahme und Sicherh
 | ID | Thema | Abnahmekriterium (Pflichtenheft) | Stand |
 |---|---|---|---|
 | VIS-005 | Foto-Overlay und Kalibrierung: Import eigener Bilder, EXIF, Landmarken, Registrierung, Overlay, Abweichungen in Pixeln/Grad | mindestens drei nicht kollineare Referenzpunkte erlauben prüfbare Kalibrierung; Fehler wird angezeigt | **Etappe 1 umgesetzt** ([Bericht](p5-etappe1-bericht.md)) |
-| VIS-003 | 3D-Szenen und Licht | Präzisions- und Fotomodus getrennt | offen; **ADR-03 (CesiumJS oder Three.js) vorher entscheiden** |
+| VIS-003 | 3D-Szenen und Licht | Präzisions- und Fotomodus verwenden dieselben Koordinaten und Ephemeriden | **Etappe 2 teilweise umgesetzt** (Relief und Licht, [Bericht](p5-etappe2-bericht.md)); Texturen, Atmosphäre, Kamerafahrten offen |
 | SEC-002 | Plugins mit ausdrücklichen Berechtigungen | – | offen |
 | SRCH-005 / AI-001 | Natürlichsprachliche Planung, Hybrid-KI (KI erfindet keine Ephemeriden) | – | offen; ADR-08 vorher; Schlüsselablage aus P4 vorhanden |
 | VIS-006 | Mobile AR | Sensorgenauigkeit, Landmarken-Kalibrierung | offen; **ADR-07**; Android zuerst, iOS erst mit Mac |
@@ -22,12 +22,14 @@ Exit-Kriterium P5 laut Pflichtenheft: **plattformspezifische Abnahme und Sicherh
 | Mobile AR (VIS-006) | **zuletzt, Android zuerst**; iOS wird zurückgestellt, bis ein Mac zur Verfügung steht |
 | Landmarken im Foto | **im Foto anklicken, Gipfel aus den Kartenpaketen wählen** (oder Koordinaten eingeben) |
 
+Entscheide vom 2026-12-19 zu Etappe 2: **Three.js** (ADR-03), Umfang **Relief und Licht**.
+
 ## 3. Etappenplan
 
 | Etappe | Inhalt | Vorab nötig |
 |---|---|---|
 | 1 | VIS-005 Foto-Overlay und Kalibrierung | – (ADR-0037) |
-| 2 | VIS-003 3D-Szene | Entscheid ADR-03; neue Bibliothek nur mit Freigabe |
+| 2 | VIS-003 3D-Szene: Relief und Licht (Three.js, ADR-0038) | erledigt; Folgeetappe Texturen/Atmosphäre/Kamerafahrten offen |
 | 3 | SEC-002 Plugins | Berechtigungsmodell (ADR) |
 | 4 | SRCH-005 und AI-001 | ADR-08; Anbieter und Schlüssel nur mit Freigabe |
 | 5 | VIS-006 Mobile AR (Android) | ADR-07; Android-Toolchain, Freigabe |
