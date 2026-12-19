@@ -207,3 +207,104 @@ export function toSearchJob(q: SearchQuery, id: string, label: string, state: Se
     checkpoint: null,
   };
 }
+
+/** Absicht der KI (SRCH-005), schon vom Kern geprüft; hier nur die Zuordnung ins Formular. */
+export interface IntentLike {
+  mode: SearchForm["mode"] | null;
+  body: SearchForm["body"] | null;
+  target: string | null;
+  startDate: string | null;
+  endDate: string | null;
+  composition: Exclude<CompositionId, "CUSTOM"> | null;
+  minIlluminationPct: number | null;
+  sunRange: Exclude<SunRangeId, "CUSTOM"> | null;
+  distanceMinKm: number | null;
+  distanceMaxKm: number | null;
+  clearInBand: boolean | null;
+  fitInFrame: boolean | null;
+  maxResults: number | null;
+}
+
+const MODE_TEXT = { DATES: "Termine am Standort", LOCATIONS: "Standorte im Gebiet" } as const;
+const BODY_TEXT = { moon: "Mond", sun: "Sonne" } as const;
+const ymd = (s: string) => s.split("-").reverse().join(".");
+
+/**
+ * Überträgt die Absicht in das Formular und nennt jede Änderung als Satz, damit die Interpretation zur Korrektur sichtbar ist.
+ * Was die KI nicht gesagt hat, bleibt unverändert; ein Ziel ausserhalb der Liste wird nicht gesetzt.
+ */
+export function applyIntent(
+  form: SearchForm,
+  intent: IntentLike,
+  targets: { id: string; label: string }[],
+): { form: SearchForm; applied: string[]; notes: string[] } {
+  const next: SearchForm = { ...form };
+  const applied: string[] = [];
+  const notes: string[] = [];
+  if (intent.mode) {
+    next.mode = intent.mode;
+    applied.push(`Suche: ${MODE_TEXT[intent.mode]}`);
+  }
+  if (intent.body) {
+    next.body = intent.body;
+    if (intent.body === "sun") next.minIlluminationPct = null;
+    applied.push(`Körper: ${BODY_TEXT[intent.body]}`);
+  }
+  if (intent.target) {
+    const wanted = intent.target.toLowerCase();
+    const hit = targets.find((t) => t.label.toLowerCase() === wanted) ?? targets.find((t) => t.label.toLowerCase().includes(wanted));
+    if (hit) {
+      next.targetId = hit.id;
+      applied.push(`Ziel: ${hit.label}`);
+    } else notes.push(`Ziel «${intent.target}» gibt es im Projekt nicht; bitte selbst wählen.`);
+  }
+  let start = intent.startDate ?? form.startDate;
+  let end = intent.endDate ?? form.endDate;
+  if (end < start) {
+    notes.push(`Zeitraum ${ymd(start)} bis ${ymd(end)} ergibt keinen Sinn; die Daten wurden nicht übernommen.`);
+    start = form.startDate;
+    end = form.endDate;
+  } else if (intent.startDate || intent.endDate) {
+    next.startDate = start;
+    next.endDate = end;
+    applied.push(`Zeitraum: ${ymd(start)} bis ${ymd(end)}`);
+  }
+  if (intent.composition) {
+    next.composition = intent.composition;
+    next.horizontal = COMPOSITIONS[intent.composition].horizontal;
+    next.vertical = COMPOSITIONS[intent.composition].vertical;
+    applied.push(`Komposition: ${COMPOSITIONS[intent.composition].label}`);
+  }
+  if (intent.minIlluminationPct !== null) {
+    if (next.body === "moon") {
+      next.minIlluminationPct = intent.minIlluminationPct;
+      applied.push(`Mondbeleuchtung mindestens ${intent.minIlluminationPct} %`);
+    } else notes.push("Mindestbeleuchtung gilt nur für den Mond und wurde nicht übernommen.");
+  }
+  if (intent.sunRange) {
+    next.sunRange = intent.sunRange;
+    applied.push(`Sonnenstand: ${SUN_RANGES[intent.sunRange].label}`);
+  }
+  if (intent.distanceMinKm !== null || intent.distanceMaxKm !== null) {
+    if (intent.distanceMinKm !== null) next.distanceMinKm = intent.distanceMinKm;
+    if (intent.distanceMaxKm !== null) next.distanceMaxKm = intent.distanceMaxKm;
+    if (next.distanceMinKm !== null && next.distanceMaxKm !== null && next.distanceMinKm > next.distanceMaxKm) {
+      next.distanceMinKm = form.distanceMinKm;
+      next.distanceMaxKm = form.distanceMaxKm;
+      notes.push("Entfernung widerspricht der bisherigen Eingabe und wurde nicht übernommen.");
+    } else applied.push(`Entfernung: ${next.distanceMinKm ?? 0} bis ${next.distanceMaxKm ?? "…"} km`);
+  }
+  if (intent.clearInBand !== null) {
+    next.clearInBand = intent.clearInBand;
+    applied.push(`Freie Sicht im Band: ${intent.clearInBand ? "ja" : "nein"}`);
+  }
+  if (intent.fitInFrame !== null) {
+    next.fitInFrame = intent.fitInFrame;
+    applied.push(`Scheibe muss ins Bild passen: ${intent.fitInFrame ? "ja" : "nein"}`);
+  }
+  if (intent.maxResults !== null) {
+    next.maxResults = intent.maxResults;
+    applied.push(`Höchstens ${intent.maxResults} Ergebnisse`);
+  }
+  return { form: next, applied, notes };
+}

@@ -69,6 +69,10 @@ Desktop-Shell (`apps/desktop/src-tauri`):
 | `E_PLUGIN_TRAPPED` | Plugin: ist beim Aufruf abgestürzt; das Projekt ist unberührt |
 | `E_PLUGIN_LIMIT` | Plugin: Rechenzeit oder Speicher ausgeschöpft; abgebrochen |
 | `E_PLUGIN_RESPONSE` | Plugin: Antwort hat nicht die vereinbarte Form oder Werte ausserhalb des Bereichs; wird nicht angezeigt |
+| `E_AI_ENDPOINT` | KI (SRCH-005): Adresse des Modellservers ist ungültig oder nicht der eigene Rechner |
+| `E_AI_UNREACHABLE` | KI: Modellserver nicht erreichbar oder meldet einen Fehler (z. B. Modell nicht gefunden) |
+| `E_AI_RESPONSE` | KI: Antwort des Modellservers oder der KI hat nicht die vereinbarte Form (kein JSON-Objekt); es wird nichts geraten |
+| `E_AI_INPUT` | KI: Wunsch leer oder länger als 500 Zeichen, oder kein Modell gewählt |
 | `E_PLUGIN_ERROR` | Plugin: meldet selbst einen Fehler (Code und Text des Plugins stehen in der Meldung) |
 | `E_PLUGIN_PERMISSION` | Plugin: Aktion ohne Berechtigung (Host nicht angefragt, falsche Providerart) |
 | `E_PLUGIN_DISABLED` | Plugin: ist ausgeschaltet |

@@ -10,9 +10,9 @@ Nicht erneut am Code geprüft. «Freigabe» heisst: braucht vor Beginn eine ausd
 | VIS-003 | 3D-Szenen und Licht | **Relief und Licht umgesetzt (2026-12-19)**, [Bericht](p5-etappe2-bericht.md); offen: Satellitentextur, Atmosphäre, Kamerafahrten und Wege, Gelände-LOD, Hindernisse in 3D |
 | VIS-005 | Foto-Overlay und Kalibrierung | **Etappe 1 umgesetzt (2026-12-19)**, [Bericht](p5-etappe1-bericht.md); offen: Speichern im Projekt, Ausrichtung in die Planung übernehmen |
 | VIS-006 | Mobile AR | braucht mobile Plattformen, Sensorgenauigkeit, Landmarken-Kalibrierung |
-| SRCH-005 | Natürlichsprachliche Planung | Hybrid-KI; KI darf keine Ephemeriden erfinden |
+| SRCH-005 | Natürlichsprachliche Planung | **Wunsch → Suchfilter mit lokalem Modell umgesetzt**, [Bericht 7](p5-etappe7-bericht.md); KI liefert keine Ephemeriden; offen: Online-Anbieter |
 | SEC-002 | Plugins | **Katalog und Wetter umgesetzt, in Himmelssuche und Wetterbereich eingebunden (2026-12-19)**, [Bericht 3](p5-etappe3-bericht.md), [Bericht 4](p5-etappe4-bericht.md); Karten- und Rechner-Provider umgesetzt ([Bericht 6](p5-etappe6-bericht.md)); offen: Signatur/Vertrieb |
-| AI-001 | Hybrid-KI | Schlüsselablage aus P4 Etappe 4 vorhanden |
+| AI-001 | Hybrid-KI | lokaler Teil (Intent-Parsing) umgesetzt; offen: Erklärungen, Online-Modelle mit Kosten- und Datenschutzkontrolle (Schlüsselablage aus P4 vorhanden) |
 
 Exit-Kriterium P5: plattformspezifische Abnahme und Sicherheitsprüfung.
 

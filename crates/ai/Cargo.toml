@@ -1,0 +1,14 @@
+[package]
+name = "pp-ai"
+description = "PhotoPlanner Pro – KI-Assistent (SRCH-005, AI-001): lokaler Modellserver, Wunsch in Suchfilter übersetzen, Antwort prüfen"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[lints]
+workspace = true

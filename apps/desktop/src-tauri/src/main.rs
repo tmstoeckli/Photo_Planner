@@ -7,6 +7,7 @@
 // Unter Windows im Release kein zusätzliches Konsolenfenster.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod ai;
 mod backup;
 mod data;
 mod dem_store;
@@ -1119,6 +1120,8 @@ fn main() {
             plugins::plugin_grant_network,
             plugins::plugin_catalog_search,
             plugins::plugin_weather_forecast,
+            ai::ai_list_models,
+            ai::ai_interpret_search,
             plugins::plugin_grant_planning,
             plugins::plugin_map_features,
             plugins::plugin_calculate,

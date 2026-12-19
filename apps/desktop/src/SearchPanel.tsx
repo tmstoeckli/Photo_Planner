@@ -9,6 +9,7 @@ import { COMPOSITIONS, DEFAULT_WEIGHTS, SUN_RANGES, type CompositionId, type Sea
 import { utcToLocalSeconds } from "./timeline.ts";
 import { ExportButtons } from "./ExchangePanel.tsx";
 import { searchCalendar, searchTable } from "./exchange.ts";
+import { AiWish } from "./AiWish.tsx";
 
 const fmt = (v: number, d = 2) => v.toLocaleString("de-CH", { minimumFractionDigits: d, maximumFractionDigits: d });
 const local = (utc: string) => {
@@ -95,6 +96,7 @@ export function SearchPanel(p: Props) {
         Rückwärtssuche (UC-01)
       </h2>
       <div className="search-form">
+        <AiWish form={f} onChange={p.onChange} targets={p.targets} />
         <fieldset>
           <legend>Was wird gesucht?</legend>
           <div className="row" role="radiogroup" aria-label="Suchmodus">

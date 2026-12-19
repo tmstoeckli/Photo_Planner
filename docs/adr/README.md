@@ -49,6 +49,7 @@ fachlichen und technischen Freigabe durch den Auftraggeber (Masterprompt §3, Ra
 | [0039](0039-plugins-webassembly.md) | Plugins (SEC-002): WebAssembly-Module (wasmtime) mit Manifest, Berechtigungen nur nach Freigabe, Treibstoff- und Speichergrenzen, frische Instanz je Aufruf, Antwortprüfung durch den Host; Katalog und Wetter | **Angenommen** (P5 Etappe 3) |
 | [0040](0040-weitere-geloeste-fenster.md) | Weitere gelöste Fenster: 3D-Szene, Foto-Overlay, Wetter, Karte (P5 Mehrmonitor); Klarstellung zu den Rechten gelöster Fenster | **Angenommen** (P5 Etappe 5) |
 | [0041](0041-plugins-karte-rechner.md) | Plugins: Karten- und Rechner-Provider; Berechtigung «Planungswerte» nur nach Freigabe (SEC-002, P5 Etappe 6) | **Angenommen** (P5 Etappe 6) |
+| [0042](0042-ki-lokal-wunsch-zu-suchfiltern.md) | KI-Assistent: lokales Modell übersetzt Wünsche in Suchfilter, KI liefert keine Astronomie (SRCH-005, AI-001, ADR-08; P5 Etappe 7) | **Angenommen** (P5 Etappe 7) |
 | ADR-01 (Konzept) | Desktop-/Mobile-Shell (Tauri 2 oder Alternative) | **Entschieden → [ADR-0008](0008-desktop-shell-tauri.md)** (Mobile offen) | Gate A |
 | ADR-02 (Konzept) | Astronomiebibliothek, Ephemeriden, Zeitskalen-Präzision | **Entschieden → [ADR-0007](0007-astronomiebibliothek.md)** | Gate B |
 | ADR-03 (Konzept) | CesiumJS vs. Three.js, Offline-Terrain | **P1: 2D → [ADR-0009](0009-sucher-2d.md)**; 3D offen | vor P5 |
@@ -56,7 +57,7 @@ fachlichen und technischen Freigabe durch den Auftraggeber (Masterprompt §3, Ra
 | ADR-05 (Konzept) | Numerische Toleranzmatrix, Referenzhardware | **Freigegeben 2026-12-15** – [toleranzmatrix.md](../toleranzmatrix.md) | Abnahme P1 |
 | ADR-06 (Konzept) | Sync-Protokoll und Konfliktstrategie | Offen | vor P4 |
 | ADR-07 (Konzept) | Mobile AR-Bridge | Offen | vor P5 |
-| ADR-08 (Konzept) | Lokales KI-Modell / Online-Provider | Offen | vor P5 |
+| ADR-08 (Konzept) | Lokales KI-Modell / Online-Provider | **Lokal gewählt** → [ADR-0042](0042-ki-lokal-wunsch-zu-suchfiltern.md); Online-Anbieter offen | vor P5 |
 
 ## ADR-02 Kandidaten (historisch)
 

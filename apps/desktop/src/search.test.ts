@@ -1,7 +1,7 @@
 import { SearchJob, SearchQuery } from "@photoplanner/contracts";
 import { describe, expect, it } from "vitest";
 import { defaultRig, fromProjectJson, newPlan, toProjectJson } from "./project.ts";
-import { buildQuery, defaultForm, formFromQuery, toSearchJob, type QueryContext } from "./search.ts";
+import { applyIntent, buildQuery, defaultForm, formFromQuery, SUN_RANGES, toSearchJob, type IntentLike, type QueryContext } from "./search.ts";
 
 const eiger = { id: "t1", latitudeDeg: 46.5776, longitudeDeg: 8.0053, groundM: 3953 };
 const ctx = (over: Partial<QueryContext> = {}): QueryContext => ({
@@ -72,5 +72,97 @@ describe("Suchauftrag im Projekt", () => {
     const again = JSON.parse(toProjectJson({ ...loaded, searchJob: { ...job, state: "CANCELLED" } })) as { searchJobs: SearchJob[] };
     expect(again.searchJobs).toHaveLength(1);
     expect(again.searchJobs[0]?.state).toBe("CANCELLED");
+  });
+});
+
+describe("applyIntent (SRCH-005)", () => {
+  const targets = [
+    { id: "t1", label: "Eiger" },
+    { id: "t2", label: "Jungfrau" },
+  ];
+  const none: IntentLike = {
+    mode: null,
+    body: null,
+    target: null,
+    startDate: null,
+    endDate: null,
+    composition: null,
+    minIlluminationPct: null,
+    sunRange: null,
+    distanceMinKm: null,
+    distanceMaxKm: null,
+    clearInBand: null,
+    fitInFrame: null,
+    maxResults: null,
+  };
+  const base = defaultForm("2026-12-19");
+
+  it("leaves everything unchanged when the AI said nothing", () => {
+    const r = applyIntent(base, none, targets);
+    expect(r.form).toEqual(base);
+    expect(r.applied).toEqual([]);
+  });
+
+  it("maps a full wish onto the form and names every change", () => {
+    const r = applyIntent(
+      base,
+      {
+        ...none,
+        mode: "DATES",
+        body: "moon",
+        target: "eiger",
+        startDate: "2027-01-01",
+        endDate: "2027-03-31",
+        composition: "ABOVE",
+        minIlluminationPct: 98,
+        sunRange: "BLUE",
+        distanceMinKm: 5,
+        distanceMaxKm: 30,
+        clearInBand: true,
+        maxResults: 20,
+      },
+      targets,
+    );
+    expect(r.form).toMatchObject({
+      targetId: "t1",
+      startDate: "2027-01-01",
+      endDate: "2027-03-31",
+      composition: "ABOVE",
+      vertical: 1.5,
+      minIlluminationPct: 98,
+      sunRange: "BLUE",
+      distanceMinKm: 5,
+      distanceMaxKm: 30,
+      clearInBand: true,
+      maxResults: 20,
+    });
+    expect(r.applied).toContain("Ziel: Eiger");
+    expect(r.applied).toContain("Zeitraum: 01.01.2027 bis 31.03.2027");
+    expect(r.applied).toHaveLength(10);
+    expect(r.notes).toEqual([]);
+  });
+
+  it("does not invent a target that is not in the project", () => {
+    const r = applyIntent(base, { ...none, target: "Matterhorn" }, targets);
+    expect(r.form.targetId).toBeNull();
+    expect(r.notes[0]).toContain("Matterhorn");
+  });
+
+  it("refuses contradicting dates, distances and moon-only fields for the sun", () => {
+    const dates = applyIntent(base, { ...none, startDate: "2030-01-01" }, targets);
+    expect(dates.form.startDate).toBe(base.startDate);
+    expect(dates.notes[0]).toContain("keinen Sinn");
+    const dist = applyIntent({ ...base, distanceMaxKm: 10 }, { ...none, distanceMinKm: 40 }, targets);
+    expect(dist.form.distanceMinKm).toBeNull();
+    expect(dist.notes[0]).toContain("widerspricht");
+    const sun = applyIntent(base, { ...none, body: "sun", minIlluminationPct: 90 }, targets);
+    expect(sun.form.minIlluminationPct).toBeNull();
+    expect(sun.notes[0]).toContain("nur für den Mond");
+  });
+
+  it("produces a form that still builds a valid query", () => {
+    const r = applyIntent(base, { ...none, body: "moon", target: "Jungfrau", sunRange: "NIGHT" }, targets);
+    expect(r.form.sunRange).toBe("NIGHT");
+    expect(SUN_RANGES[r.form.sunRange].range).toEqual([-90, -18]);
   });
 });

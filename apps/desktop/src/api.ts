@@ -1294,6 +1294,36 @@ export const pluginCatalogSearch = (id: string, query: string, limit = 50) =>
 export const pluginWeatherForecast = (id: string, latitudeDeg: number, longitudeDeg: number) =>
   invoke<PluginProvided<PluginWeatherSeries>>("plugin_weather_forecast", { id, latitudeDeg, longitudeDeg });
 
+/** Geprüfte Absicht der KI (SRCH-005): nur Felder der Suche, nur gültige Werte; Fehlendes bleibt leer. */
+export interface AiSearchIntent {
+  mode: "DATES" | "LOCATIONS" | null;
+  body: "moon" | "sun" | null;
+  target: string | null;
+  startDate: string | null;
+  endDate: string | null;
+  composition: "ON_TOP" | "CENTER" | "ABOVE" | null;
+  minIlluminationPct: number | null;
+  sunRange: "ANY" | "NIGHT" | "ASTRONOMICAL" | "NAUTICAL" | "BLUE" | "CIVIL" | "GOLDEN" | "DAY" | null;
+  distanceMinKm: number | null;
+  distanceMaxKm: number | null;
+  clearInBand: boolean | null;
+  fitInFrame: boolean | null;
+  maxResults: number | null;
+  unclear: string[];
+}
+/** Ergebnis der Interpretation: geprüfte Absicht samt dem, was verworfen oder ignoriert wurde. */
+export interface AiInterpretation {
+  intent: AiSearchIntent;
+  rejected: string[];
+  ignored: string[];
+  model: string;
+}
+/** Modelle des lokalen Modellservers (nur eigener Rechner). */
+export const aiListModels = (endpoint: string) => invoke<string[]>("ai_list_models", { endpoint });
+/** Wunsch in Worten → Suchfilter. Gesendet werden nur Wunsch, heutiges Datum und Namen der Ziele. */
+export const aiInterpretSearch = (endpoint: string, model: string, text: string, today: string, targetLabels: string[]) =>
+  invoke<AiInterpretation>("ai_interpret_search", { endpoint, model, text, today, targetLabels });
+
 /** Anfrage des Geländegitters der 3D-Szene (VIS-003). */
 export interface TerrainMeshRequest {
   camera: GroundPoint;

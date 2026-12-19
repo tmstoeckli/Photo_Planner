@@ -263,6 +263,9 @@ Etappen 2 bis 5 ebenfalls (App `target/p2/debug/photoplanner-desktop.exe`). Cope
 - **P5 Etappe 6 umgesetzt (Plugins: Karten- und Rechner-Provider, 2026-12-19):** Karten-Plugin (Objekte auf der Karte), Rechner-Plugin mit Eingabemaske und Planungswerten nur nach Freigabe,
   [ADR-0041](docs/adr/0041-plugins-karte-rechner.md) angenommen, Bericht [docs/p5-etappe6-bericht.md](docs/p5-etappe6-bericht.md); Handtest bestanden, Freigabe erteilt.
 
+- **P5 Etappe 7 umgesetzt (KI-Assistent, lokales Modell, 2026-12-19):** Wunsch in Worten → Suchfilter (SRCH-005), Antwort der KI wird geprüft, KI liefert keine Astronomie;
+  [ADR-0042](docs/adr/0042-ki-lokal-wunsch-zu-suchfiltern.md) angenommen, Bericht [docs/p5-etappe7-bericht.md](docs/p5-etappe7-bericht.md); Handtest bestanden, Freigabe erteilt.
+
 ## Einstieg
 - Überblick: [README.md](README.md) · Entscheidungen: [docs/adr](docs/adr/README.md)
 - Berichte: [docs/p0-bericht.md](docs/p0-bericht.md), [docs/bericht-adr02-t03.md](docs/bericht-adr02-t03.md)
