@@ -1,7 +1,7 @@
 /**
  * Plugins (SEC-002, ADR-0039): Anzeigehilfen. Geprüft wird im Kern; hier nur Texte und Formate.
  */
-import type { PluginInfo, PluginManifest } from "./api.ts";
+import type { PluginCatalogObject, PluginInfo, PluginManifest, PluginWeatherSeries, SkyHit } from "./api.ts";
 
 export const kindLabel = (kind: PluginManifest["kind"]) => (kind === "catalog" ? "Katalog" : "Wetter");
 
@@ -56,4 +56,55 @@ export function decText(deg: number): string {
 export function valueText(v: number | null | undefined, unit: string, digits = 1): string {
   if (v === null || v === undefined || !Number.isFinite(v)) return "–";
   return `${v.toLocaleString("de-CH", { minimumFractionDigits: digits, maximumFractionDigits: digits })} ${unit}`;
+}
+
+/** Name eines Plugin-Ziels in der Kennung und Anzeige (höchstens 120 Zeichen samt Zusatz). */
+const TARGET_NAME_MAX = 90;
+
+/**
+ * Kennung eines Himmelsziels aus einem Katalog-Plugin: `PLG <ra°>;<dec°>;<mag oder ->;<Name>`.
+ * Ort und Name stehen in der Kennung, das Ziel bleibt also ohne das Plugin auflösbar (Projekt, Ereignisfenster).
+ * `null`, wenn die Werte im Kern nicht angenommen würden (Bereiche wie dort geprüft).
+ */
+export function pluginTargetId(o: PluginCatalogObject, pluginName: string): string | null {
+  const name = `${o.name.trim().slice(0, TARGET_NAME_MAX)} (Plugin ${pluginName.trim().slice(0, 20)})`;
+  const mag = o.vmag === null || o.vmag === undefined ? "-" : String(o.vmag);
+  const valid =
+    Number.isFinite(o.raDeg) &&
+    o.raDeg >= 0 &&
+    o.raDeg < 360 &&
+    Number.isFinite(o.decDeg) &&
+    Math.abs(o.decDeg) <= 90 &&
+    (mag === "-" || (Number(mag) >= -30 && Number(mag) <= 40)) &&
+    o.name.trim().length > 0;
+  return valid ? `PLG ${o.raDeg};${o.decDeg};${mag};${name}` : null;
+}
+
+/** Suchtreffer für ein Plugin-Objekt (wie die Treffer der Himmelssuche). */
+export function pluginSkyHit(o: PluginCatalogObject, pluginName: string): SkyHit | null {
+  const id = pluginTargetId(o, pluginName);
+  if (id === null) return null;
+  return {
+    kind: "STAR",
+    id,
+    label: id.split(";").slice(3).join(";"),
+    mag: o.vmag ?? null,
+    constellation: null,
+    inCatalog: true,
+  };
+}
+
+/**
+ * Wert einer Plugin-Prognose zur Zeit `utcMs`: der letzte Punkt bis dahin, ohne Zwischenrechnung. Ausserhalb von
+ * Prognosebeginn und Gültigkeitsende (MET-004) oder ohne Punkt: `null`.
+ */
+export function pluginPointAt(series: PluginWeatherSeries, utcMs: number): PluginWeatherSeries["points"][number] | null {
+  const t = utcMs / 1000;
+  if (t < series.issuedUnix || t > series.validToUnix) return null;
+  let found: PluginWeatherSeries["points"][number] | null = null;
+  for (const p of series.points) {
+    if (p.timeUnix <= t) found = p;
+    else break;
+  }
+  return found;
 }

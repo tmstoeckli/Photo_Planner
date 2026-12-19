@@ -2105,3 +2105,7 @@ summary {
 .plugins .plugin-item h3 { margin: 0 0 0.3rem; font-size: 1rem; }
 .plugins .plugin-grants { border: 1px solid var(--border, #ccc); border-radius: 4px; margin: 0.4rem 0; display: grid; gap: 0.2rem; }
 .plugins .plugin-try { margin: 0.6rem 0; display: grid; gap: 0.4rem; justify-items: start; }
+
+/* Plugin-Treffer und Plugin-Prognosen (SEC-002, P5 Etappe 4) */
+.plugin-search { margin: 0.4rem 0; }
+.plugin-weather { margin: 0.6rem 0; }

@@ -9,7 +9,7 @@ Exit-Kriterium P5 laut Pflichtenheft: **plattformspezifische Abnahme und Sicherh
 |---|---|---|---|
 | VIS-005 | Foto-Overlay und Kalibrierung: Import eigener Bilder, EXIF, Landmarken, Registrierung, Overlay, Abweichungen in Pixeln/Grad | mindestens drei nicht kollineare Referenzpunkte erlauben prüfbare Kalibrierung; Fehler wird angezeigt | **Etappe 1 umgesetzt** ([Bericht](p5-etappe1-bericht.md)) |
 | VIS-003 | 3D-Szenen und Licht | Präzisions- und Fotomodus verwenden dieselben Koordinaten und Ephemeriden | **Etappe 2 teilweise umgesetzt** (Relief und Licht, [Bericht](p5-etappe2-bericht.md)); Texturen, Atmosphäre, Kamerafahrten offen |
-| SEC-002 | Plugins: versionierte Schnittstellen für Karten-, Wetter-, Katalog-, Rechnerprovider; Rechtebeschränkung und Fehlerisolation | fehlerhaftes Plugin beschädigt kein Projekt | **Etappe 3 teilweise umgesetzt** (Katalog und Wetter, [Bericht](p5-etappe3-bericht.md)); Karten- und Rechner-Provider offen |
+| SEC-002 | Plugins: versionierte Schnittstellen für Karten-, Wetter-, Katalog-, Rechnerprovider; Rechtebeschränkung und Fehlerisolation | fehlerhaftes Plugin beschädigt kein Projekt | **Etappen 3 und 4 umgesetzt** für Katalog und Wetter ([Bericht 3](p5-etappe3-bericht.md), [Bericht 4: Einbindung in Suche und Wetter](p5-etappe4-bericht.md)); Karten- und Rechner-Provider offen |
 | SRCH-005 / AI-001 | Natürlichsprachliche Planung, Hybrid-KI (KI erfindet keine Ephemeriden) | – | offen; ADR-08 vorher; Schlüsselablage aus P4 vorhanden |
 | VIS-006 | Mobile AR | Sensorgenauigkeit, Landmarken-Kalibrierung | offen; **ADR-07**; Android zuerst, iOS erst mit Mac |
 | (Exit) | Mehrmonitor, plattformspezifische Abnahme, Sicherheitsprüfung | – | offen |
@@ -32,6 +32,7 @@ Entscheide vom 2026-12-19 zu Etappe 3: **WebAssembly (wasmtime)**, Providerarten
 | 1 | VIS-005 Foto-Overlay und Kalibrierung | – (ADR-0037) |
 | 2 | VIS-003 3D-Szene: Relief und Licht (Three.js, ADR-0038) | erledigt; Folgeetappe Texturen/Atmosphäre/Kamerafahrten offen |
 | 3 | SEC-002 Plugins: WebAssembly, Katalog und Wetter (ADR-0039) | erledigt; Folgeetappe Karten-/Rechner-Provider und Einbindung in die App offen |
+| 3b | Plugins in die App einbinden (Himmelssuche, Wetterbereich) | erledigt ([Bericht](p5-etappe4-bericht.md), als vierte Arbeitsetappe gezählt) |
 | 4 | SRCH-005 und AI-001 | ADR-08; Anbieter und Schlüssel nur mit Freigabe |
 | 5 | VIS-006 Mobile AR (Android) | ADR-07; Android-Toolchain, Freigabe |
 | 6 | Mehrmonitor, Plattform- und Sicherheitsabnahme, Abschlussbericht | – |

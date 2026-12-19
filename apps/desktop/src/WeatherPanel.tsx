@@ -17,6 +17,7 @@ import {
 } from "./api.ts";
 import { useLayout } from "./layout.tsx";
 import { OutlookSection } from "./OutlookSection.tsx";
+import { PluginWeather } from "./PluginWeather.tsx";
 import { DISPLAY_TIME_ZONE } from "./project.ts";
 import { AGREEMENT_TEXT, fogRangeText, forecastStateLine, REGIME_TITLE, resolutionText, weatherValue } from "./weather.ts";
 
@@ -159,6 +160,7 @@ export function WeatherPanel({ location, utc, cameraHeightM, viewAzimuthDeg, onP
       {error && <p className="error">{error}</p>}
       {lat === null && <p className="muted">Zuerst einen Standort wählen.</p>}
       {report && !report.available && <p className="warn">{report.message}</p>}
+      <PluginWeather location={location} utc={utc} />
 
       {report?.available && report.regime && (
         <>

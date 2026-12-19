@@ -39,8 +39,10 @@ Entscheide des Auftraggebers vom 2026-12-19:
 - Neue Bibliothek `wasmtime` 51 (Apache-2.0 WITH LLVM-exception) samt rund 27 Crates derselben Familie, im Lizenzregister; dazu `wat` nur für Tests und das Beispiel. `ureq` (schon im Bestand) für den Netzabruf der App.
 - Neue Fehlercodes `E_PLUGIN_*` (siehe [fehlercodes.md](../fehlercodes.md)). Der Build wird grösser (Übersetzer im Programm).
 - Beispiel-Plugins zum Ausprobieren und für Tests: `tests/reference/plugins/` (erzeugt mit `cargo run -p pp-plugin --example make_example_plugins -- <Ordner>`).
-- **Nicht** Teil dieser Etappe: Einbindung der Plugin-Ergebnisse in Objektsuche, Himmelsansicht und Wettervergleich der App (sie erscheinen im Plugin-Bereich), Karten- und Rechner-Provider,
-  Signatur und Vertrieb von Plugins, Berechtigung «Dateien» oder «Projekte lesen».
+- **Nicht** Teil von Etappe 3: Karten- und Rechner-Provider, Signatur und Vertrieb von Plugins, Berechtigung «Dateien» oder «Projekte lesen».
+- **Nachtrag P5 Etappe 4 (Einbindung):** Katalogtreffer erscheinen in der Himmelssuche, Plugin-Prognosen im Wetterbereich ([Bericht](../p5-etappe4-bericht.md)). Beides nur auf Knopfdruck, bei Netzfreigabe nach Bestätigung.
+  Ein gewähltes Plugin-Objekt wird zu einem selbsttragenden Ziel `PLG <ra°>;<dec°>;<mag>;<Name>` (vom Kern geprüft, J2000, ohne Eigenbewegung), damit Projekte und Ereignisfenster ohne das Plugin weiterlaufen.
+  Plugin-Prognosen werden getrennt vom Modellvergleich gezeigt, nicht mit den Modellen verrechnet.
 - Grenzen: Die Wartezeit eines Netzabrufs zählt nicht zum Treibstoff; sie ist über 15 s Zeitlimit des Abrufs und 3 Abrufe begrenzt. Ein freigegebener Host sieht die Anfragen des Plugins.
   Ein Plugin ist so vertrauenswürdig wie seine Quelle: Die Sandbox verhindert Zugriff auf Ihr System, aber nicht, dass ein Katalog-Plugin falsche (aber gültig geformte) Positionen liefert.
 - Verworfen: Plugins als eigene Prozesse (keine echte Rechtebeschränkung), deklarative Plugins ohne Code (keine Rechner-Provider möglich; bleibt als Ergänzung denkbar).

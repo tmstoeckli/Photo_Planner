@@ -254,6 +254,9 @@ Etappen 2 bis 5 ebenfalls (App `target/p2/debug/photoplanner-desktop.exe`). Cope
 - **P5 Etappe 3 umgesetzt (SEC-002 Plugins, Katalog und Wetter, 2026-12-19):** WebAssembly-Sandbox (wasmtime), [ADR-0039](docs/adr/0039-plugins-webassembly.md) angenommen,
   Schnittstelle [docs/plugin-schnittstelle.md](docs/plugin-schnittstelle.md), Bericht [docs/p5-etappe3-bericht.md](docs/p5-etappe3-bericht.md); Handtest bestanden, Freigabe erteilt (2026-12-19); inkl. Korrektur der 3D-Szene (Zeichenfläche entsteht verzögert).
 
+- **P5 Etappe 4 umgesetzt (Plugins in der App, 2026-12-19):** Plugin-Katalog in der Himmelssuche (Ziel `PLG …`, vom Kern geprüft), Plugin-Prognosen im Wetterbereich;
+  Bericht [docs/p5-etappe4-bericht.md](docs/p5-etappe4-bericht.md); Handtest bestanden (2026-12-19).
+
 ## Einstieg
 - Überblick: [README.md](README.md) · Entscheidungen: [docs/adr](docs/adr/README.md)
 - Berichte: [docs/p0-bericht.md](docs/p0-bericht.md), [docs/bericht-adr02-t03.md](docs/bericht-adr02-t03.md)

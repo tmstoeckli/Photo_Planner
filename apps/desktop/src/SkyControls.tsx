@@ -7,6 +7,7 @@
 import { useEffect, useState } from "react";
 import { describeError, type ObjectWindow, type SkyHit, type SkyOptions, type SkyView, skySearch } from "./api.ts";
 import { ObjectWindowPanel } from "./ObjectWindowPanel.tsx";
+import { PluginSearch } from "./PluginSearch.tsx";
 import { clampDeepSkyMagnitude, clampLimitingMagnitude, clampTrailMinutes, formatSize, framingText } from "./sky.ts";
 
 interface Props {
@@ -214,6 +215,14 @@ export function SkyControls(p: Props) {
         </ul>
       )}
       {query.trim().length >= 2 && hits.length === 0 && !error && <p className="muted">Nichts gefunden.</p>}
+      <PluginSearch
+        query={query}
+        onPick={(h) => {
+          p.onTarget(h);
+          setQuery("");
+          setHits([]);
+        }}
+      />
       {p.target && (
         <div className="row">
           <span>

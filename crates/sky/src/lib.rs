@@ -211,9 +211,42 @@ impl SkyData {
                     deep_sky: Some(o.clone()),
                 })
             }
+            "PLG" => resolve_plugin_object(key).ok_or_else(missing),
             _ => Err(missing()),
         }
     }
+}
+
+/// Ziel aus einem Katalog-Plugin (`PLG <Rektaszension°>;<Deklination°>;<mag oder ->;<Name>`, J2000, ohne Eigenbewegung).
+/// Die Kennung trägt Ort und Namen selbst: Das Ziel bleibt auch ohne das Plugin auflösbar (Projekte, Ereignisfenster).
+fn resolve_plugin_object(key: &str) -> Option<ResolvedTarget> {
+    let mut parts = key.splitn(4, ';');
+    let ra: f64 = parts.next()?.trim().parse().ok()?;
+    let dec: f64 = parts.next()?.trim().parse().ok()?;
+    let mag = match parts.next()?.trim() {
+        "-" => None,
+        m => Some(m.parse::<f64>().ok()?),
+    };
+    let name = parts.next()?.trim();
+    let ok = (0.0..360.0).contains(&ra)
+        && (-90.0..=90.0).contains(&dec)
+        && mag.is_none_or(|m| (-30.0..=40.0).contains(&m))
+        && !name.is_empty()
+        && name.chars().count() <= 120;
+    ok.then(|| ResolvedTarget {
+        id: format!("PLG {key}"),
+        label: name.to_string(),
+        star: CatalogStar {
+            ra_rad: ra.to_radians(),
+            dec_rad: dec.to_radians(),
+            pm_ra_cos_dec_rad_per_year: 0.0,
+            pm_dec_rad_per_year: 0.0,
+            epoch_jyear: 2000.0,
+        },
+        mag,
+        kind: HitKind::Star,
+        deep_sky: None,
+    })
 }
 
 /// Eigenbewegung in mas/Jahr → rad/Jahr (für Tests und Aufrufer).

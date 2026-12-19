@@ -108,3 +108,32 @@ fn resolve_deep_sky_target() {
     assert!(d.resolve(None, "DSO IC0067").is_err(), "NonEx");
     assert!(d.resolve(None, "DSO M102").is_err(), "nur Kennungen von Hauptobjekten");
 }
+
+#[test]
+fn resolve_plugin_target_is_self_contained_and_checked() {
+    let d = data();
+    let t = d
+        .resolve(None, "PLG 10.6847;41.2687;3.4;Andromedagalaxie (Plugin)")
+        .expect("Plugin-Ziel");
+    assert_eq!(t.label, "Andromedagalaxie (Plugin)");
+    assert_eq!(t.mag, Some(3.4));
+    assert!((t.star.ra_rad.to_degrees() - 10.6847).abs() < 1e-12);
+    assert!((t.star.dec_rad.to_degrees() - 41.2687).abs() < 1e-12);
+    assert!(d
+        .resolve(None, "PLG 10.0;20.0;-;Ohne Helligkeit; mit Strichpunkt")
+        .expect("ohne mag")
+        .mag
+        .is_none());
+    for bad in [
+        "PLG 360;0;1;x",
+        "PLG -1;0;1;x",
+        "PLG 10;91;1;x",
+        "PLG 10;0;99;x",
+        "PLG 10;0;1;",
+        "PLG 10;0;1",
+        "PLG NaN;0;1;x",
+        "PLG a;b;c;d",
+    ] {
+        assert!(d.resolve(None, bad).is_err(), "{bad}");
+    }
+}

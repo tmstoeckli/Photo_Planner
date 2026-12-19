@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { PluginInfo } from "./api.ts";
-import { decText, kindLabel, permissionText, raText, toggleHost, unixUtc, valueText } from "./plugins.ts";
+import { decText, kindLabel, permissionText, pluginPointAt, pluginSkyHit, pluginTargetId, raText, toggleHost, unixUtc, valueText } from "./plugins.ts";
 
 const info = (asked: string[], granted: string[]): PluginInfo => ({
   id: "my.plugin",
@@ -68,5 +68,41 @@ describe("Formate", () => {
     expect(valueText(null, "°C")).toBe("–");
     expect(valueText(undefined, "%")).toBe("–");
     expect(valueText(4.55, "°C")).toBe("4.6 °C");
+  });
+});
+
+describe("Plugin-Ziele und Plugin-Prognose in der App", () => {
+  const m31 = { id: "ex-m31", name: "Andromedagalaxie", kind: "G", raDeg: 10.6847, decDeg: 41.2687, vmag: 3.4 };
+  it("baut eine selbsttragende Kennung", () => {
+    expect(pluginTargetId(m31, "Beispiel-Katalog")).toBe("PLG 10.6847;41.2687;3.4;Andromedagalaxie (Plugin Beispiel-Katalog)");
+    expect(pluginTargetId({ ...m31, vmag: null }, "K")).toBe("PLG 10.6847;41.2687;-;Andromedagalaxie (Plugin K)");
+    const hit = pluginSkyHit(m31, "K");
+    expect(hit?.label).toBe("Andromedagalaxie (Plugin K)");
+    expect(hit?.kind).toBe("STAR");
+    expect(hit?.mag).toBe(3.4);
+  });
+  it("weist Werte ab, die der Kern nicht annimmt", () => {
+    expect(pluginTargetId({ ...m31, raDeg: 360 }, "K")).toBeNull();
+    expect(pluginTargetId({ ...m31, decDeg: -91 }, "K")).toBeNull();
+    expect(pluginTargetId({ ...m31, vmag: 99 }, "K")).toBeNull();
+    expect(pluginTargetId({ ...m31, name: "  " }, "K")).toBeNull();
+    expect(pluginSkyHit({ ...m31, raDeg: Number.NaN }, "K")).toBeNull();
+  });
+  const series = {
+    model: "M",
+    issuedUnix: 1000,
+    validToUnix: 5000,
+    points: [
+      { timeUnix: 1000, temperatureC: 1 },
+      { timeUnix: 2000, temperatureC: 2 },
+      { timeUnix: 4000, temperatureC: 4 },
+    ],
+  };
+  it("nimmt den letzten Punkt bis zur Zeit und nichts ausserhalb der Gültigkeit", () => {
+    expect(pluginPointAt(series, 1500 * 1000)?.temperatureC).toBe(1);
+    expect(pluginPointAt(series, 2000 * 1000)?.temperatureC).toBe(2);
+    expect(pluginPointAt(series, 4900 * 1000)?.temperatureC).toBe(4);
+    expect(pluginPointAt(series, 999 * 1000)).toBeNull();
+    expect(pluginPointAt(series, 5001 * 1000)).toBeNull();
   });
 });

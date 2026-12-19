@@ -320,3 +320,30 @@ fn object_path_and_limits() {
     );
     assert!(bad.is_err());
 }
+
+/// Ein Ziel aus einem Katalog-Plugin (`PLG …`) steht im Sucher an derselben Stelle wie dasselbe Objekt aus OpenNGC.
+#[test]
+fn plugin_target_matches_the_same_catalog_position() {
+    let flat = Ground { wall_m: None };
+    let i = input(Some((270.0, 30.0)), RefractionModel::Standard, 50.0);
+    let (own, _) = target(&i, &flat, "DSO NGC1976", SkyOptions::default());
+    let o = SkyData::embedded()
+        .as_ref()
+        .expect("Daten")
+        .deep_sky
+        .by_id("NGC1976")
+        .expect("M42")
+        .clone();
+    let id = format!("PLG {};{};-;Orionnebel (Plugin Test)", o.ra_deg, o.dec_deg);
+    let (plugin, _) = target(&i, &flat, &id, SkyOptions::default());
+    assert_eq!(plugin.label, "Orionnebel (Plugin Test)");
+    assert!(plugin.deep_sky.is_none());
+    // OpenNGC trägt für M 42 eine Eigenbewegung ein; das Plugin-Ziel hat keine: Unterschied weit unter 0,01°.
+    assert!(
+        (plugin.azimuth_deg - own.azimuth_deg).abs() < 0.01,
+        "{} {}",
+        plugin.azimuth_deg,
+        own.azimuth_deg
+    );
+    assert!((plugin.elevation_deg - own.elevation_deg).abs() < 0.01);
+}

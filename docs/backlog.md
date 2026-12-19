@@ -11,7 +11,7 @@ Nicht erneut am Code geprüft. «Freigabe» heisst: braucht vor Beginn eine ausd
 | VIS-005 | Foto-Overlay und Kalibrierung | **Etappe 1 umgesetzt (2026-12-19)**, [Bericht](p5-etappe1-bericht.md); offen: Speichern im Projekt, Ausrichtung in die Planung übernehmen |
 | VIS-006 | Mobile AR | braucht mobile Plattformen, Sensorgenauigkeit, Landmarken-Kalibrierung |
 | SRCH-005 | Natürlichsprachliche Planung | Hybrid-KI; KI darf keine Ephemeriden erfinden |
-| SEC-002 | Plugins | **Katalog und Wetter umgesetzt (2026-12-19)**, [Bericht](p5-etappe3-bericht.md); offen: Karten- und Rechner-Provider, Einbindung der Plugin-Ergebnisse in Objektsuche, Himmelsansicht und Wettervergleich, Signatur/Vertrieb |
+| SEC-002 | Plugins | **Katalog und Wetter umgesetzt, in Himmelssuche und Wetterbereich eingebunden (2026-12-19)**, [Bericht 3](p5-etappe3-bericht.md), [Bericht 4](p5-etappe4-bericht.md); offen: Karten- und Rechner-Provider, Signatur/Vertrieb |
 | AI-001 | Hybrid-KI | Schlüsselablage aus P4 Etappe 4 vorhanden |
 
 Exit-Kriterium P5: plattformspezifische Abnahme und Sicherheitsprüfung.
