@@ -37,6 +37,6 @@ Entscheide vom 2026-12-19 zu Etappe 3: **WebAssembly (wasmtime)**, Providerarten
 | 5 | VIS-006 Mobile AR (Android) | ADR-07; Android-Toolchain, Freigabe |
 | 5b | Mehrmonitor: 3D-Szene, Foto-Overlay, Wetter und Karte als gelöste Fenster (ADR-0040) | erledigt, Handtest bestanden ([Bericht](p5-etappe5-bericht.md)) |
 | 5c | Plugins: Karten- und Rechner-Provider (ADR-0041) | erledigt, Handtest bestanden ([Bericht](p5-etappe6-bericht.md)) |
-| 6 | Plattform- und Sicherheitsabnahme, Abschlussbericht | – |
+| 6 («8») | Plattform- und Sicherheitsabnahme, Abschlussbericht | Windows und Sicherheitsprüfung durchgeführt, Handtest offen ([Abschlussbericht](p5-abschlussbericht.md)); macOS/Android/iOS, Mobile AR, `cargo audit`, NSIS offen |
 
 Die Reihenfolge nach Etappe 1 kann der Auftraggeber ändern.

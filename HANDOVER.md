@@ -266,6 +266,9 @@ Etappen 2 bis 5 ebenfalls (App `target/p2/debug/photoplanner-desktop.exe`). Cope
 - **P5 Etappe 7 umgesetzt (KI-Assistent, lokales Modell, 2026-12-19):** Wunsch in Worten → Suchfilter (SRCH-005), Antwort der KI wird geprüft, KI liefert keine Astronomie;
   [ADR-0042](docs/adr/0042-ki-lokal-wunsch-zu-suchfiltern.md) angenommen, Bericht [docs/p5-etappe7-bericht.md](docs/p5-etappe7-bericht.md); Handtest bestanden, Freigabe erteilt.
 
+- **P5 Etappe 8 (Plattform- und Sicherheitsabnahme, 2026-12-19):** [docs/p5-abschlussbericht.md](docs/p5-abschlussbericht.md); neue Prüfung `apps/desktop/src-tauri/tests/security_surface.rs` schreibt die Angriffsfläche fest;
+  Windows-Release gebaut; offen: Mobile AR, `cargo audit` und NSIS (Freigabe), Performanceprofil; Entscheid des Auftraggebers zur Abnahme von P5 ausstehend.
+
 ## Einstieg
 - Überblick: [README.md](README.md) · Entscheidungen: [docs/adr](docs/adr/README.md)
 - Berichte: [docs/p0-bericht.md](docs/p0-bericht.md), [docs/bericht-adr02-t03.md](docs/bericht-adr02-t03.md)
