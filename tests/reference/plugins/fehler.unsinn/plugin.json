@@ -1,0 +1,16 @@
+{
+  "apiVersion": 1,
+  "author": "PhotoPlanner Pro (Beispiel)",
+  "description": "Liefert eine Rektaszension von 999°. Zeigt, dass die App ungültige Werte abweist.",
+  "id": "fehler.unsinn",
+  "kind": "catalog",
+  "licence": "UNLICENSED",
+  "name": "Fehlerbeispiel: Unsinnswerte",
+  "permissions": {
+    "network": []
+  },
+  "schemaVersion": 1,
+  "version": "1.0.0",
+  "wasm": "plugin.wasm",
+  "wasmSha256": "0c3e9953ac7f4dce87e7e460de8c5e28358aab7a47aec67d480545e1b4450720"
+}

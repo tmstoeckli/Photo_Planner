@@ -62,6 +62,18 @@ Desktop-Shell (`apps/desktop/src-tauri`):
 | `E_CALIBRATION_COLLINEAR` | Foto-Kalibrierung: die Landmarken liegen im Foto fast auf einer Geraden; Punkte über das Bild verteilen |
 | `E_CALIBRATION_INPUT` | Foto-Kalibrierung: ungültige Angabe (Bildgrösse, Brennweite, Zahl, Landmarke näher als 100 m am Standort) |
 | `E_CALIBRATION_FAILED` | Foto-Kalibrierung: keine Lösung, die Zuordnung der Landmarken passt nicht zusammen |
+| `E_PLUGIN_MANIFEST` | Plugin (SEC-002): `plugin.json` fehlt, ist unlesbar oder ungültig (Kennung, Version, Hosts, Dateiname) |
+| `E_PLUGIN_API` | Plugin: Schnittstellenversion passt nicht oder ein Pflicht-Export fehlt |
+| `E_PLUGIN_MODULE` | Plugin: Modul ungültig, zu gross, nicht startbar oder Prüfsumme stimmt nicht mit dem Manifest überein |
+| `E_PLUGIN_IMPORT` | Plugin: das Modul verlangt mehr als `pp.log` und `pp.http_get` (z. B. Dateizugriff); abgewiesen |
+| `E_PLUGIN_TRAPPED` | Plugin: ist beim Aufruf abgestürzt; das Projekt ist unberührt |
+| `E_PLUGIN_LIMIT` | Plugin: Rechenzeit oder Speicher ausgeschöpft; abgebrochen |
+| `E_PLUGIN_RESPONSE` | Plugin: Antwort hat nicht die vereinbarte Form oder Werte ausserhalb des Bereichs; wird nicht angezeigt |
+| `E_PLUGIN_ERROR` | Plugin: meldet selbst einen Fehler (Code und Text des Plugins stehen in der Meldung) |
+| `E_PLUGIN_PERMISSION` | Plugin: Aktion ohne Berechtigung (Host nicht angefragt, falsche Providerart) |
+| `E_PLUGIN_DISABLED` | Plugin: ist ausgeschaltet |
+| `E_PLUGIN_NOT_FOUND` | Plugin: kein Plugin mit dieser Kennung installiert |
+| `E_PLUGIN_STORE` | Plugin: Ablage nicht les- oder schreibbar, oder schon installiert |
 | `E_INTERNAL` | Hintergrundrechnung unerwartet abgebrochen (z. B. Finsternissuche); erneut versuchen |
 | `E_EXPORT` | Export des Sucherbilds: Bilddaten ungültig, Metadaten zu gross oder Datei nicht schreibbar |
 | `E_EXCHANGE_INVALID_INPUT` | Export (PRJ-002): Angabe ungültig, z. B. Koordinate ausserhalb des Wertebereichs, Ende vor Beginn, doppelte Kalenderkennung, Bild kein JPEG |

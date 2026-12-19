@@ -1,0 +1,16 @@
+{
+  "apiVersion": 1,
+  "author": "PhotoPlanner Pro (Beispiel)",
+  "description": "Liefert immer dieselben drei Objekte (Andromedagalaxie, Orionnebel, Plejaden), unabhängig vom Suchtext.",
+  "id": "beispiel.katalog",
+  "kind": "catalog",
+  "licence": "UNLICENSED",
+  "name": "Beispiel-Katalog",
+  "permissions": {
+    "network": []
+  },
+  "schemaVersion": 1,
+  "version": "1.0.0",
+  "wasm": "plugin.wasm",
+  "wasmSha256": "43d18d9fa38dc9f7f035947efadf08957254f406214b13de172ebee65c959c55"
+}

@@ -1,0 +1,16 @@
+{
+  "apiVersion": 1,
+  "author": "PhotoPlanner Pro (Beispiel)",
+  "description": "Rechnet ohne Ende. Zeigt die Begrenzung der Rechenzeit.",
+  "id": "fehler.endlos",
+  "kind": "catalog",
+  "licence": "UNLICENSED",
+  "name": "Fehlerbeispiel: Endlosschleife",
+  "permissions": {
+    "network": []
+  },
+  "schemaVersion": 1,
+  "version": "1.0.0",
+  "wasm": "plugin.wasm",
+  "wasmSha256": "71e6ef338177b2c328d8229dfa10bc23b305561b8e7a5d02787c13b6b4f33043"
+}

@@ -16,6 +16,7 @@ mod obstacles;
 mod offline;
 mod photo_calibration;
 mod planets;
+mod plugins;
 mod sky;
 mod skyobjects;
 mod skyquality;
@@ -1111,6 +1112,13 @@ fn main() {
             photo_calibration::photo_image,
             photo_calibration::photo_calibrate,
             terrain_3d::terrain_mesh_3d,
+            plugins::plugin_list,
+            plugins::plugin_install,
+            plugins::plugin_remove,
+            plugins::plugin_set_enabled,
+            plugins::plugin_grant_network,
+            plugins::plugin_catalog_search,
+            plugins::plugin_weather_forecast,
             planets::planet_table,
             skyobjects::orbit_catalog,
             skyobjects::satellites_update,

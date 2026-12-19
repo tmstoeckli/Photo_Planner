@@ -137,7 +137,8 @@ export interface Terrain3DProps {
 }
 
 export function Terrain3DPanel({ camera, refraction, scene, hasDem }: Terrain3DProps) {
-  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  // Die Zeichenfläche entsteht erst, wenn Standort und Höhenmodell da sind; der Aufbau muss darauf warten.
+  const [canvasEl, setCanvasEl] = useState<HTMLCanvasElement | null>(null);
   const rigRef = useRef<Rig | null>(null);
   const frame = useRef(0);
   const [view, setView] = useState<View>("finder");
@@ -165,7 +166,7 @@ export function Terrain3DPanel({ camera, refraction, scene, hasDem }: Terrain3DP
 
   // Einrichten und Aufräumen.
   useEffect(() => {
-    const canvas = canvasRef.current;
+    const canvas = canvasEl;
     if (!canvas) return;
     let rig: Rig;
     try {
@@ -196,7 +197,7 @@ export function Terrain3DPanel({ camera, refraction, scene, hasDem }: Terrain3DP
       rig.renderer.dispose();
       rigRef.current = null;
     };
-  }, [draw]);
+  }, [draw, canvasEl]);
 
   // Gelände holen.
   useEffect(() => {
@@ -234,7 +235,7 @@ export function Terrain3DPanel({ camera, refraction, scene, hasDem }: Terrain3DP
     rig.terrain.geometry.dispose();
     rig.terrain.geometry = mesh ? buildGeometry(mesh) : new BufferGeometry();
     draw();
-  }, [mesh, draw, noGl]);
+  }, [mesh, draw, noGl, canvasEl]);
 
   const sun = scene?.bodies.find((b) => b.body === "sun");
   const moon = scene?.bodies.find((b) => b.body === "moon");
@@ -275,7 +276,7 @@ export function Terrain3DPanel({ camera, refraction, scene, hasDem }: Terrain3DP
       rig.moonLight.intensity = l.moonIntensity;
     }
     draw();
-  }, [light, sun, moon, look, draw, noGl]);
+  }, [light, sun, moon, look, draw, noGl, canvasEl]);
 
   // Kamera.
   const placeCamera = useCallback(() => {
@@ -315,7 +316,7 @@ export function Terrain3DPanel({ camera, refraction, scene, hasDem }: Terrain3DP
 
   useEffect(() => {
     placeCamera();
-  }, [placeCamera, noGl]);
+  }, [placeCamera, noGl, canvasEl]);
 
   // Bedienung mit der Maus.
   const drag = useRef<{ x: number; y: number } | null>(null);
@@ -400,7 +401,7 @@ export function Terrain3DPanel({ camera, refraction, scene, hasDem }: Terrain3DP
       {noGl && <p className="notice error">Die 3D-Darstellung braucht WebGL; es ist auf diesem Gerät nicht verfügbar.</p>}
       <div className="t3d-stage" style={{ aspectRatio: String(aspect) }}>
         <canvas
-          ref={canvasRef}
+          ref={setCanvasEl}
           className="t3d-canvas"
           aria-label="3D-Szene"
           onPointerDown={onDown}

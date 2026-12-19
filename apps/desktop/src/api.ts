@@ -1182,6 +1182,63 @@ export interface CalibrationRequest {
   landmarks: CalibrationLandmarkInput[];
 }
 
+/** Manifest eines Plugins (SEC-002, `plugin.json`). */
+export interface PluginManifest {
+  schemaVersion: number;
+  id: string;
+  name: string;
+  version: string;
+  apiVersion: number;
+  kind: "catalog" | "weather";
+  description: string;
+  author: string;
+  licence: string;
+  permissions: { network: string[] };
+  wasm: string;
+  wasmSha256: string;
+}
+/** Installiertes Plugin mit Zustand; `problem` bei unlesbarem oder verändertem Plugin. */
+export interface PluginInfo {
+  id: string;
+  manifest: PluginManifest | null;
+  state: { enabled: boolean; grantedNetwork: string[] };
+  problem: string | null;
+}
+export interface PluginProvided<T> {
+  pluginId: string;
+  pluginName: string;
+  pluginVersion: string;
+  value: T;
+  log: string[];
+}
+export interface PluginCatalogObject {
+  id: string;
+  name: string;
+  kind: string;
+  raDeg: number;
+  decDeg: number;
+  vmag?: number | null;
+  sizeArcmin?: number | null;
+  note?: string | null;
+}
+export interface PluginWeatherSeries {
+  model: string;
+  issuedUnix: number;
+  validToUnix: number;
+  points: { timeUnix: number; temperatureC?: number | null; cloudCoverPct?: number | null; precipitationMm?: number | null; windSpeedMs?: number | null }[];
+}
+export const pluginList = () => invoke<PluginInfo[]>("plugin_list");
+/** Installiert ein Plugin aus einem Ordner; es bleibt ausgeschaltet und ohne Freigaben. */
+export const pluginInstall = (path: string) => invoke<PluginManifest>("plugin_install", { path });
+export const pluginRemove = (id: string) => invoke<void>("plugin_remove", { id });
+export const pluginSetEnabled = (id: string, enabled: boolean) => invoke<void>("plugin_set_enabled", { id, enabled });
+/** Gibt Hosts frei (nur die angefragten); die leere Liste nimmt alle Freigaben zurück. */
+export const pluginGrantNetwork = (id: string, hosts: string[]) => invoke<void>("plugin_grant_network", { id, hosts });
+export const pluginCatalogSearch = (id: string, query: string, limit = 50) =>
+  invoke<PluginProvided<PluginCatalogObject[]>>("plugin_catalog_search", { id, query, limit });
+export const pluginWeatherForecast = (id: string, latitudeDeg: number, longitudeDeg: number) =>
+  invoke<PluginProvided<PluginWeatherSeries>>("plugin_weather_forecast", { id, latitudeDeg, longitudeDeg });
+
 /** Anfrage des Geländegitters der 3D-Szene (VIS-003). */
 export interface TerrainMeshRequest {
   camera: GroundPoint;

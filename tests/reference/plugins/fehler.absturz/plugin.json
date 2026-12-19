@@ -1,0 +1,16 @@
+{
+  "apiVersion": 1,
+  "author": "PhotoPlanner Pro (Beispiel)",
+  "description": "Stürzt bei jedem Aufruf ab. Zeigt, dass die App das abfängt und nichts verändert.",
+  "id": "fehler.absturz",
+  "kind": "catalog",
+  "licence": "UNLICENSED",
+  "name": "Fehlerbeispiel: Absturz",
+  "permissions": {
+    "network": []
+  },
+  "schemaVersion": 1,
+  "version": "1.0.0",
+  "wasm": "plugin.wasm",
+  "wasmSha256": "e96adde7cda38fd0c22c5ad816fa764f4d5399bde7513bd0414ff8ec0f7514c7"
+}

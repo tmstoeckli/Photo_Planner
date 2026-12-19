@@ -1,0 +1,16 @@
+{
+  "apiVersion": 1,
+  "author": "PhotoPlanner Pro (Beispiel)",
+  "description": "Liefert eine feste Prognose vom 19. bis 22. Dezember 2026 (3 Punkte, der letzte nur mit Bewölkung).",
+  "id": "beispiel.wetter",
+  "kind": "weather",
+  "licence": "UNLICENSED",
+  "name": "Beispiel-Wetter",
+  "permissions": {
+    "network": []
+  },
+  "schemaVersion": 1,
+  "version": "1.0.0",
+  "wasm": "plugin.wasm",
+  "wasmSha256": "ec684565125d165a4a2703de3a5d90fa3e1296aa70283f49fc62f0d6ac44a8d9"
+}

@@ -89,6 +89,7 @@ import { parseSkyObjectOptions, sceneSkyObjects, type SkyObjectOptions } from ".
 import { CometPanel, MeteorPanel, MoonSpecialPanel, SatellitePanel, useOrbitCatalog } from "./SkyObjectsPanel.tsx";
 import { WeatherPanel } from "./WeatherPanel.tsx";
 import { PhotoCalibrationPanel } from "./PhotoCalibrationPanel.tsx";
+import { PluginsPanel } from "./PluginsPanel.tsx";
 import { Terrain3DPanel } from "./Terrain3DPanel.tsx";
 import { ProjectBrowser } from "./ProjectBrowser.tsx";
 import { ScenarioPanel } from "./ScenarioPanel.tsx";
@@ -2672,6 +2673,17 @@ export function App() {
             </section>
             <section className="panel" {...fold("equipment")}>
               <EquipmentManager list={equipment} projectOnly={projectOnly} onChanged={refreshEquipment} inline />
+            </section>
+            <section className="panel" {...fold("plugins")}>
+              <h2>
+                <FoldToggle id="plugins" label="Plugins" />
+                Plugins
+              </h2>
+              {!layout.isFolded("plugins") && (
+                <PluginsPanel
+                  location={obs ? { latitudeDeg: obs.latitudeDeg, longitudeDeg: obs.longitudeDeg, label: obs.label } : null}
+                />
+              )}
             </section>
             <section className="panel" {...fold("dem")}>
               <h2>

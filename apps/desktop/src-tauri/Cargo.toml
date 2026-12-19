@@ -25,6 +25,9 @@ pp-sky = { path = "../../../crates/sky" }
 pp-exchange = { path = "../../../crates/exchange" }
 pp-keystore = { path = "../../../crates/keystore" }
 pp-weather = { path = "../../../crates/weather" }
+pp-plugin = { path = "../../../crates/plugin" }
+# HTTP für Plugins mit freigegebenem Netzzugriff (schon im Bestand über pp-offline)
+ureq = "2"
 chrono = { version = "0.4", default-features = false, features = ["std"] }
 tauri = { version = "2", features = [] }
 tauri-plugin-dialog = "2"

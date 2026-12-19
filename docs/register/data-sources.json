@@ -816,6 +816,20 @@
     },
     {
       "ecosystem": "cargo",
+      "name": "wasmtime",
+      "version": "51.0.2",
+      "licence": "Apache-2.0 WITH LLVM-exception",
+      "scope": "runtime"
+    },
+    {
+      "ecosystem": "cargo",
+      "name": "wat",
+      "version": "1.264.0",
+      "licence": "Apache-2.0 WITH LLVM-exception",
+      "scope": "dev"
+    },
+    {
+      "ecosystem": "cargo",
       "name": "ureq",
       "version": "2.12.1",
       "licence": "MIT OR Apache-2.0",
@@ -892,8 +906,10 @@
       "Zlib",
       "CDLA-Permissive-2.0",
       "Unicode-3.0",
-      "BSD-2-Clause"
+      "BSD-2-Clause",
+      "Apache-2.0 WITH LLVM-exception",
+      "Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT"
     ],
-    "note": "Stand cargo metadata vom 2026-12-14. Automatische Prüfung (z. B. cargo-deny) ist offener Punkt. P2 Etappe 4 (pp-offline, HTTPS über ureq/rustls): neu ISC (ring, untrusted, rustls-webpki), BSD-3-Clause (subtle), Zlib (zlib-rs), CDLA-Permissive-2.0 (webpki-roots: Mozilla-Liste der Stammzertifikate als Daten), Unicode-3.0 (ICU-Daten für URLs). Alle freizügig; Hinweistexte gehören in THIRD_PARTY_NOTICES. Vom Auftraggeber am 2026-12-17 bestätigt (Abschluss P3). P3 Etappe 6 (pp-photo, EXIF): neu BSD-2-Clause (kamadak-exif, mutate_once), vom Auftraggeber am 2026-12-17 freigegeben."
+    "note": "Stand cargo metadata vom 2026-12-14. Automatische Prüfung (z. B. cargo-deny) ist offener Punkt. P2 Etappe 4 (pp-offline, HTTPS über ureq/rustls): neu ISC (ring, untrusted, rustls-webpki), BSD-3-Clause (subtle), Zlib (zlib-rs), CDLA-Permissive-2.0 (webpki-roots: Mozilla-Liste der Stammzertifikate als Daten), Unicode-3.0 (ICU-Daten für URLs). Alle freizügig; Hinweistexte gehören in THIRD_PARTY_NOTICES. Vom Auftraggeber am 2026-12-17 bestätigt (Abschluss P3). P3 Etappe 6 (pp-photo, EXIF): neu BSD-2-Clause (kamadak-exif, mutate_once), vom Auftraggeber am 2026-12-17 freigegeben. P5 Etappe 3 (pp-plugin, WebAssembly-Sandbox über wasmtime): neu Apache-2.0 WITH LLVM-exception (wasmtime, cranelift-*, wasmparser, wasmtime-* u. a., rund 27 Crates) und Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT (wasm-encoder, wasi u. a.); beide freizügig; vom Auftraggeber mit der Freigabe von ADR-0039 am 2026-12-19 bestätigt."
   }
 }
