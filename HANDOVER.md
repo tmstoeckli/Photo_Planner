@@ -245,6 +245,9 @@ Etappen 2 bis 5 ebenfalls (App `target/p2/debug/photoplanner-desktop.exe`). Cope
    Projekt, swisstopo-Gebäude, Falchi-Atlas mit echter Datei prüfen; dazu Geoidgitter, Sichtkegel/Kartenrotation,
    zweites Fenster, GPS (Liste im [P3-Abschlussbericht](docs/p3-abschlussbericht.md)).
 
+- **P5 begonnen (2026-12-19):** Übersicht und Entscheide: [docs/p5-uebersicht.md](docs/p5-uebersicht.md). **Etappe 1 (VIS-005 Foto-Overlay und Kalibrierung)
+  umgesetzt**, [ADR-0037](docs/adr/0037-foto-kalibrierung.md) akzeptiert, Bericht [docs/p5-etappe1-bericht.md](docs/p5-etappe1-bericht.md); Handtest i. O. und ADR freigegeben (2026-12-19).
+
 ## Einstieg
 - Überblick: [README.md](README.md) · Entscheidungen: [docs/adr](docs/adr/README.md)
 - Berichte: [docs/p0-bericht.md](docs/p0-bericht.md), [docs/bericht-adr02-t03.md](docs/bericht-adr02-t03.md)

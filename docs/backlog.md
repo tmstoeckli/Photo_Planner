@@ -3,12 +3,12 @@
 Stand: 2026-12-18, nach Abnahme P4. Zusammengestellt aus den Abschlussberichten und Übersichten von P1 bis P4, dem Pflichtenheft und HANDOVER.
 Nicht erneut am Code geprüft. «Freigabe» heisst: braucht vor Beginn eine ausdrückliche Freigabe des Auftraggebers (Download, neuer Anbieter oder neue Bibliothek).
 
-## 1. Noch nicht begonnen: Phase P5 (Pflichtenheft, MUSS)
+## 1. Phase P5 (Pflichtenheft, MUSS; [Übersicht](p5-uebersicht.md))
 
 | ID | Titel | Hinweis |
 |---|---|---|
 | VIS-003 | 3D-Szenen und Licht | fotorealistische 3D-Vorschau; Präzisions- und Fotomodus getrennt (Risiko im Pflichtenheft) |
-| VIS-005 | Foto-Overlay und Kalibrierung | baut auf EXIF und Landmarken aus P3 (CAM-003) auf |
+| VIS-005 | Foto-Overlay und Kalibrierung | **Etappe 1 umgesetzt (2026-12-19)**, [Bericht](p5-etappe1-bericht.md); offen: Speichern im Projekt, Ausrichtung in die Planung übernehmen |
 | VIS-006 | Mobile AR | braucht mobile Plattformen, Sensorgenauigkeit, Landmarken-Kalibrierung |
 | SRCH-005 | Natürlichsprachliche Planung | Hybrid-KI; KI darf keine Ephemeriden erfinden |
 | SEC-002 | Plugins | explizite Berechtigungen |

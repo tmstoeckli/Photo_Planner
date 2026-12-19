@@ -51,6 +51,8 @@ export interface ViewfinderProps {
   crop?: { crop: Crop; editing: boolean } | null;
   /** Umgebung (G2): Rahmen der gewählten Brennweite, mittig, Anteil von Breite und Höhe der Zeichnung. */
   cameraFrame?: { w: number; h: number; label: string } | null;
+  /** Eigenes Foto als Hintergrund (VIS-005): Himmel und Geländefläche werden durchsichtig, die Lagen bleiben. */
+  photo?: { href: string; opacity: number } | null;
 }
 
 export function Viewfinder({
@@ -64,6 +66,7 @@ export function Viewfinder({
   preview = null,
   crop = null,
   cameraFrame = null,
+  photo = null,
 }: ViewfinderProps) {
   const frame = scene.fieldOfView.frame;
   const height = viewfinderHeight(scene);
@@ -109,7 +112,7 @@ export function Viewfinder({
       id={id ?? undefined}
       ref={svgRef}
       xmlns="http://www.w3.org/2000/svg"
-      className={className ? `viewfinder ${className}` : "viewfinder"}
+      className={[className ? `viewfinder ${className}` : "viewfinder", photo ? "on-photo" : ""].filter(Boolean).join(" ")}
       {...bind}
       viewBox={`0 0 ${WIDTH} ${height}`}
       role="img"
@@ -126,6 +129,9 @@ export function Viewfinder({
         )}
       </defs>
       <rect x={0} y={0} width={WIDTH} height={height} className="vf-sky" />
+      {photo && (
+        <image href={photo.href} x={0} y={0} width={WIDTH} height={height} preserveAspectRatio="none" opacity={photo.opacity} className="vf-photo" />
+      )}
       <g clipPath="url(#frame)">
         <g
           transform={

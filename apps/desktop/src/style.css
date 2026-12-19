@@ -2023,3 +2023,71 @@ summary {
   align-items: center;
   margin: 0;
 }
+
+/* Foto-Kalibrierung (VIS-005) */
+.viewfinder.on-photo .vf-sky {
+  fill: #000;
+}
+.viewfinder.on-photo .vf-terrain {
+  fill: none;
+  stroke: #ffd400;
+  stroke-width: 2;
+}
+.photocal .photo-stage {
+  position: relative;
+  max-width: 100%;
+}
+.photocal svg.photo-view {
+  width: 100%;
+  height: auto;
+  display: block;
+  background: #111;
+  cursor: crosshair;
+}
+.photocal svg.photo-view.idle {
+  cursor: default;
+}
+.photocal .lm-row {
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 0.4rem 0.5rem;
+  margin: 0 0 0.4rem;
+  background: var(--surface);
+}
+.photocal .lm-row.selected {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+.photocal .lm-row .row {
+  margin-bottom: 0.25rem;
+}
+.photocal .lm-row input.num {
+  width: 6.5rem;
+}
+.photocal table.residuals {
+  border-collapse: collapse;
+  font-size: 0.86rem;
+}
+.photocal table.residuals th,
+.photocal table.residuals td {
+  padding: 0.15rem 0.5rem;
+  text-align: right;
+  border-bottom: 1px solid var(--line);
+}
+.photocal table.residuals th:first-child,
+.photocal table.residuals td:first-child {
+  text-align: left;
+}
+.photocal .hits {
+  list-style: none;
+  margin: 0.2rem 0 0;
+  padding: 0;
+  max-height: 9rem;
+  overflow-y: auto;
+}
+.photocal .quality-gut {
+  color: var(--ok);
+}
+.photocal .quality-schwach {
+  color: var(--danger);
+}

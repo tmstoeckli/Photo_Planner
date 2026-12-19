@@ -1,0 +1,48 @@
+{
+  "testId": "T-12",
+  "title": "Kalibrierfoto: Eiger, Mönch, Jungfrau vom Männlichen bei 24 mm (VIS-005), 1500 × 1000 px",
+  "source": "Bildlagen aus tests/reference/golden/T-05_viewfinder_landmarks.json (u, v normiert, auf ganze Pixel gerundet); das Bild ist künstlich (Markierungen, keine Aufnahme)",
+  "sensorMm": {
+    "width": 36.0,
+    "height": 24.0,
+    "hinweis": "Die Bildlagen aus T-05 gelten für 36 × 24 mm. Der Standard-Kamerasatz der App hat 35,9 mm Breite; damit weichen die berechneten Lagen um etwa 1 px ab (Handtest-Sollwert im P5-Etappenbericht)."
+  },
+  "focalLengthMm": 24.0,
+  "imageSizePx": {
+    "width": 1500,
+    "height": 1000
+  },
+  "landmarks": [
+    {
+      "name": "Eiger",
+      "uPx": 475,
+      "vPx": 469,
+      "latitudeDeg": 46.5775,
+      "longitudeDeg": 8.0053,
+      "heightM": 3967.0
+    },
+    {
+      "name": "Mönch",
+      "uPx": 750,
+      "vPx": 500,
+      "latitudeDeg": 46.5589,
+      "longitudeDeg": 7.9972,
+      "heightM": 4107.0
+    },
+    {
+      "name": "Jungfrau",
+      "uPx": 1202,
+      "vPx": 509,
+      "latitudeDeg": 46.5364,
+      "longitudeDeg": 7.9625,
+      "heightM": 4158.0
+    }
+  ],
+  "camera": {
+    "name": "Männlichen",
+    "latitudeDeg": 46.6122,
+    "longitudeDeg": 7.9416,
+    "heightM": 2231.6
+  },
+  "refractionCoefficient": 0.13
+}

@@ -1,0 +1,36 @@
+# P5 – Übersicht: 3D, KI, Plugins, Mobile AR, Plattform- und Sicherheitsabnahme
+
+Stand: 2026-12-19 (P5 begonnen). Quelle der Anforderungen: Pflichtenheft (Zielphase P5, MUSS). P4 ist abgenommen ([Abschlussbericht](p4-abschlussbericht.md)).
+Exit-Kriterium P5 laut Pflichtenheft: **plattformspezifische Abnahme und Sicherheitsprüfung**.
+
+## 1. Anforderungen in P5
+
+| ID | Thema | Abnahmekriterium (Pflichtenheft) | Stand |
+|---|---|---|---|
+| VIS-005 | Foto-Overlay und Kalibrierung: Import eigener Bilder, EXIF, Landmarken, Registrierung, Overlay, Abweichungen in Pixeln/Grad | mindestens drei nicht kollineare Referenzpunkte erlauben prüfbare Kalibrierung; Fehler wird angezeigt | **Etappe 1 umgesetzt** ([Bericht](p5-etappe1-bericht.md)) |
+| VIS-003 | 3D-Szenen und Licht | Präzisions- und Fotomodus getrennt | offen; **ADR-03 (CesiumJS oder Three.js) vorher entscheiden** |
+| SEC-002 | Plugins mit ausdrücklichen Berechtigungen | – | offen |
+| SRCH-005 / AI-001 | Natürlichsprachliche Planung, Hybrid-KI (KI erfindet keine Ephemeriden) | – | offen; ADR-08 vorher; Schlüsselablage aus P4 vorhanden |
+| VIS-006 | Mobile AR | Sensorgenauigkeit, Landmarken-Kalibrierung | offen; **ADR-07**; Android zuerst, iOS erst mit Mac |
+| (Exit) | Mehrmonitor, plattformspezifische Abnahme, Sicherheitsprüfung | – | offen |
+
+## 2. Entscheide des Auftraggebers (2026-12-19)
+
+| Frage | Entscheid |
+|---|---|
+| Erste Etappe | **Foto-Overlay (VIS-005)**: baut auf Sucher, EXIF und Landmarken auf, braucht keine neue Bibliothek und keinen Download |
+| Mobile AR (VIS-006) | **zuletzt, Android zuerst**; iOS wird zurückgestellt, bis ein Mac zur Verfügung steht |
+| Landmarken im Foto | **im Foto anklicken, Gipfel aus den Kartenpaketen wählen** (oder Koordinaten eingeben) |
+
+## 3. Etappenplan
+
+| Etappe | Inhalt | Vorab nötig |
+|---|---|---|
+| 1 | VIS-005 Foto-Overlay und Kalibrierung | – (ADR-0037) |
+| 2 | VIS-003 3D-Szene | Entscheid ADR-03; neue Bibliothek nur mit Freigabe |
+| 3 | SEC-002 Plugins | Berechtigungsmodell (ADR) |
+| 4 | SRCH-005 und AI-001 | ADR-08; Anbieter und Schlüssel nur mit Freigabe |
+| 5 | VIS-006 Mobile AR (Android) | ADR-07; Android-Toolchain, Freigabe |
+| 6 | Mehrmonitor, Plattform- und Sicherheitsabnahme, Abschlussbericht | – |
+
+Die Reihenfolge nach Etappe 1 kann der Auftraggeber ändern.

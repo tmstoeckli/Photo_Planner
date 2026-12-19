@@ -58,6 +58,10 @@ Desktop-Shell (`apps/desktop/src-tauri`):
 |---|---|
 | `E_EQUIPMENT_FILE` | Profil-Austauschdatei nicht lesbar/schreibbar, grösser als 10 MB oder keine Profile gewählt (CAM-001) |
 | `E_PHOTO` | Foto nicht lesbar (Datei fehlt, kein Zugriff) beim Einlesen der EXIF-Daten (PRJ-001); eine Datei ohne EXIF ist kein Fehler |
+| `E_CALIBRATION_POINTS` | Foto-Kalibrierung (VIS-005): weniger als drei Landmarken |
+| `E_CALIBRATION_COLLINEAR` | Foto-Kalibrierung: die Landmarken liegen im Foto fast auf einer Geraden; Punkte über das Bild verteilen |
+| `E_CALIBRATION_INPUT` | Foto-Kalibrierung: ungültige Angabe (Bildgrösse, Brennweite, Zahl, Landmarke näher als 100 m am Standort) |
+| `E_CALIBRATION_FAILED` | Foto-Kalibrierung: keine Lösung, die Zuordnung der Landmarken passt nicht zusammen |
 | `E_INTERNAL` | Hintergrundrechnung unerwartet abgebrochen (z. B. Finsternissuche); erneut versuchen |
 | `E_EXPORT` | Export des Sucherbilds: Bilddaten ungültig, Metadaten zu gross oder Datei nicht schreibbar |
 | `E_EXCHANGE_INVALID_INPUT` | Export (PRJ-002): Angabe ungültig, z. B. Koordinate ausserhalb des Wertebereichs, Ende vor Beginn, doppelte Kalenderkennung, Bild kein JPEG |

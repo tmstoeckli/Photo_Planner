@@ -88,6 +88,7 @@ import { parsePlanetOptions, type PlanetOptions } from "./planets.ts";
 import { parseSkyObjectOptions, sceneSkyObjects, type SkyObjectOptions } from "./skyobjects.ts";
 import { CometPanel, MeteorPanel, MoonSpecialPanel, SatellitePanel, useOrbitCatalog } from "./SkyObjectsPanel.tsx";
 import { WeatherPanel } from "./WeatherPanel.tsx";
+import { PhotoCalibrationPanel } from "./PhotoCalibrationPanel.tsx";
 import { ProjectBrowser } from "./ProjectBrowser.tsx";
 import { ScenarioPanel } from "./ScenarioPanel.tsx";
 import { SessionsPanel } from "./SessionsPanel.tsx";
@@ -2509,6 +2510,30 @@ export function App() {
                 find={findProfile}
                 onPlanFromPhoto={(sid, pid) => void planFromPhotoConfirmed(sid, pid)}
               />
+            </section>
+
+            <section className="panel" {...fold("photocal")}>
+              <h2>
+                <FoldToggle id="photocal" label="Foto-Overlay" />
+                Foto-Overlay und Kalibrierung
+              </h2>
+              {!layout.isFolded("photocal") && (
+                <PhotoCalibrationPanel
+                  camera={obs ? groundPoint(obs, obs.cameraHeightM) : null}
+                  cameraLabel={obs?.label ?? ""}
+                  rig={plan.rig}
+                  refraction={plan.refraction}
+                  targets={plan.targets.map((t) => ({
+                    id: t.id,
+                    label: t.label,
+                    latitudeDeg: t.latitudeDeg,
+                    longitudeDeg: t.longitudeDeg,
+                    groundM: t.groundM,
+                  }))}
+                  utc={plan.utc}
+                  timeZone={DISPLAY_TIME_ZONE}
+                />
+              )}
             </section>
 
             <section className="panel" {...fold("exchange")}>

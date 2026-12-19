@@ -1116,6 +1116,82 @@ export const deleteProject = (id: string) => invoke<boolean>("delete_project", {
 
 /** EXIF aus eigenen Fotos lesen (PRJ-001); `timeZone` gilt für Kamerazeiten ohne Zeitversatz. */
 export const photoRead = (paths: string[], timeZone: string) => invoke<PhotoReadItem[]>("photo_read", { paths, timeZone });
+
+// ---- Foto-Kalibrierung (VIS-005, P5 Etappe 1) ----
+
+export interface LandmarkResidual {
+  label: string;
+  dxPx: number;
+  dyPx: number;
+  errorPx: number;
+  errorDeg: number;
+  predictedUPx: number;
+  predictedVPx: number;
+}
+
+export interface CalibrationFit {
+  azimuthDeg: number;
+  elevationDeg: number;
+  rollDeg: number;
+  focalLengthMm: number;
+  focalFitted: boolean;
+  residuals: LandmarkResidual[];
+  rmsPx: number;
+  rmsDeg: number;
+  maxPx: number;
+  degreesOfFreedom: number;
+  degPerPx: number;
+  notes: string[];
+}
+
+export interface LandmarkGeometry {
+  label: string;
+  azimuthDeg: number;
+  elevationDeg: number;
+  rangeM: number;
+}
+
+export interface CalibrationReport {
+  fit: CalibrationFit;
+  frame: { widthMm: number; heightMm: number; focalLengthMm: number; distortion?: { normRadiusMm: number } };
+  landmarks: LandmarkGeometry[];
+  refractionK: number;
+  cameraHeightM: number;
+  methodNotes: string[];
+}
+
+export interface CalibrationLandmarkInput {
+  label: string;
+  uPx: number;
+  vPx: number;
+  latitudeDeg: number;
+  longitudeDeg: number;
+  /** Absolute Höhe [m]; `null` = Geländehöhe an der Stelle. */
+  heightM: number | null;
+}
+
+export interface CalibrationRequest {
+  camera: GroundPoint;
+  cameraRig: unknown;
+  widthPx: number;
+  heightPx: number;
+  focalLengthMm: number | null;
+  fitFocalLength: boolean;
+  refraction?: RefractionModel;
+  landmarks: CalibrationLandmarkInput[];
+}
+
+/** Bytes eines Fotos (JPEG, PNG, WebP) zur Anzeige. */
+export const photoImage = (path: string) => invoke<ArrayBuffer>("photo_image", { path });
+/** Blickrichtung (und auf Wunsch Brennweite) eines Fotos aus mindestens drei Landmarken (VIS-005). */
+export const photoCalibrate = (request: CalibrationRequest) =>
+  invoke<CalibrationReport>("photo_calibrate", {
+    request: {
+      ...request,
+      cameraRig: CameraRig.parse(request.cameraRig),
+      refraction: RefractionModel.parse(request.refraction ?? STANDARD_REFRACTION),
+    },
+  });
 export const listChecklistTemplates = () => invoke<ChecklistTemplateInfo[]>("list_checklist_templates");
 export const saveChecklistTemplate = (document: string) => invoke<ChecklistTemplateInfo>("save_checklist_template", { document });
 export const deleteChecklistTemplate = (id: string) => invoke<boolean>("delete_checklist_template", { id });

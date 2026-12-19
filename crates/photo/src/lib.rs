@@ -12,8 +12,12 @@
 //! * [`distortion`]: radiale Verzeichnung nach Brown-Conrady (VIS-002, P3 Etappe 9) aus eigenen Werten im
 //!   Objektivprofil; wirkt in [`projection`] und im Bildwinkel, wenn sie im `CameraRig` eingeschaltet ist.
 //!
+//! * [`calibration`]: Kalibrierung eines Fotos aus Landmarken (VIS-005, P5 Etappe 1): Blickrichtung, optional Brennweite,
+//!   Abweichung in Pixeln und Grad.
+//!
 //! Fokus-Breathing wirkt auf den Bildwinkel, wenn das Objektivprofil es angibt.
 
+pub mod calibration;
 pub mod camera;
 pub mod distortion;
 pub mod equipment;

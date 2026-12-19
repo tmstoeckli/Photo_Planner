@@ -14,6 +14,7 @@ mod exchange;
 mod jobs;
 mod obstacles;
 mod offline;
+mod photo_calibration;
 mod planets;
 mod sky;
 mod skyobjects;
@@ -1106,6 +1107,8 @@ fn main() {
             skyquality::milky_way,
             skyquality::sky_object_window,
             skyquality::lightpollution_import,
+            photo_calibration::photo_image,
+            photo_calibration::photo_calibrate,
             planets::planet_table,
             skyobjects::orbit_catalog,
             skyobjects::satellites_update,

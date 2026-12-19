@@ -10,6 +10,7 @@
 //! TER-005; Standard wie P1: k = 0,13, 1010 hPa, 10 °C). Mit Unsicherheitsband wird zusätzlich die
 //! Sichtbarkeit in den beiden Grenzfällen angegeben.
 
+pub mod calibration;
 pub mod events;
 pub mod obstacles;
 pub mod planets;
