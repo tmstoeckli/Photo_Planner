@@ -11,7 +11,7 @@
   --border: #e2e2de;
   --border-strong: #d8d8d2;
   --line: #eee;
-  --muted: #6b6b6b;
+  --muted: #595959;
   --link: #1f4fbf;
   --danger: #a4161a;
   --ok: #1e7b34;
@@ -116,7 +116,7 @@ section {
 label {
   display: flex;
   flex-direction: column;
-  font-size: 0.8rem;
+  font-size: 0.86rem;
   gap: 0.2rem;
   margin-bottom: 0.4rem;
 }
@@ -318,7 +318,7 @@ button.danger {
 }
 .muted {
   color: var(--muted);
-  font-size: 0.8rem;
+  font-size: 0.86rem;
 }
 .ok {
   color: var(--ok);
@@ -327,7 +327,7 @@ button.danger {
   color: var(--danger);
 }
 .warnings {
-  font-size: 0.8rem;
+  font-size: 0.86rem;
   color: var(--warn);
   padding-left: 1.1rem;
 }
@@ -346,7 +346,7 @@ button.danger {
   background: var(--legend-bg);
   border-radius: 6px;
   padding: 0.4rem 0.6rem;
-  font-size: 0.8rem;
+  font-size: 0.86rem;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
 }
 .legend summary {
@@ -1074,10 +1074,14 @@ h2 {
 button.fold {
   background: none;
   border: none;
-  padding: 0 0.15rem;
+  padding: 0;
+  min-width: 24px;
+  min-height: 24px;
+  margin-right: 0.1rem;
   color: var(--muted);
   font-size: 0.9em;
   line-height: 1;
+  vertical-align: middle;
 }
 section[data-folded] > :not(h2) {
   display: none;
@@ -1189,7 +1193,7 @@ input[type="date"] {
   margin: 0.3rem 0;
 }
 .calc .small {
-  font-size: 0.75rem;
+  font-size: 0.86rem;
 }
 svg.depth-bar {
   width: 100%;
@@ -1519,7 +1523,7 @@ table.photos td:last-child {
 }
 .topbar-status {
   margin-left: auto;
-  font-size: 0.8rem;
+  font-size: 0.86rem;
   max-width: 24rem;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1650,7 +1654,7 @@ table.photos td:last-child {
   padding: 0.1rem 0.5rem;
 }
 .zoom-scale {
-  font-size: 0.8rem;
+  font-size: 0.86rem;
   min-width: 2.5rem;
   text-align: right;
 }
@@ -1761,7 +1765,7 @@ svg.viewfinder.crop-editing {
 }
 .viewer-hint {
   margin: 0.25rem 0 0;
-  font-size: 0.75rem;
+  font-size: 0.86rem;
 }
 /* G2: Zoom für Horizont und Zeitleiste. */
 .panorama > .zoom-bar,
@@ -1771,7 +1775,7 @@ svg.viewfinder.crop-editing {
   align-items: center;
   gap: 0.6rem;
   flex-wrap: wrap;
-  font-size: 0.75rem;
+  font-size: 0.86rem;
   margin-bottom: 0.2rem;
 }
 .pn-tick line {
@@ -1814,7 +1818,7 @@ svg.viewfinder.crop-editing {
   padding: 1rem;
 }
 button.detach {
-  font-size: 0.75rem;
+  font-size: 0.86rem;
   margin-left: 0.4rem;
 }
 .viewer-head[title] {
@@ -1955,4 +1959,45 @@ table.compact td {
 }
 .safety input.num {
   width: 5rem;
+}
+
+/* Bedienbarkeit: sichtbarer Tastaturfokus, grössere Klickflächen, ruhiges Projektformular */
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+input[type="checkbox"],
+input[type="radio"] {
+  width: 1.15rem;
+  height: 1.15rem;
+  margin: 0;
+  flex: none;
+}
+label.check,
+label.radio {
+  min-height: 24px;
+  gap: 0.4rem;
+  cursor: pointer;
+}
+.row:has(> label.radio) {
+  gap: 0.9rem;
+}
+.zoom-bar button {
+  min-height: 28px;
+  min-width: 28px;
+}
+details.more-fields {
+  margin: 0 0 0.5rem;
+}
+details.more-fields > summary {
+  cursor: pointer;
+  font-size: 0.86rem;
+  color: var(--link);
+  padding: 0.25rem 0;
+  min-height: 24px;
+}
+summary {
+  min-height: 24px;
+  box-sizing: border-box;
+  display: list-item;
 }

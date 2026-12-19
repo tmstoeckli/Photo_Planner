@@ -217,6 +217,7 @@ Stand: 2026-12-18 · Branch `main`
 - **P4 Abschlussbericht erstellt (2026-12-18):** alle acht Etappen abgenommen (ADR-0029 bis ADR-0036); Nachweis des Ausgangskriteriums «Datenalterung und
   Lizenzprüfung funktionieren» (Altersregeln je Datenart, Register mit Sperre im Build und Gegenprobe). Bericht: [docs/p4-abschlussbericht.md](docs/p4-abschlussbericht.md);
   **P4 abgenommen (2026-12-18).**
+- **Backlog-Übersicht (2026-12-18):** alle zurückgestellten und offenen Punkte aus P1 bis P4 sowie P5: [docs/backlog.md](docs/backlog.md).
 
 ## Arbeitsweise
 Entwickelt wird **nur auf diesem Rechner** (ADR-0012). Massgebend ist `main` im lokalen Repository;

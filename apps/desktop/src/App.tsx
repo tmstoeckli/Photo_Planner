@@ -316,6 +316,8 @@ export function App() {
   // Projektorganisation (PRJ-001): Eingabetexte für Ordner und Tags (geprüft beim Verlassen des Felds).
   const [folderText, setFolderText] = useState("");
   const [tagsText, setTagsText] = useState("");
+  /** «Mehr Angaben» im Projektformular: zu, ausser beim Öffnen eines Projekts, das solche Angaben enthält. */
+  const [moreOpen, setMoreOpen] = useState(false);
   const [status, setStatus] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -357,6 +359,13 @@ export function App() {
     const t = setInterval(refreshReminders, 60_000);
     return () => clearInterval(t);
   }, [refreshJobs, refreshReminders]);
+  // Beim Wechsel des Projekts die zusätzlichen Angaben nur aufklappen, wenn welche vorhanden sind.
+  const hasMoreFields = Boolean(plan.folder || plan.favorite || plan.category || plan.tags.length || plan.description);
+  useEffect(() => {
+    setMoreOpen(hasMoreFields);
+    // nur beim Wechsel des Projekts, nicht bei jeder Eingabe
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [plan.projectId]);
   // Solange ein Auftrag wartet oder rechnet: Liste und Fortschritt jede Sekunde.
   const jobsActive = jobs.some((j) => j.state === "QUEUED" || j.state === "RUNNING");
   useEffect(() => {
@@ -1455,6 +1464,8 @@ export function App() {
             Titel
             <input value={plan.title} onChange={(e) => setPlan({ ...plan, title: e.target.value })} />
           </label>
+          <details className="more-fields" open={moreOpen} onToggle={(e) => setMoreOpen(e.currentTarget.open)}>
+            <summary>Mehr Angaben (Ordner, Favorit, Kategorie, Tags, Notizen)</summary>
           <div className="row">
             <label>
               Ordner
@@ -1504,6 +1515,7 @@ export function App() {
             Notizen
             <textarea rows={2} value={plan.description} maxLength={20000} onChange={(e) => setPlan({ ...plan, description: e.target.value })} />
           </label>
+          </details>
           <div className="row">
             <button type="button" onClick={() => void save()}>
               Speichern
