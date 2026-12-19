@@ -48,6 +48,7 @@ import {
   TIME_SOURCE_TEXT,
 } from "./sessions.ts";
 import { utcToLocalSeconds } from "./timeline.ts";
+import { friendlyError as errText } from "./api.ts";
 
 const PHOTO_EXTENSIONS = ["jpg", "jpeg", "tif", "tiff", "arw", "dng", "nef", "cr2", "orf", "rw2", "pef", "heic", "heif", "png", "webp"];
 
@@ -69,7 +70,6 @@ interface Props {
   onPlanFromPhoto: (sessionId: string, photoId: string) => void;
 }
 
-const errText = (e: unknown) => (typeof e === "object" && e && "message" in e ? String((e as { message: unknown }).message) : String(e));
 const fmt = (v: number, d = 0) => v.toLocaleString("de-CH", { minimumFractionDigits: d, maximumFractionDigits: d });
 const signed = (v: number, d = 0) => `${v > 0 ? "+" : ""}${fmt(v, d)}`;
 

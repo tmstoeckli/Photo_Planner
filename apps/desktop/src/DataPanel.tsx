@@ -26,8 +26,8 @@ import {
 } from "./api.ts";
 import { FoldToggle, useFold, useLayout } from "./layout.tsx";
 import { formatBytes, type BBox, type PackageManifest } from "./offline.ts";
+import { friendlyError as errText } from "./api.ts";
 
-const errText = (e: unknown) => (typeof e === "object" && e && "message" in e ? String((e as { message: unknown }).message) : String(e));
 const dmy = (iso: string) => iso.slice(0, 10).split("-").reverse().join(".");
 
 export const STATE_TEXT: Record<DataState, string> = {

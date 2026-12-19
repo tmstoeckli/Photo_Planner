@@ -4,6 +4,7 @@
  */
 import { useEffect, useState } from "react";
 import { placeSearch, type PlaceHit, type PlaceSearchResult } from "./places.ts";
+import { friendlyError } from "./api.ts";
 
 interface Props {
   /** Karte auf den Ort setzen. */
@@ -47,7 +48,7 @@ export function PlaceSearch({ onShow, onAdd }: Props) {
         })
         .catch(
           (e: unknown) =>
-            !stale && setError(typeof e === "object" && e && "message" in e ? String((e as { message: unknown }).message) : String(e)),
+            !stale && setError(friendlyError(e)),
         );
     }, 200);
     return () => {

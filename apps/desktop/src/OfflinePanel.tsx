@@ -7,6 +7,7 @@ import { open } from "@tauri-apps/plugin-dialog";
 import { useEffect, useState } from "react";
 import { lightPollutionImport, skyImport } from "./api.ts";
 import { FoldToggle, useFold, useLayout } from "./layout.tsx";
+import { friendlyError as errText } from "./api.ts";
 import {
   actionText,
   bboxAround,
@@ -46,7 +47,6 @@ interface Props {
   preset?: { bbox: BBox; regionName: string; maxZoom: number; nonce: number } | null;
 }
 
-const errText = (e: unknown) => (typeof e === "object" && e && "message" in e ? String((e as { message: unknown }).message) : String(e));
 const date = (iso: string) => iso.slice(0, 10).split("-").reverse().join(".");
 const KIND_TEXT: Record<string, string> = {
   dem: "Höhenmodell",

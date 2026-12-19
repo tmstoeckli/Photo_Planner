@@ -1062,10 +1062,23 @@ export function isCoreFailure(e: unknown): e is CoreFailure {
   return typeof e === "object" && e !== null && "code" in e && "message" in e;
 }
 
+/** Meldung für Fehler, die der Kern nicht selbst beschreibt (Verbindung zum Kern, Programmfehler). */
+export const UNEXPECTED_ERROR = "Das hat nicht geklappt. Bitte versuchen Sie es erneut; falls es bleibt, starten Sie die App neu.";
+
+/**
+ * Verständliche Meldung für die Oberfläche: Fehler des Kerns haben schon einen deutschen Text; alles andere
+ * (Programmfehler, fehlende Verbindung zum Kern) wird durch eine allgemeine Meldung ersetzt, die technische Angabe
+ * folgt nur als Zusatz.
+ */
+export function friendlyError(e: unknown): string {
+  if (isCoreFailure(e)) return e.message;
+  const detail = e instanceof Error ? e.message : typeof e === "string" ? e : "";
+  return detail ? `${UNEXPECTED_ERROR} (Technisch: ${detail})` : UNEXPECTED_ERROR;
+}
+
 export function describeError(e: unknown): string {
   if (isCoreFailure(e)) return `${e.code}: ${e.message}`;
-  if (e instanceof Error) return e.message;
-  return String(e);
+  return friendlyError(e);
 }
 
 export const engineInfo = () => invoke<{ version: string; databasePath: string }>("engine_info");

@@ -2001,3 +2001,25 @@ summary {
   box-sizing: border-box;
   display: list-item;
 }
+.start-guide {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--accent);
+  border-radius: 4px;
+  padding: 0.6rem 0.9rem;
+  margin: 0 0 0.8rem;
+}
+.start-guide h2 {
+  margin: 0 0 0.4rem;
+}
+.start-guide ol {
+  margin: 0 0 0.6rem;
+  padding-left: 1.3rem;
+}
+.start-guide li {
+  margin-bottom: 0.25rem;
+}
+.start-guide p.row {
+  align-items: center;
+  margin: 0;
+}

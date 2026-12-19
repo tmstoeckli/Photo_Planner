@@ -1795,6 +1795,34 @@ export function App() {
             </button>
           </p>
         )}
+        {ws === "plan" && plan.observers.length === 0 && (
+          <section className="start-guide" aria-label="So beginnen Sie">
+            <h2>So beginnen Sie</h2>
+            <ol>
+              <li>
+                <strong>Standort wählen:</strong> auf der Karte klicken (links «+ Standort» gewählt), einen Ort im Feld «Ort, Gipfel oder Koordinate» suchen oder Koordinaten eingeben.
+              </li>
+              <li>
+                <strong>Ziel wählen:</strong> «+ Ziel» wählen und den Berg oder Punkt anklicken, oder «Sucher auf den Mond ausrichten» gewählt lassen.
+              </li>
+              <li>
+                <strong>Zeit einstellen:</strong> links im Abschnitt «Zeit» Datum und Uhrzeit wählen; Sucher und Sichtlinie folgen.
+              </li>
+            </ol>
+            <p className="row">
+              <button
+                type="button"
+                onClick={() => {
+                  void addPlace("observer", { latitudeDeg: 46.6244, longitudeDeg: 8.0414 }, "Beispiel: Grindelwald");
+                  void addPlace("target", { latitudeDeg: 46.5776, longitudeDeg: 8.0053 }, "Beispiel: Eiger");
+                }}
+              >
+                Beispiel laden (Grindelwald → Eiger)
+              </button>
+              <span className="muted">Die Punkte lassen sich danach ändern oder löschen.</span>
+            </p>
+          </section>
+        )}
         <div className="split" hidden={!mapShown}>
           <div className="split-map" style={{ height: `${layout.prefs.mapVh}vh` }}>
           <div className="map-wrap">
