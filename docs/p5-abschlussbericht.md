@@ -96,7 +96,7 @@ Antworten ausser Bereich, falsche Art, Rechte nur nach Freigabe, Planungswerte n
 | Offline-Test | `uc01_runs_from_offline_packages_only` (Rückwärtssuche aus Offline-Paketen); SEC-001-Messung 3.2; Pakete mit Prüfsumme und Fortsetzen (`interrupted_download`) |
 | Datenmigration | `version_1_database_is_migrated_without_loss`, `newer_database_is_not_opened` |
 | Backup-Restore | `safety_sync.rs` (16 Tests; P4 Etappe 8) |
-| Performanceprofil | **Messreihe Windows, Release-Build, 2026-12-19**: Suchkern-Suite `synthetic_search` (8 Tests) im Release-Profil 0,45 s (Entwicklungsprofil: Suite bis 21 s); App-Start dreimal: Hauptfenster nach 47 bis 656 ms vorhanden (erster Lauf kalt; Fensterhandle, nicht erstes Bild), Arbeitsspeicher der App 231 bis 232 MB, WebView2 628 bis 668 MB (Summe aller WebView2-Prozesse, ohne Karte). **Nicht gemessen**: Bildrate der 3D-Szene, Karte mit vielen Plugin-Objekten, Suche über 120 Monate in der Oberfläche (kein automatisiertes Messverfahren) |
+| Performanceprofil | **Messreihe Windows, Release-Build, 2026-12-19/20** (Grafikkarte NVIDIA RTX 2060 SUPER, Bildschirm 60 Hz, App über den Debug-Anschluss von WebView2 gesteuert, Beispiel «Grindelwald → Eiger»). **Suchkern** (Copernicus-Kacheln, Release): 12 Monate Mond 0,61 s; 120 Monate einzeln gerechnet (wie der Auftrag in der App) Mond 7,2 s, Sonne 4,0 s, längster Monat 0,12 s; Suite `synthetic_search` 0,45 s. **3D-Szene:** Geländegitter je Aufruf 21 bis 28 ms (normal, 5 bis 80 km) und 53 bis 62 ms (feines Gitter); beim Ziehen in Vogelperspektive und «Frei umsehen», auch bei feinem Gitter, 80 km und Präzisionsansicht, 60,0 Bilder/s, 95. Perzentil 16,8 ms (gleich wie im Leerlauf; durch die 60 Hz des Bildschirms begrenzt, die Grenze der Szene ist damit nicht ermittelt). **Karte:** 60 Bilder/s bei Ziehen und Zoomen, 95. Perzentil 16,8 ms, ohne Plugin-Objekte. **App-Start** (3 Läufe): Hauptfenster nach 47 bis 656 ms (erster Lauf kalt; Fensterhandle, nicht erstes Bild); Arbeitsspeicher App 231 bis 232 MB, WebView2 628 bis 668 MB. **Nicht gemessen**: Karte mit vielen Plugin-Objekten (würde ein Plugin in Ihrer Datenbank installieren), 120-Monate-Auftrag über die Oberfläche (würde einen Auftrag in Ihrer Datenbank anlegen; Kernzeit oben), schwächere Grafik, Mehrmonitor-Last |
 | Plattformspezifische visuelle Kontrolle | Handtests des Auftraggebers je Etappe, nur Windows |
 
 ## 5. Abweichungen und offene Punkte
@@ -104,10 +104,10 @@ Antworten ausser Bereich, falsche Art, Rechte nur nach Freigabe, Planungswerte n
 1. **VIS-006 Mobile AR** nicht begonnen (ADR-07, Android-Werkzeuge, Freigabe nötig).
 2. **Plattformen** macOS, Android, iOS ungeprüft; iOS ist laut Entscheid ohnehin zurückgestellt.
 3. **Installationspaket** (NSIS) braucht eine Freigabe für den Tauri-Download; `cargo audit` ist erledigt (S-5).
-4. **Performanceprofil** der Oberfläche (Bildrate 3D-Szene, Karte mit Plugin-Objekten, 120 Monate Suche) fehlt; Kernmessungen siehe Abschnitt 4.
+4. **Performanceprofil**: Messreihe liegt vor (Abschnitt 4); offen bleiben die Karte mit vielen Plugin-Objekten, schwächere Grafikkarten und der Auftrag über die Oberfläche.
 5. Teilweise umgesetzt: VIS-003 (Texturen, Atmosphäre, Kamerafahrten), VIS-005 (Speichern im Projekt), AI-001 (Erklärungen, Online-Modelle), SEC-002 (Signatur, Vertrieb).
 
 ## 6. Entscheid des Auftraggebers
 
-Offen. Zur Wahl: (a) P5 mit den Punkten 1 bis 5 als «Restumfang» abnehmen, (b) vorher noch die Oberflächen-Messreihe (Punkt 4) erledigen,
+Offen. Zur Wahl: (a) P5 mit den Punkten 1 bis 5 als «Restumfang» abnehmen, (b) vorher die offenen Teile von Punkt 4 messen,
 (c) Mobile AR als eigene Phase P6 führen.
