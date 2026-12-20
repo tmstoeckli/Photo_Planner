@@ -74,7 +74,7 @@ Antworten ausser Bereich, falsche Art, Rechte nur nach Freigabe, Planungswerte n
 | S-2 | Ein Rechner-Plugin mit Planungswerten **und** Netzfreigabe kann Standort, Kamerahöhe, Zeit und Ziel an die freigegebenen Hosts senden | bewusst, Freigabe ist ausdrücklich | angenommen, [ADR-0041](adr/0041-plugins-karte-rechner.md); Freigabetext nennt es |
 | S-3 | Plugins sind nicht signiert; die Prüfsumme im Manifest schützt vor versehentlicher Veränderung, nicht vor einem böswilligen Autor | mittel | offen (Signatur und Vertrieb); Rechte begrenzen den Schaden |
 | S-4 | `style-src 'unsafe-inline'` in der Inhaltsrichtlinie (Kartenbibliothek und React brauchen Inline-Stile) | gering | angenommen; Skripte bleiben auf `'self'` |
-| S-5 | **Bekannte Schwachstellen der Rust-Abhängigkeiten nicht geprüft**: `cargo audit` ist nicht installiert, Installation und Datenbank wären neue Werkzeuge und ein Download | mittel | **offen, Freigabe nötig**; `npm audit` meldet 0 Schwachstellen |
+| S-5 | **Rust-Abhängigkeiten gegen RustSec geprüft** (`cargo audit` 0.23.0, 1663 Hinweise, 517 Pakete in `Cargo.lock`, 2026-12-19): **0 Schwachstellen**, 2 Warnungen «nicht mehr gepflegt»: `chrono` 0.4.46 (RUSTSEC-2026-0543) und `chrono-tz` 0.10.4 (RUSTSEC-2026-0555), kein Ersatz verfügbar. `npm audit` meldet 0 Schwachstellen | niedrig | **erledigt**; Warnungen im Backlog beobachten |
 | S-6 | KI-Adresse `localhost` wird vom Betriebssystem aufgelöst; ein manipulierter Rechner (Hosts-Datei) könnte sie umlenken | gering, setzt lokalen Zugriff voraus | angenommen; `127.0.0.1` ist die Vorgabe |
 | S-7 | Die WebView2-Laufzeit verbindet sich selbst mit Microsoft (3.2) | gering | angenommen; nicht beeinflussbar |
 
@@ -96,18 +96,18 @@ Antworten ausser Bereich, falsche Art, Rechte nur nach Freigabe, Planungswerte n
 | Offline-Test | `uc01_runs_from_offline_packages_only` (Rückwärtssuche aus Offline-Paketen); SEC-001-Messung 3.2; Pakete mit Prüfsumme und Fortsetzen (`interrupted_download`) |
 | Datenmigration | `version_1_database_is_migrated_without_loss`, `newer_database_is_not_opened` |
 | Backup-Restore | `safety_sync.rs` (16 Tests; P4 Etappe 8) |
-| Performanceprofil | **nur Stichprobe**: UC-01 vollständig aus Offline-Paketen 6,9 s (Entwicklungsprofil mit optimierten Rechenkernen), Suchkern-Tests 21 s für die grösste Suite; **kein automatisiertes Performanceprofil** der Oberfläche (3D-Szene, Karte mit vielen Plugin-Objekten) |
+| Performanceprofil | **Messreihe Windows, Release-Build, 2026-12-19**: Suchkern-Suite `synthetic_search` (8 Tests) im Release-Profil 0,45 s (Entwicklungsprofil: Suite bis 21 s); App-Start dreimal: Hauptfenster nach 47 bis 656 ms vorhanden (erster Lauf kalt; Fensterhandle, nicht erstes Bild), Arbeitsspeicher der App 231 bis 232 MB, WebView2 628 bis 668 MB (Summe aller WebView2-Prozesse, ohne Karte). **Nicht gemessen**: Bildrate der 3D-Szene, Karte mit vielen Plugin-Objekten, Suche über 120 Monate in der Oberfläche (kein automatisiertes Messverfahren) |
 | Plattformspezifische visuelle Kontrolle | Handtests des Auftraggebers je Etappe, nur Windows |
 
 ## 5. Abweichungen und offene Punkte
 
 1. **VIS-006 Mobile AR** nicht begonnen (ADR-07, Android-Werkzeuge, Freigabe nötig).
 2. **Plattformen** macOS, Android, iOS ungeprüft; iOS ist laut Entscheid ohnehin zurückgestellt.
-3. **Rust-Schwachstellenprüfung** (`cargo audit`) und **Installationspaket** (NSIS) brauchen eine Freigabe für Werkzeug und Download.
-4. **Performanceprofil** fehlt als Messreihe (z. B. Bildrate 3D-Szene, Zeit für 120 Monate Suche in der Oberfläche).
+3. **Installationspaket** (NSIS) braucht eine Freigabe für den Tauri-Download; `cargo audit` ist erledigt (S-5).
+4. **Performanceprofil** der Oberfläche (Bildrate 3D-Szene, Karte mit Plugin-Objekten, 120 Monate Suche) fehlt; Kernmessungen siehe Abschnitt 4.
 5. Teilweise umgesetzt: VIS-003 (Texturen, Atmosphäre, Kamerafahrten), VIS-005 (Speichern im Projekt), AI-001 (Erklärungen, Online-Modelle), SEC-002 (Signatur, Vertrieb).
 
 ## 6. Entscheid des Auftraggebers
 
-Offen. Zur Wahl: (a) P5 mit den Punkten 1 bis 5 als «Restumfang» abnehmen, (b) vor der Abnahme Punkt 3 (Werkzeug und Download freigeben) und 4 (Performanceprofil) erledigen,
+Offen. Zur Wahl: (a) P5 mit den Punkten 1 bis 5 als «Restumfang» abnehmen, (b) vorher noch die Oberflächen-Messreihe (Punkt 4) erledigen,
 (c) Mobile AR als eigene Phase P6 führen.
