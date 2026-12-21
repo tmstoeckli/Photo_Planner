@@ -2,6 +2,7 @@
  * Zugriff auf den Rust-Kern über Tauri-Commands (ADR-0008).
  * Eingaben werden vorher mit den Zod-Verträgen geprüft; die Oberfläche rechnet nichts Fachliches selbst.
  */
+import { parseObstacleMesh, type ObstacleSolids } from "./obstacle3d.ts";
 import { invoke } from "@tauri-apps/api/core";
 import { CameraRig, EquipmentProfile, PhotoCalcSettings, RefractionModel, SearchQuery, type PhotoExif } from "@photoplanner/contracts";
 import type { PhotoCalcReport } from "./photoCalc.ts";
@@ -1337,6 +1338,14 @@ export const terrainMesh = async (request: TerrainMeshRequest): Promise<TerrainM
   parseTerrainMesh(
     await invoke<ArrayBuffer>("terrain_mesh_3d", {
       request: { ...request, refraction: RefractionModel.parse(request.refraction ?? STANDARD_REFRACTION) },
+    }),
+  );
+
+/** Gebäude und Bewuchs um den Standort als Körper für die 3D-Szene. */
+export const obstacleMesh = async (camera: GroundPoint, refraction: RefractionModel, options: ObstacleOptions): Promise<ObstacleSolids> =>
+  parseObstacleMesh(
+    await invoke<ArrayBuffer>("obstacle_mesh_3d", {
+      request: { camera, refraction: RefractionModel.parse(refraction), options },
     }),
   );
 

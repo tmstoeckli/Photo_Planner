@@ -38,9 +38,9 @@ fn yes() -> bool {
 }
 
 /// Geladene Daten für einen Ort.
-struct Data {
-    buildings: Option<BuildingLayer>,
-    canopy: Option<Arc<CanopyGrid>>,
+pub(crate) struct Data {
+    pub(crate) buildings: Option<BuildingLayer>,
+    pub(crate) canopy: Option<Arc<CanopyGrid>>,
 }
 
 type DataKey = (i64, i64, String);
@@ -70,7 +70,7 @@ fn packages_key(state: &AppState) -> String {
     ids.join(",")
 }
 
-fn load_data(state: &AppState, lat: f64, lon: f64) -> Arc<Data> {
+pub(crate) fn load_data(state: &AppState, lat: f64, lon: f64) -> Arc<Data> {
     let key = (round(lat), round(lon), packages_key(state));
     if let Some((k, d)) = state.obstacles.data.lock().ok().and_then(|g| g.clone()) {
         if k == key {

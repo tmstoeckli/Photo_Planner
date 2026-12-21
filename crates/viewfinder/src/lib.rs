@@ -12,6 +12,7 @@
 
 pub mod calibration;
 pub mod events;
+pub mod obstacle3d;
 pub mod obstacles;
 pub mod planets;
 pub mod sky;

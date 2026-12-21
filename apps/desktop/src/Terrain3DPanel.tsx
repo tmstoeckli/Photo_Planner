@@ -12,6 +12,7 @@ import {
   CanvasTexture,
   Color,
   DirectionalLight,
+  DoubleSide,
   Euler,
   Fog,
   Mesh,
@@ -24,7 +25,8 @@ import {
   WebGLRenderer,
 } from "three";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { friendlyError, terrainMesh, type GroundPoint, type RefractionModel, type Scene } from "./api.ts";
+import { friendlyError, obstacleMesh, terrainMesh, type GroundPoint, type ObstacleOptions, type RefractionModel, type Scene } from "./api.ts";
+import type { ObstacleSolids } from "./obstacle3d.ts";
 import { centerHeight, direction, fanIndices, lighting, meshIndices, threePositions, viewText, type TerrainMesh } from "./terrain3d.ts";
 import { composeTexture, NEAR_RADIUS_M, splitIndices, textureUv, tilePlan } from "./terrainTexture.ts";
 
@@ -55,6 +57,16 @@ interface Rig {
   precisionMaterial: MeshBasicMaterial;
   farTexture: MeshLambertMaterial;
   nearTexture: MeshLambertMaterial;
+  buildings: Mesh;
+  vegetation: Mesh;
+  obstacleMaterials: { building: MeshLambertMaterial; vegetation: MeshLambertMaterial; precision: MeshBasicMaterial };
+}
+
+function solidGeometry(positions: Float32Array): BufferGeometry {
+  const g = new BufferGeometry();
+  g.setAttribute("position", new BufferAttribute(positions, 3));
+  g.computeVertexNormals();
+  return g;
 }
 
 const toThree = (v: [number, number, number]): [number, number, number] => [v[0], v[1], -v[2]];
@@ -111,6 +123,13 @@ function createRig(canvas: HTMLCanvasElement): Rig {
   // Luftbilder sind dunkel (Wald, Fels); aufhellen, das Licht der Szene wirkt weiter.
   farTexture.color.setScalar(TEXTURE_GAIN);
   nearTexture.color.setScalar(TEXTURE_GAIN);
+  const obstacleMaterials = {
+    building: new MeshLambertMaterial({ color: "#b9ada0", flatShading: true, side: DoubleSide }),
+    vegetation: new MeshLambertMaterial({ color: "#3f5c34", flatShading: true, side: DoubleSide }),
+    precision: new MeshBasicMaterial({ color: "#262626", fog: false, side: DoubleSide }),
+  };
+  const buildings = new Mesh(new BufferGeometry(), obstacleMaterials.building);
+  const vegetation = new Mesh(new BufferGeometry(), obstacleMaterials.vegetation);
   const dome = new Mesh(
     new SphereGeometry(SKY_RADIUS_M, 32, 16),
     new MeshBasicMaterial({ vertexColors: true, side: BackSide, depthWrite: false, depthTest: false, fog: false }),
@@ -124,9 +143,9 @@ function createRig(canvas: HTMLCanvasElement): Rig {
   const moonLight = new DirectionalLight("#9db4ff", 0);
   const ambient = new AmbientLight("#ffffff", 0.5);
   const fog = new Fog("#aaaaaa", 20_000, 110_000);
-  scene.add(dome, terrain, near, sun, moon, marker, sunLight, moonLight, ambient);
+  scene.add(dome, terrain, near, buildings, vegetation, sun, moon, marker, sunLight, moonLight, ambient);
   scene.fog = fog;
-  return { renderer, scene, camera, terrain, dome, sun, moon, marker, sunLight, moonLight, ambient, fog, photoMaterial, precisionMaterial, near, farTexture, nearTexture };
+  return { renderer, scene, camera, terrain, dome, sun, moon, marker, sunLight, moonLight, ambient, fog, photoMaterial, precisionMaterial, near, farTexture, nearTexture, buildings, vegetation, obstacleMaterials };
 }
 
 /** Färbt die Himmelskuppel von Zenit (oben) zum Horizont. */
@@ -156,9 +175,11 @@ export interface Terrain3DProps {
   /** Luftbild auf dem Gelände: nur mit Online-Karte, erst nach Zustimmung zu swisstopo. */
   texture: { available: boolean; consent: boolean };
   onTextureConsent: () => void;
+  /** Dieselben Hindernis-Ebenen wie im Sucher. */
+  obstacles: ObstacleOptions;
 }
 
-export function Terrain3DPanel({ camera, refraction, scene, hasDem, texture, onTextureConsent }: Terrain3DProps) {
+export function Terrain3DPanel({ camera, refraction, scene, hasDem, texture, onTextureConsent, obstacles }: Terrain3DProps) {
   // Die Zeichenfläche entsteht erst, wenn Standort und Höhenmodell da sind; der Aufbau muss darauf warten.
   const [canvasEl, setCanvasEl] = useState<HTMLCanvasElement | null>(null);
   const rigRef = useRef<Rig | null>(null);
@@ -176,6 +197,7 @@ export function Terrain3DPanel({ camera, refraction, scene, hasDem, texture, onT
   const [wantTexture, setWantTexture] = useState(() => localStorage.getItem(TEXTURE_KEY) === "yes");
   const [images, setImages] = useState<{ far: HTMLCanvasElement; near: HTMLCanvasElement; uvFar: Float32Array; uvNear: Float32Array; mesh: TerrainMesh } | null>(null);
   const [textureNote, setTextureNote] = useState<string | null>(null);
+  const [solids, setSolids] = useState<ObstacleSolids | null>(null);
 
   const cameraKey = camera ? `${camera.latitudeDeg},${camera.longitudeDeg},${camera.heightAboveGroundM}` : "";
   const refractionKey = JSON.stringify(refraction);
@@ -219,6 +241,8 @@ export function Terrain3DPanel({ camera, refraction, scene, hasDem, texture, onT
       frame.current = 0;
       rig.terrain.geometry.dispose();
       rig.near.geometry.dispose();
+      rig.buildings.geometry.dispose();
+      rig.vegetation.geometry.dispose();
       rig.farTexture.map?.dispose();
       rig.nearTexture.map?.dispose();
       rig.dome.geometry.dispose();
@@ -256,6 +280,30 @@ export function Terrain3DPanel({ camera, refraction, scene, hasDem, texture, onT
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cameraKey, radiusKm, fine, refractionKey, hasDem]);
+
+  // Gebäude und Bewuchs holen.
+  useEffect(() => {
+    setSolids(null);
+    if (!camera || !hasDem || (!obstacles.buildings && !obstacles.vegetation)) return;
+    let live = true;
+    obstacleMesh(camera, refraction, obstacles)
+      .then((s) => live && setSolids(s))
+      .catch((e: unknown) => live && setError(friendlyError(e)));
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cameraKey, refractionKey, hasDem, obstacles.buildings, obstacles.vegetation]);
+
+  useEffect(() => {
+    const rig = rigRef.current;
+    if (!rig) return;
+    rig.buildings.geometry.dispose();
+    rig.vegetation.geometry.dispose();
+    rig.buildings.geometry = solids ? solidGeometry(solids.buildings) : new BufferGeometry();
+    rig.vegetation.geometry = solids ? solidGeometry(solids.vegetation) : new BufferGeometry();
+    draw();
+  }, [solids, draw, noGl, canvasEl]);
 
   const textured = wantTexture && texture.available && texture.consent && look === "photo";
 
@@ -333,6 +381,8 @@ export function Terrain3DPanel({ camera, refraction, scene, hasDem, texture, onT
     const drape = !precision && images !== null && images.mesh === mesh;
     rig.terrain.material = precision ? rig.precisionMaterial : drape ? rig.farTexture : rig.photoMaterial;
     rig.near.material = drape ? rig.nearTexture : rig.photoMaterial;
+    rig.buildings.material = precision ? rig.obstacleMaterials.precision : rig.obstacleMaterials.building;
+    rig.vegetation.material = precision ? rig.obstacleMaterials.precision : rig.obstacleMaterials.vegetation;
     const l = light ?? lighting(30, null);
     paintDome(rig.dome, precision ? "#f2f4f7" : l.skyTop, precision ? "#f2f4f7" : l.skyHorizon);
     rig.fog.color = new Color(l.skyHorizon);
@@ -536,7 +586,10 @@ export function Terrain3DPanel({ camera, refraction, scene, hasDem, texture, onT
           </>
         )}
         {mesh && mesh.missing > 0 && `${mesh.missing.toLocaleString("de-CH")} Gitterpunkte ohne Höhendaten bleiben leer. `}
-        Bäume und Gebäude fehlen; das Mondlicht ist fest und folgt der Phase nicht.
+        {solids && solids.buildingCount > 0 && `${solids.buildingCount.toLocaleString("de-CH")} Gebäude bis 2 km (${solids.estimatedCount.toLocaleString("de-CH")} mit angenommener Höhe). `}
+        {solids && solids.vegetation.length > 0 && "Bewuchs ab 10 m bis 1 km (Stand 2020). "}
+        {((!obstacles.buildings && !obstacles.vegetation) || (solids && solids.buildingCount === 0 && solids.vegetation.length === 0)) && "Gebäude und Bewuchs: keine Daten oder ausgeschaltet. "}
+        Das Mondlicht ist fest und folgt der Phase nicht.
       </p>
     </div>
   );

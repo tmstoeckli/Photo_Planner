@@ -20,7 +20,7 @@ import { WeatherPanel } from "./WeatherPanel.tsx";
 import type { Step } from "./timeline.ts";
 import { ViewfinderPane, type ViewfinderState } from "./ViewfinderPane.tsx";
 import type { Crop } from "./crop.ts";
-import type { GroundPoint, LineOfSight, RefractionModel } from "./api.ts";
+import type { GroundPoint, ObstacleOptions, LineOfSight, RefractionModel } from "./api.ts";
 
 type HorizonProps = React.ComponentProps<typeof HorizonPanorama>;
 type TimelineProps = React.ComponentProps<typeof Timeline>;
@@ -40,6 +40,7 @@ export interface PaneStates {
     scene: Scene3DInput | null;
     hasDem: boolean;
     texture: { available: boolean; consent: boolean };
+    obstacles: ObstacleOptions;
   };
   photo: Omit<PhotoProps, "onSave">;
   weather: Omit<WeatherProps, "onPick">;

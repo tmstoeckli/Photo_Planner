@@ -1436,6 +1436,7 @@ export function App() {
       scene: s ? { bodies: s.bodies, pointing: s.pointing, fieldOfView: s.fieldOfView } : null,
       hasDem: !!obsTile,
       texture: { available: basemapMode === "online", consent: onlineLayers.aerial.consent },
+      obstacles: obstacleOptions,
     },
     photo: {
       camera: obs ? groundPoint(obs, obs.cameraHeightM) : null,
@@ -2325,6 +2326,7 @@ export function App() {
                   scene={s ?? null}
                   hasDem={!!obsTile}
                   texture={{ available: basemapMode === "online", consent: onlineLayers.aerial.consent }}
+                  obstacles={obstacleOptions}
                   onTextureConsent={() => setOnlineLayers((cur) => grantConsent(localStorage, cur, "aerial"))}
                 />
               )}

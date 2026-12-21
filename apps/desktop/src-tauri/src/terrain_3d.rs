@@ -1,8 +1,10 @@
 //! 3D-Szene (VIS-003, P5 Etappe 2, ADR-0038): Geländegitter für die Darstellung. Gerechnet wird im Kern
 //! (`pp_viewfinder::terrain3d`); hier nur Höhenmodell und Binärformat.
 
+use crate::obstacles::{load_data, ObstacleOptions};
 use crate::{dem_read, on_ground, AppState, CmdResult, CommandError, GroundPoint};
 use pp_core::atmosphere::RefractionModel;
+use pp_viewfinder::obstacle3d::{obstacle_mesh, Vertex};
 use pp_viewfinder::terrain3d::{terrain_mesh, TerrainMeshOptions};
 use serde::Deserialize;
 use tauri::Manager;
@@ -53,6 +55,59 @@ pub async fn terrain_mesh_3d(app: tauri::AppHandle, request: TerrainMeshRequest)
         for v in mesh.positions.iter().chain(&mesh.geo_deg) {
             out.extend_from_slice(&v.to_le_bytes());
         }
+        Ok(tauri::ipc::Response::new(out))
+    })
+    .await
+    .map_err(|e| CommandError::new("E_INTERNAL", e.to_string()))?
+}
+
+/// Anfrage der Hinderniskörper.
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ObstacleMeshRequest {
+    camera: GroundPoint,
+    refraction: Option<RefractionModel>,
+    options: ObstacleOptions,
+}
+
+/// Gebäude und Bewuchs als Binärantwort (little-endian): `u32` Gebäude, `u32` Bewuchs-Ecken; je Gebäude `u32` Ecken,
+/// `u32` Höhe angenommen, Ecken × 3 `f32` Fuss und ebenso Dach; dann die Bewuchs-Dreiecke. Lagen wie beim Gelände.
+#[tauri::command]
+pub async fn obstacle_mesh_3d(app: tauri::AppHandle, request: ObstacleMeshRequest) -> CmdResult<tauri::ipc::Response> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<AppState>();
+        let dem = dem_read(&state)?;
+        let set = dem.set();
+        let camera = on_ground(set, request.camera)?;
+        let k = request
+            .refraction
+            .unwrap_or_default()
+            .validate()?
+            .atmosphere()
+            .terrain_k;
+        let data = load_data(&state, camera.latitude().degrees(), camera.longitude().degrees());
+        let mesh = obstacle_mesh(
+            &camera,
+            set,
+            data.buildings.as_ref().filter(|_| request.options.buildings),
+            data.canopy.as_deref().filter(|_| request.options.vegetation),
+            k,
+        )?;
+        let mut out = Vec::new();
+        let put = |out: &mut Vec<u8>, vertices: &[Vertex]| {
+            for v in vertices.iter().flatten() {
+                out.extend_from_slice(&v.to_le_bytes());
+            }
+        };
+        out.extend_from_slice(&(mesh.buildings.len() as u32).to_le_bytes());
+        out.extend_from_slice(&(mesh.vegetation.len() as u32).to_le_bytes());
+        for b in &mesh.buildings {
+            out.extend_from_slice(&(b.base.len() as u32).to_le_bytes());
+            out.extend_from_slice(&u32::from(b.estimated).to_le_bytes());
+            put(&mut out, &b.base);
+            put(&mut out, &b.top);
+        }
+        put(&mut out, &mesh.vegetation);
         Ok(tauri::ipc::Response::new(out))
     })
     .await
