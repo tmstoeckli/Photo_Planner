@@ -270,7 +270,7 @@ Etappen 2 bis 5 ebenfalls (App `target/p2/debug/photoplanner-desktop.exe`). Cope
   Windows-Release gebaut; `cargo audit` ohne Schwachstellen (2 Warnungen «nicht gepflegt»: chrono, chrono-tz), Messreihe Kern und Oberfläche im Bericht. P5 abgenommen mit Restumfang
   (Mobile AR, NSIS, macOS/Android/iOS, Texturen/Atmosphäre/Kamerafahrten, Speichern von VIS-005 im Projekt, KI-Erklärungen/Online-Modelle, Plugin-Signatur); Mobile AR läuft als Phase P6.
 - **P6 begonnen (Mobile AR, Android, 2026-12-20):** [docs/p6-uebersicht.md](docs/p6-uebersicht.md), [ADR-0043](docs/adr/0043-mobile-ar-android.md) (angenommen 2026-12-21). Entscheide: native Kotlin-App mit Rust-Kern als Bibliothek,
-  native Sensoren und Kamera, echtes Telefon als Testgerät, NDK und Rust-Android-Ziele freigegeben; Rust-Ziele und NDK r27d installiert, `pp-astro` baut für Android arm64; **Etappe 1 umgesetzt (Gerüst `apps/mobile`, Brücke `crates/mobile` und `crates/mobile-jni`, im Emulator geprüft, Handtest auf dem Telefon offen):** [docs/p6-etappe1-bericht.md](docs/p6-etappe1-bericht.md); zweite Ausnahme vom `unsafe`-Verbot (JNI-Hülle).
+  native Sensoren und Kamera, echtes Telefon als Testgerät, NDK und Rust-Android-Ziele freigegeben; Rust-Ziele und NDK r27d installiert, `pp-astro` baut für Android arm64; **Etappe 1 umgesetzt (Gerüst `apps/mobile`, Brücke `crates/mobile` und `crates/mobile-jni`, im Emulator geprüft, Handtest bestanden 2026-12-21, gepusht als `19c5109`):** [docs/p6-etappe1-bericht.md](docs/p6-etappe1-bericht.md); zweite Ausnahme vom `unsafe`-Verbot (JNI-Hülle).
 
 ## Einstieg
 - Überblick: [README.md](README.md) · Entscheidungen: [docs/adr](docs/adr/README.md)

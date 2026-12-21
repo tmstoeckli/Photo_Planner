@@ -1,6 +1,6 @@
 # P6 Etappe 1 – Gerüst der Android-App und Brücke zum Rechenkern (VIS-006, ADR-0043)
 
-Stand: 2026-12-21. Umgesetzt, ADR-0043 freigegeben und committet; **Handtest auf dem Telefon offen** (kein Gerät erkannt, Stand 2026-12-21).
+Stand: 2026-12-21. Umgesetzt, ADR-0043 freigegeben und committet; **Handtest vom Auftraggeber bestanden** (2026-12-21).
 
 ## Was jetzt da ist
 
@@ -29,7 +29,7 @@ Stand: 2026-12-21. Umgesetzt, ADR-0043 freigegeben und committet; **Handtest auf
 | Gradle `assembleDebug` | erfolgreich; APK 35,3 MB (Debug-Signatur) |
 | **Lauf im Emulator** (`Medium_Phone`, Android 13, x86_64) | App startet, die native Bibliothek lädt, `skyNow` liefert; Anzeige und Logeintrag stimmen. Beispiel 2026-12-20 11:56 UTC, Bern: Sonne Azimut 187,08°, Höhe 19,31° (Wintersonnenwende nahe, Mittag um 11:25 UTC: plausibel), Mond Azimut 55,71°, Höhe −5,23° |
 
-**Nicht geprüft:** Lauf auf einem **echten Telefon** (die arm64-Bibliothek baut, wurde aber nicht ausgeführt; kein Gerät angeschlossen). Die Genauigkeit gegen den Desktop an einem Telefon ist Teil des Handtests.
+**Von der Umsetzung nicht geprüft:** der Lauf auf einem echten Telefon (kein Gerät angeschlossen); das deckt der Handtest des Auftraggebers ab. Modell und Android-Version des Telefons sowie gemessene Abweichungen zum Desktop sind nicht festgehalten.
 
 ## Entscheide und Abweichungen
 
@@ -54,4 +54,4 @@ Stand: 2026-12-21. Umgesetzt, ADR-0043 freigegeben und committet; **Handtest auf
 4. Dieselbe Minute am Desktop prüfen: Himmel-Ansicht mit Standort Bern (46,948 N, 7,447 O): Sonne und Mond sollen auf **unter 0,1°** übereinstimmen (die App zeigt Höhen ohne Refraktion; am Desktop die Elevation «ohne Refraktion» vergleichen).
 5. Die App fragt **keine** Berechtigung an (Kamera, Standort, Netz) und braucht kein Netz (Flugmodus: gleiches Ergebnis).
 
-ADR-0043 wurde am 2026-12-21 vor dem Handtest freigegeben; das Ergebnis des Handtests wird hier nachgetragen.
+**Ergebnis:** Der Auftraggeber meldete den Handtest am 2026-12-21 als in Ordnung. ADR-0043 war am selben Tag bereits freigegeben.

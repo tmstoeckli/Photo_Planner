@@ -1,5 +1,8 @@
 * text=auto eol=lf
 *.docx binary
+*.jar binary
+# Windows-Batchdateien brauchen CRLF (Gradle-Wrapper der Android-App)
+*.bat text eol=crlf
 *.png binary
 *.pdf binary
 *.jpg binary
