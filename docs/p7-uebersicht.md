@@ -19,7 +19,7 @@ Stand: 2026-12-21, Etappen C1 und C2 abgenommen, C3 abgenommen, C4 abgenommen: B
 | D2 | swisstopo: Höhenmodell, Landeskarte, Luftbild (SWISSIMAGE), Gebäude. **Luftbild online abgenommen (2026-12-21)** ([Bericht](p7-etappe-d2-bericht.md)); übrige Teile offen | Luftbild-Zugriff freigegeben 2026-12-21; Downloads nicht freigegeben |
 | D3 | Lichtverschmutzung als Kartenebene. **NASA-Nachtlichter online abgenommen (2026-12-21)** ([Bericht](p7-etappe-d3-bericht.md)); Ebene aus dem Falchi-Atlas offen | NASA-Zugriff freigegeben 2026-12-21; Falchi nur auf Anfrage bei der GFZ (durch den Auftraggeber) |
 | D4 | Schutzgebiete als Kartenebene. **Schweiz (BAFU) online abgenommen (2026-12-21)** ([Bericht](p7-etappe-d4-bericht.md)) | Gewählt 2026-12-21 |
-| D5 | Gaia-Auszug (Sterne schwächer als Hipparcos) | Download nicht freigegeben |
+| D5 | Gaia-Auszug (Sterne schwächer als Hipparcos). **Zurückgestellt** (Entscheid 2026-12-21: Nutzen fast nur bei langen Brennweiten) | Kein Download |
 
 Luftbild ausserhalb der Schweiz braucht einen weiteren Anbieter und ist nicht eingeplant. Die Reihenfolge in D ist ein Vorschlag und wird zu Beginn von D bestätigt.
 
