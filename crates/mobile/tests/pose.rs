@@ -4,7 +4,7 @@
 
 use pp_core::units::Angle;
 use pp_mobile::camera_pose;
-use pp_mobile::pose::{pose, Line, PoseRequest, Target, View};
+use pp_mobile::pose::{pose, Correction, Drag, Line, PoseRequest, Target, View};
 
 /// Matrix (zeilenweise, Welt = R · Gerät) eines Telefons im Hochformat, dessen Rückkamera nach (magnetischem)
 /// Azimut/Elevation blickt und um `roll` gedreht ist – dieselbe Basis wie in `pp_photo::projection`.
@@ -31,6 +31,9 @@ fn request(rotation: [f64; 9], declination_deg: f64, targets: Vec<Target>) -> Po
         view: None,
         lines: vec![],
         skyline: vec![],
+        correction: Correction::default(),
+        drag: None,
+        quality: None,
     }
 }
 
@@ -252,4 +255,70 @@ fn what_lies_below_the_skyline_is_hidden() {
     let p = pose(&r).unwrap();
     assert_eq!(p.targets.iter().filter(|t| t.hidden).count(), 1);
     assert_eq!(p.lines.len(), 1);
+}
+
+#[test]
+fn dragging_moves_the_picked_point_under_the_finger() {
+    for (az, el, roll, decl) in [
+        (30.0, 0.0, 0.0, 3.0),
+        (200.0, 25.0, 40.0, -4.0),
+        (359.0, -20.0, -90.0, 0.0),
+    ] {
+        let base = || {
+            let mut r = request(matrix(az, el, roll), decl, vec![]);
+            r.view = Some(VIEW);
+            r
+        };
+        // Der Himmelspunkt unter `from` liegt bei unkorrigierter Kamera auf der Desktop-Abbildung.
+        let target = Target {
+            name: "g".into(),
+            azimuth_deg: az + decl + 4.0,
+            elevation_deg: el + 3.0,
+        };
+        let mut first = base();
+        first.targets = vec![target];
+        let from = pose(&first).unwrap().targets[0].image.unwrap();
+        let to = [from[0] - 0.3, from[1] + 0.2];
+        let mut dragged = base();
+        dragged.drag = Some(Drag { from, to });
+        let correction = pose(&dragged).unwrap().correction;
+        assert!(correction != Correction::default());
+        // Mit der gemeldeten Nachkalibrierung erscheint dasselbe Ziel unter dem Finger.
+        let mut after = base();
+        after.correction = correction;
+        after.targets = vec![Target {
+            name: "g".into(),
+            azimuth_deg: az + decl + 4.0,
+            elevation_deg: el + 3.0,
+        }];
+        let p = pose(&after).unwrap();
+        let [x, y] = p.targets[0].image.unwrap();
+        assert!(
+            (x - to[0]).abs() < 1e-6 && (y - to[1]).abs() < 1e-6,
+            "{az} {el} {roll}: {x} {y} {to:?}"
+        );
+        assert!(close(p.azimuth_deg, az + decl + correction.azimuth_deg));
+    }
+}
+
+#[test]
+fn a_correction_shifts_the_heading_and_is_limited_at_the_zenith() {
+    let mut r = request(matrix(100.0, 0.0, 0.0), 0.0, vec![]);
+    r.view = Some(VIEW);
+    r.correction = Correction {
+        azimuth_deg: -7.0,
+        elevation_deg: 2.0,
+    };
+    let p = pose(&r).unwrap();
+    assert!(close(p.azimuth_deg, 93.0) && (p.elevation_deg - 2.0).abs() < 1e-9);
+    r.correction = Correction {
+        azimuth_deg: 0.0,
+        elevation_deg: 500.0,
+    };
+    assert!((pose(&r).unwrap().elevation_deg - 89.0).abs() < 1e-9);
+    r.correction = Correction {
+        azimuth_deg: f64::NAN,
+        elevation_deg: 0.0,
+    };
+    assert_eq!(pose(&r).unwrap_err().code, "E_MOBILE_REQUEST");
 }

@@ -37,9 +37,13 @@ class Sensors(context: Context, private val changed: () -> Unit) : SensorEventLi
     var magnetometerStatus: Int? = null
         private set
 
+    /** Zuletzt gemessene Magnetfeldstärke [µT], `null` ohne Magnetfeldsensor. */
+    var fieldUt: Double? = null
+        private set
+
     fun start(withLocation: Boolean) {
         rotationSensor?.let { sensorManager.registerListener(this, it, SensorManager.SENSOR_DELAY_UI) }
-        // Nur für den Kalibrierzustand; die Messwerte selbst wertet Android im Lagesensor aus.
+        // Für Kalibrierzustand und Feldstärke (Störungen); die Richtung rechnet Android im Lagesensor.
         magnetometer?.let { sensorManager.registerListener(this, it, SensorManager.SENSOR_DELAY_NORMAL) }
         if (withLocation) startLocation()
     }
@@ -69,6 +73,10 @@ class Sensors(context: Context, private val changed: () -> Unit) : SensorEventLi
     }
 
     override fun onSensorChanged(event: SensorEvent) {
+        if (event.sensor.type == Sensor.TYPE_MAGNETIC_FIELD) {
+            val (x, y, z) = event.values
+            fieldUt = Math.sqrt((x * x + y * y + z * z).toDouble())
+        }
         if (event.sensor.type != Sensor.TYPE_ROTATION_VECTOR) return
         val matrix = FloatArray(9)
         // Manche Geräte liefern mehr als 4 Werte, mit denen getRotationMatrixFromVector nicht umgehen kann.

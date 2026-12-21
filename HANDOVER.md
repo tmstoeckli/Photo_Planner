@@ -274,6 +274,7 @@ Etappen 2 bis 5 ebenfalls (App `target/p2/debug/photoplanner-desktop.exe`). Cope
   **Etappe 2 umgesetzt (Standort, Lagesensor, Blickrichtung; 2026-12-21), Handtest bestanden:** [docs/p6-etappe2-bericht.md](docs/p6-etappe2-bericht.md).
   **Etappe 3 umgesetzt (Kamerabild mit Überlagerung, Camera2 ohne Bibliothek; 2026-12-21), Handtest bestanden (Fairphone 4, Android 15):** [docs/p6-etappe3-bericht.md](docs/p6-etappe3-bericht.md).
   **Etappe 4 umgesetzt (Gelände und Verdeckung, App lädt Kacheln selbst; 2026-12-21), Handtest bestanden:** [docs/p6-etappe4-bericht.md](docs/p6-etappe4-bericht.md).
+  **Etappe 5 umgesetzt (Nachkalibrierung, Vertrauensindikator, Fallback; 2026-12-21), Handtest bestanden, P6 abgenommen:** [docs/p6-abschlussbericht.md](docs/p6-abschlussbericht.md).
 
 ## Einstieg
 - Überblick: [README.md](README.md) · Entscheidungen: [docs/adr](docs/adr/README.md)

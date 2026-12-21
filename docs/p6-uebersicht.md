@@ -1,6 +1,6 @@
 # P6 – Übersicht: Mobile AR (VIS-006, Android)
 
-Stand: 2026-12-21 (Etappe 1 abgenommen; Etappe 2 abgenommen; Etappe 3 abgenommen; Etappe 4 abgenommen). Quelle der Anforderung: Pflichtenheft VIS-006 «Mobile AR»: *Kamera-Livebild mit Himmels- und Geländeoverlay, GPS/IMU/Kompass, manuelle Nachkalibrierung, Qualitätsindikator und Geräte-Fallback.*
+Stand: 2026-12-21 (Etappe 1 abgenommen; Etappe 2 abgenommen; Etappe 3 abgenommen; Etappe 4 abgenommen; Etappe 5 abgenommen). **P6 abgenommen (2026-12-21).** Quelle der Anforderung: Pflichtenheft VIS-006 «Mobile AR»: *Kamera-Livebild mit Himmels- und Geländeoverlay, GPS/IMU/Kompass, manuelle Nachkalibrierung, Qualitätsindikator und Geräte-Fallback.*
 Konzept: «GPS/IMU/Kompass nur als Startschätzung; manuelle Landmarken-Kalibrierung und sichtbarer Vertrauensindikator.» Konzept-ADR-07 «Mobile AR-Bridge und Geräte-Mindestanforderungen» wird als [ADR-0043](adr/0043-mobile-ar-android.md) entschieden.
 P5 ist abgenommen ([Abschlussbericht](p5-abschlussbericht.md)); VIS-006 war dort der Restumfang.
 
@@ -34,7 +34,7 @@ P5 ist abgenommen ([Abschlussbericht](p5-abschlussbericht.md)); VIS-006 war dort
 | 2 | Sensoren: Standort, Rotationsvektor, Genauigkeit; Kamerapose als Startschätzung (Deklination, Geräte-Ausrichtung) | **abgenommen (2026-12-21)**, Emulator und Handtest ([Bericht](p6-etappe2-bericht.md)) |
 | 3 | Kamera-Livebild mit Overlay: Sonne, Mond, Planeten, Milchstrasse; Kamerasicht und Bildwinkel. **Abgenommen (2026-12-21)**, Emulator und Handtest auf Fairphone 4, Android 15 ([Bericht](p6-etappe3-bericht.md)) | keine (Camera2 eingebaut) |
 | 4 | Gelände im Overlay: Höhenmodell auf das Telefon (Offline-Paket übertragen oder lokal laden) | **Abgenommen (2026-12-21):** die App lädt die Kacheln selbst ([Bericht](p6-etappe4-bericht.md)) |
-| 5 | Manuelle Nachkalibrierung (Landmarken, Drehen/Kippen), Vertrauensindikator, Geräte-Fallback, Abnahme | – |
+| 5 | Manuelle Nachkalibrierung (Landmarken, Drehen/Kippen), Vertrauensindikator, Geräte-Fallback, Abnahme. **Abgenommen (2026-12-21)** ([Bericht](p6-etappe5-bericht.md), [Abschlussbericht](p6-abschlussbericht.md)) | – |
 
 Jede Etappe: Handtest durch den Auftraggeber, dann Commit und Push auf Anweisung (Ablauf wie in P1 bis P5). Die Reihenfolge kann der Auftraggeber ändern.
 

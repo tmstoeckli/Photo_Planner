@@ -27,11 +27,23 @@ class Overlay(context: Context) : View(context) {
             invalidate()
         }
 
+    /** Bedienhinweis am unteren Bildrand, `null` ohne. */
+    var hint: String? = null
+        set(value) {
+            field = value
+            invalidate()
+        }
+
     private fun px(x: Double) = ((x + 1) / 2 * width).toFloat()
 
     private fun py(y: Double) = ((1 - y) / 2 * height).toFloat()
 
     override fun onDraw(canvas: Canvas) {
+        hint?.let {
+            text.color = Color.WHITE
+            text.alpha = 255
+            canvas.drawText(it, 12 * dp, height - 12 * dp, text)
+        }
         val current = pose ?: return
         val lines = current.getJSONArray("lines")
         for (i in 0 until lines.length()) {

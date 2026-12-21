@@ -7,6 +7,7 @@
 //! blickt entlang −Z des Geräts. Azimut wird auf geografisch Nord bezogen (magnetisch + Missweisung, Ost positiv).
 //! Roll wie am Desktop (`pp_photo::CameraPointing`): positiv, wenn die Oberkante nach rechts kippt.
 
+use crate::trust::{assess, Quality, Trust};
 use crate::{MobileError, INTERFACE_VERSION};
 use serde::{Deserialize, Serialize};
 
@@ -66,6 +67,29 @@ pub struct ProjectedLine {
     pub hidden: Vec<bool>,
 }
 
+/// Grösste Neigung, auf die die Nachkalibrierung die Kamera stellen kann [°].
+const MAX_CORRECTED_ELEVATION_DEG: f64 = 89.0;
+
+/// Nachkalibrierung von Hand: wird zur Messung addiert.
+#[derive(Debug, Default, Deserialize, Serialize, Clone, Copy, PartialEq)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Correction {
+    /// Drehung um die Senkrechte [°] (vor allem der Kompassfehler).
+    pub azimuth_deg: f64,
+    /// Kippen [°].
+    pub elevation_deg: f64,
+}
+
+/// Verschieben mit dem Finger: Der Himmelspunkt unter `from` soll nach `to` (Bildkoordinaten, ±1 = Rand).
+#[derive(Debug, Deserialize, Clone, Copy)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Drag {
+    /// Ausgangspunkt `[x, y]`.
+    pub from: [f64; 2],
+    /// Zielpunkt `[x, y]`.
+    pub to: [f64; 2],
+}
+
 /// Anfrage «Kamerapose».
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -87,6 +111,15 @@ pub struct PoseRequest {
     /// «Gelände» abgebildet, und alles darunter gilt als verdeckt (ohne ihn: unter 0°).
     #[serde(default)]
     pub skyline: Vec<[f64; 2]>,
+    /// Bisherige Nachkalibrierung.
+    #[serde(default)]
+    pub correction: Correction,
+    /// Verschieben seit der letzten Anfrage (nur mit `view`); die Antwort nennt die neue Nachkalibrierung.
+    #[serde(default)]
+    pub drag: Option<Drag>,
+    /// Zustand der Sensoren; damit enthält die Antwort eine Vertrauensstufe.
+    #[serde(default)]
+    pub quality: Option<Quality>,
 }
 
 /// Lage eines Ziels relativ zur Blickrichtung.
@@ -121,6 +154,10 @@ pub struct PoseResponse {
     pub roll_deg: f64,
     /// Kamera fast senkrecht: Azimut und Roll sind dann unzuverlässig.
     pub near_vertical: bool,
+    /// Angewandte Nachkalibrierung.
+    pub correction: Correction,
+    /// Vertrauensstufe, falls `quality` mitgegeben wurde.
+    pub trust: Option<Trust>,
     /// Lage der Ziele.
     pub targets: Vec<Offset>,
     /// Bildwinkel `[waagrecht, senkrecht]` [°], `null` ohne Kamera.
@@ -196,6 +233,62 @@ fn half_tangents(view: &View) -> Result<(f64, f64), MobileError> {
     Ok((short / 2.0 / view.focal_mm, long / 2.0 / view.focal_mm))
 }
 
+/// Kameraachsen (vorne, rechts, oben) im System (Ost, Nord, oben) zu Azimut, Höhe und Roll [°].
+fn axes(azimuth_deg: f64, elevation_deg: f64, roll_deg: f64) -> [[f64; 3]; 3] {
+    let (sa, ca) = azimuth_deg.to_radians().sin_cos();
+    let (se, ce) = elevation_deg.to_radians().sin_cos();
+    let (sr, cr) = roll_deg.to_radians().sin_cos();
+    let forward = [ce * sa, ce * ca, se];
+    let right = [ca, -sa, 0.0];
+    let up = [-sa * se, -ca * se, ce];
+    let rolled_right = std::array::from_fn(|i| right[i] * cr - up[i] * sr);
+    let rolled_up = std::array::from_fn(|i| up[i] * cr + right[i] * sr);
+    [forward, rolled_right, rolled_up]
+}
+
+/// Kamera nach der Messung, vor der Nachkalibrierung.
+#[derive(Clone, Copy)]
+struct Measured {
+    azimuth_deg: f64,
+    elevation_deg: f64,
+    roll_deg: f64,
+}
+
+impl Measured {
+    fn corrected_axes(&self, c: Correction) -> [[f64; 3]; 3] {
+        let elevation =
+            (self.elevation_deg + c.elevation_deg).clamp(-MAX_CORRECTED_ELEVATION_DEG, MAX_CORRECTED_ELEVATION_DEG);
+        axes(self.azimuth_deg + c.azimuth_deg, elevation, self.roll_deg)
+    }
+
+    /// Himmelsrichtung `(Azimut, Höhe)` unter einem Bildpunkt.
+    fn unproject(&self, c: Correction, point: [f64; 2], half: (f64, f64)) -> (f64, f64) {
+        let [f, r, u] = self.corrected_axes(c);
+        let v: [f64; 3] = std::array::from_fn(|i| f[i] + r[i] * point[0] * half.0 + u[i] * point[1] * half.1);
+        let length = dot(v, v).sqrt();
+        (
+            (v[0].atan2(v[1])).to_degrees(),
+            (v[2] / length).clamp(-1.0, 1.0).asin().to_degrees(),
+        )
+    }
+
+    /// Nachkalibrierung, mit der die Richtung unter `drag.from` unter `drag.to` erscheint.
+    fn dragged(&self, c: Correction, drag: Drag, half: (f64, f64)) -> Correction {
+        let (azimuth, elevation) = self.unproject(c, drag.from, half);
+        let mut next = c;
+        // Azimut und Höhe sind bei gekippter Kamera gekoppelt; wenige Schritte genügen.
+        for _ in 0..20 {
+            let (a, e) = self.unproject(next, drag.to, half);
+            next.azimuth_deg = wrap180(next.azimuth_deg + wrap180(azimuth - a));
+            next.elevation_deg = (next.elevation_deg + elevation - e).clamp(
+                -MAX_CORRECTED_ELEVATION_DEG - self.elevation_deg,
+                MAX_CORRECTED_ELEVATION_DEG - self.elevation_deg,
+            );
+        }
+        next
+    }
+}
+
 /// Höhenwinkel des Horizonts in Richtung `azimuth`, zwischen den Stützstellen geradlinig.
 fn skyline_at(skyline: &[[f64; 2]], azimuth: f64) -> f64 {
     let a = azimuth.rem_euclid(360.0);
@@ -217,27 +310,61 @@ pub fn pose(request: &PoseRequest) -> Result<PoseResponse, MobileError> {
     let r = &request.rotation;
     let forward = [-r[2], -r[5], -r[8]];
     let up = [r[1], r[4], r[7]];
-    let elevation_deg = forward[2].clamp(-1.0, 1.0).asin().to_degrees();
+    let measured_elevation = forward[2].clamp(-1.0, 1.0).asin().to_degrees();
     let magnetic_deg = forward[0].atan2(forward[1]).to_degrees();
-    let azimuth_deg = (magnetic_deg + request.declination_deg).rem_euclid(360.0);
     // Waagrechtes «rechts» und dazu senkrechtes «oben» ohne Roll, im selben (magnetischen) System.
     let (sa, ca) = magnetic_deg.to_radians().sin_cos();
     let right0 = [ca, -sa, 0.0];
     let up0 = cross(right0, forward);
     let roll_deg = dot(up, right0).atan2(dot(up, up0)).to_degrees();
 
+    let half = request.view.as_ref().map(half_tangents).transpose()?;
+    let measured = Measured {
+        azimuth_deg: (magnetic_deg + request.declination_deg).rem_euclid(360.0),
+        elevation_deg: measured_elevation,
+        roll_deg,
+    };
+    let mut correction = request.correction;
+    let drag_values = request.drag.iter().flat_map(|d| d.from.into_iter().chain(d.to));
+    if ![correction.azimuth_deg, correction.elevation_deg]
+        .into_iter()
+        .chain(drag_values)
+        .all(f64::is_finite)
+    {
+        return Err(invalid("Nachkalibrierung enthält ungültige Zahlen"));
+    }
+    if let (Some(drag), Some(half)) = (request.drag, half) {
+        correction = measured.dragged(correction, drag, half);
+    }
+    // Ohne Nachkalibrierung gilt die Messung unverändert (auch senkrecht nach unten oder oben).
+    let (azimuth_deg, elevation_deg, [forward, device_right, up]) = if correction == Correction::default() {
+        (
+            measured.azimuth_deg,
+            measured.elevation_deg,
+            [forward, [r[0], r[3], r[6]], up],
+        )
+    } else {
+        let axes = measured.corrected_axes(correction);
+        let az = (measured.azimuth_deg + correction.azimuth_deg).rem_euclid(360.0);
+        let el = axes[0][2].clamp(-1.0, 1.0).asin().to_degrees();
+        (az, el, axes)
+    };
+    // Die Messung liegt im magnetischen System; korrigierte Achsen sind schon geografisch.
+    let offset = if correction == Correction::default() {
+        request.declination_deg
+    } else {
+        0.0
+    };
     let axis = direction(azimuth_deg, elevation_deg);
     let skyline = &request.skyline;
     if skyline.len() > MAX_LINE_POINTS || skyline.iter().flatten().any(|v| !v.is_finite()) {
         return Err(invalid("Geländehorizont ungültig"));
     }
     let is_hidden = |azimuth: f64, elevation: f64| elevation < skyline_at(skyline, azimuth);
-    let half = request.view.as_ref().map(half_tangents).transpose()?;
-    let device_right = [r[0], r[3], r[6]];
-    // Abbildung einer Richtung (geografischer Azimut) ins Kamerabild; die Matrix rechnet magnetisch.
+    // Abbildung einer Richtung (geografischer Azimut) ins Kamerabild.
     let image = |azimuth: f64, elevation: f64| -> Option<[f64; 2]> {
         let (tan_w, tan_h) = half?;
-        let d = direction(azimuth - request.declination_deg, elevation);
+        let d = direction(azimuth - offset, elevation);
         let z = dot(d, forward);
         (z > MIN_FORWARD).then(|| [dot(d, device_right) / z / tan_w, dot(d, up) / z / tan_h])
     };
@@ -293,6 +420,11 @@ pub fn pose(request: &PoseRequest) -> Result<PoseResponse, MobileError> {
         elevation_deg,
         roll_deg,
         near_vertical: elevation_deg.abs() > NEAR_VERTICAL_DEG,
+        correction,
+        trust: request
+            .quality
+            .as_ref()
+            .map(|q| assess(q, elevation_deg.abs() > NEAR_VERTICAL_DEG)),
         targets,
         field_of_view_deg: half.map(|(w, h)| [2.0 * w.atan().to_degrees(), 2.0 * h.atan().to_degrees()]),
         lines,

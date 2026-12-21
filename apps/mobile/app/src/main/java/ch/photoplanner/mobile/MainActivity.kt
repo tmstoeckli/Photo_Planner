@@ -8,7 +8,12 @@ import android.graphics.Color
 import android.graphics.Typeface
 import android.hardware.GeomagneticField
 import android.hardware.SensorManager
+import android.location.Location
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.view.Gravity
+import android.view.MotionEvent
 import android.os.SystemClock
 import android.util.Log
 import android.view.View
@@ -43,12 +48,38 @@ class MainActivity : Activity() {
     private var writtenAt = 0L
     private var loggedAt = 0L
     private var frames = 0
+    private lateinit var trustLabel: TextView
+    private var expectedFieldUt = 0.0
+
+    // Nachkalibrierung von Hand; gilt bis zum Beenden der App oder «Zurücksetzen».
+    private var correction: JSONObject? = null
+    private var calibratedAt = 0L
+    private var calibratedPlace: Location? = null
+    private var aligning = false
+    private var fine = false
+    private var anchor: DoubleArray? = null
+    private var finger: DoubleArray? = null
+
+    // Ohne Sensorereignisse (kein Lagesensor, ruhendes Gerät) trotzdem jede Sekunde neu zeichnen.
+    private val ticker = Handler(Looper.getMainLooper())
+    private val tick = object : Runnable {
+        override fun run() {
+            refresh()
+            ticker.postDelayed(this, 1000)
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val pad = (12 * resources.displayMetrics.density).toInt()
         camera = CameraPreview(this) { message -> cameraProblem = message }
         skyOverlay = Overlay(this)
+        trustLabel = TextView(this).apply {
+            textSize = 13f
+            setTextColor(Color.BLACK)
+            setPadding(pad, pad / 2, pad, pad / 2)
+        }
+        skyOverlay.setOnTouchListener { _, event -> drag(event) }
         // Bild und Überlagerung deckungsgleich im Verhältnis 3:4 (Hochformat).
         val picture = object : FrameLayout(this) {
             override fun onMeasure(widthSpec: Int, heightSpec: Int) {
@@ -59,16 +90,14 @@ class MainActivity : Activity() {
             clipChildren = true
             addView(camera)
             addView(skyOverlay)
+            addView(trustLabel, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.START))
         }
         terrain = TerrainStore(this) {
             drawnAt = 0
             writtenAt = 0
             refresh()
         }
-        val terrainButton = Button(this).apply {
-            text = "Gelände laden …"
-            setOnClickListener { chooseTerrain() }
-        }
+        val buttons = buttons()
         output = TextView(this).apply {
             textSize = 13f
             typeface = Typeface.MONOSPACE
@@ -84,7 +113,7 @@ class MainActivity : Activity() {
             addView(ScrollView(context).apply {
                 addView(LinearLayout(context).apply {
                     orientation = LinearLayout.VERTICAL
-                    addView(terrainButton, LinearLayout.LayoutParams(-2, -2))
+                    addView(buttons)
                     addView(output)
                 })
             })
@@ -97,6 +126,63 @@ class MainActivity : Activity() {
             missing += Manifest.permission.ACCESS_COARSE_LOCATION
         }
         if (missing.isNotEmpty()) requestPermissions(missing.toTypedArray(), 1)
+    }
+
+    /** Zwei Knopfreihen: Ausrichten (mit «Fein» und «Zurücksetzen») und Gelände. */
+    private fun buttons(): LinearLayout {
+        fun button(label: String, action: Button.() -> Unit) = Button(this).apply {
+            text = label
+            isAllCaps = false
+            setOnClickListener { action() }
+        }
+        val fineButton = button("Fein: aus") {
+            fine = !fine
+            text = if (fine) "Fein: ein" else "Fein: aus"
+        }
+        val align = button("Ausrichten") {
+            aligning = !aligning
+            text = if (aligning) "Fertig" else "Ausrichten"
+            skyOverlay.hint = if (aligning) "Marken oder Bergkamm mit dem Finger aufs Bild schieben" else null
+        }
+        val reset = button("Zurücksetzen") {
+            correction = null
+            calibratedPlace = null
+            drawnAt = 0
+            writtenAt = 0
+            refresh()
+        }
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(LinearLayout(context).apply {
+                addView(align)
+                addView(fineButton)
+                addView(reset)
+            })
+            addView(button("Gelände laden …") { chooseTerrain() }, LinearLayout.LayoutParams(-2, -2))
+        }
+    }
+
+    /** Verschieben im Ausrichtmodus; die Umrechnung in Winkel macht der Kern. */
+    private fun drag(event: MotionEvent): Boolean {
+        if (!aligning) return false
+        val point = doubleArrayOf(
+            event.x / skyOverlay.width * 2.0 - 1.0,
+            1.0 - event.y / skyOverlay.height * 2.0,
+        )
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                skyOverlay.parent.requestDisallowInterceptTouchEvent(true)
+                anchor = point
+                finger = point
+            }
+            MotionEvent.ACTION_MOVE, MotionEvent.ACTION_UP -> {
+                finger = point
+                if (event.actionMasked == MotionEvent.ACTION_UP) drawnAt = 0
+                refresh()
+                if (event.actionMasked == MotionEvent.ACTION_UP) anchor = null
+            }
+        }
+        return true
     }
 
     override fun onDestroy() {
@@ -158,9 +244,12 @@ class MainActivity : Activity() {
         drawnAt = 0
         writtenAt = 0
         refresh()
+        ticker.removeCallbacks(tick)
+        ticker.postDelayed(tick, 1000)
     }
 
     override fun onPause() {
+        ticker.removeCallbacks(tick)
         sensors.stop()
         camera.stop()
         super.onPause()
@@ -176,6 +265,7 @@ class MainActivity : Activity() {
             val millis = SystemClock.elapsedRealtime() - now
             frames++
             skyOverlay.pose = pose
+            showTrust(pose)
             if (now - writtenAt >= 200) {
                 writtenAt = now
                 output.text = describe(pose)
@@ -219,9 +309,11 @@ class MainActivity : Activity() {
                     .toString(),
             ),
         )
-        declination = GeomagneticField(
+        val field = GeomagneticField(
             latitude().toFloat(), longitude().toFloat(), height.toFloat(), System.currentTimeMillis(),
-        ).declination.toDouble()
+        )
+        declination = field.declination.toDouble()
+        expectedFieldUt = field.fieldStrength / 1000.0
 
         val marks = JSONArray()
         fun add(name: String, azimuth: Double, elevation: Double) {
@@ -258,7 +350,8 @@ class MainActivity : Activity() {
     /** Blickrichtung und Bildkoordinaten, `null` ohne Lagemessung. */
     private fun update(now: Long): JSONObject? {
         updateSky(now)
-        val rotation = sensors.rotation ?: return null
+        // Ohne Lagesensor: aufrecht nach Süden, ausgerichtet wird allein durch Schieben.
+        val rotation = if (sensors.hasRotationSensor) sensors.rotation ?: return null else MANUAL_ROTATION
         val request = JSONObject()
             .put("rotation", JSONArray().apply { rotation.forEach { put(it.toDouble()) } })
             .put("declinationDeg", declination)
@@ -266,16 +359,71 @@ class MainActivity : Activity() {
             .put("lines", lines)
         camera.view?.let { request.put("view", it) }
         terrain.skyline?.let { request.put("skyline", it) }
+        correction?.let { request.put("correction", it) }
+        val from = anchor
+        val to = finger
+        var dragged = false
+        if (from != null && to != null && camera.view != null && (from[0] != to[0] || from[1] != to[1])) {
+            val factor = if (fine) 0.2 else 1.0
+            request.put(
+                "drag",
+                JSONObject()
+                    .put("from", JSONArray().put(from[0]).put(from[1]))
+                    .put("to", JSONArray().put(from[0] + (to[0] - from[0]) * factor).put(from[1] + (to[1] - from[1]) * factor)),
+            )
+            anchor = to
+            dragged = true
+        }
+        request.put("quality", quality(now))
         val pose = JSONObject(CoreBridge.cameraPose(request.toString()))
+        if (dragged) {
+            correction = pose.getJSONObject("correction")
+            calibratedAt = now
+            calibratedPlace = sensors.location
+            writtenAt = 0
+        }
         val marks = pose.getJSONArray("targets")
         hidden = (0 until marks.length()).map { marks.getJSONObject(it) }
             .filter { it.getBoolean("hidden") }.map { it.getString("name") }.toSet()
         return pose
     }
 
+    /** Zustand der Sensoren; bewertet wird er im Kern. Fehlende Werte lässt `put(…, null)` weg. */
+    private fun quality(now: Long): JSONObject {
+        val fix = sensors.location
+        val calibrated = correction != null
+        val moved = calibratedPlace?.let { place -> fix?.distanceTo(place)?.toDouble() }
+        return JSONObject()
+            .put("rotationSensor", sensors.hasRotationSensor)
+            .put("headingAccuracyDeg", sensors.headingAccuracyDeg as Any?)
+            .put("compassStatus", sensors.magnetometerStatus as Any?)
+            .put("fieldMeasuredUt", sensors.fieldUt as Any?)
+            .put("fieldExpectedUt", expectedFieldUt)
+            .put("locationAccuracyM", fix?.accuracy?.toDouble() as Any?)
+            .put("calibrationAgeS", (if (calibrated) (now - calibratedAt) / 1000.0 else null) as Any?)
+            .put("calibrationDistanceM", (if (calibrated) moved else null) as Any?)
+    }
+
+    private fun showTrust(pose: JSONObject?) {
+        val trust = pose?.optJSONObject("trust")
+        if (trust == null) {
+            trustLabel.visibility = View.GONE
+            return
+        }
+        val (name, color) = when (trust.getString("level")) {
+            "good" -> "gut" to Color.rgb(130, 220, 130)
+            "medium" -> "mittel" to Color.rgb(250, 210, 80)
+            else -> "schlecht" to Color.rgb(255, 130, 110)
+        }
+        val first = trust.getJSONArray("reasons").optString(0)
+        trustLabel.text = "Ausrichtung: $name" + if (first.isEmpty()) "" else "\n$first"
+        trustLabel.setBackgroundColor(color)
+        trustLabel.visibility = View.VISIBLE
+    }
+
     private fun log(pose: JSONObject, millis: Long) {
         val summary = JSONObject()
-        for (key in listOf("azimuthDeg", "elevationDeg", "rollDeg", "fieldOfViewDeg")) summary.put(key, pose.opt(key))
+        for (key in listOf("azimuthDeg", "elevationDeg", "rollDeg", "fieldOfViewDeg", "correction", "trust")) summary.put(key, pose.opt(key))
         val marks = pose.getJSONArray("targets")
         for (i in 0 until marks.length()) {
             val m = marks.getJSONObject(i)
@@ -298,10 +446,7 @@ class MainActivity : Activity() {
             text.appendLine(if (hasLocationPermission()) "Warte auf Standort …" else "Ohne Standortberechtigung")
         }
 
-        if (!sensors.hasRotationSensor) {
-            text.appendLine("Kein Lagesensor: keine Blickrichtung möglich.")
-            return text.toString()
-        }
+        if (!sensors.hasRotationSensor) text.appendLine("Kein Lagesensor: Blickrichtung nur durch Schieben («Ausrichten»).")
         if (pose == null) {
             text.appendLine(terrain.status)
             text.appendLine("Warte auf Lagesensor …")
@@ -317,7 +462,15 @@ class MainActivity : Activity() {
             text.appendLine(fmt("Bildwinkel %.0f° × %.0f°", it.getDouble(0), it.getDouble(1)))
         }
         text.appendLine(fmt("Missweisung %.1f°", declination))
-        text.appendLine(accuracyText())
+        if (sensors.hasRotationSensor) text.appendLine(accuracyText())
+        correction?.let {
+            text.appendLine(
+                fmt("Nachkalibriert: %+.1f° seitlich, %+.1f° Höhe", it.getDouble("azimuthDeg"), it.getDouble("elevationDeg")),
+            )
+        }
+        pose.optJSONObject("trust")?.getJSONArray("reasons")?.let { reasons ->
+            for (i in 0 until reasons.length()) text.appendLine("• ${reasons.getString(i)}")
+        }
 
         val offsets = pose.getJSONArray("targets")
         for (i in 0..1) { // Sonne und Mond
@@ -330,7 +483,6 @@ class MainActivity : Activity() {
                     if (o.getBoolean("hidden")) " (verdeckt)" else ""),
             )
         }
-        text.appendLine("Startschätzung: Kompass kann um Grade abweichen.")
         text.appendLine(terrain.status)
         if (terrain.skyline != null) text.appendLine(ATTRIBUTION)
         return text.toString()
@@ -350,6 +502,9 @@ class MainActivity : Activity() {
     }
 
     private companion object {
+        /** Aufrecht, Blick nach Süden (Welt = R · Gerät), für Geräte ohne Lagesensor. */
+        val MANUAL_ROTATION = floatArrayOf(-1f, 0f, 0f, 0f, 0f, 1f, 0f, 1f, 0f)
+
         const val ATTRIBUTION = "Höhendaten: © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 " +
             "provided under COPERNICUS by the European Union and ESA."
     }
