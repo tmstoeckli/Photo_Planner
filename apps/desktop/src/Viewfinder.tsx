@@ -308,7 +308,8 @@ export function Viewfinder({
           (() => {
             const t = scene.skyObjects.satellite;
             const near = t.points.filter((p) => Math.abs(p.image.u) < 4 && Math.abs(p.image.v) < 4);
-            if (near.length < 2) return null;
+            // Auch der Punkt zur eingestellten Zeit allein zählt: Bei langer Brennweite liegen die Nachbarn weit ausserhalb.
+            if (near.length === 0) return null;
             const d = near
               .map((p, i) => {
                 const gap = i > 0 && p.offsetS - near[i - 1]!.offsetS > 15;
@@ -332,8 +333,8 @@ export function Viewfinder({
                   ))}
                 {now && Math.abs(now.image.u) < 1.5 && Math.abs(now.image.v) < 1.5 && (
                   <g>
-                    <circle cx={toX(now.image.u)} cy={toY(now.image.v)} r={4} className="vf-satellite-now" />
-                    <text x={toX(now.image.u) + 6} y={toY(now.image.v) + 12}>
+                    <circle cx={toX(now.image.u)} cy={toY(now.image.v)} r={9} className="vf-satellite-now" />
+                    <text x={toX(now.image.u) + 13} y={toY(now.image.v) + 4} className="vf-object-label">
                       {t.name}
                       {now.magnitude !== undefined ? ` ${now.magnitude.toLocaleString("de-CH", { maximumFractionDigits: 1, minimumFractionDigits: 1 })} mag` : ""}
                       {now.sunlit ? "" : " (im Erdschatten)"}
@@ -349,8 +350,9 @@ export function Viewfinder({
         {[...(scene.skyObjects?.comets ?? []), ...(scene.skyObjects?.radiants ?? [])].map((m) =>
           m.image && Math.abs(m.image.u) < 1.5 && Math.abs(m.image.v) < 1.5 ? (
             <g key={m.label} className={m.tailPositionAngleDeg !== undefined ? "vf-comet" : "vf-radiant"}>
-              <path d={`M ${toX(m.image.u) - 5},${toY(m.image.v)} h 10 M ${toX(m.image.u)},${toY(m.image.v) - 5} v 10`} />
-              <text x={toX(m.image.u) + 7} y={toY(m.image.v) - 5}>
+              <path d={`M ${toX(m.image.u) - 9},${toY(m.image.v)} h 18 M ${toX(m.image.u)},${toY(m.image.v) - 9} v 18`} />
+              <circle cx={toX(m.image.u)} cy={toY(m.image.v)} r={9} />
+              <text x={toX(m.image.u) + 13} y={toY(m.image.v) - 6} className="vf-object-label">
                 {m.label} {m.detail}
               </text>
               <title>

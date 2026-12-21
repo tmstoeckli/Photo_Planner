@@ -136,13 +136,18 @@ export function framingText(f: {
 }
 
 /** Was der Sucher beim Ändern der Zeit im Bild hält (AST-005). */
-export type FollowId = "sun" | "moon" | "object" | PlanetBody;
+export type FollowId = "sun" | "moon" | "object" | "satellite" | `comet:${string}` | PlanetBody;
 
 /** Lage des verfolgten Körpers in der berechneten Szene (scheinbare Höhe), `null` = nicht vorhanden. */
 export function followPosition(scene: Scene, id: FollowId): { azimuthDeg: number; elevationDeg: number } | null {
   if (id === "object") {
     const t = scene.sky?.target;
     return t ? { azimuthDeg: t.azimuthDeg, elevationDeg: t.elevationDeg } : null;
+  }
+  if (id === "satellite") return scene.skyObjects?.satellite?.now ?? null;
+  if (id.startsWith("comet:")) {
+    const c = scene.skyObjects?.comets.find((x) => x.label === id.slice("comet:".length));
+    return c ? { azimuthDeg: c.azimuthDeg, elevationDeg: c.elevationDeg } : null;
   }
   const b = id === "sun" || id === "moon" ? scene.bodies.find((x) => x.body === id) : scene.planets?.planets.find((x) => x.body === id);
   return b ? { azimuthDeg: b.azimuthDeg, elevationDeg: b.elevationApparentDeg } : null;

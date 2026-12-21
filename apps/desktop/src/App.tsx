@@ -561,6 +561,7 @@ export function App() {
               sky,
               obstacles,
               planets,
+              skyObjects,
             });
           }
           // Umgebung: gleiche Ausrichtung, kürzere Brennweite (nur Anzeige im Sucher).
@@ -576,6 +577,7 @@ export function App() {
               sky,
               obstacles,
               planets,
+              skyObjects,
             });
             wide = { scene: w.value, offset, focal: wideFocal };
           }
@@ -2252,6 +2254,12 @@ export function App() {
                               {BODY_NAMES[b]}
                             </option>
                           ))}
+                        {skyObjectOptions.trackSatellite !== null && <option value="satellite">{s.skyObjects?.satellite?.name ?? "Satellit"}</option>}
+                        {skyObjectOptions.comets.map((c) => (
+                          <option key={c} value={`comet:${c}`}>
+                            {c}
+                          </option>
+                        ))}
                       </select>
                     </label>
                     {follow && (followPosition(s, follow)?.elevationDeg ?? 0) < 0 && <span className="muted">unter dem Horizont</span>}

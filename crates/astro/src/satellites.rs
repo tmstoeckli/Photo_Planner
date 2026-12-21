@@ -902,6 +902,18 @@ pub fn satellite_point(
     point(sat, &site, &sun, t, standard_magnitude)
 }
 
+/// Lage zu genau einem Zeitpunkt, auch unter dem Horizont (für «Folgen» im Sucher).
+pub fn satellite_position(
+    ephemeris: &impl Ephemeris,
+    sat: &Satellite,
+    observer: &GeodeticPosition,
+    at: UtcInstant,
+) -> CoreResult<PassPoint> {
+    let (a, _) = check_window(at, at.plus_seconds(1.0)?)?;
+    let sun = SunModel::new(ephemeris, observer, a)?;
+    point(sat, &Site::new(observer)?, &sun, a, None)
+}
+
 /// Bahn am Himmel in festen Schritten (für Sucher und Horizont), nur Punkte über dem Horizont.
 pub fn satellite_track(
     ephemeris: &impl Ephemeris,

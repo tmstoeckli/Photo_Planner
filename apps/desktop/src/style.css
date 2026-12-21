@@ -481,10 +481,24 @@ label.check input {
 .vf-track-satellite .vf-shadow text {
   fill: #6f8a96;
 }
-.vf-satellite-now {
-  fill: none !important;
+/* Mit Klasse der Gruppe: sonst nimmt «.vf-track circle» dem Ring den Rand. */
+.vf-track-satellite circle.vf-satellite-now {
+  fill: none;
   stroke: #9fe3ff;
-  stroke-width: 1.5px;
+  stroke-width: 2.5px;
+}
+.vf-comet circle {
+  fill: none;
+  stroke: #b8ffb0;
+  stroke-width: 1.4px;
+}
+.vf-radiant circle {
+  fill: none;
+  stroke: #ffb0e6;
+  stroke-width: 1.4px;
+}
+svg .vf-object-label.vf-object-label {
+  font-size: 16px;
 }
 .vf-comet path,
 .vf-radiant path {

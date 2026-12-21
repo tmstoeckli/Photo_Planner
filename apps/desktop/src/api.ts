@@ -1847,7 +1847,14 @@ export interface SkyMarker {
 }
 
 export interface SkyObjectsView {
-  satellite?: { name: string; noradId: number; elementAgeDays: number; points: SatelliteImagePoint[] };
+  satellite?: {
+    name: string;
+    noradId: number;
+    elementAgeDays: number;
+    points: SatelliteImagePoint[];
+    /** Richtung zur eingestellten Zeit, auch unter dem Horizont oder hinter der Kamera. */
+    now?: { azimuthDeg: number; elevationDeg: number };
+  };
   comets: SkyMarker[];
   radiants: SkyMarker[];
 }

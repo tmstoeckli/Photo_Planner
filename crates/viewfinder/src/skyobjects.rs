@@ -4,7 +4,7 @@
 use crate::{Scene, SceneInput};
 use pp_astro::comets::{comet_positions, CometElements};
 use pp_astro::meteors::active_radiants;
-use pp_astro::satellites::{satellite_track, Satellite};
+use pp_astro::satellites::{satellite_position, satellite_track, Satellite};
 use pp_astro::SofaEphemeris;
 use pp_core::time::UtcInstant;
 use pp_core::units::Angle;
@@ -50,6 +50,19 @@ pub struct SatelliteSceneTrack {
     pub element_age_days: f64,
     /// Punkte alle 10 s.
     pub points: Vec<SatelliteImagePoint>,
+    /// Richtung zur eingestellten Zeit, auch unter dem Horizont oder hinter der Kamera (für «Folgen»).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub now: Option<SkyDirection>,
+}
+
+/// Richtung am Himmel.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SkyDirection {
+    /// Azimut [°].
+    pub azimuth_deg: f64,
+    /// Beobachtete Höhe [°].
+    pub elevation_deg: f64,
 }
 
 /// Markierung (Komet oder Radiant) im Bild.
@@ -120,6 +133,11 @@ pub fn sky_objects_view(input: &SceneInput, scene: &Scene, objects: &SkyObjectsI
                 t0.plus_seconds(SATELLITE_TRACK_SPAN_S)?,
                 SATELLITE_TRACK_STEP_S,
             )?;
+            let at = satellite_position(&SofaEphemeris, sat, &input.camera, t0)?;
+            let now = Some(SkyDirection {
+                azimuth_deg: at.azimuth_deg,
+                elevation_deg: atm.apparent_elevation_deg(at.elevation_airless_deg),
+            });
             let points = track
                 .into_iter()
                 .filter(|p| p.elevation_airless_deg > -1.0)
@@ -148,6 +166,7 @@ pub fn sky_objects_view(input: &SceneInput, scene: &Scene, objects: &SkyObjectsI
                 norad_id: sat.norad_id,
                 element_age_days: sat.age_days(t0),
                 points,
+                now,
             })
         }
         None => None,

@@ -118,6 +118,15 @@ describe("Objekt folgen", () => {
     expect(followPosition(scene, "mars")).toBeNull();
   });
 
+  it("findet Satellit und Komet, auch ohne Bildpunkt", () => {
+    const with_ = {
+      skyObjects: { satellite: { now: { azimuthDeg: 10, elevationDeg: -20 }, points: [] }, comets: [{ label: "2P/Encke", azimuthDeg: 40, elevationDeg: 5, image: null }], radiants: [] },
+    } as unknown as Parameters<typeof followPosition>[0];
+    expect(followPosition(with_, "satellite")).toEqual({ azimuthDeg: 10, elevationDeg: -20 });
+    expect(followPosition(with_, "comet:2P/Encke")).toEqual({ azimuthDeg: 40, elevationDeg: 5 });
+    expect(followPosition(with_, "comet:1P/Halley")).toBeNull();
+  });
+
   it("ergibt einen Schwenk, der bei unveränderter Grundrichtung stabil bleibt", () => {
     const base = { azimuthDeg: 350, elevationDeg: 2 };
     const offset = offsetFor(base, { az: 0, el: 0 }, followPosition(scene, "sun")!);
