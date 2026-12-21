@@ -20,7 +20,7 @@ pub struct TerrainMeshRequest {
 
 /// Geländegitter als Binärantwort (alles little-endian): `u32` Ringe, `u32` Azimutschritte, `u32` Ecken ohne Daten,
 /// `f32` Kamerahöhe [m], dann Ringe × `f32` horizontaler Abstand [m], dann Ringe · Schritte · 3 `f32` (Ost, oben, Nord)
-/// relativ zur Kamera; `NaN` = keine Höhendaten.
+/// relativ zur Kamera (`NaN` = keine Höhendaten), dann Ringe · Schritte · 2 `f32` (Breite, Länge).
 #[tauri::command]
 pub async fn terrain_mesh_3d(app: tauri::AppHandle, request: TerrainMeshRequest) -> CmdResult<tauri::ipc::Response> {
     tauri::async_runtime::spawn_blocking(move || {
@@ -42,7 +42,7 @@ pub async fn terrain_mesh_3d(app: tauri::AppHandle, request: TerrainMeshRequest)
             refraction_k: k,
         };
         let mesh = terrain_mesh(&camera, set, options)?;
-        let mut out = Vec::with_capacity(16 + 4 * (mesh.rings + mesh.positions.len()));
+        let mut out = Vec::with_capacity(16 + 4 * (mesh.rings + mesh.positions.len() + mesh.geo_deg.len()));
         out.extend_from_slice(&(mesh.rings as u32).to_le_bytes());
         out.extend_from_slice(&(mesh.azimuth_steps as u32).to_le_bytes());
         out.extend_from_slice(&(mesh.missing as u32).to_le_bytes());
@@ -50,7 +50,7 @@ pub async fn terrain_mesh_3d(app: tauri::AppHandle, request: TerrainMeshRequest)
         for d in &mesh.ring_distance_m {
             out.extend_from_slice(&(*d as f32).to_le_bytes());
         }
-        for v in &mesh.positions {
+        for v in mesh.positions.iter().chain(&mesh.geo_deg) {
             out.extend_from_slice(&v.to_le_bytes());
         }
         Ok(tauri::ipc::Response::new(out))

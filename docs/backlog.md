@@ -7,7 +7,7 @@ Stand: 2026-12-21, nach Abschluss P7. Alle Phasen P1 bis P7 sind abgenommen; in 
 
 | ID | Thema | Offen |
 |---|---|---|
-| VIS-003 | 3D-Szenen und Licht | Satellitentextur (Freigabe), Atmosphäre, Kamerafahrten und Wege, Gelände-LOD, Hindernisse in 3D |
+| VIS-003 | 3D-Szenen und Licht | In Arbeit ([P8](p8-uebersicht.md)): Luftbild (V1 abgenommen); offen: Gelände-LOD, Hindernisse, Atmosphäre, Kamerafahrten und Wege |
 | VIS-005 | Foto-Overlay und Kalibrierung | Ausrichtung in die Planung übernehmen (Speichern im Projekt ist mit ADR-0048 umgesetzt und abgenommen) |
 | VIS-006 | Mobile AR (Android) | Genauigkeit am Gerät vermessen; Linsenverzeichnung; Gebäude und Bäume als Verdeckung; Verwaltung der geladenen Kacheln; Projekte und Standorte vom Desktop; automatische Tests der Android-Oberfläche |
 | SRCH-005, AI-001 | KI-Planung | Online-Anbieter mit Kosten- und Datenschutzkontrolle (Freigabe), Erklärung der Ergebnisse |

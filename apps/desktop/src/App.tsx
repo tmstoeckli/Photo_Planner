@@ -109,7 +109,7 @@ import { ShapesPanel } from "./ShapesPanel.tsx";
 import { addPoint, mapShapes, type Shape } from "./shapes.ts";
 import { asSavedPlace, listSavedPlaces, samePlace, savePlace } from "./places.ts";
 import { foldAttrs, FoldToggle, ThemeSelect, useFold, useLayout, WORKSPACES } from "./layout.tsx";
-import { loadOnlineLayers, setOnlineLayer } from "./onlineLayers.ts";
+import { grantConsent, loadOnlineLayers, setOnlineLayer } from "./onlineLayers.ts";
 import { BASEMAP_MODE_KEY, loadBasemapMode, offlineStyle, tileBase, type BasemapMode, type BBox, type OfflineStatus } from "./offline.ts";
 import { buildQuery, defaultForm, formFromQuery, toSearchJob, type SearchForm } from "./search.ts";
 import { HorizonPanorama, type PanoramaTarget } from "./HorizonPanorama.tsx";
@@ -1435,6 +1435,7 @@ export function App() {
       refraction: plan.refraction,
       scene: s ? { bodies: s.bodies, pointing: s.pointing, fieldOfView: s.fieldOfView } : null,
       hasDem: !!obsTile,
+      texture: { available: basemapMode === "online", consent: onlineLayers.aerial.consent },
     },
     photo: {
       camera: obs ? groundPoint(obs, obs.cameraHeightM) : null,
@@ -1484,6 +1485,8 @@ export function App() {
         return aim(a.az);
       case "setUtc":
         return setUtc(a.utc);
+      case "textureConsent":
+        return setOnlineLayers((cur) => grantConsent(localStorage, cur, "aerial"));
       case "mapConsent":
         return mapActions.onConsent();
       case "mapOnlineLayer":
@@ -2321,6 +2324,8 @@ export function App() {
                   refraction={plan.refraction}
                   scene={s ?? null}
                   hasDem={!!obsTile}
+                  texture={{ available: basemapMode === "online", consent: onlineLayers.aerial.consent }}
+                  onTextureConsent={() => setOnlineLayers((cur) => grantConsent(localStorage, cur, "aerial"))}
                 />
               )}
             </section>

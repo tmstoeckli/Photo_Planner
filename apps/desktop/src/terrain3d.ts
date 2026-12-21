@@ -13,6 +13,8 @@ export interface TerrainMesh {
   ringDistanceM: Float32Array;
   /** (Ost, oben, Nord) je Ecke, relativ zur Kamera; NaN = keine Daten. */
   positions: Float32Array;
+  /** (Breite, Länge) [°] je Ecke. */
+  geo: Float32Array;
 }
 
 const HEADER_BYTES = 16;
@@ -25,7 +27,9 @@ export function parseTerrainMesh(buffer: ArrayBuffer): TerrainMesh {
   const azimuthSteps = head.getUint32(4, true);
   const missing = head.getUint32(8, true);
   const cameraHeightM = head.getFloat32(12, true);
-  const expected = HEADER_BYTES + 4 * rings + 4 * rings * azimuthSteps * 3;
+  const vertices = rings * azimuthSteps;
+  const geoStart = HEADER_BYTES + 4 * rings + 12 * vertices;
+  const expected = geoStart + 8 * vertices;
   if (rings < 2 || azimuthSteps < 3 || buffer.byteLength !== expected) {
     throw new Error("Geländegitter: Aufbau der Antwort stimmt nicht");
   }
@@ -35,7 +39,8 @@ export function parseTerrainMesh(buffer: ArrayBuffer): TerrainMesh {
     missing,
     cameraHeightM,
     ringDistanceM: new Float32Array(buffer.slice(HEADER_BYTES, HEADER_BYTES + 4 * rings)),
-    positions: new Float32Array(buffer.slice(HEADER_BYTES + 4 * rings)),
+    positions: new Float32Array(buffer.slice(HEADER_BYTES + 4 * rings, geoStart)),
+    geo: new Float32Array(buffer.slice(geoStart)),
   };
 }
 

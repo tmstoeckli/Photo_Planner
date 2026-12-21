@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { centerHeight, direction, fanIndices, lighting, meshIndices, parseTerrainMesh, threePositions, twilightPhase, viewText, type TerrainMesh } from "./terrain3d.ts";
 
 function binary(rings: number, steps: number, fill: (ring: number, step: number) => [number, number, number]): ArrayBuffer {
-  const buf = new ArrayBuffer(16 + 4 * rings + 12 * rings * steps);
+  const buf = new ArrayBuffer(16 + 4 * rings + 20 * rings * steps);
   const dv = new DataView(buf);
   dv.setUint32(0, rings, true);
   dv.setUint32(4, steps, true);

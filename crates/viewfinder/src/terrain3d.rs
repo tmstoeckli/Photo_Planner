@@ -60,6 +60,8 @@ pub struct TerrainMesh {
     pub positions: Vec<f32>,
     /// Anzahl Ecken ohne Höhendaten.
     pub missing: usize,
+    /// (Breite, Länge) [°] jeder Ecke in derselben Reihenfolge, für das Luftbild auf dem Gelände.
+    pub geo_deg: Vec<f32>,
 }
 
 /// Abstand des Rings `i` von `n` (geometrisch von [`NEAREST_RING_M`] bis `radius_m`).
@@ -96,6 +98,7 @@ pub fn terrain_mesh(
         .map(|i| ring_distance(i, options.rings, options.radius_m))
         .collect();
     let mut positions = Vec::with_capacity(options.rings * options.azimuth_steps * 3);
+    let mut geo_deg = Vec::with_capacity(options.rings * options.azimuth_steps * 2);
     let mut missing = 0;
     for &d in &ring_distance_m {
         for j in 0..options.azimuth_steps {
@@ -103,6 +106,7 @@ pub fn terrain_mesh(
             let (s, c) = az.to_radians().sin_cos();
             let lat = lat0 + (d * c / EARTH_RADIUS_M).to_degrees();
             let lon = lon0 + (d * s / (EARTH_RADIUS_M * cos_lat)).to_degrees();
+            geo_deg.extend([lat as f32, lon as f32]);
             match dem.elevation_m(lat, lon)? {
                 Some(h) => {
                     let p = GeodeticPosition::from_degrees(lat, lon, Height::new(h, reference)?)?;
@@ -126,6 +130,7 @@ pub fn terrain_mesh(
         ring_distance_m,
         positions,
         missing,
+        geo_deg,
     })
 }
 
@@ -251,6 +256,30 @@ mod tests {
         assert!(south[1] < 0.0, "{south:?}");
         assert!(north[2] > 14_000.0 && north[0].abs() < 50.0);
         assert!(south[2] < -14_000.0);
+    }
+
+    /// Zu jeder Ecke gehört ihre Lage am Boden: Norden bei grösserer Breite, Osten bei grösserer Länge.
+    #[test]
+    fn every_vertex_has_its_ground_position() {
+        let m = terrain_mesh(
+            &camera(),
+            &Synthetic,
+            TerrainMeshOptions {
+                radius_m: 10_000.0,
+                rings: 10,
+                azimuth_steps: 36,
+                refraction_k: 0.13,
+            },
+        )
+        .unwrap();
+        assert_eq!(m.geo_deg.len(), 2 * m.rings * m.azimuth_steps);
+        let geo = |step: usize| {
+            let i = 2 * (9 * m.azimuth_steps + step);
+            (f64::from(m.geo_deg[i]), f64::from(m.geo_deg[i + 1]))
+        };
+        let dlat = (10_000.0 / EARTH_RADIUS_M).to_degrees();
+        assert!((geo(0).0 - (46.5 + dlat)).abs() < 1e-5 && (geo(0).1 - 8.0).abs() < 1e-5);
+        assert!((geo(9).0 - 46.5).abs() < 1e-5 && geo(9).1 > 8.1);
     }
 
     #[test]

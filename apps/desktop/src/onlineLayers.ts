@@ -146,6 +146,12 @@ export function setOnlineLayer(
   return { ...states, [id]: { on, consent: on || states[id].consent } };
 }
 
+/** Zustimmung zum Anbieter, ohne die Ebene der Karte einzuschalten (3D-Szene). */
+export function grantConsent(storage: Pick<Storage, "setItem">, states: OnlineLayerStates, id: OnlineLayerId): OnlineLayerStates {
+  storage.setItem(`${ONLINE_LAYERS[id].key}Consent`, "yes");
+  return { ...states, [id]: { ...states[id], consent: true } };
+}
+
 /** Ob die Ebene angezeigt (und damit geladen) werden darf. */
 export const isShown = (s: OnlineLayerState) => s.on && s.consent;
 

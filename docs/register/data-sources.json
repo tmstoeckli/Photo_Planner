@@ -314,6 +314,7 @@
       "bundledInRelease": false,
       "usedIn": [
         "apps/desktop/src/onlineLayers.ts",
+        "apps/desktop/src/terrainTexture.ts",
         "apps/desktop/src-tauri/tauri.conf.json",
         "crates/offline/src/providers.rs"
       ],

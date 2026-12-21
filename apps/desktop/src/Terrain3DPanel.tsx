@@ -9,6 +9,7 @@ import {
   BackSide,
   BufferAttribute,
   BufferGeometry,
+  CanvasTexture,
   Color,
   DirectionalLight,
   Euler,
@@ -19,15 +20,19 @@ import {
   PerspectiveCamera,
   Scene as ThreeScene,
   SphereGeometry,
+  SRGBColorSpace,
   WebGLRenderer,
 } from "three";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { friendlyError, terrainMesh, type GroundPoint, type RefractionModel, type Scene } from "./api.ts";
 import { centerHeight, direction, fanIndices, lighting, meshIndices, threePositions, viewText, type TerrainMesh } from "./terrain3d.ts";
+import { composeTexture, NEAR_RADIUS_M, splitIndices, textureUv, tilePlan } from "./terrainTexture.ts";
 
 type View = "finder" | "free" | "bird";
 type Look = "photo" | "precision";
 
+const TEXTURE_KEY = "photoplanner.terrainTexture";
+const TEXTURE_GAIN = 1.8;
 const SKY_RADIUS_M = 150_000;
 const BODY_DISTANCE_M = 120_000;
 
@@ -36,6 +41,8 @@ interface Rig {
   scene: ThreeScene;
   camera: PerspectiveCamera;
   terrain: Mesh;
+  /** Nahbereich mit eigenem, schärferem Luftbild. */
+  near: Mesh;
   dome: Mesh;
   sun: Mesh;
   moon: Mesh;
@@ -46,6 +53,8 @@ interface Rig {
   fog: Fog;
   photoMaterial: MeshLambertMaterial;
   precisionMaterial: MeshBasicMaterial;
+  farTexture: MeshLambertMaterial;
+  nearTexture: MeshLambertMaterial;
 }
 
 const toThree = (v: [number, number, number]): [number, number, number] => [v[0], v[1], -v[2]];
@@ -95,6 +104,13 @@ function createRig(canvas: HTMLCanvasElement): Rig {
   const photoMaterial = new MeshLambertMaterial({ vertexColors: true });
   const precisionMaterial = new MeshBasicMaterial({ color: "#262626", fog: false });
   const terrain = new Mesh(new BufferGeometry(), photoMaterial);
+  const near = new Mesh(new BufferGeometry(), photoMaterial);
+  near.visible = false;
+  const farTexture = new MeshLambertMaterial();
+  const nearTexture = new MeshLambertMaterial();
+  // Luftbilder sind dunkel (Wald, Fels); aufhellen, das Licht der Szene wirkt weiter.
+  farTexture.color.setScalar(TEXTURE_GAIN);
+  nearTexture.color.setScalar(TEXTURE_GAIN);
   const dome = new Mesh(
     new SphereGeometry(SKY_RADIUS_M, 32, 16),
     new MeshBasicMaterial({ vertexColors: true, side: BackSide, depthWrite: false, depthTest: false, fog: false }),
@@ -108,9 +124,9 @@ function createRig(canvas: HTMLCanvasElement): Rig {
   const moonLight = new DirectionalLight("#9db4ff", 0);
   const ambient = new AmbientLight("#ffffff", 0.5);
   const fog = new Fog("#aaaaaa", 20_000, 110_000);
-  scene.add(dome, terrain, sun, moon, marker, sunLight, moonLight, ambient);
+  scene.add(dome, terrain, near, sun, moon, marker, sunLight, moonLight, ambient);
   scene.fog = fog;
-  return { renderer, scene, camera, terrain, dome, sun, moon, marker, sunLight, moonLight, ambient, fog, photoMaterial, precisionMaterial };
+  return { renderer, scene, camera, terrain, dome, sun, moon, marker, sunLight, moonLight, ambient, fog, photoMaterial, precisionMaterial, near, farTexture, nearTexture };
 }
 
 /** Färbt die Himmelskuppel von Zenit (oben) zum Horizont. */
@@ -137,9 +153,12 @@ export interface Terrain3DProps {
   refraction: RefractionModel;
   scene: Scene3DInput | null;
   hasDem: boolean;
+  /** Luftbild auf dem Gelände: nur mit Online-Karte, erst nach Zustimmung zu swisstopo. */
+  texture: { available: boolean; consent: boolean };
+  onTextureConsent: () => void;
 }
 
-export function Terrain3DPanel({ camera, refraction, scene, hasDem }: Terrain3DProps) {
+export function Terrain3DPanel({ camera, refraction, scene, hasDem, texture, onTextureConsent }: Terrain3DProps) {
   // Die Zeichenfläche entsteht erst, wenn Standort und Höhenmodell da sind; der Aufbau muss darauf warten.
   const [canvasEl, setCanvasEl] = useState<HTMLCanvasElement | null>(null);
   const rigRef = useRef<Rig | null>(null);
@@ -154,6 +173,9 @@ export function Terrain3DPanel({ camera, refraction, scene, hasDem }: Terrain3DP
   const [noGl, setNoGl] = useState(false);
   const orbit = useRef({ free: { yaw: 0, pitch: 5, fov: 60 }, bird: { yaw: 180, pitch: 35, dist: 6000 } });
   const [, bump] = useState(0);
+  const [wantTexture, setWantTexture] = useState(() => localStorage.getItem(TEXTURE_KEY) === "yes");
+  const [images, setImages] = useState<{ far: HTMLCanvasElement; near: HTMLCanvasElement; uvFar: Float32Array; uvNear: Float32Array; mesh: TerrainMesh } | null>(null);
+  const [textureNote, setTextureNote] = useState<string | null>(null);
 
   const cameraKey = camera ? `${camera.latitudeDeg},${camera.longitudeDeg},${camera.heightAboveGroundM}` : "";
   const refractionKey = JSON.stringify(refraction);
@@ -196,6 +218,9 @@ export function Terrain3DPanel({ camera, refraction, scene, hasDem }: Terrain3DP
       cancelAnimationFrame(frame.current);
       frame.current = 0;
       rig.terrain.geometry.dispose();
+      rig.near.geometry.dispose();
+      rig.farTexture.map?.dispose();
+      rig.nearTexture.map?.dispose();
       rig.dome.geometry.dispose();
       rig.renderer.dispose();
       rigRef.current = null;
@@ -231,14 +256,66 @@ export function Terrain3DPanel({ camera, refraction, scene, hasDem }: Terrain3DP
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cameraKey, radiusKm, fine, refractionKey, hasDem]);
 
+  const textured = wantTexture && texture.available && texture.consent && look === "photo";
+
+  // Luftbild holen: fern für den ganzen Radius, nah schärfer um den Standort.
+  useEffect(() => {
+    setImages(null);
+    setTextureNote(null);
+    if (!textured || !mesh || !camera) return;
+    let stale = false;
+    const far = tilePlan(camera.latitudeDeg, camera.longitudeDeg, radiusKm * 1000);
+    const near = tilePlan(camera.latitudeDeg, camera.longitudeDeg, NEAR_RADIUS_M);
+    setTextureNote("Luftbild wird geladen …");
+    void Promise.all([composeTexture(far, () => stale), composeTexture(near, () => stale)]).then(([f, n]) => {
+      if (stale || !f || !n) return;
+      const failed = f.failed + n.failed;
+      if (f.loaded + n.loaded === 0) {
+        setTextureNote(failed > 0 ? "Das Luftbild liess sich nicht laden (Netz?)." : "Hier gibt es kein Luftbild von swisstopo.");
+        return;
+      }
+      setTextureNote(failed > 0 ? `${failed} Kacheln fehlen.` : null);
+      setImages({ far: f.canvas, near: n.canvas, uvFar: textureUv(mesh.geo, camera, far), uvNear: textureUv(mesh.geo, camera, near), mesh });
+    });
+    return () => {
+      stale = true;
+    };
+    // `cameraKey` steht für `camera`.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [textured, mesh, cameraKey, radiusKm]);
+
   // Gitter in die Szene.
   useEffect(() => {
     const rig = rigRef.current;
     if (!rig) return;
     rig.terrain.geometry.dispose();
-    rig.terrain.geometry = mesh ? buildGeometry(mesh) : new BufferGeometry();
+    rig.near.geometry.dispose();
+    const full = mesh ? buildGeometry(mesh) : new BufferGeometry();
+    rig.near.visible = false;
+    rig.near.geometry = new BufferGeometry();
+    rig.terrain.geometry = full;
+    if (mesh && images && images.mesh === mesh && full.index) {
+      const split = splitIndices(full.index.array as Uint32Array, mesh.azimuthSteps, mesh.ringDistanceM, NEAR_RADIUS_M);
+      const near = full.clone();
+      near.setIndex(new BufferAttribute(split.near, 1));
+      near.setAttribute("uv", new BufferAttribute(images.uvNear, 2));
+      full.setIndex(new BufferAttribute(split.far, 1));
+      full.setAttribute("uv", new BufferAttribute(images.uvFar, 2));
+      rig.near.geometry = near;
+      rig.near.visible = true;
+      for (const [material, canvas] of [
+        [rig.farTexture, images.far],
+        [rig.nearTexture, images.near],
+      ] as const) {
+        material.map?.dispose();
+        material.map = new CanvasTexture(canvas);
+        material.map.colorSpace = SRGBColorSpace;
+        material.map.anisotropy = rig.renderer.capabilities.getMaxAnisotropy();
+        material.needsUpdate = true;
+      }
+    }
     draw();
-  }, [mesh, draw, noGl, canvasEl]);
+  }, [mesh, images, draw, noGl, canvasEl]);
 
   const sun = scene?.bodies.find((b) => b.body === "sun");
   const moon = scene?.bodies.find((b) => b.body === "moon");
@@ -252,7 +329,9 @@ export function Terrain3DPanel({ camera, refraction, scene, hasDem }: Terrain3DP
     const rig = rigRef.current;
     if (!rig) return;
     const precision = look === "precision";
-    rig.terrain.material = precision ? rig.precisionMaterial : rig.photoMaterial;
+    const drape = !precision && images !== null && images.mesh === mesh;
+    rig.terrain.material = precision ? rig.precisionMaterial : drape ? rig.farTexture : rig.photoMaterial;
+    rig.near.material = drape ? rig.nearTexture : rig.photoMaterial;
     const l = light ?? lighting(30, null);
     paintDome(rig.dome, precision ? "#f2f4f7" : l.skyTop, precision ? "#f2f4f7" : l.skyHorizon);
     rig.fog.color = new Color(l.skyHorizon);
@@ -279,7 +358,7 @@ export function Terrain3DPanel({ camera, refraction, scene, hasDem }: Terrain3DP
       rig.moonLight.intensity = l.moonIntensity;
     }
     draw();
-  }, [light, sun, moon, look, draw, noGl, canvasEl]);
+  }, [light, sun, moon, look, mesh, images, draw, noGl, canvasEl]);
 
   // Kamera.
   const placeCamera = useCallback(() => {
@@ -398,9 +477,34 @@ export function Terrain3DPanel({ camera, refraction, scene, hasDem }: Terrain3DP
         <label className="inline">
           <input type="checkbox" checked={fine} onChange={(e) => setFine(e.target.checked)} /> feineres Gitter
         </label>
+        {texture.available && (
+          <label className="inline">
+            <input
+              type="checkbox"
+              checked={wantTexture}
+              disabled={look === "precision"}
+              onChange={(e) => {
+                localStorage.setItem(TEXTURE_KEY, e.target.checked ? "yes" : "no");
+                setWantTexture(e.target.checked);
+              }}
+            />{" "}
+            Luftbild auf dem Gelände (swisstopo, online)
+          </label>
+        )}
         {busy && <span className="muted">rechnet …</span>}
       </div>
       {error && <p className="notice error">{error}</p>}
+      {texture.available && wantTexture && !texture.consent && (
+        <p className="notice">
+          Das Luftbild lädt Kacheln von <strong>swisstopo</strong> (wmts.geo.admin.ch) rund um den Standort. Der Anbieter sieht dabei, welches Gebiet du
+          anschaust.{" "}
+          <button type="button" onClick={onTextureConsent}>
+            Luftbild aktivieren
+          </button>
+        </p>
+      )}
+      {textured && textureNote && <p className="muted">{textureNote}</p>}
+      {textured && images && <p className="muted">Luftbild: SWISSIMAGE © swisstopo; bei Seen teils «Includes material © Planet». Schatten im Bild stammen vom Aufnahmetag.</p>}
       {noGl && <p className="notice error">Die 3D-Darstellung braucht WebGL; es ist auf diesem Gerät nicht verfügbar.</p>}
       <div className="t3d-stage" style={{ aspectRatio: String(aspect) }}>
         <canvas

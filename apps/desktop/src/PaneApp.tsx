@@ -34,7 +34,13 @@ export interface PaneStates {
   horizon: Omit<HorizonProps, "onAim"> | null;
   timeline: Omit<TimelineProps, "onSet" | "onStep"> | null;
   /** 3D-Szene: das Gelände holt das Fenster selbst vom Kern, Sonne, Mond und Blick kommen aus dem Hauptfenster. */
-  scene: { camera: GroundPoint | null; refraction: RefractionModel; scene: Scene3DInput | null; hasDem: boolean };
+  scene: {
+    camera: GroundPoint | null;
+    refraction: RefractionModel;
+    scene: Scene3DInput | null;
+    hasDem: boolean;
+    texture: { available: boolean; consent: boolean };
+  };
   photo: Omit<PhotoProps, "onSave">;
   weather: Omit<WeatherProps, "onPick">;
   map: MapAreaState;
@@ -51,6 +57,7 @@ export type PaneAction =
   | { type: "setUtc"; utc: string }
   | { type: "step"; step: Step; dir: 1 | -1 }
   | { type: "photoOverlay"; overlay: PhotoOverlay | null }
+  | { type: "textureConsent" }
   | { type: "mapConsent" }
   | { type: "mapOnlineLayer"; id: OnlineLayerId; on: boolean }
   | { type: "mapBounds"; bounds: BBox }
@@ -109,7 +116,7 @@ export function PaneApp({ kind }: { kind: PaneKind }) {
           }}
         />
       )}
-      {kind === "scene" && <Terrain3DPanel {...(state as PaneStates["scene"])} />}
+      {kind === "scene" && <Terrain3DPanel {...(state as PaneStates["scene"])} onTextureConsent={() => act({ type: "textureConsent" })} />}
       {kind === "photo" && (
         <PhotoCalibrationPanel {...(state as PaneStates["photo"])} onSave={(overlay) => act({ type: "photoOverlay", overlay })} />
       )}
