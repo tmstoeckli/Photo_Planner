@@ -225,15 +225,16 @@ keine Pull Requests, keine GitHub-CI. Vor jedem Commit `npm run verify` (alle Pr
 GitHub (`origin`) dient nur als Sicherungskopie (`git push origin main`). P1 Etappe 1+2 liegen auf `main`
 (Commit `2d6dbda`); PR #1 wurde ohne Merge geschlossen.
 
-## Prüfstand (zuletzt lokal ausgeführt 2026-12-18)
-`npm run verify`: Format, Clippy, `cargo test` (355/355), `npm run check`
-(Vitest 94/94 + 165/165, Schema-Drift, Lizenzregister), `npm audit` – alles grün (Stand P4 Etappe 2). P2 Etappe 1 vom Auftraggeber von Hand geprüft;
-Etappen 2 bis 5 ebenfalls (App `target/p2/debug/photoplanner-desktop.exe`). Copernicus-Testkacheln liegen lokal in `data/dem/` (git-ignoriert).
+## Prüfstand (zuletzt lokal ausgeführt 2026-12-21)
+`npm run verify`: 6 von 6 grün (Bau, Format, Clippy, `cargo test` 550/550, `npm run check` mit Vitest 94/94 + 236/236, Schema-Drift und Lizenzregister,
+`npm audit`). Die Android-App wird davon nicht gebaut; Bau und Handtests siehe die P6-Berichte. Handtests aller Phasen bis P6 durch den Auftraggeber bestanden.
+Copernicus-Testkacheln liegen lokal in `data/dem/` (git-ignoriert).
 
 ## Offene Punkte
 1. **Gate A:** Windows-Spike erledigt (ADR-0008); zwei synchronisierte Fenster und Mobile offen.
 2. **Gate D:** Lizenzen OSM/OpenFreeMap/Copernicus am 2026-12-15 bestätigt; swisstopo (freie Geodaten, «© swisstopo») am 2026-12-17 bestätigt (Status `cleared`, nicht ausgeliefert).
-3. **Schaltsekundentabelle** nur bis 2026-06-28 bestätigt → aktuelles IERS Bulletin C nachtragen.
+3. **Schaltsekundentabelle:** eingebaut ist IERS Bulletin C 72 (2026-07), bestätigt bis 2027-06-28; danach warnt die App. Eine neuere
+   `Leap_Second.dat` kann zur Laufzeit übernommen werden.
 4. Refraktion (TER-005) und eigene Sonnenhöhen im Projekt: P2 Etappe 1 umgesetzt. Geoidgitter: Entscheid «später» (mit Etappe 4).
 5. LV95 gegen amtliche Kontrollpunkte (mm-Niveau) prüfen; bisher nur gegen Näherungsformeln (≈ 1 m).
 6. `npm run verify`: Secret-Scanning und Rust-Abhängigkeitsprüfung (`cargo audit`) fehlen noch.
