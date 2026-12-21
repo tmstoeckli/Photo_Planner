@@ -300,6 +300,25 @@
       "notes": "Lizenz vom Auftraggeber am 2026-12-15 bestätigt (Gate D, P1-Abschluss). Öffentliche Instanz kostenlos, ohne Schlüssel und ohne Abrufgrenze; kommerzielle Nutzung erlaubt. Ohne Gewähr und ohne SLA, kann jederzeit eingestellt werden. Offline nur eingeschränkt: vom Nutzer ausgelöste Downloads ≤ 3 000 Kacheln bzw. 50 MB, ≤ 4 parallele Anfragen, eigener User-Agent (daher hier 'no' bis zur Umsetzung in P2). Aufruf nur nach Zustimmung (SEC-001)."
     },
     {
+      "id": "nga-egm2008",
+      "name": "Geoidmodell EGM2008 (NGA), Gitter 2,5′ über PROJ-CDN",
+      "kind": "data",
+      "origin": "https://cdn.proj.org/us_nga_egm08_25.tif",
+      "version": "Dateistand 2019-12-27, geladen 2026-12-21, SHA-256 4191d471eefebf24091b56dbc604353cb3b8cf8cc70e448bb9ae56a272bef17a",
+      "licence": "Public Domain («Derived from work by NGA. Public Domain», Vermerk in der Datei; https://cdn.proj.org/us_nga_README.txt)",
+      "attribution": "EGM2008: U.S. National Geospatial-Intelligence Agency (NGA); Gitter über PROJ-data",
+      "offlineCaching": "yes",
+      "redistribution": "yes",
+      "commercialUse": "yes",
+      "status": "cleared",
+      "bundledInRelease": true,
+      "usedIn": [
+        "crates/core/src/geoid.rs",
+        "crates/core/data/egm2008-europe.bin"
+      ],
+      "notes": "Download vom Auftraggeber am 2026-12-21 freigegeben (P7 Etappe D1, ADR-0044). Ausgeliefert wird nur der Europa-Ausschnitt."
+    },
+    {
       "id": "geographiclib-reference",
       "name": "GeographicLib (C. F. F. Karney), Python-Paket 2.1 – unabhängige Geodäten-Referenz für Tests",
       "kind": "software",

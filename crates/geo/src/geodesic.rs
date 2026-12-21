@@ -16,6 +16,7 @@ use pp_core::coords::ecef::geodetic_to_ecef;
 use pp_core::coords::ellipsoid::WGS84;
 use pp_core::coords::enu::ecef_delta_to_enu;
 use pp_core::coords::GeodeticPosition;
+use pp_core::geoid::{geoid_offset_m, is_transformed};
 use pp_core::provenance::{
     units_map, CalculationResult, MethodInfo, Uncertainty, Warning, WarningCode, CALCULATION_RESULT_SCHEMA_VERSION,
 };
@@ -174,8 +175,11 @@ pub fn measure(
         lat2.to_degrees(),
         lon2.to_degrees(),
     )?;
-    let p1 = geodetic_to_ecef(lat1, lon1, from.height.meters, &WGS84);
-    let p2 = geodetic_to_ecef(lat2, lon2, to.height.meters, &WGS84);
+    let ellipsoidal = |p: &GeodeticPosition, lat: f64, lon: f64| {
+        p.height.meters + geoid_offset_m(p.height.reference, lat.to_degrees(), lon.to_degrees())
+    };
+    let p1 = geodetic_to_ecef(lat1, lon1, ellipsoidal(from, lat1, lon1), &WGS84);
+    let p2 = geodetic_to_ecef(lat2, lon2, ellipsoidal(to, lat2, lon2), &WGS84);
     let enu = ecef_delta_to_enu(p2 - p1, lat1, lon1);
     let slant = enu.range();
     let elevation = if slant > 0.0 { enu.elevation().degrees() } else { 0.0 };
@@ -183,7 +187,10 @@ pub fn measure(
     let refraction = (refraction_coefficient * horizontal / (2.0 * gaussian_radius(lat1))).to_degrees();
 
     let mut warnings = Vec::new();
-    if !from.height.reference.is_ellipsoidal() {
+    let reference = from.height.reference;
+    if !(is_transformed(reference, lat1.to_degrees(), lon1.to_degrees())
+        && is_transformed(reference, lat2.to_degrees(), lon2.to_degrees()))
+    {
         warnings.push(Warning::new(
             WarningCode::HeightNotTransformed,
             "Orthometrische Höhen ohne Geoidmodell als ellipsoidisch behandelt (Wirkung siehe Test T-04b).",

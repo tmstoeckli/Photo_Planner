@@ -820,7 +820,7 @@ pub fn run_search<E: Ephemeris + Sync>(
         ),
         pp_viewfinder::refraction_warning(req.refraction),
     ];
-    if !reference.is_ellipsoidal() {
+    if !pp_core::geoid::is_transformed(reference, req.target.latitude_deg, req.target.longitude_deg) {
         warnings.push(Warning::new(
             WarningCode::HeightNotTransformed,
             "Höhen des Höhenmodells ohne Geoidmodell als ellipsoidisch gerechnet.",

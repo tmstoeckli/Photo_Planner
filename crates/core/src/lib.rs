@@ -18,6 +18,7 @@ pub mod atmosphere;
 pub mod contracts;
 pub mod coords;
 pub mod error;
+pub mod geoid;
 pub mod provenance;
 pub mod time;
 pub mod units;

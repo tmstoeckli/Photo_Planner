@@ -20,6 +20,7 @@ use pp_core::coords::ecef::{ecef_to_geodetic, geodetic_to_ecef};
 use pp_core::coords::ellipsoid::WGS84;
 use pp_core::coords::enu::ecef_delta_to_enu;
 use pp_core::coords::GeodeticPosition;
+use pp_core::geoid::{geoid_offset_m, is_transformed};
 use pp_core::provenance::{
     units_map, CalculationResult, MethodInfo, Uncertainty, Warning, WarningCode, CALCULATION_RESULT_SCHEMA_VERSION,
 };
@@ -148,13 +149,11 @@ pub fn line_of_sight(
     }
 
     let (lat0, lon0) = (camera.latitude().radians(), camera.longitude().radians());
-    let o = geodetic_to_ecef(lat0, lon0, camera.height.meters, &WGS84);
-    let t = geodetic_to_ecef(
-        target.latitude().radians(),
-        target.longitude().radians(),
-        target.height.meters,
-        &WGS84,
-    );
+    // Gerechnet wird mit ellipsoidischen Höhen; Profil und Gelände bleiben im Bezug des Höhenmodells.
+    let (lat_t, lon_t) = (target.latitude().radians(), target.longitude().radians());
+    let offset = |lat: f64, lon: f64| geoid_offset_m(reference, lat.to_degrees(), lon.to_degrees());
+    let o = geodetic_to_ecef(lat0, lon0, camera.height.meters + offset(lat0, lon0), &WGS84);
+    let t = geodetic_to_ecef(lat_t, lon_t, target.height.meters + offset(lat_t, lon_t), &WGS84);
     let delta = t - o;
     let d = delta.norm();
     if d < 1.0 {
@@ -198,7 +197,7 @@ pub fn line_of_sight(
         };
         let (lat, lon, h_chord) = ecef_to_geodetic(p, &WGS84)?;
         let s = f * d;
-        let ray_m = h_chord + k * s * (d - s) / (2.0 * r);
+        let ray_m = h_chord - offset(lat, lon) + k * s * (d - s) / (2.0 * r);
         let (lat_deg, lon_deg) = (lat.to_degrees(), lon.to_degrees());
         let terrain_m = dem
             .elevation_m(lat_deg, lon_deg)?
@@ -258,7 +257,9 @@ pub fn line_of_sight(
             "Refraktionskoeffizient 0: Lichtweg als Gerade gerechnet",
         ));
     }
-    if !reference.is_ellipsoidal() {
+    if !(is_transformed(reference, lat0.to_degrees(), lon0.to_degrees())
+        && is_transformed(reference, lat_t.to_degrees(), lon_t.to_degrees()))
+    {
         warnings.push(Warning::new(
             WarningCode::HeightNotTransformed,
             format!(

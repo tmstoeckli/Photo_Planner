@@ -378,6 +378,13 @@ pub(crate) fn observer_height(observer: &GeodeticPosition, warnings: &mut Vec<Wa
             reason: "Beobachter muss im WGS84-Bezug angegeben sein",
         }),
         other => {
+            let (lat, lon) = (
+                observer.latitude().radians().to_degrees(),
+                observer.longitude().radians().to_degrees(),
+            );
+            if pp_core::geoid::is_transformed(other, lat, lon) {
+                return Ok(observer.height.meters + pp_core::geoid::geoid_offset_m(other, lat, lon));
+            }
             if other == VerticalReference::Unknown {
                 warnings.push(Warning::new(
                     WarningCode::UnknownHeightReference,

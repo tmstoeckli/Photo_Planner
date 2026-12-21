@@ -12,6 +12,7 @@ use pp_core::coords::ecef::geodetic_to_ecef;
 use pp_core::coords::ellipsoid::WGS84;
 use pp_core::coords::enu::ecef_delta_to_enu;
 use pp_core::coords::GeodeticPosition;
+use pp_core::geoid::{geoid_offset_m, is_transformed};
 use pp_core::provenance::{
     units_map, CalculationResult, MethodInfo, Uncertainty, Warning, WarningCode, CALCULATION_RESULT_SCHEMA_VERSION,
 };
@@ -66,7 +67,9 @@ fn horizon_for(
 ) -> CoreResult<Vec<HorizonPoint>> {
     let (lat1, lon1) = (camera.latitude().radians(), camera.longitude().radians());
     let r = gaussian_radius(lat1);
-    let origin = geodetic_to_ecef(lat1, lon1, camera.height.meters, &WGS84);
+    let reference = camera.height.reference;
+    let eye = camera.height.meters + geoid_offset_m(reference, lat1.to_degrees(), lon1.to_degrees());
+    let origin = geodetic_to_ecef(lat1, lon1, eye, &WGS84);
     let spacing = dem.ground_spacing_m().max(1.0);
     let (sin_az, cos_az) = azimuth_rad.sin_cos();
     let (sin_lat1, cos_lat1) = lat1.sin_cos();
@@ -88,6 +91,7 @@ fn horizon_for(
         let Some(h) = dem.elevation_m(lat2.to_degrees(), lon2.to_degrees())? else {
             return Ok(best);
         };
+        let h = h + geoid_offset_m(reference, lat2.to_degrees(), lon2.to_degrees());
         let p = geodetic_to_ecef(lat2, lon2, h, &WGS84);
         let enu = ecef_delta_to_enu(p - origin, lat1, lon1);
         let horizontal = enu.east.hypot(enu.north);
@@ -165,7 +169,11 @@ pub fn horizon_profile(
             "Für einzelne Richtungen fehlen Höhendaten vor der maximalen Distanz; der Horizont kann dort zu tief sein.",
         ));
     }
-    if !camera.height.reference.is_ellipsoidal() {
+    if !is_transformed(
+        camera.height.reference,
+        camera.latitude().radians().to_degrees(),
+        camera.longitude().radians().to_degrees(),
+    ) {
         warnings.push(Warning::new(
             WarningCode::HeightNotTransformed,
             "Orthometrische Höhen ohne Geoidmodell als ellipsoidisch behandelt; Geoidneigung vernachlässigt.",
@@ -283,7 +291,11 @@ pub fn horizon_mask(
             "Für einzelne Richtungen fehlen Höhendaten vor der maximalen Distanz; der Horizont kann dort zu tief sein.",
         ));
     }
-    if !camera.height.reference.is_ellipsoidal() {
+    if !is_transformed(
+        camera.height.reference,
+        camera.latitude().radians().to_degrees(),
+        camera.longitude().radians().to_degrees(),
+    ) {
         warnings.push(Warning::new(
             WarningCode::HeightNotTransformed,
             "Orthometrische Höhen ohne Geoidmodell als ellipsoidisch behandelt; Geoidneigung vernachlässigt.",

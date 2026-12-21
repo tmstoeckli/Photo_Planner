@@ -30,7 +30,7 @@ Stand: 2026-12-21, nach Abnahme P6. Alle Phasen P1 bis P6 sind abgenommen; als N
 |---|---|---|
 | swisstopo-Daten, automatische Regionalwahl | GEO-005 (P1) | Lizenz offen; eigene Download-Freigabe |
 | swisstopo-Gebäude | TER-004 (P3) | OSM-Gebäudehöhen meist geschätzt (10 m) |
-| Geoidgitter EGM2008 | K-10 (P1/P2) | Entscheid «später»; Warnung `HEIGHT_NOT_TRANSFORMED` bleibt |
+| Umrechnung LN02/LHN95 (CHGeo2004) | ADR-0004 | EGM2008 ist mit P7 D1 umgesetzt; Schweizer Höhenbezüge bleiben unumgerechnet |
 | Gaia-Auszug (Sterne schwächer als Hipparcos) | AST-005 (P3) | neuer Download |
 | Falchi-Atlas mit echter Datei prüfen | AST-008 (P3) | GFZ gibt ihn nur auf Anfrage frei; Anfrage durch den Auftraggeber |
 | Weitere Kartenebenen: Luftbild, Lichtverschmutzung, Schutzgebiete, eigene Annotationen | GEO-001 (P1/P2) | neue Anbieter, Lizenzprüfung |

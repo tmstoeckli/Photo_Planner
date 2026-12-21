@@ -252,13 +252,12 @@ fn gaussian_radius(lat_rad: f64) -> f64 {
 /// Richtung Kamera → Punkt: (Azimut °, scheinbarer Höhenwinkel °, Schrägdistanz m).
 pub fn direction_to(camera: &GeodeticPosition, point: &GeodeticPosition, k: f64) -> (f64, f64, f64) {
     let (lat, lon) = (camera.latitude().radians(), camera.longitude().radians());
-    let o = geodetic_to_ecef(lat, lon, camera.height.meters, &WGS84);
-    let p = geodetic_to_ecef(
-        point.latitude().radians(),
-        point.longitude().radians(),
-        point.height.meters,
-        &WGS84,
-    );
+    let ellipsoidal = |g: &GeodeticPosition, lat: f64, lon: f64| {
+        g.height.meters + pp_core::geoid::geoid_offset_m(g.height.reference, lat.to_degrees(), lon.to_degrees())
+    };
+    let (lat_p, lon_p) = (point.latitude().radians(), point.longitude().radians());
+    let o = geodetic_to_ecef(lat, lon, ellipsoidal(camera, lat, lon), &WGS84);
+    let p = geodetic_to_ecef(lat_p, lon_p, ellipsoidal(point, lat_p, lon_p), &WGS84);
     let enu = ecef_delta_to_enu(p - o, lat, lon);
     let horizontal = enu.east.hypot(enu.north);
     let refr = (k * horizontal / (2.0 * gaussian_radius(lat))).to_degrees();

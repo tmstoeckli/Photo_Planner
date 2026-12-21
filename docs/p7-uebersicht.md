@@ -15,7 +15,7 @@ Stand: 2026-12-21, Etappen C1 und C2 abgenommen, C3 abgenommen, C4 abgenommen: B
 
 | Etappe | Inhalt | Stand der Quelle |
 |---|---|---|
-| D1 | Geoidgitter EGM2008; die Warnung `HEIGHT_NOT_TRANSFORMED` entfällt, wo das Gitter gilt | Download nicht freigegeben |
+| D1 | Geoidgitter EGM2008; die Warnung `HEIGHT_NOT_TRANSFORMED` entfällt, wo das Gitter gilt. **Abgenommen (2026-12-21)** ([Bericht](p7-etappe-d1-bericht.md)) | Download freigegeben 2026-12-21 |
 | D2 | swisstopo: Höhenmodell, Landeskarte, Luftbild (SWISSIMAGE), Gebäude | Lizenz im Register «cleared»; Download nicht freigegeben |
 | D3 | Lichtverschmutzung als Kartenebene | Falchi-Atlas nur auf Anfrage bei der GFZ (Anfrage durch den Auftraggeber) |
 | D4 | Schutzgebiete als Kartenebene | Anbieter und Lizenz noch zu wählen |

@@ -51,6 +51,7 @@ fachlichen und technischen Freigabe durch den Auftraggeber (Masterprompt §3, Ra
 | [0041](0041-plugins-karte-rechner.md) | Plugins: Karten- und Rechner-Provider; Berechtigung «Planungswerte» nur nach Freigabe (SEC-002, P5 Etappe 6) | **Angenommen** (P5 Etappe 6) |
 | [0042](0042-ki-lokal-wunsch-zu-suchfiltern.md) | KI-Assistent: lokales Modell übersetzt Wünsche in Suchfilter, KI liefert keine Astronomie (SRCH-005, AI-001, ADR-08; P5 Etappe 7) | **Angenommen** (P5 Etappe 7) |
 | [0043](0043-mobile-ar-android.md) | Mobile AR auf Android: native Kotlin-App mit Rust-Kern (VIS-006, Konzept-ADR-07; P6) | **Angenommen** (P6 Etappe 1) |
+| [0044](0044-geoid-egm2008.md) | Geoidgitter EGM2008 als eingebauter Europa-Ausschnitt (GEO-003, TER-005; P7 Etappe D1) | **Angenommen** (P7 Etappe D1) |
 | ADR-01 (Konzept) | Desktop-/Mobile-Shell (Tauri 2 oder Alternative) | **Entschieden → [ADR-0008](0008-desktop-shell-tauri.md)** (Mobile offen) | Gate A |
 | ADR-02 (Konzept) | Astronomiebibliothek, Ephemeriden, Zeitskalen-Präzision | **Entschieden → [ADR-0007](0007-astronomiebibliothek.md)** | Gate B |
 | ADR-03 (Konzept) | CesiumJS vs. Three.js, Offline-Terrain | **P1: 2D → [ADR-0009](0009-sucher-2d.md)**; 3D offen | vor P5 |
