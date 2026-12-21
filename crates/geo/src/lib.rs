@@ -12,6 +12,7 @@
 //!
 //! Fehlen Höhendaten, wird ein Fehler (`E_DEM_NO_DATA`) geliefert – nie erfundenes Gelände (GEO-005).
 
+pub mod copernicus;
 pub mod dem;
 pub mod dem_set;
 pub mod geodesic;

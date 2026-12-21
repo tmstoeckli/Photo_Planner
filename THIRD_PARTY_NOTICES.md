@@ -153,3 +153,6 @@ Die native Android-App (`apps/mobile`) und ihre Brücke zum Rechenkern verwenden
 `simd_cesu8`, `simdutf8`, `windows-link` (je MIT OR Apache-2.0); als Bauwerkzeuge **Gradle** 9.9.4 und das **Android-Gradle-Plugin** 9.5.3 (Apache-2.0)
 sowie das **Android-NDK** r27d (Apache-2.0, die Lizenzen der Werkzeugkette stehen in `NOTICE.toolchain` des NDK; nur zum Bauen, wird nicht ausgeliefert).
 In der App selbst liegen die **Kotlin-Standardbibliothek** 2.2.10 und **JetBrains annotations** 13.0 (Apache-2.0).
+Ab Etappe 4 enthält der Rechenkern der App auch `pp-geo` mit `tiff` und dessen Abhängigkeiten (dieselben wie am Desktop).
+Die App lädt auf Wunsch Höhenkacheln **Copernicus DEM GLO-30** (© DLR e.V. 2010-2014 and © Airbus Defence and Space
+GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA); sie werden nicht mitgeliefert.

@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- Standort (Etappe 2) und Kamera (Etappe 3, nur Live-Vorschau, keine Aufnahmen). Kein Netz (keine
-         INTERNET-Berechtigung): Standort und Kamerabild bleiben auf dem Gerät. -->
+    <!-- Standort (Etappe 2) und Kamera (Etappe 3, nur Live-Vorschau, keine Aufnahmen). Internet
+         (Etappe 4) nur, um auf Wunsch Höhenkacheln zu laden (nur HTTPS, siehe TerrainStore). Kamerabild und genauer
+         Standort bleiben auf dem Gerät. -->
+    <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
@@ -10,6 +12,7 @@
     <uses-feature android:name="android.hardware.sensor.compass" android:required="false" />
     <application
         android:allowBackup="false"
+        android:usesCleartextTraffic="false"
         android:label="PhotoPlanner Pro"
         android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
         <activity

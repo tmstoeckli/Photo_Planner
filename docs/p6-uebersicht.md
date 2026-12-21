@@ -1,6 +1,6 @@
 # P6 – Übersicht: Mobile AR (VIS-006, Android)
 
-Stand: 2026-12-21 (Etappe 1 abgenommen; Etappe 2 abgenommen; Etappe 3 abgenommen). Quelle der Anforderung: Pflichtenheft VIS-006 «Mobile AR»: *Kamera-Livebild mit Himmels- und Geländeoverlay, GPS/IMU/Kompass, manuelle Nachkalibrierung, Qualitätsindikator und Geräte-Fallback.*
+Stand: 2026-12-21 (Etappe 1 abgenommen; Etappe 2 abgenommen; Etappe 3 abgenommen; Etappe 4 abgenommen). Quelle der Anforderung: Pflichtenheft VIS-006 «Mobile AR»: *Kamera-Livebild mit Himmels- und Geländeoverlay, GPS/IMU/Kompass, manuelle Nachkalibrierung, Qualitätsindikator und Geräte-Fallback.*
 Konzept: «GPS/IMU/Kompass nur als Startschätzung; manuelle Landmarken-Kalibrierung und sichtbarer Vertrauensindikator.» Konzept-ADR-07 «Mobile AR-Bridge und Geräte-Mindestanforderungen» wird als [ADR-0043](adr/0043-mobile-ar-android.md) entschieden.
 P5 ist abgenommen ([Abschlussbericht](p5-abschlussbericht.md)); VIS-006 war dort der Restumfang.
 
@@ -33,7 +33,7 @@ P5 ist abgenommen ([Abschlussbericht](p5-abschlussbericht.md)); VIS-006 war dort
 | 1 | Gerüst: Gradle-Projekt `apps/mobile`, Rust-Brücke `crates/mobile` und `crates/mobile-jni` (JNI), Sonne/Mond-Stand aus dem Kern; ADR-0043 | **abgenommen (2026-12-21)**, Emulator und Handtest ([Bericht](p6-etappe1-bericht.md)); Bibliotheken am 2026-12-20 freigegeben |
 | 2 | Sensoren: Standort, Rotationsvektor, Genauigkeit; Kamerapose als Startschätzung (Deklination, Geräte-Ausrichtung) | **abgenommen (2026-12-21)**, Emulator und Handtest ([Bericht](p6-etappe2-bericht.md)) |
 | 3 | Kamera-Livebild mit Overlay: Sonne, Mond, Planeten, Milchstrasse; Kamerasicht und Bildwinkel. **Abgenommen (2026-12-21)**, Emulator und Handtest auf Fairphone 4, Android 15 ([Bericht](p6-etappe3-bericht.md)) | keine (Camera2 eingebaut) |
-| 4 | Gelände im Overlay: Höhenmodell auf das Telefon (Offline-Paket übertragen oder lokal laden) | Datenweg Rechner → Telefon klären |
+| 4 | Gelände im Overlay: Höhenmodell auf das Telefon (Offline-Paket übertragen oder lokal laden) | **Abgenommen (2026-12-21):** die App lädt die Kacheln selbst ([Bericht](p6-etappe4-bericht.md)) |
 | 5 | Manuelle Nachkalibrierung (Landmarken, Drehen/Kippen), Vertrauensindikator, Geräte-Fallback, Abnahme | – |
 
 Jede Etappe: Handtest durch den Auftraggeber, dann Commit und Push auf Anweisung (Ablauf wie in P1 bis P5). Die Reihenfolge kann der Auftraggeber ändern.
@@ -41,7 +41,7 @@ Jede Etappe: Handtest durch den Auftraggeber, dann Commit und Push auf Anweisung
 ## 4. Offene Punkte und Risiken
 
 - **Sensorgenauigkeit** hängt vom Gerät ab (Magnetfeld-Störungen, Kalibrierzustand); deshalb Startschätzung plus manuelle Kalibrierung, nie «blind vertrauen» (Konzept).
-- **Gelände auf dem Telefon**: Offline-Pakete sind gross; Weg und Umfang (Ausschnitt um den Standort) werden in Etappe 4 entschieden.
+- **Gelände auf dem Telefon**: Offline-Pakete sind gross; Entschieden (2026-12-21): Die App lädt die Kacheln auf Wunsch selbst; Sichtweite 20 bis 60 km.
 - **Gerätevielfalt**: Geräte-Mindestanforderungen (Android-Version, Sensoren) legt ADR-0043 fest; ohne Rotationsvektor-Sensor greift der Fallback (nur manuelle Ausrichtung).
 - **Datenschutz**: Kamerabild und Standort bleiben auf dem Gerät; kein Netz ausser den bereits freigegebenen Diensten. Rechte (Kamera, Standort) erst bei Nutzung anfragen.
 - **Zwei Oberflächen**: die native App dupliziert keine Fachlogik; alles Astronomische und Geometrische kommt aus dem Rust-Kern (ADR-0001).

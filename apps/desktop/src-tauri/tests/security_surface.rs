@@ -127,6 +127,8 @@ fn the_sandbox_the_plugin_providers_and_the_ai_crate_touch_neither_network_nor_p
         "crates/ai/src/intent.rs",
         "crates/ai/src/prompt.rs",
         "crates/mobile/src/lib.rs",
+        "crates/mobile/src/pose.rs",
+        "crates/geo/src/copernicus.rs",
     ] {
         let src = production(&root().join(f));
         for needle in [
@@ -350,7 +352,7 @@ fn every_crate_inherits_the_unsafe_ban_and_the_ai_commands_check_the_address_fir
         .collect();
     assert_eq!(with_unsafe, ["crates/keystore/src/lib.rs"]);
     // Die JNI-Hülle (ADR-0043) öffnet `unsafe_code` genau einmal, nur für die ungemangelten Symbole der nativen Methoden,
-    // und in keiner anderen Quelldatei kommt eine solche Öffnung vor. Je nativer Methode (zwei) eine Öffnung und ein Symbol.
+    // und in keiner anderen Quelldatei kommt eine solche Öffnung vor. Je nativer Methode (drei) eine Öffnung und ein Symbol.
     let opened: Vec<(String, usize)> = rust_sources()
         .iter()
         .map(|p| {
@@ -362,12 +364,12 @@ fn every_crate_inherits_the_unsafe_ban_and_the_ai_commands_check_the_address_fir
         })
         .filter(|(f, n)| *n > 0 && !f.starts_with("crates/keystore/"))
         .collect();
-    assert_eq!(opened, [("crates/mobile-jni/src/lib.rs".to_owned(), 4)]);
+    assert_eq!(opened, [("crates/mobile-jni/src/lib.rs".to_owned(), 6)]);
     let jni = production(&root().join("crates/mobile-jni/src/lib.rs"));
     assert_eq!(
         jni.matches("extern \"system\"").count(),
-        2,
-        "genau zwei native Methoden"
+        3,
+        "genau drei native Methoden"
     );
     for needle in [
         "std::net",
@@ -390,4 +392,42 @@ fn every_crate_inherits_the_unsafe_ban_and_the_ai_commands_check_the_address_fir
         ai.contains(".redirects(0)"),
         "keine Weiterleitung weg vom eigenen Rechner"
     );
+}
+
+/// Android-App (ADR-0043, Etappe 4): Netzzugriff nur in `TerrainStore.kt`, nur HTTPS ohne Weiterleitung und nur
+/// zu den Adressen, die der Kern nennt; im Kotlin-Code steht keine Adresse. Der Kern liest Kacheln nur.
+#[test]
+fn the_android_app_talks_to_the_network_in_one_place_only() {
+    let dir = root().join("apps/mobile/app/src/main/java/ch/photoplanner/mobile");
+    let mut seen = 0;
+    for entry in fs::read_dir(&dir).unwrap() {
+        let path = entry.unwrap().path();
+        let src = fs::read_to_string(&path).unwrap();
+        let name = path.file_name().unwrap().to_string_lossy().into_owned();
+        seen += 1;
+        for needle in ["http://", "https://", "java.net.Socket", "WebView", "DownloadManager"] {
+            assert!(!src.contains(needle), "{name}: {needle}");
+        }
+        if name != "TerrainStore.kt" {
+            for needle in ["java.net.", "openConnection", "HttpsURLConnection"] {
+                assert!(!src.contains(needle), "{name}: {needle}");
+            }
+        } else {
+            assert!(src.contains("instanceFollowRedirects = false"));
+            assert!(src.contains("as HttpsURLConnection"));
+        }
+    }
+    assert!(seen >= 5);
+    let core = production(&root().join("crates/mobile/src/terrain.rs"));
+    for needle in [
+        "std::net",
+        "ureq",
+        "std::process",
+        "File::create",
+        "fs::write",
+        "remove_file",
+        "OpenOptions",
+    ] {
+        assert!(!core.contains(needle), "terrain.rs: {needle}");
+    }
 }

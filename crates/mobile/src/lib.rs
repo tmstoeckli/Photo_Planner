@@ -5,18 +5,21 @@
 //! Die Oberfläche der App rechnet nichts Astronomisches selbst (ADR-0001).
 
 pub mod pose;
+pub mod terrain;
 
 pub use pose::camera_pose;
+pub use terrain::terrain;
 
 use pp_astro::galactic::{galactic_to_icrs, BAND_HALF_WIDTH_DEG, SGR_A_STAR_DEC_DEG, SGR_A_STAR_RA_DEG};
 use pp_astro::stars::StarFrame;
 use pp_astro::{apparent_topocentric, Body, EarthOrientation, SofaEphemeris};
+use pp_core::atmosphere::Atmosphere;
 use pp_core::coords::{GeodeticPosition, Height, VerticalReference};
 use pp_core::time::UtcInstant;
 use serde::{Deserialize, Serialize};
 
 /// Version dieser Schnittstelle (Anfrage- und Antwortform).
-pub const INTERFACE_VERSION: u32 = 2;
+pub const INTERFACE_VERSION: u32 = 3;
 
 /// Anfrage «Stand von Sonne und Mond».
 #[derive(Debug, Deserialize)]
@@ -41,6 +44,8 @@ pub struct Direction {
     pub azimuth_deg: f64,
     /// Scheinbare Elevation ohne Refraktion [°].
     pub elevation_deg: f64,
+    /// Beobachtete Höhe mit Refraktion (Standardatmosphäre) [°]; dafür wird gezeichnet.
+    pub apparent_elevation_deg: f64,
     /// Scheinbarer Winkeldurchmesser [°].
     pub angular_diameter_deg: f64,
 }
@@ -55,9 +60,11 @@ pub struct Planet {
     pub azimuth_deg: f64,
     /// Scheinbare Elevation ohne Refraktion [°].
     pub elevation_deg: f64,
+    /// Beobachtete Höhe mit Refraktion [°].
+    pub apparent_elevation_deg: f64,
 }
 
-/// Schematisches Milchstrassenband (galaktische Breite 0° und ±10°), je Punkt `[Azimut, Elevation]` [°].
+/// Schematisches Milchstrassenband (galaktische Breite 0° und ±10°), je Punkt `[Azimut, beobachtete Höhe]` [°].
 #[derive(Debug, Serialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct MilkyWay {
@@ -137,6 +144,7 @@ fn sky(request: &SkyRequest) -> Result<SkyResponse, MobileError> {
         message: e.to_string(),
     })?;
     let ephemeris = SofaEphemeris;
+    let atmosphere = Atmosphere::standard();
     let mut warnings = Vec::new();
     let mut direction = |body: Body| -> Result<Direction, MobileError> {
         let result = apparent_topocentric(&ephemeris, body, &observer, instant, EarthOrientation::default())
@@ -151,6 +159,7 @@ fn sky(request: &SkyRequest) -> Result<SkyResponse, MobileError> {
         Ok(Direction {
             azimuth_deg: p.azimuth.degrees(),
             elevation_deg: p.elevation_airless.degrees(),
+            apparent_elevation_deg: atmosphere.apparent_elevation_deg(p.elevation_airless.degrees()),
             angular_diameter_deg: p.angular_diameter.degrees(),
         })
     };
@@ -171,13 +180,14 @@ fn sky(request: &SkyRequest) -> Result<SkyResponse, MobileError> {
             name,
             azimuth_deg: d.azimuth_deg,
             elevation_deg: d.elevation_deg,
+            apparent_elevation_deg: d.apparent_elevation_deg,
         });
     }
     let (frame, _) =
         StarFrame::topocentric(&ephemeris, &observer, instant, EarthOrientation::default()).map_err(core_error)?;
     let at = |ra: f64, dec: f64| {
         let (az, el) = frame.horizontal_fixed(ra, dec);
-        [az.degrees(), el.degrees()]
+        [az.degrees(), atmosphere.apparent_elevation_deg(el.degrees())]
     };
     let band = |b: f64| -> Vec<[f64; 2]> {
         (0..=72)

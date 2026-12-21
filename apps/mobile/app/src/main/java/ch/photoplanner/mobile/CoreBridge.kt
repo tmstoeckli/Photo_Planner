@@ -17,4 +17,8 @@ object CoreBridge {
     /** Blickrichtung der Kamera aus der Rotationsmatrix: `{"rotation":[9],"declinationDeg":…,"targets":[…]}`. */
     @JvmStatic
     external fun cameraPose(request: String): String
+
+    /** Gelände: `{"op":"tiles"|"horizon","latitudeDeg":…,"longitudeDeg":…,"radiusM":…,"files":[…]}`. */
+    @JvmStatic
+    external fun terrain(request: String): String
 }

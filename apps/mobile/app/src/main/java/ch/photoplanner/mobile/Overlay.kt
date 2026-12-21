@@ -27,9 +27,6 @@ class Overlay(context: Context) : View(context) {
             invalidate()
         }
 
-    /** Name → unter dem Horizont (wird blass gezeichnet). */
-    var below: Set<String> = emptySet()
-
     private fun px(x: Double) = ((x + 1) / 2 * width).toFloat()
 
     private fun py(y: Double) = ((1 - y) / 2 * height).toFloat()
@@ -39,11 +36,23 @@ class Overlay(context: Context) : View(context) {
         val lines = current.getJSONArray("lines")
         for (i in 0 until lines.length()) {
             val line = lines.getJSONObject(i)
-            val horizon = line.getString("name") == "Horizont"
-            stroke.color = if (horizon) Color.argb(220, 255, 255, 255) else Color.argb(170, 140, 180, 255)
-            stroke.strokeWidth = (if (horizon || line.getString("name") == "Milchstrasse") 2f else 1f) * dp
+            val name = line.getString("name")
+            val color = when (name) {
+                "Gelände" -> Color.argb(255, 120, 230, 120)
+                "Horizont" -> Color.argb(160, 255, 255, 255)
+                else -> Color.argb(170, 140, 180, 255)
+            }
+            stroke.strokeWidth = when (name) {
+                "Gelände" -> 2.5f
+                "Horizont", "Milchstrasse" -> 1.5f
+                else -> 1f
+            } * dp
             val points = line.getJSONArray("points")
-            val path = Path()
+            val hidden = line.getJSONArray("hidden")
+            val seen = Path()
+            val covered = Path()
+            var lastX = 0f
+            var lastY = 0f
             var drawing = false
             for (j in 0 until points.length()) {
                 val p = points.optJSONArray(j)
@@ -53,10 +62,20 @@ class Overlay(context: Context) : View(context) {
                 }
                 val x = px(p.getDouble(0))
                 val y = py(p.getDouble(1))
-                if (drawing) path.lineTo(x, y) else path.moveTo(x, y)
+                if (drawing) {
+                    // Verdeckte Abschnitte werden blass gezeichnet.
+                    val path = if (hidden.getBoolean(j)) covered else seen
+                    path.moveTo(lastX, lastY)
+                    path.lineTo(x, y)
+                }
+                lastX = x
+                lastY = y
                 drawing = true
             }
-            canvas.drawPath(path, stroke)
+            stroke.color = color
+            canvas.drawPath(seen, stroke)
+            stroke.alpha = Color.alpha(color) / 4
+            canvas.drawPath(covered, stroke)
         }
 
         val targets = current.getJSONArray("targets")
@@ -68,7 +87,7 @@ class Overlay(context: Context) : View(context) {
             if (x < -width || x > 2 * width || y < -height || y > 2 * height) continue
             val name = t.getString("name")
             val (color, radius) = style(name)
-            val alpha = if (name in below) 110 else 255
+            val alpha = if (t.getBoolean("hidden") && name !in listOf("N", "O", "S", "W")) 90 else 255
             stroke.color = color
             stroke.alpha = alpha
             stroke.strokeWidth = 2 * dp

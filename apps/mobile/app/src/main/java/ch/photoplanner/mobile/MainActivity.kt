@@ -2,6 +2,7 @@ package ch.photoplanner.mobile
 
 import android.Manifest
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.Typeface
@@ -11,6 +12,7 @@ import android.os.Bundle
 import android.os.SystemClock
 import android.util.Log
 import android.view.View
+import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -29,6 +31,8 @@ class MainActivity : Activity() {
     private lateinit var camera: CameraPreview
     private lateinit var skyOverlay: Overlay
     private var cameraProblem: String? = null
+    private lateinit var terrain: TerrainStore
+    private var hidden: Set<String> = emptySet()
     private var sky: JSONObject? = null
     private var targets = JSONArray()
     private var lines = JSONArray()
@@ -38,6 +42,7 @@ class MainActivity : Activity() {
     private var drawnAt = 0L
     private var writtenAt = 0L
     private var loggedAt = 0L
+    private var frames = 0
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -55,6 +60,15 @@ class MainActivity : Activity() {
             addView(camera)
             addView(skyOverlay)
         }
+        terrain = TerrainStore(this) {
+            drawnAt = 0
+            writtenAt = 0
+            refresh()
+        }
+        val terrainButton = Button(this).apply {
+            text = "Gelände laden …"
+            setOnClickListener { chooseTerrain() }
+        }
         output = TextView(this).apply {
             textSize = 13f
             typeface = Typeface.MONOSPACE
@@ -67,7 +81,13 @@ class MainActivity : Activity() {
             // Seit Android 15 reicht die Oberfläche unter die Systemleisten.
             fitsSystemWindows = true
             addView(picture)
-            addView(ScrollView(context).apply { addView(output) })
+            addView(ScrollView(context).apply {
+                addView(LinearLayout(context).apply {
+                    orientation = LinearLayout.VERTICAL
+                    addView(terrainButton, LinearLayout.LayoutParams(-2, -2))
+                    addView(output)
+                })
+            })
         })
         sensors = Sensors(this) { refresh() }
         val missing = mutableListOf<String>()
@@ -78,6 +98,48 @@ class MainActivity : Activity() {
         }
         if (missing.isNotEmpty()) requestPermissions(missing.toTypedArray(), 1)
     }
+
+    override fun onDestroy() {
+        terrain.cancel()
+        super.onDestroy()
+    }
+
+    /** Sichtweite wählen, dann mit Angabe von Menge und Quelle rückfragen. Ohne Zustimmung wird nichts geladen. */
+    private fun chooseTerrain() {
+        val at = sensors.location
+        if (at == null) {
+            AlertDialog.Builder(this).setMessage("Dafür braucht es zuerst einen Standort.")
+                .setPositiveButton("OK", null).show()
+            return
+        }
+        val radii = intArrayOf(20_000, 40_000, 60_000)
+        val missing = radii.map { terrain.missing(at, it) }
+        val labels = radii.indices.map {
+            "${radii[it] / 1000} km: " +
+                if (missing[it] == 0) "vorhanden" else "${tileCount(missing[it])} laden, ca. ${missing[it] * 40} MB"
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Sichtweite des Geländes")
+            .setItems(labels.toTypedArray()) { _, i ->
+                if (missing[i] == 0) {
+                    terrain.load(at, radii[i])
+                } else {
+                    AlertDialog.Builder(this)
+                        .setTitle("${tileCount(missing[i])} laden?")
+                        .setMessage(
+                            "Ca. ${missing[i] * 40} MB, am besten im WLAN. Quelle: Copernicus DEM GLO-30 (AWS Open " +
+                                "Data). Der Anbieter sieht Ihre IP-Adresse und die Namen der Kacheln (Gebiete von " +
+                                "1° × 1°), nicht Ihren genauen Standort.\n\n$ATTRIBUTION",
+                        )
+                        .setPositiveButton("Laden") { _, _ -> terrain.load(at, radii[i]) }
+                        .setNegativeButton("Abbrechen", null)
+                        .show()
+                }
+            }
+            .show()
+    }
+
+    private fun tileCount(n: Int) = if (n == 1) "1 Höhenkachel" else "$n Höhenkacheln"
 
     private fun hasCameraPermission() = checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
 
@@ -109,7 +171,10 @@ class MainActivity : Activity() {
         if (now - drawnAt < 33) return
         drawnAt = now
         try {
+            sensors.location?.let { terrain.update(it) }
             val pose = update(now)
+            val millis = SystemClock.elapsedRealtime() - now
+            frames++
             skyOverlay.pose = pose
             if (now - writtenAt >= 200) {
                 writtenAt = now
@@ -117,7 +182,8 @@ class MainActivity : Activity() {
             }
             if (pose != null && now - loggedAt > 2000) {
                 loggedAt = now
-                log(pose)
+                log(pose, millis)
+                frames = 0
             }
         } catch (e: RuntimeException) {
             skyOverlay.pose = null
@@ -158,26 +224,24 @@ class MainActivity : Activity() {
         ).declination.toDouble()
 
         val marks = JSONArray()
-        val below = mutableSetOf<String>()
         fun add(name: String, azimuth: Double, elevation: Double) {
             marks.put(target(name, azimuth, elevation))
-            if (elevation < 0) below += name
         }
         for ((name, key) in listOf("Sonne" to "sun", "Mond" to "moon")) {
             val b = next.getJSONObject(key)
-            add(name, b.getDouble("azimuthDeg"), b.getDouble("elevationDeg"))
+            add(name, b.getDouble("azimuthDeg"), b.getDouble("apparentElevationDeg"))
         }
         val planets = next.getJSONArray("planets")
         for (i in 0 until planets.length()) {
             val p = planets.getJSONObject(i)
-            add(p.getString("name"), p.getDouble("azimuthDeg"), p.getDouble("elevationDeg"))
+            add(p.getString("name"), p.getDouble("azimuthDeg"), p.getDouble("apparentElevationDeg"))
         }
         val way = next.getJSONObject("milkyWay")
         val centre = way.getJSONArray("galacticCentre")
         add("Galaktisches Zentrum", centre.getDouble(0), centre.getDouble(1))
         for ((name, azimuth) in listOf("N" to 0.0, "O" to 90.0, "S" to 180.0, "W" to 270.0)) add(name, azimuth, 0.0)
 
-        // Mathematischer Horizont (Höhe 0°); das Gelände folgt in Etappe 4.
+        // Mathematischer Horizont (Höhe 0°); das Gelände kommt als `skyline` dazu.
         val horizon = JSONArray()
         for (i in 0..72) horizon.put(JSONArray().put(i * 5.0).put(0.0))
         lines = JSONArray()
@@ -186,7 +250,6 @@ class MainActivity : Activity() {
             .put(line("Milchstrasse oben", way.getJSONArray("upper")))
             .put(line("Milchstrasse unten", way.getJSONArray("lower")))
         targets = marks
-        skyOverlay.below = below
         sky = next
         skyAt = now
         skyFor = place
@@ -202,10 +265,15 @@ class MainActivity : Activity() {
             .put("targets", targets)
             .put("lines", lines)
         camera.view?.let { request.put("view", it) }
-        return JSONObject(CoreBridge.cameraPose(request.toString()))
+        terrain.skyline?.let { request.put("skyline", it) }
+        val pose = JSONObject(CoreBridge.cameraPose(request.toString()))
+        val marks = pose.getJSONArray("targets")
+        hidden = (0 until marks.length()).map { marks.getJSONObject(it) }
+            .filter { it.getBoolean("hidden") }.map { it.getString("name") }.toSet()
+        return pose
     }
 
-    private fun log(pose: JSONObject) {
+    private fun log(pose: JSONObject, millis: Long) {
         val summary = JSONObject()
         for (key in listOf("azimuthDeg", "elevationDeg", "rollDeg", "fieldOfViewDeg")) summary.put(key, pose.opt(key))
         val marks = pose.getJSONArray("targets")
@@ -213,7 +281,7 @@ class MainActivity : Activity() {
             val m = marks.getJSONObject(i)
             if (!m.isNull("image")) summary.put(m.getString("name"), m.getJSONArray("image"))
         }
-        Log.i("PhotoPlanner", "pose ${sensors.location?.provider ?: "Ersatzstandort"} $summary")
+        Log.i("PhotoPlanner", "pose ${sensors.location?.provider ?: "Ersatzstandort"} ${millis} ms, $frames Bilder, $summary")
     }
 
     private fun describe(pose: JSONObject?): String {
@@ -235,6 +303,7 @@ class MainActivity : Activity() {
             return text.toString()
         }
         if (pose == null) {
+            text.appendLine(terrain.status)
             text.appendLine("Warte auf Lagesensor …")
             return text.toString()
         }
@@ -258,10 +327,12 @@ class MainActivity : Activity() {
             text.appendLine(
                 fmt("%-5s %.0f° %s, %.0f° %s%s", o.getString("name"), Math.abs(az), if (az >= 0) "rechts" else "links",
                     Math.abs(el), if (el >= 0) "höher" else "tiefer",
-                    if (o.getString("name") in skyOverlay.below) " (unter Horizont)" else ""),
+                    if (o.getBoolean("hidden")) " (verdeckt)" else ""),
             )
         }
         text.appendLine("Startschätzung: Kompass kann um Grade abweichen.")
+        text.appendLine(terrain.status)
+        if (terrain.skyline != null) text.appendLine(ATTRIBUTION)
         return text.toString()
     }
 
@@ -276,5 +347,10 @@ class MainActivity : Activity() {
             else -> "unbekannt"
         }
         return "$heading\nKompass-Kalibrierung: $compass"
+    }
+
+    private companion object {
+        const val ATTRIBUTION = "Höhendaten: © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 " +
+            "provided under COPERNICUS by the European Union and ESA."
     }
 }

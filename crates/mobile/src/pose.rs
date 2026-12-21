@@ -62,6 +62,8 @@ pub struct ProjectedLine {
     pub name: String,
     /// Bildkoordinaten: x nach rechts, y nach oben, ±1 sind die Bildränder.
     pub points: Vec<Option<[f64; 2]>>,
+    /// Je Punkt: unter dem Gelände bzw. dem Horizont.
+    pub hidden: Vec<bool>,
 }
 
 /// Anfrage «Kamerapose».
@@ -81,6 +83,10 @@ pub struct PoseRequest {
     /// Linienzüge (abgebildet nur mit `view`).
     #[serde(default)]
     pub lines: Vec<Line>,
+    /// Geländehorizont `[Azimut, Höhenwinkel]`, Azimut aufsteigend von 0° bis 360°. Damit wird er als Linie
+    /// «Gelände» abgebildet, und alles darunter gilt als verdeckt (ohne ihn: unter 0°).
+    #[serde(default)]
+    pub skyline: Vec<[f64; 2]>,
 }
 
 /// Lage eines Ziels relativ zur Blickrichtung.
@@ -97,6 +103,8 @@ pub struct Offset {
     pub separation_deg: f64,
     /// Lage im Kamerabild (`[x, y]`, ±1 sind die Ränder), `null` ohne Kamera oder hinter ihr.
     pub image: Option<[f64; 2]>,
+    /// Unter dem Gelände bzw. dem Horizont.
+    pub hidden: bool,
 }
 
 /// Antwort «Kamerapose».
@@ -188,6 +196,18 @@ fn half_tangents(view: &View) -> Result<(f64, f64), MobileError> {
     Ok((short / 2.0 / view.focal_mm, long / 2.0 / view.focal_mm))
 }
 
+/// Höhenwinkel des Horizonts in Richtung `azimuth`, zwischen den Stützstellen geradlinig.
+fn skyline_at(skyline: &[[f64; 2]], azimuth: f64) -> f64 {
+    let a = azimuth.rem_euclid(360.0);
+    let next = skyline.partition_point(|p| p[0] <= a);
+    match (next.checked_sub(1).and_then(|i| skyline.get(i)), skyline.get(next)) {
+        (Some(p), Some(q)) if q[0] > p[0] => p[1] + (q[1] - p[1]) * (a - p[0]) / (q[0] - p[0]),
+        (Some(p), _) => p[1],
+        (None, Some(q)) => q[1],
+        (None, None) => 0.0,
+    }
+}
+
 /// Rechnet Blickrichtung und Lage der Ziele.
 pub fn pose(request: &PoseRequest) -> Result<PoseResponse, MobileError> {
     check_rotation(&request.rotation)?;
@@ -207,6 +227,11 @@ pub fn pose(request: &PoseRequest) -> Result<PoseResponse, MobileError> {
     let roll_deg = dot(up, right0).atan2(dot(up, up0)).to_degrees();
 
     let axis = direction(azimuth_deg, elevation_deg);
+    let skyline = &request.skyline;
+    if skyline.len() > MAX_LINE_POINTS || skyline.iter().flatten().any(|v| !v.is_finite()) {
+        return Err(invalid("Geländehorizont ungültig"));
+    }
+    let is_hidden = |azimuth: f64, elevation: f64| elevation < skyline_at(skyline, azimuth);
     let half = request.view.as_ref().map(half_tangents).transpose()?;
     let device_right = [r[0], r[3], r[6]];
     // Abbildung einer Richtung (geografischer Azimut) ins Kamerabild; die Matrix rechnet magnetisch.
@@ -231,6 +256,7 @@ pub fn pose(request: &PoseRequest) -> Result<PoseResponse, MobileError> {
                 elevation_difference_deg: t.elevation_deg - elevation_deg,
                 separation_deg: dot(n, n).sqrt().atan2(dot(axis, d)).to_degrees(),
                 image: image(t.azimuth_deg, t.elevation_deg),
+                hidden: is_hidden(t.azimuth_deg, t.elevation_deg),
             })
         })
         .collect::<Result<Vec<_>, _>>()?;
@@ -238,7 +264,7 @@ pub fn pose(request: &PoseRequest) -> Result<PoseResponse, MobileError> {
     if request.lines.iter().map(|l| l.points.len()).sum::<usize>() > MAX_LINE_POINTS {
         return Err(invalid("zu viele Linienpunkte"));
     }
-    let lines = request
+    let mut lines = request
         .lines
         .iter()
         .map(|l| {
@@ -248,9 +274,18 @@ pub fn pose(request: &PoseRequest) -> Result<PoseResponse, MobileError> {
             Ok(ProjectedLine {
                 name: l.name.clone(),
                 points: l.points.iter().map(|p| image(p[0], p[1])).collect(),
+                hidden: l.points.iter().map(|p| is_hidden(p[0], p[1])).collect(),
             })
         })
         .collect::<Result<Vec<_>, _>>()?;
+
+    if !skyline.is_empty() {
+        lines.push(ProjectedLine {
+            name: "Gelände".into(),
+            points: skyline.iter().map(|p| image(p[0], p[1])).collect(),
+            hidden: vec![false; skyline.len()],
+        });
+    }
 
     Ok(PoseResponse {
         interface_version: INTERFACE_VERSION,

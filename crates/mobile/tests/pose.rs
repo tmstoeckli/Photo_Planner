@@ -30,6 +30,7 @@ fn request(rotation: [f64; 9], declination_deg: f64, targets: Vec<Target>) -> Po
         targets,
         view: None,
         lines: vec![],
+        skyline: vec![],
     }
 }
 
@@ -212,4 +213,43 @@ fn a_wide_sensor_is_cropped_to_four_by_three() {
         focal_mm: 4.0,
     });
     assert_eq!(pose(&r).unwrap_err().code, "E_MOBILE_REQUEST");
+}
+
+#[test]
+fn what_lies_below_the_skyline_is_hidden() {
+    let target = |az: f64, el: f64| Target {
+        name: "z".into(),
+        azimuth_deg: az,
+        elevation_deg: el,
+    };
+    // Gelände: 10° hoch im Osten, flach im Norden und Süden, dazwischen geradlinig.
+    let skyline = vec![[0.0, 0.0], [90.0, 10.0], [180.0, 0.0], [360.0, 0.0]];
+    let mut r = request(
+        matrix(90.0, 0.0, 0.0),
+        0.0,
+        vec![
+            target(90.0, 9.0),
+            target(90.0, 11.0),
+            target(45.0, 4.0),
+            target(45.0, 6.0),
+            target(270.0, -1.0),
+        ],
+    );
+    r.view = Some(VIEW);
+    r.lines = vec![Line {
+        name: "l".into(),
+        points: vec![[90.0, 5.0], [90.0, 15.0]],
+    }];
+    r.skyline = skyline;
+    let p = pose(&r).unwrap();
+    let hidden: Vec<bool> = p.targets.iter().map(|t| t.hidden).collect();
+    assert_eq!(hidden, [true, false, true, false, true]);
+    assert_eq!(p.lines[0].hidden, [true, false]);
+    assert_eq!(p.lines[1].name, "Gelände");
+    assert_eq!(p.lines[1].points.len(), 4);
+    // Ohne Gelände verdeckt nur der flache Horizont.
+    r.skyline = vec![];
+    let p = pose(&r).unwrap();
+    assert_eq!(p.targets.iter().filter(|t| t.hidden).count(), 1);
+    assert_eq!(p.lines.len(), 1);
 }
