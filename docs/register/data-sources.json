@@ -340,6 +340,25 @@
       "notes": "Zugriff vom Auftraggeber am 2026-12-21 freigegeben (P7 Etappe D3, ADR-0046). Aufruf nur nach Zustimmung (SEC-001), keine Speicherung. Eine ausdrückliche Klausel zur kommerziellen Nutzung nennt die Dokumentation nicht."
     },
     {
+      "id": "bafu-schutzgebiete-wmts",
+      "name": "BAFU-Schutzgebiete über swisstopo WMTS (Wildruhezonen, Jagdbanngebiete, Vogelreservate, Nationalpark, Moorlandschaften)",
+      "kind": "service",
+      "origin": "BAFU und Kantone, ausgeliefert von swisstopo (wmts.geo.admin.ch)",
+      "version": "laufend (online)",
+      "licence": "Nutzungsbedingungen der Bundes-Geodienste, Fair Use (https://www.geo.admin.ch/en/general-terms-of-use-fsdi)",
+      "attribution": "© BAFU, Kantone",
+      "offlineCaching": "no",
+      "redistribution": "no",
+      "commercialUse": "yes",
+      "status": "cleared",
+      "bundledInRelease": false,
+      "usedIn": [
+        "apps/desktop/src/onlineLayers.ts",
+        "crates/offline/src/providers.rs"
+      ],
+      "notes": "Vom Auftraggeber am 2026-12-21 gewählt (P7 Etappe D4, ADR-0047). Aufruf nur nach Zustimmung, keine Speicherung. Die datensatzeigenen Bedingungen auf geocat.ch sind nicht einzeln geprüft."
+    },
+    {
       "id": "nga-egm2008",
       "name": "Geoidmodell EGM2008 (NGA), Gitter 2,5′ über PROJ-CDN",
       "kind": "data",

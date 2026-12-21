@@ -33,7 +33,7 @@ Stand: 2026-12-21, nach Abnahme P6. Alle Phasen P1 bis P6 sind abgenommen; als N
 | Umrechnung LN02/LHN95 (CHGeo2004) | ADR-0004 | EGM2008 ist mit P7 D1 umgesetzt; Schweizer Höhenbezüge bleiben unumgerechnet |
 | Gaia-Auszug (Sterne schwächer als Hipparcos) | AST-005 (P3) | neuer Download |
 | Falchi-Atlas mit echter Datei prüfen | AST-008 (P3) | GFZ gibt ihn nur auf Anfrage frei; Anfrage durch den Auftraggeber |
-| Weitere Kartenebenen: Lichtverschmutzung, Schutzgebiete; Luftbild ausserhalb der Schweiz | GEO-001 (P1/P2) | neue Anbieter, Lizenzprüfung |
+| Kartenebenen: Lichtverschmutzung aus dem Falchi-Atlas; Schutzgebiete ausserhalb der Schweiz und Angaben per Klick; Luftbild ausserhalb der Schweiz | GEO-001 (P1/P2) | neue Anbieter, Lizenzprüfung |
 | Weitergabe (Release) der fünf in P4 bestätigten Quellen | EXT-002 | `celestrak-gp`, `mpc-comet-elements`, `xml-schemas-gpx-kml`, `iers-eop-user-supplied`, `sony-equipment-specs`: bestätigt für private, nichtkommerzielle Nutzung; Weitergabe nicht geklärt, nicht im Release |
 | Sony-Profilwerte gegen Datenblatt prüfen | CAM-001 (P2) | vor einem Release |
 | Open-Meteo bei kommerzieller Nutzung | MET-001 (P4) | Abonnement nötig |

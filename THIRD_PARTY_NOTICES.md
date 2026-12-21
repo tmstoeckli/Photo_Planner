@@ -22,6 +22,7 @@ Die Karte verwendet **MapLibre GL JS** (BSD-3-Clause) und Vektorkacheln von **Op
 Das wahlweise Luftbild ist **SWISSIMAGE** von swisstopo (© swisstopo; bei Seeflächen teils «Includes material © Planet»).
 Die wahlweisen Nachtlichter stammen aus den **NASA Global Imagery Browse Services (GIBS)**: We acknowledge the use of imagery provided by services from
 NASA's Global Imagery Browse Services (GIBS), part of NASA's Earth Science Data and Information System (ESDIS).
+Die wahlweise Ebene der Schutzgebiete zeigt Daten von **BAFU und Kantonen** (© BAFU, Kantone), ausgeliefert von swisstopo.
 Höhenkacheln von **Copernicus DEM** importiert der Benutzer selbst; sie werden nicht mitgeliefert.
 GeoTIFF-Dateien liest die Bibliothek `tiff` (MIT).
 

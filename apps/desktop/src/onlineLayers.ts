@@ -1,8 +1,18 @@
 /**
- * Zuschaltbare Online-Ebenen der Karte (P7 Etappen D2 und D3): Luftbild Schweiz von swisstopo und Nachtlichter der NASA.
+ * Zuschaltbare Online-Ebenen der Karte (P7 Etappen D2 bis D4): Luftbild Schweiz (swisstopo), Nachtlichter (NASA) und
+ * Schutzgebiete (BAFU über swisstopo).
  * Jede Ebene lädt erst nach eigener Zustimmung; die Angaben stammen aus den WMTS-Capabilities (EPSG:3857).
  */
-export type OnlineLayerId = "aerial" | "nightlights";
+export type OnlineLayerId = "aerial" | "nightlights" | "protected";
+
+export interface RasterSource {
+  type: "raster";
+  tiles: string[];
+  tileSize: number;
+  maxzoom: number;
+  bounds?: [number, number, number, number];
+  attribution: string;
+}
 
 export interface OnlineLayer {
   /** Schlüssel für Wahl und Zustimmung (`<key>` und `<key>Consent`), lokal auf dem Gerät. */
@@ -15,17 +25,27 @@ export interface OnlineLayer {
   /** Hinweis in der Legende, solange die Ebene sichtbar ist. */
   note: string;
   opacity: number;
-  source: {
-    type: "raster";
-    tiles: string[];
-    tileSize: number;
-    maxzoom: number;
-    bounds?: [number, number, number, number];
-    attribution: string;
-  };
+  /** Flächendeckendes Bild: Flächen und Wege der Grundkarte darüber werden ausgeblendet. */
+  covers: boolean;
+  /** Farben der Ebene, falls sie eine eigene Legende braucht. */
+  legend?: { color: string; text: string }[];
+  /** Eine oder mehrere Kachelquellen, in Zeichenreihenfolge. */
+  sources: RasterSource[];
 }
 
-/** Reihenfolge = Zeichenreihenfolge: die Nachtlichter liegen über dem Luftbild. */
+// Ausserhalb dieses Rechtecks wird bei swisstopo nichts angefragt.
+const SWISS_BOUNDS: [number, number, number, number] = [5.140242, 45.398181, 11.47757, 48.230651];
+
+const bafu = (layer: string): RasterSource => ({
+  type: "raster",
+  tiles: [`https://wmts.geo.admin.ch/1.0.0/${layer}/default/current/3857/{z}/{x}/{y}.png`],
+  tileSize: 256,
+  maxzoom: 18,
+  bounds: SWISS_BOUNDS,
+  attribution: "© BAFU, Kantone",
+});
+
+/** Reihenfolge = Zeichenreihenfolge: Nachtlichter über dem Luftbild, Schutzgebiete zuoberst. */
 export const ONLINE_LAYERS: Record<OnlineLayerId, OnlineLayer> = {
   aerial: {
     key: "photoplanner.aerial",
@@ -34,15 +54,17 @@ export const ONLINE_LAYERS: Record<OnlineLayerId, OnlineLayer> = {
     activate: "Luftbild aktivieren",
     note: "Luftbild: SWISSIMAGE © swisstopo; bei Seen teils «Includes material © Planet». Es verdeckt Flächen und Wege der Grundkarte.",
     opacity: 1,
-    source: {
-      type: "raster",
-      tiles: ["https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.swissimage/default/current/3857/{z}/{x}/{y}.jpeg"],
-      tileSize: 256,
-      maxzoom: 20,
-      // Ausserhalb dieses Rechtecks wird nichts angefragt.
-      bounds: [5.140242, 45.398181, 11.47757, 48.230651],
-      attribution: "© swisstopo",
-    },
+    covers: true,
+    sources: [
+      {
+        type: "raster",
+        tiles: ["https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.swissimage/default/current/3857/{z}/{x}/{y}.jpeg"],
+        tileSize: 256,
+        maxzoom: 20,
+        bounds: SWISS_BOUNDS,
+        attribution: "© swisstopo",
+      },
+    ],
   },
   nightlights: {
     key: "photoplanner.nightlights",
@@ -54,15 +76,43 @@ export const ONLINE_LAYERS: Record<OnlineLayerId, OnlineLayer> = {
       "We acknowledge the use of imagery provided by services from NASA's Global Imagery Browse Services (GIBS), part of NASA's " +
       "Earth Science Data and Information System (ESDIS).",
     opacity: 0.85,
-    source: {
-      type: "raster",
-      tiles: [
-        "https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/VIIRS_Black_Marble/default/2016-01-01/GoogleMapsCompatible_Level8/{z}/{y}/{x}.png",
-      ],
-      tileSize: 256,
-      maxzoom: 8,
-      attribution: "NASA GIBS / ESDIS",
-    },
+    covers: true,
+    sources: [
+      {
+        type: "raster",
+        tiles: [
+          "https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/VIIRS_Black_Marble/default/2016-01-01/GoogleMapsCompatible_Level8/{z}/{y}/{x}.png",
+        ],
+        tileSize: 256,
+        maxzoom: 8,
+        attribution: "NASA GIBS / ESDIS",
+      },
+    ],
+  },
+  protected: {
+    key: "photoplanner.protected",
+    label: "Schutzgebiete Schweiz (BAFU, online)",
+    consent: { provider: "swisstopo (Daten des BAFU)", host: "wmts.geo.admin.ch" },
+    activate: "Schutzgebiete aktivieren",
+    note:
+      "Wildschutz und Landschaft, nicht vollständig. Die Ebene zeigt, wo Regeln gelten können, nicht welche: vor Ort und beim " +
+      "Kanton prüfen (Wegegebot, Zeiten, Drohnenverbot).",
+    opacity: 0.8,
+    covers: false,
+    legend: [
+      { color: "#fb3317", text: "Wildruhezonen (rot und gelb)" },
+      { color: "#ffaa00", text: "Jagdbanngebiete" },
+      { color: "#c500ff", text: "Wasser- und Zugvogelreservate" },
+      { color: "#70a864", text: "Nationalpark" },
+      { color: "#ffa77f", text: "Moorlandschaften" },
+    ],
+    sources: [
+      bafu("ch.bafu.bundesinventare-moorlandschaften"),
+      bafu("ch.bafu.schutzgebiete-schweizerischer_nationalpark"),
+      bafu("ch.bafu.bundesinventare-jagdbanngebiete"),
+      bafu("ch.bafu.bundesinventare-vogelreservate"),
+      bafu("ch.bafu.wrz-wildruhezonen_portal"),
+    ],
   },
 };
 
@@ -81,7 +131,7 @@ export function loadOnlineLayers(storage: Pick<Storage, "getItem">): OnlineLayer
     on: storage.getItem(ONLINE_LAYERS[id].key) === "yes",
     consent: storage.getItem(`${ONLINE_LAYERS[id].key}Consent`) === "yes",
   });
-  return { aerial: state("aerial"), nightlights: state("nightlights") };
+  return { aerial: state("aerial"), nightlights: state("nightlights"), protected: state("protected") };
 }
 
 /** Ein- oder Ausschalten; Einschalten gilt zugleich als Zustimmung. */

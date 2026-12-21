@@ -10,11 +10,14 @@ describe("Online-Ebenen", () => {
   it("fragen nur beim genannten Anbieter an", () => {
     for (const id of ONLINE_LAYER_IDS) {
       const l = ONLINE_LAYERS[id];
-      expect(l.source.tiles.map((t) => new URL(t.replace(/[{}]/g, "")).host)).toEqual([l.consent.host]);
+      const hosts = l.sources.flatMap((s) => s.tiles.map((t) => new URL(t.replace(/[{}]/g, "")).host));
+      expect(new Set(hosts)).toEqual(new Set([l.consent.host]));
     }
-    expect(ONLINE_LAYERS.aerial.source.bounds).toEqual([5.140242, 45.398181, 11.47757, 48.230651]);
-    expect(ONLINE_LAYERS.nightlights.source.tiles[0]).toContain("/{z}/{y}/{x}.png");
-    expect(ONLINE_LAYERS.nightlights.source.maxzoom).toBe(8);
+    expect(ONLINE_LAYERS.aerial.sources[0]?.bounds).toEqual([5.140242, 45.398181, 11.47757, 48.230651]);
+    expect(ONLINE_LAYERS.nightlights.sources[0]?.tiles[0]).toContain("/{z}/{y}/{x}.png");
+    expect(ONLINE_LAYERS.nightlights.sources[0]?.maxzoom).toBe(8);
+    expect(ONLINE_LAYERS.protected.sources).toHaveLength(ONLINE_LAYERS.protected.legend?.length ?? 0);
+    expect(ONLINE_LAYERS.protected.covers).toBe(false);
   });
 
   it("sind ohne Zustimmung aus und merken Wahl und Zustimmung je Ebene", () => {

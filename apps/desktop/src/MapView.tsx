@@ -577,18 +577,24 @@ export function MapView(props: Props) {
     // Quellen entstehen erst beim Einschalten (ohne Zustimmung keine Anfrage). Neu aufgebaut wird in fester
     // Reihenfolge unter den eigenen Ebenen.
     for (const id of ONLINE_LAYER_IDS) {
-      if (m.getLayer(`pp-${id}`)) m.removeLayer(`pp-${id}`);
-      if (m.getSource(`pp-${id}`) && !shown.includes(id)) m.removeSource(`pp-${id}`);
+      ONLINE_LAYERS[id].sources.forEach((_, i) => {
+        const name = `pp-${id}-${i}`;
+        if (m.getLayer(name)) m.removeLayer(name);
+        if (m.getSource(name) && !shown.includes(id)) m.removeSource(name);
+      });
     }
     for (const id of shown) {
       const layer = ONLINE_LAYERS[id];
-      if (!m.getSource(`pp-${id}`)) m.addSource(`pp-${id}`, layer.source);
-      m.addLayer({ id: `pp-${id}`, type: "raster", source: `pp-${id}`, paint: { "raster-opacity": layer.opacity } }, "pp-relief");
+      layer.sources.forEach((source, i) => {
+        const name = `pp-${id}-${i}`;
+        if (!m.getSource(name)) m.addSource(name, source);
+        m.addLayer({ id: name, type: "raster", source: name, paint: { "raster-opacity": layer.opacity } }, "pp-relief");
+      });
     }
     // Erst alles herstellen, dann die Ebenenwahl anwenden, zuletzt unter den Bildebenen Verdecktes ausblenden.
     for (const id of covering.current) m.setLayoutProperty(id, "visibility", "visible");
     applyLayers(m, props.layers);
-    if (shown.length > 0) for (const id of covering.current) m.setLayoutProperty(id, "visibility", "none");
+    if (shown.some((id) => ONLINE_LAYERS[id].covers)) for (const id of covering.current) m.setLayoutProperty(id, "visibility", "none");
     // `shownKey` steht für `shown`.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shownKey, props.layers, ready]);
@@ -643,6 +649,16 @@ export function MapView(props: Props) {
                       {layer.activate}
                     </button>
                   </p>
+                )}
+                {isShown(state) && layer.legend && (
+                  <ul>
+                    {layer.legend.map((l) => (
+                      <li key={l.text}>
+                        <span className="swatch" style={{ borderTop: `3px solid ${l.color}` }} />
+                        {l.text}
+                      </li>
+                    ))}
+                  </ul>
                 )}
                 {isShown(state) && <p className="muted">{layer.note}</p>}
               </Fragment>
