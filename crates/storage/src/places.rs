@@ -1,5 +1,5 @@
 //! Gemerkte Orte und Verlauf der Ortssuche (GEO-002). Bleibt nur in der lokalen Datenbank: in den Sicherungen
-//! enthalten, nicht im Ordner-Sync.
+//! enthalten; die gemerkten Orte (nicht der Verlauf) gleicht auch der Ordner-Sync ab.
 
 use crate::{normalize_id, ProjectStore, StorageError, StorageResult};
 use rusqlite::{params, Row};

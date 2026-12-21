@@ -1,5 +1,4 @@
-//! Gezeichnete Linien und Flächen (GEO-002). Wie die gemerkten Orte nur lokal: in den Sicherungen enthalten,
-//! nicht im Ordner-Sync.
+//! Gezeichnete Linien und Flächen (GEO-002). Wie die gemerkten Orte in den Sicherungen und im Ordner-Sync.
 
 use crate::{normalize_id, ProjectStore, StorageError, StorageResult};
 use pp_geo::shapes::{ShapePoint, MAX_SHAPE_POINTS};

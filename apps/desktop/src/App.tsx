@@ -912,6 +912,13 @@ export function App() {
 
   /** Zählt gemerkte Orte, damit die Liste in der Ortssuche nachzieht (GEO-002). */
   const [placesVersion, setPlacesVersion] = useState(0);
+  // Sync oder Wiederherstellung kann die eigene Sammlung ändern (PRJ-003).
+  const [libraryVersion, setLibraryVersion] = useState(0);
+  const reloadLibrary = () => {
+    setLibraryVersion((v) => v + 1);
+    setPlacesVersion((v) => v + 1);
+    void refreshEquipment();
+  };
   const keepPlace = (p: { label: string; latitudeDeg: number; longitudeDeg: number }) => {
     const place = asSavedPlace({ name: p.label, latitudeDeg: p.latitudeDeg, longitudeDeg: p.longitudeDeg, elevationM: null });
     void listSavedPlaces()
@@ -1839,7 +1846,7 @@ export function App() {
           </button>
         </section>
 
-        <ShapesPanel draft={shapeDraft} onDraft={editShape} saved={shapes} onSaved={setShapes} onShow={showOnMap} />
+        <ShapesPanel draft={shapeDraft} onDraft={editShape} saved={shapes} onSaved={setShapes} onShow={showOnMap} version={libraryVersion} />
         <section {...fold("time")}>
           <h2>
             <FoldToggle id="time" label="Zeit" />
@@ -2627,6 +2634,7 @@ export function App() {
                 Fotoeinsätze {plan.sessions.length > 0 && <span className="muted">· {plan.sessions.length}</span>}
               </h2>
               <SessionsPanel
+                libraryVersion={libraryVersion}
                 project={project}
                 sessions={plan.sessions}
                 onChange={(sessions) => setPlan((cur) => ({ ...cur, sessions }))}
@@ -2868,6 +2876,7 @@ export function App() {
             />
             <SafetyPanel
               projects={projects}
+              onLibraryChanged={reloadLibrary}
               onProjectsChanged={() => void listProjects().then(setProjects).catch((e: unknown) => setError(describeError(e)))}
             />
 

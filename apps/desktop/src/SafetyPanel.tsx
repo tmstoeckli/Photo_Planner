@@ -32,9 +32,11 @@ interface Props {
   projects: ProjectSummary[];
   /** Nach einer Änderung an den Projekten: Liste neu holen. */
   onProjectsChanged: () => void;
+  /** Nach Abgleich oder Wiederherstellung: Ausrüstung, Vorlagen, Orte und Formen neu laden. */
+  onLibraryChanged: () => void;
 }
 
-export function SafetyPanel({ projects, onProjectsChanged }: Props) {
+export function SafetyPanel({ projects, onProjectsChanged, onLibraryChanged }: Props) {
   const { confirm } = useLayout();
   const fold = useFold("safety");
   const [status, setStatus] = useState<SafetyStatus | null>(null);
@@ -95,6 +97,7 @@ export function SafetyPanel({ projects, onProjectsChanged }: Props) {
     run(async () => {
       const r = await syncRun();
       setReport(r);
+      onLibraryChanged();
       return syncSummary(r);
     });
 
@@ -115,7 +118,12 @@ export function SafetyPanel({ projects, onProjectsChanged }: Props) {
         </>
       ),
     });
-    if (ok) await run(async () => restoreSummary(await backupRestore(name)));
+    if (ok)
+      await run(async () => {
+        const r = await backupRestore(name);
+        onLibraryChanged();
+        return restoreSummary(r);
+      });
   };
 
   const saveSettings = () => draft && run(async () => (await safetySetSettings(draft), "Einstellungen gespeichert."));
@@ -155,9 +163,9 @@ export function SafetyPanel({ projects, onProjectsChanged }: Props) {
             {!status.syncFolder && <span className="muted">Kein Sync-Ordner gewählt (Netzlaufwerk oder Ordner eines Cloud-Clients).</span>}
           </p>
           <p className="muted">
-            Jedes Projekt liegt als eigene Datei im Ordner, gelöschte als Löschmarke. Das Programm hat kein Konto und keinen eigenen Cloud-Dienst; die
-            Übertragung besorgt das Laufwerk oder der Cloud-Client. Abgeglichen werden die Projekte; Profile und Vorlagen sind über die Sicherungen
-            geschützt.
+            Jedes Projekt liegt als eigene Datei im Ordner, gelöschte als Löschmarke. Abgeglichen werden auch Ausrüstung, Checklistenvorlagen,
+            Korrekturprofile, gemerkte Orte sowie Linien und Flächen (Unterordner «bibliothek»), nicht der Suchverlauf. Das Programm hat kein Konto und
+            keinen eigenen Cloud-Dienst; die Übertragung besorgt das Laufwerk oder der Cloud-Client. Die Dateien sind unverschlüsselt.
           </p>
           {report && report.problems.length > 0 && (
             <ul className="warn">
@@ -166,7 +174,7 @@ export function SafetyPanel({ projects, onProjectsChanged }: Props) {
               ))}
             </ul>
           )}
-          {report && report.foreignFiles > 0 && <p className="muted">{report.foreignFiles} Datei(en) im Ordner sind keine Projekte und werden ignoriert.</p>}
+          {report && report.foreignFiles > 0 && <p className="muted">{report.foreignFiles} Datei(en) im Ordner gehören nicht zum Abgleich und werden ignoriert.</p>}
           {status.conflicts.length > 0 && (
             <>
               <h3>Konflikte</h3>
@@ -178,7 +186,7 @@ export function SafetyPanel({ projects, onProjectsChanged }: Props) {
                     <span className="muted">{conflictSides(c)}</span>
                   </p>
                   <p>
-                    {conflictChoices(c.kind).map((o) => (
+                    {conflictChoices(c.kind, c.projectId).map((o) => (
                       <button
                         key={o.choice}
                         type="button"
@@ -187,6 +195,7 @@ export function SafetyPanel({ projects, onProjectsChanged }: Props) {
                         onClick={() =>
                           void run(async () => {
                             const r = await syncResolve(c.projectId, o.choice);
+                            onLibraryChanged();
                             return `${o.label}: ${o.hint}${r.copyId ? " Die Kopie ist angelegt." : ""}`;
                           })
                         }

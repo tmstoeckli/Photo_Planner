@@ -51,7 +51,7 @@ Stand: 2026-12-21, nach Abnahme P6. Alle Phasen P1 bis P6 sind abgenommen; als N
 | Erreichbarkeit als Suchbedingung | SRCH-002 (P2) | laut P2-Übersicht teilweise offen |
 | Kometen und Satelliten im Sucher verfolgen | AST-005 (P7 C3) | Sonne, Mond, gewähltes Objekt und Planeten sind mit C3 umgesetzt |
 | Echte Nebelumrisse; Deep-Sky-Objekt im Projekt speichern | AST-006 (P3) | heute Ellipse |
-| Profil-Sync (Profile und Vorlagen zwischen Geräten) | PRJ-003 (P4) | heute nur Projekte, Sync auf Knopfdruck, unverschlüsselt |
+| Sync verschlüsselt und im Hintergrund; Versionen für Einträge der Sammlung | PRJ-003 (P7 C4) | Projekte und eigene Sammlung werden auf Knopfdruck abgeglichen, unverschlüsselt |
 | Satellitenblitze/-züge, Kometen mit Störungsrechnung und Schweiflänge, Mondrand nicht kugelförmig | AST-007 (P4) | Genauigkeit der Quellen |
 | PDF/A mit eingebetteten Schriften; KML-Höhen beim Import | PRJ-002 (P4) | |
 | Wetter: Klimatologie, Export, Wetterbild im Sucher, Geländehöhe statt Modellgelände | MET-001/004 (P4) | Entscheid 2026-12-18: nur Hinweis |

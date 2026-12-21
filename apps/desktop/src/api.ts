@@ -2259,6 +2259,7 @@ export interface SyncReport {
   pushed: SyncItem[];
   pulled: SyncItem[];
   trashed: SyncItem[];
+  removed: SyncItem[];
   tombstoned: SyncItem[];
   unchanged: number;
   conflicts: ConflictInfo[];

@@ -53,6 +53,8 @@ import { friendlyError as errText } from "./api.ts";
 const PHOTO_EXTENSIONS = ["jpg", "jpeg", "tif", "tiff", "arw", "dng", "nef", "cr2", "orf", "rw2", "pef", "heic", "heif", "png", "webp"];
 
 interface Props {
+  /** Vorlagen und Korrekturprofile neu laden, wenn sich die Zahl ändert (Sync). */
+  libraryVersion: number;
   /** Geprüftes Projekt aus dem Arbeitszustand (Varianten, Standorte, Kameras); `null`, wenn ungültig. */
   project: Project | null;
   sessions: Session[];
@@ -73,7 +75,7 @@ interface Props {
 const fmt = (v: number, d = 0) => v.toLocaleString("de-CH", { minimumFractionDigits: d, maximumFractionDigits: d });
 const signed = (v: number, d = 0) => `${v > 0 ? "+" : ""}${fmt(v, d)}`;
 
-export function SessionsPanel({ project, sessions, onChange, activeScenarioId, activePosition, onPick, onError, find, onPlanFromPhoto }: Props) {
+export function SessionsPanel({ project, sessions, onChange, activeScenarioId, activePosition, onPick, onError, find, onPlanFromPhoto, libraryVersion }: Props) {
   const { confirm } = useLayout();
   const [selectedId, setSelectedId] = useState<string | null>(sessions[0]?.id ?? null);
   const [templates, setTemplates] = useState<{ id: string; template: ChecklistTemplate; builtin: boolean }[]>([]);
@@ -91,7 +93,7 @@ export function SessionsPanel({ project, sessions, onChange, activeScenarioId, a
   };
   useEffect(() => {
     void loadCorrections();
-  }, []);
+  }, [libraryVersion]);
 
   const loadTemplates = async () => {
     const own = await listChecklistTemplates().catch(() => []);
@@ -103,7 +105,7 @@ export function SessionsPanel({ project, sessions, onChange, activeScenarioId, a
   };
   useEffect(() => {
     void loadTemplates();
-  }, []);
+  }, [libraryVersion]);
 
   useEffect(() => {
     if (!sessions.some((s) => s.id === selectedId)) setSelectedId(sessions[0]?.id ?? null);

@@ -14,8 +14,33 @@ export const CONFLICT_TEXT: Record<ConflictKind, string> = {
   DELETED_LOCAL_CHANGED_REMOTE: "Hier gelöscht, im Sync-Ordner geändert",
 };
 
+type ChoiceText = { choice: ConflictChoice; label: string; hint: string };
+
+/** Schlüssel eines Konflikts in der Sammlung (`ort:<id>`); Projekt-IDs haben keinen Doppelpunkt. */
+export const isLibraryConflict = (id: string) => id.includes(":");
+
 /** Mögliche Entscheide je Art des Konflikts, mit Beschriftung. */
-export function conflictChoices(kind: ConflictKind): { choice: ConflictChoice; label: string; hint: string }[] {
+export function conflictChoices(kind: ConflictKind, id = ""): ChoiceText[] {
+  const choices = projectChoices(kind);
+  if (!isLibraryConflict(id)) return choices;
+  // Einträge der Sammlung haben weder Versionen noch Papierkorb.
+  return choices.map((c) => ({ ...c, hint: LIBRARY_HINTS[kind][c.choice] ?? c.hint }));
+}
+
+const LIBRARY_HINTS: Record<ConflictKind, Partial<Record<ConflictChoice, string>>> = {
+  BOTH_CHANGED: {
+    LOCAL: "Die Fassung aus dem Sync-Ordner wird verworfen.",
+    REMOTE: "Meine Fassung wird verworfen.",
+    BOTH: "Die Fassung aus dem Ordner kommt als «Konfliktkopie» daneben.",
+  },
+  DELETED_REMOTE_CHANGED_LOCAL: { LOCAL: "Der Eintrag kommt in den Sync-Ordner zurück.", REMOTE: "Der Eintrag wird gelöscht." },
+  DELETED_LOCAL_CHANGED_REMOTE: {
+    REMOTE: "Die geänderte Fassung aus dem Sync-Ordner kommt zurück.",
+    LOCAL: "Die Fassung aus dem Ordner wird verworfen.",
+  },
+};
+
+function projectChoices(kind: ConflictKind): ChoiceText[] {
   switch (kind) {
     case "BOTH_CHANGED":
       return [
@@ -45,10 +70,11 @@ export function syncSummary(r: SyncReport): string {
   add(r.pushed.length, "in den Ordner geschrieben");
   add(r.pulled.length, "aus dem Ordner übernommen");
   add(r.trashed.length, "wegen Löschung im Ordner in den Papierkorb gelegt");
+  add(r.removed.length, "wegen Löschung im Ordner hier gelöscht");
   add(r.tombstoned.length, "als gelöscht im Ordner vermerkt");
   add(r.unchanged, "unverändert");
   add(r.conflicts.length, r.conflicts.length === 1 ? "Konflikt (nichts überschrieben)" : "Konflikte (nichts überschrieben)");
-  return parts.length === 0 ? "Keine Projekte abzugleichen." : `Abgleich: ${parts.join(", ")}.`;
+  return parts.length === 0 ? "Nichts abzugleichen." : `Abgleich: ${parts.join(", ")}.`;
 }
 
 /** Zusammenfassung einer Wiederherstellung aus einer Sicherung. */
@@ -62,6 +88,6 @@ export function restoreSummary(r: RestoreReport): string {
 
 /** Titel beider Seiten eines Konflikts: «hier: A (…) · Ordner: B (…)». */
 export function conflictSides(c: ConflictInfo): string {
-  const side = (title: string | null, at: string | null) => (title ? `«${title}», geändert ${stamp(at)}` : "gelöscht");
+  const side = (title: string | null, at: string | null) => (title ? `«${title}»${at ? `, geändert ${stamp(at)}` : ""}` : "gelöscht");
   return `Hier: ${side(c.localTitle, c.localUpdatedAt)} · Sync-Ordner: ${side(c.remoteTitle, c.remoteUpdatedAt)}`;
 }

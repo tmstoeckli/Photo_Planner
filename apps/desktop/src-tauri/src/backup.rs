@@ -210,7 +210,10 @@ pub fn sync_run(state: tauri::State<'_, AppState>) -> CmdResult<SyncReport> {
     let dir = backup_dir(&state.database_path);
     let mut store = lock(&state)?;
     let target = folder(&store)?;
-    if list_backups(&dir).is_empty() {
+    // Einträge der Sammlung haben keinen Papierkorb: würde der Abgleich welche löschen, wird vorher neu gesichert.
+    if store.sync_would_delete_entries(&target)? {
+        write_backup(&store, &dir, true)?;
+    } else if list_backups(&dir).is_empty() {
         write_backup(&store, &dir, false)?;
     }
     Ok(store.sync_with(&target)?)

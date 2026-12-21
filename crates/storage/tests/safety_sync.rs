@@ -436,3 +436,18 @@ fn the_hash_identifies_the_exact_text() {
     );
     assert_ne!(doc_hash("a"), doc_hash("a "));
 }
+
+#[test]
+fn an_unreadable_file_of_a_local_project_is_never_overwritten() {
+    let (mut a, _b, dir) = pair();
+    a.save_project(&doc(ID, "A", "2026-12-18T10:00:00Z")).unwrap();
+    a.sync_with(dir.path()).unwrap();
+    let file = dir.path().join(format!("{ID}.json"));
+    std::fs::write(&file, b"{ von einer neueren Version").unwrap();
+    let r = a.sync_with(dir.path()).unwrap();
+    assert!(
+        std::fs::read(&file).unwrap() == b"{ von einer neueren Version",
+        "Datei wurde ueberschrieben"
+    );
+    assert_eq!((r.pushed.len(), r.problems.len()), (0, 1));
+}

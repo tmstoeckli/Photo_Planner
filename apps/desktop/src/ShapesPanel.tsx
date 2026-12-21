@@ -25,9 +25,11 @@ interface Props {
   saved: Shape[];
   onSaved: (saved: Shape[]) => void;
   onShow: (p: MapPoint) => void;
+  /** Neu laden, wenn sich die Zahl ändert (Sync). */
+  version: number;
 }
 
-export function ShapesPanel({ draft, onDraft, saved, onSaved, onShow }: Props) {
+export function ShapesPanel({ draft, onDraft, saved, onSaved, onShow, version }: Props) {
   const fold = useFold("shapes");
   const { confirm } = useLayout();
   const [measures, setMeasures] = useState<Record<string, ShapeMeasure>>({});
@@ -44,7 +46,7 @@ export function ShapesPanel({ draft, onDraft, saved, onSaved, onShow }: Props) {
       setError(friendlyError(e));
     }
   }, [onSaved]);
-  useEffect(() => void reload(), [reload]);
+  useEffect(() => void reload(), [reload, version]);
 
   useEffect(() => {
     if (!draft) return setCurrent(null);

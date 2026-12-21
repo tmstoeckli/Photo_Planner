@@ -6,6 +6,7 @@ const report = (p: Partial<SyncReport>): SyncReport => ({
   pushed: [],
   pulled: [],
   trashed: [],
+  removed: [],
   tombstoned: [],
   unchanged: 0,
   conflicts: [],
@@ -21,11 +22,17 @@ describe("Sicherung und Sync (PRJ-003)", () => {
   });
 
   it("summarises a sync run and always names conflicts", () => {
-    expect(syncSummary(report({}))).toBe("Keine Projekte abzugleichen.");
+    expect(syncSummary(report({}))).toBe("Nichts abzugleichen.");
     const c = { projectId: "x" } as ConflictInfo;
     expect(syncSummary(report({ pushed: [{ id: "a", title: "A" }], unchanged: 2, conflicts: [c] }))).toBe(
       "Abgleich: 1 in den Ordner geschrieben, 2 unverändert, 1 Konflikt (nichts überschrieben).",
     );
+  });
+
+  it("promises no version for entries of the collection", () => {
+    const hints = conflictChoices("BOTH_CHANGED", "place:x").map((c) => c.hint);
+    expect(hints.join(" ")).not.toContain("Version");
+    expect(conflictChoices("DELETED_REMOTE_CHANGED_LOCAL", "place:x")[1]?.hint).toBe("Der Eintrag wird gelöscht.");
   });
 
   it("offers only choices that make sense for the kind of conflict", () => {

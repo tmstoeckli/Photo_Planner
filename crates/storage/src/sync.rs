@@ -17,6 +17,8 @@
 //! | gelöscht | unverändert | | Löschmarke schreiben |
 //! | gelöscht | geändert | | **Konflikt** |
 //!
+//! Die eigene Sammlung (Ausrüstung, Vorlagen, Orte, Formen) gleicht das Modul `library` nach denselben Regeln ab.
+//!
 //! Ein Konflikt bleibt bestehen, bis er entschieden ist ([`ProjectStore::resolve_conflict`]); die jeweils unterlegene
 //! Fassung bleibt dabei als Version erhalten, damit nichts still verloren geht.
 
@@ -28,6 +30,9 @@ use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use uuid::Uuid;
+
+mod library;
+pub use library::LIBRARY_DIR;
 
 const FOLDER_KEY: &str = "sync_folder";
 
@@ -126,6 +131,8 @@ pub struct SyncReport {
     pub pulled: Vec<SyncItem>,
     /// Lokal in den Papierkorb gelegt, weil im Ordner gelöscht.
     pub trashed: Vec<SyncItem>,
+    /// Einträge der Sammlung, lokal gelöscht, weil im Ordner gelöscht (ohne Papierkorb).
+    pub removed: Vec<SyncItem>,
     /// Löschmarke im Ordner geschrieben, weil lokal gelöscht.
     pub tombstoned: Vec<SyncItem>,
     /// Projekte ohne Unterschied.
@@ -149,8 +156,13 @@ pub struct ResolveReport {
 #[derive(Debug)]
 enum Remote {
     None,
-    File { doc: String, hash: String },
+    File {
+        doc: String,
+        hash: String,
+    },
     Tombstone,
+    /// Datei vorhanden, aber nicht lesbar: nichts tun, nie überschreiben.
+    Unreadable,
 }
 
 fn project_path(dir: &Path, id: &str) -> PathBuf {
@@ -189,16 +201,16 @@ fn read_remote(dir: &Path, id: &str, problems: &mut Vec<String>) -> Remote {
                     problems.push(format!(
                         "{id}.json: die ID im Dokument passt nicht zum Dateinamen; übersprungen"
                     ));
-                    Remote::None
+                    Remote::Unreadable
                 }
                 Err(e) => {
                     problems.push(format!("{id}.json: kein lesbares Projekt ({e}); übersprungen"));
-                    Remote::None
+                    Remote::Unreadable
                 }
             },
             Err(e) => {
                 problems.push(format!("{id}.json: nicht lesbar ({e}); übersprungen"));
-                Remote::None
+                Remote::Unreadable
             }
         };
     }
@@ -334,7 +346,7 @@ impl ProjectStore {
                     remote_ids.insert(s.to_owned());
                 }
                 _ => {
-                    if !name.starts_with('.') && !name.ends_with(".tmp") {
+                    if !name.starts_with('.') && !name.ends_with(".tmp") && name != library::LIBRARY_DIR {
                         report.foreign_files += 1;
                     }
                 }
@@ -343,7 +355,7 @@ impl ProjectStore {
         let ids: BTreeSet<String> = local
             .keys()
             .cloned()
-            .chain(base.keys().cloned())
+            .chain(base.keys().filter(|k| !library::is_library_key(k)).cloned())
             .chain(remote_ids)
             .collect();
         let mut still_open: BTreeSet<String> = BTreeSet::new();
@@ -354,6 +366,10 @@ impl ProjectStore {
             let r = read_remote(dir, &id, &mut report.problems);
             let outcome = (|| -> StorageResult<()> {
                 match (l, &r) {
+                    // Gemeldet ist es schon; ein offener Konflikt bleibt bestehen.
+                    (_, Remote::Unreadable) => {
+                        still_open.insert(id.clone());
+                    }
                     (Some((ld, lh)), Remote::File { doc: rd, hash: rh }) => {
                         if lh == *rh {
                             self.set_base(&id, Some(&lh))?;
@@ -425,6 +441,7 @@ impl ProjectStore {
                 report.problems.push(format!("{id}: {e}"));
             }
         }
+        self.sync_library(dir, &mut report, &mut still_open)?;
         // Konflikte, die nicht mehr bestehen (z. B. beide Seiten wurden angeglichen), entfernen.
         let known: Vec<String> = {
             let mut stmt = self.conn.prepare("SELECT project_id FROM sync_conflicts")?;
@@ -458,6 +475,10 @@ impl ProjectStore {
             let Some(kind) = ConflictKind::parse(&kind) else {
                 continue;
             };
+            if library::is_library_key(&id) {
+                out.extend(self.library_conflict(&id, kind, remote.as_deref(), detected_at)?);
+                continue;
+            }
             let local: Option<(String, String)> = self
                 .conn
                 .query_row("SELECT title, updated_at FROM projects WHERE id = ?1", [&id], |r| {
@@ -486,10 +507,13 @@ impl ProjectStore {
 
     /// Entscheidet einen Konflikt (siehe [`Choice`]). Die unterlegene Fassung bleibt als Version erhalten.
     pub fn resolve_conflict(&mut self, dir: &Path, project_id: &str, choice: Choice) -> StorageResult<ResolveReport> {
-        let id = normalize_id(project_id)?;
         if !dir.is_dir() {
             return Err(safety("Der Sync-Ordner ist nicht erreichbar"));
         }
+        if library::is_library_key(project_id) {
+            return self.resolve_library(dir, project_id, choice);
+        }
+        let id = normalize_id(project_id)?;
         let row: Option<(String, Option<String>)> = self
             .conn
             .query_row(

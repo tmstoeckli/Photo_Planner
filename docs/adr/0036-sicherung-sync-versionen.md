@@ -54,3 +54,14 @@ Entscheide des Auftraggebers vom 2026-12-18:
   geschützt, werden aber nicht zwischen Geräten abgeglichen (offen). Der Abgleich läuft auf Knopfdruck, nicht im Hintergrund. Ein Cloud-Client, der
   Dateien verzögert überträgt, kann kurzzeitig einen alten Stand zeigen; der nächste Abgleich holt auf. Ein geöffnetes Projekt wird nach einer
   Übernahme aus dem Ordner nicht automatisch neu geladen (erneut öffnen).
+
+## Nachtrag 2026-12-21: eigene Sammlung (P7 Etappe C4)
+
+Status: **Akzeptiert** (Freigabe 2026-12-21)
+
+Entscheid des Auftraggebers: Zusätzlich zu den Projekten werden Ausrüstung, Checklistenvorlagen, Korrekturprofile, gemerkte Orte sowie Linien und
+Flächen abgeglichen (nicht der Suchverlauf), mit derselben Konfliktregel. Umsetzung: je Eintrag eine Datei im Unterordner `bibliothek`
+(`<art>.<id>.json`, Löschmarke `<art>.<id>.deleted.json`), derselbe Dreiwegevergleich; `sync_base` und `sync_conflicts` führen diese Einträge unter
+`<art>:<id>` (keine neue Datenbankversion). Einträge haben weder Versionen noch Papierkorb; vor einem Abgleich, der welche löschen würde, legt die
+Anwendung eine Sicherung an. Damit entfällt die oben genannte Grenze «nur Projekte». Unlesbare Dateien werden nie überschrieben (für Projekte
+war das bis dahin nicht eingehalten und ist behoben).
