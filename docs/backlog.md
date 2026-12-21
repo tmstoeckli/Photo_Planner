@@ -9,7 +9,7 @@ Stand: 2026-12-21, nach Abschluss P7. Alle Phasen P1 bis P7 sind abgenommen; in 
 |---|---|---|
 | VIS-003 | 3D-Szenen und Licht | Satellitentextur (Freigabe), Atmosphäre, Kamerafahrten und Wege, Gelände-LOD, Hindernisse in 3D |
 | VIS-005 | Foto-Overlay und Kalibrierung | Ausrichtung in die Planung übernehmen (Speichern im Projekt ist mit ADR-0048 umgesetzt und abgenommen) |
-| VIS-006 | Mobile AR (Android) | iOS (braucht einen Mac); Genauigkeit am Gerät vermessen; Linsenverzeichnung; Gebäude und Bäume als Verdeckung; Verwaltung der geladenen Kacheln; Projekte und Standorte vom Desktop; automatische Tests der Android-Oberfläche |
+| VIS-006 | Mobile AR (Android) | Genauigkeit am Gerät vermessen; Linsenverzeichnung; Gebäude und Bäume als Verdeckung; Verwaltung der geladenen Kacheln; Projekte und Standorte vom Desktop; automatische Tests der Android-Oberfläche |
 | SRCH-005, AI-001 | KI-Planung | Online-Anbieter mit Kosten- und Datenschutzkontrolle (Freigabe), Erklärung der Ergebnisse |
 | SEC-002 | Plugins | Signatur und Vertrieb (geprüft: keine Signaturprüfung vorhanden) |
 
@@ -18,8 +18,6 @@ Stand: 2026-12-21, nach Abschluss P7. Alle Phasen P1 bis P7 sind abgenommen; in 
 | Punkt | Stand | Hinweis |
 |---|---|---|
 | Windows-Installationspaket (NSIS) | nicht gebaut; eingestellt in `tauri.conf.json` | Tauri lädt dafür das NSIS-Werkzeug (Freigabe) |
-| Signierte Android-App | nur Debug-APK | Signaturschlüssel und Verteilweg entscheiden |
-| macOS, iOS (NFR-01) | nicht gebaut, nicht geprüft | Mac nötig; Plattformmatrix pro Release fehlt |
 | Android (Desktop-Funktionsumfang) | nur die AR-App aus P6 | |
 | Schlüsselablage | nur Windows (Anmeldeinformationsverwaltung) | je Plattform ein eigener Zugang nötig |
 | Benachrichtigungen | nur in der App und über den Kalender | Windows-Infocenter nicht angebunden |
@@ -32,8 +30,7 @@ Stand: 2026-12-21, nach Abschluss P7. Alle Phasen P1 bis P7 sind abgenommen; in 
 | swisstopo-Gebäude und Oberflächenmodell | TER-004 (P3) | OSM-Gebäudehöhen meist geschätzt (10 m); eigene Download-Freigabe |
 | Umrechnung LN02/LHN95 (CHGeo2004) | ADR-0004 | EGM2008 ist mit P7 D1 umgesetzt; Schweizer Höhenbezüge bleiben unumgerechnet |
 | Gaia-Auszug (Sterne schwächer als Hipparcos) | AST-005 (P3) | Zurückgestellt 2026-12-21 (P7 D5); Lizenz CC BY-NC 3.0 IGO |
-| Falchi-Atlas mit echter Datei prüfen | AST-008 (P3) | GFZ gibt ihn nur auf Anfrage frei; Anfrage durch den Auftraggeber |
-| Kartenebenen: Lichtverschmutzung aus dem Falchi-Atlas; Schutzgebiete ausserhalb der Schweiz und Angaben per Klick; Luftbild ausserhalb der Schweiz | GEO-001 (P1/P2) | neue Anbieter, Lizenzprüfung. Luftbild Schweiz, NASA-Nachtlichter und Schutzgebiete Schweiz sind mit P7 D2–D4 vorhanden |
+| Kartenebenen: Schutzgebiete ausserhalb der Schweiz und Angaben per Klick; Luftbild ausserhalb der Schweiz | GEO-001 (P1/P2) | neue Anbieter, Lizenzprüfung. Luftbild Schweiz, NASA-Nachtlichter und Schutzgebiete Schweiz sind mit P7 D2–D4 vorhanden |
 | Weitergabe (Release) der fünf in P4 bestätigten Quellen | EXT-002 | `celestrak-gp`, `mpc-comet-elements`, `xml-schemas-gpx-kml`, `iers-eop-user-supplied`, `sony-equipment-specs`: bestätigt für private, nichtkommerzielle Nutzung; Weitergabe nicht geklärt, nicht im Release |
 | Sony-Profilwerte gegen Datenblatt prüfen | CAM-001 (P2) | vor einem Release |
 | Open-Meteo bei kommerzieller Nutzung | MET-001 (P4) | Abonnement nötig |
@@ -77,3 +74,7 @@ Stand: 2026-12-21, nach Abschluss P7. Alle Phasen P1 bis P7 sind abgenommen; in 
 
 Milchstrasse schematisch (Band ±10°, Entscheid 2026-12-15); Pupillenmassstab, Fisheye und Zenit-/Nadir-Sonderaufnahmen (CAL-001/004);
 keine Unterprojekte und keine Bildvorschau der Fotos (PRJ-001); Objektivverzeichnung nur aus eigenen Profilwerten (VIS-002).
+
+**Gestrichen auf Entscheid des Auftraggebers (2026-12-21):** Lichtverschmutzung aus dem Falchi-Atlas (Kartenebene und Prüfung mit der echten Datei; der
+vorhandene Import bleibt im Programm, ist aber weiterhin nur mit Testdaten geprüft); signierte Android-App (die App wird nur privat benutzt, die
+Debug-APK genügt); macOS und iOS (NFR-01).
