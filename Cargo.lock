@@ -2825,6 +2825,7 @@ version = "0.1.0"
 dependencies = [
  "pp-astro",
  "pp-core",
+ "pp-photo",
  "serde",
  "serde_json",
 ]

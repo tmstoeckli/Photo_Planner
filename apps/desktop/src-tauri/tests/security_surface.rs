@@ -349,8 +349,8 @@ fn every_crate_inherits_the_unsafe_ban_and_the_ai_commands_check_the_address_fir
         .map(|p| rel(p))
         .collect();
     assert_eq!(with_unsafe, ["crates/keystore/src/lib.rs"]);
-    // Die JNI-Hülle (ADR-0043) öffnet `unsafe_code` genau einmal, für das ungemangelte Symbol der einen nativen Methode,
-    // und in keiner anderen Quelldatei kommt eine solche Öffnung vor.
+    // Die JNI-Hülle (ADR-0043) öffnet `unsafe_code` genau einmal, nur für die ungemangelten Symbole der nativen Methoden,
+    // und in keiner anderen Quelldatei kommt eine solche Öffnung vor. Je nativer Methode (zwei) eine Öffnung und ein Symbol.
     let opened: Vec<(String, usize)> = rust_sources()
         .iter()
         .map(|p| {
@@ -362,9 +362,13 @@ fn every_crate_inherits_the_unsafe_ban_and_the_ai_commands_check_the_address_fir
         })
         .filter(|(f, n)| *n > 0 && !f.starts_with("crates/keystore/"))
         .collect();
-    assert_eq!(opened, [("crates/mobile-jni/src/lib.rs".to_owned(), 2)]);
+    assert_eq!(opened, [("crates/mobile-jni/src/lib.rs".to_owned(), 4)]);
     let jni = production(&root().join("crates/mobile-jni/src/lib.rs"));
-    assert_eq!(jni.matches("extern \"system\"").count(), 1, "genau eine native Methode");
+    assert_eq!(
+        jni.matches("extern \"system\"").count(),
+        2,
+        "genau zwei native Methoden"
+    );
     for needle in [
         "std::net",
         "ureq",

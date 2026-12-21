@@ -1,6 +1,6 @@
 # P6 – Übersicht: Mobile AR (VIS-006, Android)
 
-Stand: 2026-12-21 (P6 begonnen; Etappe 1 abgenommen, Handtest bestanden). Quelle der Anforderung: Pflichtenheft VIS-006 «Mobile AR»: *Kamera-Livebild mit Himmels- und Geländeoverlay, GPS/IMU/Kompass, manuelle Nachkalibrierung, Qualitätsindikator und Geräte-Fallback.*
+Stand: 2026-12-21 (Etappe 1 abgenommen; Etappe 2 abgenommen). Quelle der Anforderung: Pflichtenheft VIS-006 «Mobile AR»: *Kamera-Livebild mit Himmels- und Geländeoverlay, GPS/IMU/Kompass, manuelle Nachkalibrierung, Qualitätsindikator und Geräte-Fallback.*
 Konzept: «GPS/IMU/Kompass nur als Startschätzung; manuelle Landmarken-Kalibrierung und sichtbarer Vertrauensindikator.» Konzept-ADR-07 «Mobile AR-Bridge und Geräte-Mindestanforderungen» wird als [ADR-0043](adr/0043-mobile-ar-android.md) entschieden.
 P5 ist abgenommen ([Abschlussbericht](p5-abschlussbericht.md)); VIS-006 war dort der Restumfang.
 
@@ -31,7 +31,7 @@ P5 ist abgenommen ([Abschlussbericht](p5-abschlussbericht.md)); VIS-006 war dort
 | Etappe | Inhalt | Vorab nötig |
 |---|---|---|
 | 1 | Gerüst: Gradle-Projekt `apps/mobile`, Rust-Brücke `crates/mobile` und `crates/mobile-jni` (JNI), Sonne/Mond-Stand aus dem Kern; ADR-0043 | **abgenommen (2026-12-21)**, Emulator und Handtest ([Bericht](p6-etappe1-bericht.md)); Bibliotheken am 2026-12-20 freigegeben |
-| 2 | Sensoren: Standort, Rotationsvektor, Genauigkeit; Kamerapose als Startschätzung (Deklination, Geräte-Ausrichtung) | – |
+| 2 | Sensoren: Standort, Rotationsvektor, Genauigkeit; Kamerapose als Startschätzung (Deklination, Geräte-Ausrichtung) | **abgenommen (2026-12-21)**, Emulator und Handtest ([Bericht](p6-etappe2-bericht.md)) |
 | 3 | Kamera-Livebild mit Overlay: Sonne, Mond, Planeten, Milchstrasse; Kamerasicht und Bildwinkel | CameraX (androidx) |
 | 4 | Gelände im Overlay: Höhenmodell auf das Telefon (Offline-Paket übertragen oder lokal laden) | Datenweg Rechner → Telefon klären |
 | 5 | Manuelle Nachkalibrierung (Landmarken, Drehen/Kippen), Vertrauensindikator, Geräte-Fallback, Abnahme | – |

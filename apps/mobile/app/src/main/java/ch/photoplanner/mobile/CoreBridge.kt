@@ -3,7 +3,7 @@ package ch.photoplanner.mobile
 /**
  * Brücke zum Rust-Rechenkern (ADR-0043). Die App rechnet nichts Astronomisches selbst: Anfrage als JSON hinein,
  * Antwort als JSON heraus. Fehler kommen als RuntimeException mit Code (`E_MOBILE_REQUEST`, `E_MOBILE_CORE`, `E_MOBILE_JNI`).
- * Gegenstück: Crate `pp-mobile-jni`, Funktion `Java_ch_photoplanner_mobile_CoreBridge_skyNow`.
+ * Gegenstück: Crate `pp-mobile-jni`, je Methode eine Funktion `Java_ch_photoplanner_mobile_CoreBridge_…`.
  */
 object CoreBridge {
     init {
@@ -13,4 +13,8 @@ object CoreBridge {
     /** Stand von Sonne und Mond. Anfrage: `{"unixSeconds":…,"latitudeDeg":…,"longitudeDeg":…,"heightM":…}`. */
     @JvmStatic
     external fun skyNow(request: String): String
+
+    /** Blickrichtung der Kamera aus der Rotationsmatrix: `{"rotation":[9],"declinationDeg":…,"targets":[…]}`. */
+    @JvmStatic
+    external fun cameraPose(request: String): String
 }

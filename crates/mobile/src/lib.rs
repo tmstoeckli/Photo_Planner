@@ -4,6 +4,10 @@
 //! kein `unsafe` und keine Android-Kenntnis; die Brücke zur Java-Maschine liegt allein in `pp-mobile-jni`.
 //! Die Oberfläche der App rechnet nichts Astronomisches selbst (ADR-0001).
 
+pub mod pose;
+
+pub use pose::camera_pose;
+
 use pp_astro::{apparent_topocentric, Body, EarthOrientation, SofaEphemeris};
 use pp_core::coords::{GeodeticPosition, Height, VerticalReference};
 use pp_core::time::UtcInstant;
