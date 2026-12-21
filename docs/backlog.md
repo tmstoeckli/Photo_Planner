@@ -1,26 +1,26 @@
 # Backlog – zurückgestellte und offene Punkte
 
-Stand: 2026-12-18, nach Abnahme P4. Zusammengestellt aus den Abschlussberichten und Übersichten von P1 bis P4, dem Pflichtenheft und HANDOVER.
-Nicht erneut am Code geprüft. «Freigabe» heisst: braucht vor Beginn eine ausdrückliche Freigabe des Auftraggebers (Download, neuer Anbieter oder neue Bibliothek).
+Stand: 2026-12-21, nach Abnahme P6. Alle Phasen P1 bis P6 sind abgenommen; eine weitere Etappe ist nicht festgelegt. Zusammengestellt aus den Abschlussberichten und Übersichten, dem Pflichtenheft und HANDOVER.
+«Geprüft» heisst: am 2026-12-21 mit einer Suche im Code bestätigt; alle anderen Punkte sind aus den Berichten übernommen. «Freigabe» heisst: braucht vor Beginn eine ausdrückliche Freigabe des Auftraggebers (Download, neuer Anbieter oder neue Bibliothek).
 
-## 1. Phase P5 (Pflichtenheft, MUSS; [Übersicht](p5-uebersicht.md))
+## 1. Teilweise erfüllte Anforderungen (Restumfang aus [P5](p5-abschlussbericht.md) und [P6](p6-abschlussbericht.md))
 
-| ID | Titel | Hinweis |
+| ID | Thema | Offen |
 |---|---|---|
-| VIS-003 | 3D-Szenen und Licht | **Relief und Licht umgesetzt (2026-12-19)**, [Bericht](p5-etappe2-bericht.md); offen: Satellitentextur, Atmosphäre, Kamerafahrten und Wege, Gelände-LOD, Hindernisse in 3D |
-| VIS-005 | Foto-Overlay und Kalibrierung | **Etappe 1 umgesetzt (2026-12-19)**, [Bericht](p5-etappe1-bericht.md); offen: Speichern im Projekt, Ausrichtung in die Planung übernehmen |
-| VIS-006 | Mobile AR | **mit P6 abgenommen (2026-12-21), Restumfang im Bericht** ([Abschlussbericht](p6-abschlussbericht.md)), [Übersicht](p6-uebersicht.md), [ADR-0043](adr/0043-mobile-ar-android.md); native Android-App |
-| SRCH-005 | Natürlichsprachliche Planung | **Wunsch → Suchfilter mit lokalem Modell umgesetzt**, [Bericht 7](p5-etappe7-bericht.md); KI liefert keine Ephemeriden; offen: Online-Anbieter |
-| SEC-002 | Plugins | **Katalog und Wetter umgesetzt, in Himmelssuche und Wetterbereich eingebunden (2026-12-19)**, [Bericht 3](p5-etappe3-bericht.md), [Bericht 4](p5-etappe4-bericht.md); Karten- und Rechner-Provider umgesetzt ([Bericht 6](p5-etappe6-bericht.md)); offen: Signatur/Vertrieb |
-| AI-001 | Hybrid-KI | lokaler Teil (Intent-Parsing) umgesetzt; offen: Erklärungen, Online-Modelle mit Kosten- und Datenschutzkontrolle (Schlüsselablage aus P4 vorhanden) |
+| VIS-003 | 3D-Szenen und Licht | Satellitentextur (Freigabe), Atmosphäre, Kamerafahrten und Wege, Gelände-LOD, Hindernisse in 3D |
+| VIS-005 | Foto-Overlay und Kalibrierung | Speichern im Projekt, Ausrichtung in die Planung übernehmen (geprüft: es gibt nur Laden und Kalibrieren) |
+| VIS-006 | Mobile AR (Android) | iOS (braucht einen Mac); Genauigkeit am Gerät vermessen; Linsenverzeichnung; Gebäude und Bäume als Verdeckung; Verwaltung der geladenen Kacheln; Projekte und Standorte vom Desktop; automatische Tests der Android-Oberfläche |
+| SRCH-005, AI-001 | KI-Planung | Online-Anbieter mit Kosten- und Datenschutzkontrolle (Freigabe), Erklärung der Ergebnisse |
+| SEC-002 | Plugins | Signatur und Vertrieb (geprüft: keine Signaturprüfung vorhanden) |
 
-Exit-Kriterium P5: plattformspezifische Abnahme und Sicherheitsprüfung.
-
-## 2. Plattformen
+## 2. Auslieferung und Plattformen
 
 | Punkt | Stand | Hinweis |
 |---|---|---|
-| macOS, Android, iOS (NFR-01) | nur Windows gebaut und getestet | Plattform-Spikes in P0 bewusst ausgelassen (K-3); Plattformmatrix pro Release fehlt |
+| Windows-Installationspaket (NSIS) | nicht gebaut; eingestellt in `tauri.conf.json` | Tauri lädt dafür das NSIS-Werkzeug (Freigabe) |
+| Signierte Android-App | nur Debug-APK | Signaturschlüssel und Verteilweg entscheiden |
+| macOS, iOS (NFR-01) | nicht gebaut, nicht geprüft | Mac nötig; Plattformmatrix pro Release fehlt |
+| Android (Desktop-Funktionsumfang) | nur die AR-App aus P6 | |
 | Schlüsselablage | nur Windows (Anmeldeinformationsverwaltung) | je Plattform ein eigener Zugang nötig |
 | Benachrichtigungen | nur in der App und über den Kalender | Windows-Infocenter nicht angebunden |
 
@@ -44,12 +44,13 @@ Exit-Kriterium P5: plattformspezifische Abnahme und Sicherheitsprüfung.
 
 | Punkt | Herkunft | Hinweis |
 |---|---|---|
-| GPS | GEO-002 (P2) | «später (mit Mobile)» |
-| Sichtkegel und Kartenrotation, zweite Karte als eigenes Fenster | GEO-004 / UX (P2) | nur vorgemerkt |
-| Favoriten, Linien/Polygone, Notizen, Suchhistorie | GEO-002 (P1/P2) | in P2 Etappe 5 nicht umgesetzt |
+| GPS auf dem Desktop | GEO-002 (P2) | auf Android mit P6 vorhanden |
+| Sichtkegel und Kartenrotation | GEO-004 / UX (P2) | nur vorgemerkt |
+| Favoriten und Notizen für Orte, Linien/Polygone zeichnen | GEO-002 (P1/P2) | je Projekt gibt es Favorit, Tags und Notizen (geprüft) |
+| Suchhistorie | GEO-002 | geprüft: nicht vorhanden |
 | Kalender und Vergleich im Ranking | SRCH-003 (P2) | Rangliste und Karte vorhanden |
 | Erreichbarkeit als Suchbedingung | SRCH-002 (P2) | laut P2-Übersicht teilweise offen |
-| «Objekt folgen» im Sucher | AST-005 (P3) | |
+| «Objekt folgen» im Sucher | AST-005 (P3) | geprüft: nicht vorhanden |
 | Echte Nebelumrisse; Deep-Sky-Objekt im Projekt speichern | AST-006 (P3) | heute Ellipse |
 | Profil-Sync (Profile und Vorlagen zwischen Geräten) | PRJ-003 (P4) | heute nur Projekte, Sync auf Knopfdruck, unverschlüsselt |
 | Satellitenblitze/-züge, Kometen mit Störungsrechnung und Schweiflänge, Mondrand nicht kugelförmig | AST-007 (P4) | Genauigkeit der Quellen |
@@ -61,12 +62,16 @@ Exit-Kriterium P5: plattformspezifische Abnahme und Sicherheitsprüfung.
 
 | Punkt | Herkunft | Hinweis |
 |---|---|---|
-| Schwellen der fotografischen Chancen, Höhenwind, Transparenz mit eigenen Beobachtungen kalibrieren | MET-002/003 (P4) | heute Annahmen |
-| LV95 gegen amtliche Kontrollpunkte (mm-Niveau) | HANDOVER | bisher ≈ 1 m gegen Näherungsformeln |
-| `cargo audit` und Secret-Scanning in `npm run verify` | HANDOVER, NFR-07 | fehlen noch |
-| Zeitplan für die Datensicherung (FreeFileSync) | HANDOVER | läuft nur von Hand |
-| Eigener Abschlussbericht P2 | – | nur Etappenberichte vorhanden |
+| Secret-Scanning in `npm run verify` | HANDOVER, NFR-07 | geprüft: fehlt |
+| `cargo audit` in `npm run verify` | HANDOVER, NFR-07 | einmal am 2026-12-19 ausgeführt (0 Schwachstellen), läuft nicht automatisch; `chrono` und `chrono-tz` gelten als nicht gepflegt |
+| Performance: schwächere Grafik, Mehrmonitor-Last, Karte mit Linien und Flächen | P5-Messreihe | Suchkern, 3D, Karte und App-Start sind gemessen |
 | Neue Modelle und Kataloge: Gate-Prüfung vor dem Fixieren der Performancebudgets | NFR-03 | Benchmark vor Fixierung |
+| Schwellen der fotografischen Chancen, Höhenwind, Transparenz mit eigenen Beobachtungen kalibrieren | MET-002/003 (P4) | heute Annahmen |
+| Schwellen des Vertrauensindikators (Mobile) am Gerät prüfen | VIS-006 (P6) | heute gesetzt, nicht gemessen |
+| LV95 gegen amtliche Kontrollpunkte (mm-Niveau) | HANDOVER | bisher ≈ 1 m gegen Näherungsformeln |
+| Schaltsekundentabelle erneuern | Kern | gültig bis 2027-06-28 (geprüft) |
+| Zeitplan für die Datensicherung (FreeFileSync) | HANDOVER | läuft nur von Hand |
+| Eigener Abschlussbericht P2 | – | nur Etappenberichte vorhanden (geprüft) |
 
 ## 6. Bewusst belassen (kein Backlog)
 
