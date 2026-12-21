@@ -49,6 +49,7 @@ export type PaneAction =
   | { type: "setUtc"; utc: string }
   | { type: "step"; step: Step; dir: 1 | -1 }
   | { type: "mapConsent" }
+  | { type: "mapAerial"; on: boolean }
   | { type: "mapBounds"; bounds: BBox }
   | { type: "mapLayers"; layers: Record<LayerId, boolean> }
   | { type: "mapView"; view: MapViewState }
@@ -96,6 +97,7 @@ export function PaneApp({ kind }: { kind: PaneKind }) {
           state={state as PaneStates["map"]}
           actions={{
             onConsent: () => act({ type: "mapConsent" }),
+            onAerial: (on) => act({ type: "mapAerial", on }),
             onBounds: (bounds) => act({ type: "mapBounds", bounds }),
             onLayersChange: (layers) => act({ type: "mapLayers", layers }),
             onViewChange: (view) => act({ type: "mapView", view }),

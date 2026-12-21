@@ -13,6 +13,9 @@ export interface MapAreaState {
   basemapMode: BasemapMode;
   /** Zustimmung zur Online-Karte. */
   consent: boolean;
+  /** Luftbild eingeschaltet bzw. zugestimmt (eigener Anbieter swisstopo). */
+  aerial: boolean;
+  aerialConsent: boolean;
   basemap: Pick<OfflineStatus, "basemapBounds" | "basemapMaxZoom" | "glyphs"> | null;
   search: SearchOverlay;
   observers: MapMarker[];
@@ -32,6 +35,8 @@ export interface MapAreaState {
 /** Bedienungen der Karte. */
 export interface MapAreaActions {
   onConsent: () => void;
+  /** Einschalten gilt zugleich als Zustimmung. */
+  onAerial: (on: boolean) => void;
   onBounds: (b: BBox) => void;
   onLayersChange: (layers: Record<LayerId, boolean>) => void;
   onViewChange: (view: MapViewState) => void;
@@ -53,6 +58,8 @@ export function MapArea({ state: st, actions }: { state: MapAreaState; actions: 
               ? "Grundkarte: OpenStreetMap über OpenFreeMap, online (Quellenangabe unten rechts)."
               : "Grundkarte: Offline-Paket (OpenStreetMap über Protomaps), ohne Netz. Ausserhalb der Pakete bleibt sie leer."
           }
+          aerial={online ? { on: st.aerial, consent: st.aerialConsent } : null}
+          onAerial={actions.onAerial}
           localTiles={tileBase()}
           onBounds={actions.onBounds}
           search={st.search}

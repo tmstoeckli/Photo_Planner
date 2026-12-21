@@ -300,6 +300,26 @@
       "notes": "Lizenz vom Auftraggeber am 2026-12-15 bestätigt (Gate D, P1-Abschluss). Öffentliche Instanz kostenlos, ohne Schlüssel und ohne Abrufgrenze; kommerzielle Nutzung erlaubt. Ohne Gewähr und ohne SLA, kann jederzeit eingestellt werden. Offline nur eingeschränkt: vom Nutzer ausgelöste Downloads ≤ 3 000 Kacheln bzw. 50 MB, ≤ 4 parallele Anfragen, eigener User-Agent (daher hier 'no' bis zur Umsetzung in P2). Aufruf nur nach Zustimmung (SEC-001)."
     },
     {
+      "id": "swisstopo-wmts",
+      "name": "swisstopo WMTS – Luftbild SWISSIMAGE (ch.swisstopo.swissimage)",
+      "kind": "service",
+      "origin": "swisstopo (wmts.geo.admin.ch)",
+      "version": "laufend (online)",
+      "licence": "swisstopo freie Geodaten und Geodienste, Fair Use (https://www.geo.admin.ch/en/general-terms-of-use-fsdi)",
+      "attribution": "© swisstopo (Seeflächen ab 2018: «Includes material © Planet»)",
+      "offlineCaching": "no",
+      "redistribution": "no",
+      "commercialUse": "yes",
+      "status": "cleared",
+      "bundledInRelease": false,
+      "usedIn": [
+        "apps/desktop/src/aerial.ts",
+        "apps/desktop/src-tauri/tauri.conf.json",
+        "crates/offline/src/providers.rs"
+      ],
+      "notes": "Zugriff vom Auftraggeber am 2026-12-21 freigegeben (P7 Etappe D2, ADR-0045). Aufruf nur nach Zustimmung (SEC-001), keine Speicherung der Kacheln. Ohne Gewähr, Bedingungen jederzeit änderbar."
+    },
+    {
       "id": "nga-egm2008",
       "name": "Geoidmodell EGM2008 (NGA), Gitter 2,5′ über PROJ-CDN",
       "kind": "data",

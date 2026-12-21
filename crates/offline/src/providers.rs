@@ -169,6 +169,18 @@ pub const CATALOG: &[Provider] = &[
         needs_key: false,
         default_quota: None,
     },
+    Provider {
+        id: "swisstopo-wmts",
+        label: "swisstopo – Luftbild Schweiz",
+        hosts: &["wmts.geo.admin.ch"],
+        purpose: "Luftbild in der Online-Karte anzeigen (nur mit Zustimmung)",
+        cost: "kostenlos (Fair Use)",
+        location: "Kartenausschnitt",
+        fallback: "Online-Karte ohne Luftbild.",
+        counted: false,
+        needs_key: false,
+        default_quota: None,
+    },
 ];
 
 /// Dienst eines Servers.

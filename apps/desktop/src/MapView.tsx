@@ -15,6 +15,7 @@
  * Punkt, Sichtlinien und Richtungen von Sonne/Mond, beim Loslassen meldet `onMove` die neue Lage.
  */
 import { useEffect, useRef, useState } from "react";
+import { AERIAL_SOURCE, coveringLayers } from "./aerial.ts";
 import { same, withDrag, type DragState } from "./mapDrag.ts";
 import {
   Map as MapLibreMap,
@@ -83,6 +84,9 @@ export interface SearchOverlay {
 export interface Props {
   /** Kartenstil: URL (online) oder Stilobjekt (offline). */
   mapStyle: string | StyleSpecification;
+  /** Luftbild über der Grundkarte; `null` = nicht angeboten (Offline-Grundkarte). */
+  aerial: { on: boolean; consent: boolean } | null;
+  onAerial: (on: boolean) => void;
   /** Hinweis zur Grundkarte in der Legende. */
   basemapNote: string;
   /** Basis-URL des lokalen Kachelprotokolls (Schummerung, Höhenlinien). */
@@ -277,6 +281,9 @@ export function MapView(props: Props) {
   const container = useRef<HTMLDivElement>(null);
   const map = useRef<MapLibreMap | null>(null);
   const [ready, setReady] = useState(false);
+  const [askAerial, setAskAerial] = useState(false);
+  // Ebenen der Grundkarte, die das Luftbild verdecken würden.
+  const covering = useRef<string[]>([]);
   const latest = useRef(props);
   latest.current = props;
   const drag = useRef<DragState | null>(null);
@@ -325,6 +332,8 @@ export function MapView(props: Props) {
       // Schummerung und Höhenlinien aus dem lokalen Höhenmodell, unter den Beschriftungen der Grundkarte.
       const firstSymbol = m.getStyle().layers.find((l) => l.type === "symbol")?.id;
       const base = latest.current.localTiles;
+      // Nur was der Stil selbst zeigt, darf später wieder eingeblendet werden.
+      covering.current = coveringLayers(m.getStyle().layers, firstSymbol).filter((id) => m.getLayoutProperty(id, "visibility") !== "none");
       m.addSource("pp-relief", { type: "raster", tiles: [`${base}/relief/{z}/{x}/{y}.png`], tileSize: 256, minzoom: 8, maxzoom: 14 });
       m.addSource("pp-contours", { type: "raster", tiles: [`${base}/contours/{z}/{x}/{y}.png`], tileSize: 256, minzoom: 11, maxzoom: 15 });
       m.addLayer({ id: "pp-relief", type: "raster", source: "pp-relief", minzoom: 8, paint: { "raster-opacity": 0.9 } }, firstSymbol);
@@ -553,9 +562,23 @@ export function MapView(props: Props) {
     (m.getSource("plan") as GeoJSONSource | undefined)?.setData(overlay(withDrag(props, drag.current)));
   });
 
+  const aerialOn = props.aerial?.on === true && props.aerial.consent;
   useEffect(() => {
-    if (map.current && ready) applyLayers(map.current, props.layers);
-  }, [props.layers, ready]);
+    const m = map.current;
+    if (!m || !ready) return;
+    // Die Quelle entsteht erst beim Einschalten: ohne Zustimmung gibt es keine Anfrage.
+    if (aerialOn && !m.getSource("pp-aerial")) {
+      m.addSource("pp-aerial", AERIAL_SOURCE);
+      m.addLayer({ id: "pp-aerial", type: "raster", source: "pp-aerial" }, "pp-relief");
+    } else if (!aerialOn && m.getSource("pp-aerial")) {
+      m.removeLayer("pp-aerial");
+      m.removeSource("pp-aerial");
+    }
+    // Erst alles herstellen, dann die Ebenenwahl anwenden, zuletzt unter dem Luftbild Verdecktes ausblenden.
+    for (const id of covering.current) m.setLayoutProperty(id, "visibility", "visible");
+    applyLayers(m, props.layers);
+    if (aerialOn) for (const id of covering.current) m.setLayoutProperty(id, "visibility", "none");
+  }, [aerialOn, props.layers, ready]);
 
   useEffect(() => {
     const v = props.restore.view;
@@ -579,6 +602,34 @@ export function MapView(props: Props) {
             {LAYERS[id].label}
           </label>
         ))}
+        {props.aerial && (
+          <>
+            <label className="check">
+              <input
+                type="checkbox"
+                checked={aerialOn}
+                onChange={(e) => {
+                  if (e.target.checked && !props.aerial?.consent) setAskAerial(true);
+                  else {
+                    setAskAerial(false);
+                    props.onAerial(e.target.checked);
+                  }
+                }}
+              />
+              Luftbild Schweiz (swisstopo, online)
+            </label>
+            {askAerial && !props.aerial.consent && (
+              <p className="muted">
+                Das Luftbild lädt Kacheln von <strong>swisstopo</strong> (wmts.geo.admin.ch). Der Anbieter sieht dabei, welchen Ausschnitt du
+                anschaust.{" "}
+                <button type="button" onClick={() => props.onAerial(true)}>
+                  Luftbild aktivieren
+                </button>
+              </p>
+            )}
+            {aerialOn && <p className="muted">Luftbild: SWISSIMAGE © swisstopo; bei Seen teils «Includes material © Planet». Es verdeckt Flächen und Wege der Grundkarte.</p>}
+          </>
+        )}
         <ul>
           {LEGEND.filter((l) => l.text !== "Objekte aus Plugins" || (props.pluginFeatures ?? []).some((o) => o.features.length > 0)).map((l) => (
             <li key={l.text}>

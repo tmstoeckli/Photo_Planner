@@ -201,6 +201,7 @@ fn the_user_interface_makes_no_requests_of_its_own() {
 fn the_only_web_addresses_in_the_user_interface_are_the_known_ones() {
     let allowed_hosts: BTreeSet<&str> = [
         "tiles.openfreemap.org", // Online-Karte, erst nach Zustimmung (K-11)
+        "wmts.geo.admin.ch",     // Luftbild swisstopo, erst nach Zustimmung (ADR-0045)
         "www.openstreetmap.org", // Namensnennung (Link)
         "protomaps.com",         // Namensnennung (Link)
         "pptiles.localhost",     // eigenes Kartenprotokoll
@@ -254,6 +255,7 @@ fn the_content_security_policy_allows_only_the_known_sources() {
             "ipc:",
             "http://ipc.localhost",
             "https://tiles.openfreemap.org",
+            "https://wmts.geo.admin.ch",
             "http://pptiles.localhost",
             "pptiles://localhost"
         ])
@@ -265,6 +267,7 @@ fn the_content_security_policy_allows_only_the_known_sources() {
             "data:",
             "blob:",
             "https://tiles.openfreemap.org",
+            "https://wmts.geo.admin.ch",
             "http://pptiles.localhost",
             "pptiles://localhost"
         ])

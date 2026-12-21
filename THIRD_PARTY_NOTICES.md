@@ -19,6 +19,7 @@ Die Desktop-Shell verwendet **Tauri 2** (Apache-2.0 oder MIT) und **React** (MIT
 
 Die Karte verwendet **MapLibre GL JS** (BSD-3-Clause) und Vektorkacheln von **OpenFreeMap**
 (© OpenMapTiles, Daten © OpenStreetMap-Mitwirkende, ODbL). Die Namensnennung erscheint in der Karte.
+Das wahlweise Luftbild ist **SWISSIMAGE** von swisstopo (© swisstopo; bei Seeflächen teils «Includes material © Planet»).
 Höhenkacheln von **Copernicus DEM** importiert der Benutzer selbst; sie werden nicht mitgeliefert.
 GeoTIFF-Dateien liest die Bibliothek `tiff` (MIT).
 
