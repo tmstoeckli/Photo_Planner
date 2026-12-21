@@ -17,6 +17,7 @@ import {
   type SearchJob,
   type Session,
   type Target,
+  type PhotoOverlay,
 } from "@photoplanner/contracts";
 import { defaultPhotoCalc } from "./photoCalc.ts";
 
@@ -75,6 +76,8 @@ export interface PlanState {
   otherRigs: CameraRig[];
   /** Einstellungen der Fotorechner (CAL-001…005). */
   photoCalc: PhotoCalcSettings;
+  /** Foto-Overlay (VIS-005): Foto-Verweis und Eingaben der Kalibrierung. */
+  photoOverlay: PhotoOverlay | null;
   /** Kopien der Profile, die im Projekt verwendet werden (CAM-001); ergänzt die Bibliothek. */
   equipment: EquipmentProfile[];
   scenarioId: string;
@@ -133,6 +136,7 @@ export function newPlan(): PlanState {
     rig: defaultRig(),
     otherRigs: [],
     photoCalc: defaultPhotoCalc(),
+    photoOverlay: null,
     equipment: [],
     scenarioId: crypto.randomUUID(),
     utc: now,
@@ -283,6 +287,7 @@ export function buildProject(plan: PlanState): Project {
     view,
     ...(equipment.length > 0 ? { equipment } : {}),
     photoCalc: plan.photoCalc,
+    ...(plan.photoOverlay ? { photoOverlay: plan.photoOverlay } : {}),
     ...(plan.folder ? { folder: plan.folder } : {}),
     ...(plan.category ? { category: plan.category } : {}),
     ...(plan.favorite ? { favorite: true } : {}),
@@ -384,6 +389,7 @@ export function fromProjectJson(json: string): PlanState {
     rig,
     otherRigs: p.cameraRigs.filter((r) => r.id !== rig.id),
     photoCalc: p.photoCalc ?? defaultPhotoCalc(),
+    photoOverlay: p.photoOverlay ?? null,
     equipment: p.equipment ?? [],
     scenarioId: scenario?.id ?? crypto.randomUUID(),
     utc: scenario?.timeWindow.startUtc ?? nowUtc(),

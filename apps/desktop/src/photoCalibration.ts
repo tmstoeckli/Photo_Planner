@@ -3,11 +3,41 @@
  * Umrechnung der Mausposition in Bildpixel, Prüfung der Eingaben, Kamerasatz für die Überlagerung und der
  * Berichtstext.
  */
-import type { CameraRig } from "@photoplanner/contracts";
+import type { CameraRig, PhotoOverlay } from "@photoplanner/contracts";
 import type { CalibrationLandmarkInput, CalibrationReport } from "./api.ts";
 
 /** Mindestzahl Landmarken. */
 export const MIN_LANDMARKS = 3;
+
+/** Höchste Zahl Landmarken (wie im Kern und im Projektvertrag). */
+export const MAX_LANDMARKS = 40;
+
+/** Eingaben des Panels als speicherbares Foto-Overlay; Längen werden auf die Grenzen des Vertrags gekürzt. */
+export function toOverlay(
+  photo: { fileName: string; path: string; widthPx: number; heightPx: number },
+  focal: string,
+  fitFocalLength: boolean,
+  landmarks: LandmarkDraft[],
+): PhotoOverlay {
+  const f = parseNumber(focal);
+  return {
+    fileName: photo.fileName.slice(0, 260) || "Foto",
+    path: photo.path,
+    widthPx: photo.widthPx,
+    heightPx: photo.heightPx,
+    focalLengthMm: f !== null && f > 0 && f <= 5000 ? f : null,
+    fitFocalLength,
+    landmarks: landmarks.slice(0, MAX_LANDMARKS).map((l) => ({
+      id: l.id,
+      label: l.label.slice(0, 200),
+      uPx: l.uPx,
+      vPx: l.vPx,
+      latitude: l.latitude.slice(0, 40),
+      longitude: l.longitude.slice(0, 40),
+      height: l.height.slice(0, 40),
+    })),
+  };
+}
 
 /** Landmarke im Bearbeitungszustand (Texte der Eingabefelder). */
 export interface LandmarkDraft {

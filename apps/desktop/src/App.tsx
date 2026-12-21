@@ -234,6 +234,8 @@ export function App() {
   const [wideRes, setWideRes] = useState<WideScene | null>(null);
   const [pickMode, setPickMode] = useState<PickMode>("observer");
   const [restore, setRestore] = useState({ key: 0, view: plan.map });
+  /** Zählt geöffnete Projekte, damit das Foto-Overlay auch beim erneuten Öffnen neu übernommen wird. */
+  const [openCount, setOpenCount] = useState(0);
   // Linien und Flächen (GEO-002): Entwurf; während des Zeichnens gehen Kartenklicks in den Entwurf.
   const [shapes, setShapes] = useState<Shape[]>([]);
   const [shapeDraft, setShapeDraft] = useState<Shape | null>(null);
@@ -1094,6 +1096,7 @@ export function App() {
       if (!doc) return;
       const p = fromProjectJson(doc);
       setPlan(p);
+      setOpenCount((n) => n + 1);
       setFolderText(p.folder ?? "");
       setTagsText(p.tags.join(", "));
       setSunLevelsText(levelsText(p.sunLevels));
@@ -1441,6 +1444,8 @@ export function App() {
       targets: plan.targets.map((t) => ({ id: t.id, label: t.label, latitudeDeg: t.latitudeDeg, longitudeDeg: t.longitudeDeg, groundM: t.groundM })),
       utc: plan.utc,
       timeZone: DISPLAY_TIME_ZONE,
+      saved: plan.photoOverlay,
+      projectKey: `${plan.projectId}:${openCount}`,
     },
     map: mapState,
     weather: {
@@ -1487,6 +1492,8 @@ export function App() {
         return mapActions.onBounds(a.bounds);
       case "mapLayers":
         return mapActions.onLayersChange(a.layers);
+      case "photoOverlay":
+        return setPlan((cur) => ({ ...cur, photoOverlay: a.overlay }));
       case "mapView":
         return mapActions.onViewChange(a.view);
       case "mapPick":
@@ -2675,6 +2682,9 @@ export function App() {
                   }))}
                   utc={plan.utc}
                   timeZone={DISPLAY_TIME_ZONE}
+                  saved={plan.photoOverlay}
+                  projectKey={`${plan.projectId}:${openCount}`}
+                  onSave={(photoOverlay) => setPlan((cur) => ({ ...cur, photoOverlay }))}
                 />
               )}
             </section>

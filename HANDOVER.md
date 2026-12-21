@@ -237,7 +237,7 @@ Copernicus-Testkacheln liegen lokal in `data/dem/` (git-ignoriert).
    `Leap_Second.dat` kann zur Laufzeit übernommen werden.
 4. Refraktion (TER-005) und eigene Sonnenhöhen im Projekt: P2 Etappe 1 umgesetzt. Geoidgitter: Entscheid «später» (mit Etappe 4).
 5. LV95 gegen amtliche Kontrollpunkte (mm-Niveau) prüfen; bisher nur gegen Näherungsformeln (≈ 1 m).
-6. `npm run verify`: Secret-Scanning und Rust-Abhängigkeitsprüfung (`cargo audit`) fehlen noch.
+6. `npm run verify`: Secret-Scanning und `cargo audit` sind seit 2026-12-21 enthalten (8 Schritte).
 7. Datensicherung: FreeFileSync-Job nach `F:\Backup\PhotoPlanner` eingerichtet und am 2026-12-14 erfolgreich gelaufen
    (siehe README, Abschnitt Datensicherung). Startet bisher nur von Hand; kein Zeitplan.
 8. **P2-Backlog aus dem P1-Abschluss:** Topo-/Satelliten-/Reliefkarte, Orts-/Gipfelsuche, GPS, Favoriten, Höhenlinien/Schummerung,
@@ -278,6 +278,7 @@ Copernicus-Testkacheln liegen lokal in `data/dem/` (git-ignoriert).
   **Etappe 5 umgesetzt (Nachkalibrierung, Vertrauensindikator, Fallback; 2026-12-21), Handtest bestanden, P6 abgenommen:** [docs/p6-abschlussbericht.md](docs/p6-abschlussbericht.md).
 
 - **P7 begonnen (Bedienung/Planung, dann Daten/Karten; 2026-12-21):** [docs/p7-uebersicht.md](docs/p7-uebersicht.md). **Etappe C1 (Orte merken, GEO-002, Datenbankversion 7) abgenommen:** [docs/p7-etappe-c1-bericht.md](docs/p7-etappe-c1-bericht.md). **Etappe C2 (Linien und Flächen, Datenbankversion 8) abgenommen:** [docs/p7-etappe-c2-bericht.md](docs/p7-etappe-c2-bericht.md). **Etappe C3 («Objekt folgen» im Sucher) abgenommen:** [docs/p7-etappe-c3-bericht.md](docs/p7-etappe-c3-bericht.md). **Etappe C4 (Profil-Sync) abgenommen, Block C abgeschlossen:** [docs/p7-etappe-c4-bericht.md](docs/p7-etappe-c4-bericht.md); Nachtrag in ADR-0036. **Etappe D1 (Geoidgitter EGM2008, ADR-0044) abgenommen:** [docs/p7-etappe-d1-bericht.md](docs/p7-etappe-d1-bericht.md). **Etappe D2, Luftbild Schweiz online (ADR-0045) abgenommen:** [docs/p7-etappe-d2-bericht.md](docs/p7-etappe-d2-bericht.md); swisstopo-Höhenmodell und -Gebäude sind offen. **Etappe D3, NASA-Nachtlichter online (ADR-0046) abgenommen:** [docs/p7-etappe-d3-bericht.md](docs/p7-etappe-d3-bericht.md); eine Ebene aus dem Falchi-Atlas ist offen. **Etappe D4, Schutzgebiete Schweiz online (ADR-0047) abgenommen:** [docs/p7-etappe-d4-bericht.md](docs/p7-etappe-d4-bericht.md). **D5 (Gaia-Auszug) ist zurückgestellt; Block D und damit die P7-Etappen sind durch.** Offen bleiben im Backlog swisstopo-Höhenmodell und -Gebäude sowie die Kartenebene aus dem Falchi-Atlas, je Etappe mit Freigabe für Quelle, Lizenz und Grösse.
+- **Nach P7 (2026-12-21):** Suche nach Zugangsdaten und `cargo audit` in `npm run verify`; Foto-Overlay wird im Projekt gespeichert (ADR-0048), abgenommen: [docs/p8-pruefungen-overlay-bericht.md](docs/p8-pruefungen-overlay-bericht.md).
 
 ## Einstieg
 - Überblick: [README.md](README.md) · Entscheidungen: [docs/adr](docs/adr/README.md)

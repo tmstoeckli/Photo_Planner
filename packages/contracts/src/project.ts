@@ -35,6 +35,32 @@ export const ProjectView = z.strictObject({
 });
 export type ProjectView = z.infer<typeof ProjectView>;
 
+/**
+ * Foto-Overlay (VIS-005, ADR-0048, optional): Verweis auf das Foto und die Eingaben der Kalibrierung. Das Foto selbst
+ * wird nicht gespeichert; das Ergebnis wird beim Öffnen neu gerechnet.
+ */
+export const PhotoOverlayLandmark = z.strictObject({
+  id: z.string().min(1).max(64),
+  label: z.string().max(200),
+  /** Lage im Foto [px] ab dem linken bzw. oberen Rand. */
+  uPx: z.number(),
+  vPx: z.number(),
+  /** Eingabetexte; leer = noch nicht gesetzt bzw. Höhe aus dem Gelände. */
+  latitude: z.string().max(40),
+  longitude: z.string().max(40),
+  height: z.string().max(40),
+});
+export const PhotoOverlay = z.strictObject({
+  fileName: z.string().min(1).max(260),
+  path: z.string().min(1).max(4096),
+  widthPx: z.number().int().min(1),
+  heightPx: z.number().int().min(1),
+  focalLengthMm: z.number().positive().max(5000).nullable(),
+  fitFocalLength: z.boolean(),
+  landmarks: z.array(PhotoOverlayLandmark).max(40),
+});
+export type PhotoOverlay = z.infer<typeof PhotoOverlay>;
+
 export const Project = z
   .strictObject({
     schemaVersion: z.literal(PROJECT_SCHEMA_VERSION),
@@ -63,6 +89,8 @@ export const Project = z
     favorite: z.boolean().optional(),
     /** Fotoeinsätze (PRJ-001, seit P3 Etappe 6, optional). */
     sessions: z.array(Session).max(200).optional(),
+    /** Foto-Overlay und Kalibrierung (VIS-005, optional). */
+    photoOverlay: PhotoOverlay.optional(),
   })
   .superRefine((p, ctx) => {
     const ids = new Set<string>();

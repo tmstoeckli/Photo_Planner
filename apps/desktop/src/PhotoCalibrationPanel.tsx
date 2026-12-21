@@ -4,7 +4,7 @@
  * die Blickrichtung des Fotos und weist die Abweichung jedes Punkts in Pixeln und Grad aus; danach lässt sich der
  * berechnete Geländehorizont samt Sonne und Mond über das Foto legen.
  */
-import type { CameraRig } from "@photoplanner/contracts";
+import type { CameraRig, PhotoOverlay } from "@photoplanner/contracts";
 import { open } from "@tauri-apps/plugin-dialog";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -23,6 +23,7 @@ import { placeSearch, type PlaceHit } from "./places.ts";
 import {
   clientToPixel,
   fixed,
+  MAX_LANDMARKS,
   MIN_LANDMARKS,
   missingForCalibration,
   overlayRig,
@@ -30,6 +31,7 @@ import {
   qualityText,
   reportText,
   toInput,
+  toOverlay,
   type LandmarkDraft,
 } from "./photoCalibration.ts";
 import { Viewfinder } from "./Viewfinder.tsx";
@@ -54,6 +56,11 @@ interface Props {
   /** Zeit der Planung (UTC), wenn das Foto keine Aufnahmezeit hat. */
   utc: string;
   timeZone: string;
+  /** Im Projekt gespeichertes Overlay. */
+  saved: PhotoOverlay | null;
+  /** Wechselt, wenn ein anderes Projekt geladen wird; dann gilt `saved` neu. */
+  projectKey: string;
+  onSave: (overlay: PhotoOverlay | null) => void;
 }
 
 interface Photo {
@@ -76,7 +83,7 @@ function loadImage(url: string): Promise<HTMLImageElement> {
 
 const mimeOf = (path: string) => (/\.png$/i.test(path) ? "image/png" : /\.webp$/i.test(path) ? "image/webp" : "image/jpeg");
 
-export function PhotoCalibrationPanel({ camera, cameraLabel, rig, refraction, targets, utc, timeZone }: Props) {
+export function PhotoCalibrationPanel({ camera, cameraLabel, rig, refraction, targets, utc, timeZone, saved, projectKey, onSave }: Props) {
   const [photo, setPhoto] = useState<Photo | null>(null);
   const [landmarks, setLandmarks] = useState<LandmarkDraft[]>([]);
   const [selected, setSelected] = useState<string | null>(null);
@@ -90,6 +97,12 @@ export function PhotoCalibrationPanel({ camera, cameraLabel, rig, refraction, ta
   const [view, setView] = useState<"markers" | "overlay">("markers");
   const [overlay, setOverlay] = useState<{ scene: Scene; distortionKept: boolean } | null>(null);
   const [copied, setCopied] = useState(false);
+  /** Foto laut Projekt, das sich nicht laden liess. */
+  const [missingFile, setMissingFile] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  // Nach dem Wiederherstellen einmal selbst kalibrieren.
+  const [autoCalibrate, setAutoCalibrate] = useState(false);
+  const loadRun = useRef(0);
   const svgRef = useRef<SVGSVGElement | null>(null);
   const urlRef = useRef<string | null>(null);
   const counter = useRef(0);
@@ -109,32 +122,94 @@ export function PhotoCalibrationPanel({ camera, cameraLabel, rig, refraction, ta
     setCopied(false);
   };
 
-  async function chooseFile() {
+  /** Liest das Foto; `null`, wenn inzwischen ein anderes geladen wird. */
+  async function loadPhoto(path: string): Promise<Photo | null> {
+    const run = ++loadRun.current;
+    const [items, bytes] = await Promise.all([photoRead([path], timeZone), photoImage(path)]);
+    const item = items[0];
+    if (!item?.photo) throw new Error(item?.error ?? "Foto nicht lesbar");
+    const url = URL.createObjectURL(new Blob([bytes], { type: mimeOf(path) }));
+    let img: HTMLImageElement;
+    try {
+      img = await loadImage(url);
+    } catch (e) {
+      URL.revokeObjectURL(url);
+      throw e;
+    }
+    if (run !== loadRun.current) {
+      URL.revokeObjectURL(url);
+      return null;
+    }
+    if (urlRef.current) URL.revokeObjectURL(urlRef.current);
+    urlRef.current = url;
+    return { file: { ...item.photo, path }, url, widthPx: img.naturalWidth, heightPx: img.naturalHeight };
+  }
+
+  function clear() {
+    loadRun.current += 1;
+    setPhoto(null);
+    setLandmarks([]);
+    setSelected(null);
+    setArmed(null);
+    setFocal("");
+    setFitFocal(false);
+    setMissingFile(null);
+    setNotice(null);
+    setError(null);
+    setAutoCalibrate(false);
+    resetResult();
+  }
+
+  async function restore(o: PhotoOverlay) {
+    clear();
+    // Die Eingaben gelten auch dann, wenn die Datei fehlt.
+    setLandmarks(o.landmarks);
+    setFocal(o.focalLengthMm === null ? "" : String(o.focalLengthMm));
+    setFitFocal(o.fitFocalLength);
+    setBusy(true);
+    try {
+      const loaded = await loadPhoto(o.path);
+      if (!loaded) return;
+      setPhoto(loaded);
+      if (loaded.widthPx !== o.widthPx || loaded.heightPx !== o.heightPx)
+        setNotice(`Das Foto ist heute ${loaded.widthPx} × ${loaded.heightPx} px gross, gespeichert waren ${o.widthPx} × ${o.heightPx} px. Lage der Landmarken prüfen.`);
+      else setAutoCalibrate(true);
+    } catch (e) {
+      setMissingFile(o.path);
+      setError(friendlyError(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  // Beim Einblenden und beim Laden eines Projekts das gespeicherte Overlay übernehmen.
+  useEffect(() => {
+    if (saved) void restore(saved);
+    else clear();
+    // Nur beim Projektwechsel; eigene Änderungen kommen nicht als Echo zurück ins Panel.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [projectKey]);
+
+  /** `keep`: die gespeicherten Landmarken gehören zu diesem (verschobenen) Foto. */
+  async function chooseFile(keep = false) {
     const selectedPath = await open({ multiple: false, filters: [{ name: "Foto (JPEG, PNG, WebP)", extensions: EXTENSIONS }] });
     if (typeof selectedPath !== "string") return;
     setBusy(true);
     setError(null);
     try {
-      const [items, bytes] = await Promise.all([photoRead([selectedPath], timeZone), photoImage(selectedPath)]);
-      const item = items[0];
-      if (!item?.photo) throw new Error(item?.error ?? "Foto nicht lesbar");
-      const url = URL.createObjectURL(new Blob([bytes], { type: mimeOf(selectedPath) }));
-      let img: HTMLImageElement;
-      try {
-        img = await loadImage(url);
-      } catch (e) {
-        URL.revokeObjectURL(url);
-        throw e;
-      }
-      if (urlRef.current) URL.revokeObjectURL(urlRef.current);
-      urlRef.current = url;
-      setPhoto({ file: item.photo, url, widthPx: img.naturalWidth, heightPx: img.naturalHeight });
-      setLandmarks([]);
+      const loaded = await loadPhoto(selectedPath);
+      if (!loaded) return;
+      setPhoto(loaded);
+      setMissingFile(null);
+      setNotice(null);
       setSelected(null);
       setArmed(null);
-      const f = item.photo.exif.focalLengthMm;
-      setFocal(f ? String(f) : "");
-      setFitFocal(false);
+      if (!keep) {
+        setLandmarks([]);
+        const f = loaded.file.exif.focalLengthMm;
+        setFocal(f ? String(f) : "");
+        setFitFocal(false);
+      }
       resetResult();
     } catch (e) {
       setError(friendlyError(e));
@@ -142,6 +217,17 @@ export function PhotoCalibrationPanel({ camera, cameraLabel, rig, refraction, ta
       setBusy(false);
     }
   }
+
+  // Jede Änderung in das Projekt übernehmen (gespeichert wird mit «Speichern» des Projekts).
+  useEffect(() => {
+    if (!photo) return;
+    const next = toOverlay({ ...photo.file, widthPx: photo.widthPx, heightPx: photo.heightPx }, focal, fitFocal, landmarks);
+    // Die Bildgrösse allein ist keine Änderung: sonst verschwände der Hinweis auf ein ausgetauschtes Foto.
+    const inputs = (o: PhotoOverlay) => JSON.stringify([o.path, o.focalLengthMm, o.fitFocalLength, o.landmarks]);
+    if (!saved || inputs(next) !== inputs(saved)) onSave(next);
+    // `saved` und `onSave` lösen nichts aus: nur eigene Eingaben werden übernommen.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [photo, focal, fitFocal, landmarks]);
 
   function onPhotoClick(e: React.MouseEvent<SVGSVGElement>) {
     if (!photo || !armed) return;
@@ -197,6 +283,14 @@ export function PhotoCalibrationPanel({ camera, cameraLabel, rig, refraction, ta
       setBusy(false);
     }
   }
+
+  useEffect(() => {
+    if (!autoCalibrate || !photo || !camera) return;
+    setAutoCalibrate(false);
+    if (!missing && !focalInvalid) void calibrate();
+    // Einmal nach dem Wiederherstellen.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoCalibrate, photo, camera]);
 
   // Überlagerung rechnen, sobald sie gewünscht wird.
   const captureUtc = photo?.file.captureUtc ?? null;
@@ -263,6 +357,17 @@ export function PhotoCalibrationPanel({ camera, cameraLabel, rig, refraction, ta
         <button type="button" onClick={() => void chooseFile()} disabled={busy}>
           Foto öffnen …
         </button>
+        {(photo || missingFile) && (
+          <button
+            type="button"
+            onClick={() => {
+              clear();
+              onSave(null);
+            }}
+          >
+            Foto entfernen
+          </button>
+        )}
         {photo && (
           <span className="muted">
             {photo.file.fileName} · {photo.widthPx} × {photo.heightPx} px
@@ -275,6 +380,17 @@ export function PhotoCalibrationPanel({ camera, cameraLabel, rig, refraction, ta
           {error}
         </p>
       )}
+
+      {missingFile && !photo && (
+        <p className="warn">
+          Das im Projekt gespeicherte Foto lässt sich nicht öffnen: {missingFile}. Die {landmarks.length} Landmarken bleiben erhalten.{" "}
+          <button type="button" onClick={() => void chooseFile(true)} disabled={busy}>
+            Datei neu zuordnen …
+          </button>
+        </p>
+      )}
+      {notice && <p className="notice">{notice}</p>}
+      {photo && <p className="muted">Foto-Verweis und Landmarken gehören zum Projekt und werden mit «Speichern» gesichert; das Foto selbst wird nicht kopiert.</p>}
 
       {photo && (
         <>
@@ -371,7 +487,7 @@ export function PhotoCalibrationPanel({ camera, cameraLabel, rig, refraction, ta
 
           <h3>Landmarken ({landmarks.length})</h3>
           <div className="row">
-            <button type="button" onClick={() => setArmed(armed === "new" ? null : "new")} aria-pressed={armed === "new"}>
+            <button type="button" onClick={() => setArmed(armed === "new" ? null : "new")} aria-pressed={armed === "new"} disabled={landmarks.length >= MAX_LANDMARKS}>
               {armed === "new" ? "Abbrechen: jetzt ins Foto klicken …" : "+ Landmarke im Foto setzen"}
             </button>
             <span className="muted">Mindestens {MIN_LANDMARKS}, nicht auf einer Linie, über das Bild verteilt.</span>

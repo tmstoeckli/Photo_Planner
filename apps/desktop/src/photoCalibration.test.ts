@@ -10,9 +10,11 @@ import {
   qualityText,
   reportText,
   toInput,
+  toOverlay,
+  MAX_LANDMARKS,
   type LandmarkDraft,
 } from "./photoCalibration.ts";
-import { defaultRig } from "./project.ts";
+import { defaultRig, fromProjectJson, newPlan, toProjectJson } from "./project.ts";
 
 const draft = (over: Partial<LandmarkDraft> = {}): LandmarkDraft => ({
   id: "a",
@@ -139,5 +141,27 @@ describe("Bericht", () => {
     expect(text).toContain("Hinweis eins");
     expect(text).toContain("Verfahren");
     expect(text).not.toContain("Aufnahmezeit");
+  });
+});
+
+describe("Foto-Overlay im Projekt", () => {
+  const photo = { fileName: "eiger.jpg", path: "C:/Fotos/eiger.jpg", widthPx: 6000, heightPx: 4000 };
+  const landmark = { id: "lm1", label: "x".repeat(300), uPx: 10.5, vPx: 20, latitude: "46.5776", longitude: "8.0053", height: "" };
+
+  it("übernimmt Eingaben, kürzt auf die Grenzen des Vertrags und verwirft eine ungültige Brennweite", () => {
+    const o = toOverlay(photo, "85,5", true, Array.from({ length: 45 }, () => landmark));
+    expect(o.focalLengthMm).toBe(85.5);
+    expect(o.fitFocalLength).toBe(true);
+    expect(o.landmarks).toHaveLength(MAX_LANDMARKS);
+    expect(o.landmarks[0]?.label).toHaveLength(200);
+    expect(toOverlay(photo, "", false, []).focalLengthMm).toBeNull();
+    expect(toOverlay(photo, "-3", false, []).focalLengthMm).toBeNull();
+  });
+
+  it("übersteht Speichern und Öffnen des Projekts", () => {
+    const overlay = toOverlay(photo, "85", false, [{ ...landmark, label: "Eiger" }]);
+    const plan = { ...newPlan(), photoOverlay: overlay };
+    expect(fromProjectJson(toProjectJson(plan)).photoOverlay).toEqual(overlay);
+    expect(fromProjectJson(toProjectJson(newPlan())).photoOverlay).toBeNull();
   });
 });

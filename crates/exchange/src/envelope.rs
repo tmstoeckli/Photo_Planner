@@ -277,12 +277,15 @@ pub fn unwrap(text: &str) -> ExchangeResult<UnwrappedProject> {
     })
 }
 
-/// Pfade der Fotodateien im Projekt (`sessions[].photos[].path`).
+/// Pfade der Fotodateien im Projekt (`sessions[].photos[].path` und `photoOverlay.path`).
 pub fn photo_paths(project_json: &str) -> Vec<String> {
     let Ok(v) = serde_json::from_str::<Value>(project_json) else {
         return Vec::new();
     };
     let mut out = Vec::new();
+    if let Some(path) = v.pointer("/photoOverlay/path").and_then(Value::as_str) {
+        out.push(path.to_string());
+    }
     for s in v.get("sessions").and_then(Value::as_array).into_iter().flatten() {
         for p in s.get("photos").and_then(Value::as_array).into_iter().flatten() {
             if let Some(path) = p.get("path").and_then(Value::as_str) {
@@ -321,6 +324,10 @@ mod tests {
         assert_eq!(a, b);
         assert_eq!(canonical(&a), back.project_json);
         assert_eq!(photo_paths(&back.project_json), vec!["C:\\Fotos\\a.jpg".to_string()]);
+        assert_eq!(
+            photo_paths(r#"{"photoOverlay":{"path":"D:/o.jpg"}}"#),
+            vec!["D:/o.jpg".to_string()]
+        );
     }
 
     #[test]

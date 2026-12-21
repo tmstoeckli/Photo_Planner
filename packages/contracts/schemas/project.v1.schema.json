@@ -3190,6 +3190,102 @@
         ],
         "additionalProperties": false
       }
+    },
+    "photoOverlay": {
+      "type": "object",
+      "properties": {
+        "fileName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 260
+        },
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "widthPx": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "heightPx": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "focalLengthMm": {
+          "anyOf": [
+            {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 5000
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "fitFocalLength": {
+          "type": "boolean"
+        },
+        "landmarks": {
+          "maxItems": 40,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
+              },
+              "label": {
+                "type": "string",
+                "maxLength": 200
+              },
+              "uPx": {
+                "type": "number"
+              },
+              "vPx": {
+                "type": "number"
+              },
+              "latitude": {
+                "type": "string",
+                "maxLength": 40
+              },
+              "longitude": {
+                "type": "string",
+                "maxLength": 40
+              },
+              "height": {
+                "type": "string",
+                "maxLength": 40
+              }
+            },
+            "required": [
+              "id",
+              "label",
+              "uPx",
+              "vPx",
+              "latitude",
+              "longitude",
+              "height"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "fileName",
+        "path",
+        "widthPx",
+        "heightPx",
+        "focalLengthMm",
+        "fitFocalLength",
+        "landmarks"
+      ],
+      "additionalProperties": false
     }
   },
   "required": [

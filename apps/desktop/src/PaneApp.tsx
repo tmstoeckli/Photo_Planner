@@ -2,6 +2,7 @@
  * Gelöstes Fenster (G3): zeigt eine Ansicht mit den Daten aus dem Hauptfenster und meldet Bedienungen zurück.
  * Rechnet nichts selbst.
  */
+import type { PhotoOverlay } from "@photoplanner/contracts";
 import type { OnlineLayerId } from "./onlineLayers.ts";
 import { useEffect, useState } from "react";
 import { HorizonPanorama } from "./HorizonPanorama.tsx";
@@ -34,7 +35,7 @@ export interface PaneStates {
   timeline: Omit<TimelineProps, "onSet" | "onStep"> | null;
   /** 3D-Szene: das Gelände holt das Fenster selbst vom Kern, Sonne, Mond und Blick kommen aus dem Hauptfenster. */
   scene: { camera: GroundPoint | null; refraction: RefractionModel; scene: Scene3DInput | null; hasDem: boolean };
-  photo: PhotoProps;
+  photo: Omit<PhotoProps, "onSave">;
   weather: Omit<WeatherProps, "onPick">;
   map: MapAreaState;
 }
@@ -49,6 +50,7 @@ export type PaneAction =
   | { type: "aim"; az: number }
   | { type: "setUtc"; utc: string }
   | { type: "step"; step: Step; dir: 1 | -1 }
+  | { type: "photoOverlay"; overlay: PhotoOverlay | null }
   | { type: "mapConsent" }
   | { type: "mapOnlineLayer"; id: OnlineLayerId; on: boolean }
   | { type: "mapBounds"; bounds: BBox }
@@ -108,7 +110,9 @@ export function PaneApp({ kind }: { kind: PaneKind }) {
         />
       )}
       {kind === "scene" && <Terrain3DPanel {...(state as PaneStates["scene"])} />}
-      {kind === "photo" && <PhotoCalibrationPanel {...(state as PaneStates["photo"])} />}
+      {kind === "photo" && (
+        <PhotoCalibrationPanel {...(state as PaneStates["photo"])} onSave={(overlay) => act({ type: "photoOverlay", overlay })} />
+      )}
       {kind === "weather" && <WeatherPanel {...(state as PaneStates["weather"])} onPick={(utc) => act({ type: "setUtc", utc })} />}
       {kind === "horizon" &&
         (state ? (

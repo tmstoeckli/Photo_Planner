@@ -25,7 +25,10 @@ const steps = [
   ["Clippy", "cargo clippy --workspace --all-targets --locked -- -D warnings"],
   ["Rust-Tests inkl. Referenzfälle", "cargo test --workspace --locked"],
   ["Typprüfung, Vitest, Schema-Drift, Lizenzregister", "npm run check"],
+  ["Zugangsdaten im Repository", "node scripts/check-secrets.mjs"],
   ["Bekannte Schwachstellen (npm audit)", "npm audit --audit-level=high"],
+  // Braucht `cargo install cargo-audit`; «nicht gepflegt» warnt nur, Schwachstellen brechen ab.
+  ["Bekannte Schwachstellen (cargo audit)", "cargo audit"],
 ].filter(([name]) => !(quick && (name.startsWith("Clippy") || name.startsWith("Oberfläche"))));
 
 const started = Date.now();

@@ -8,7 +8,7 @@ Stand: 2026-12-21, nach Abschluss P7. Alle Phasen P1 bis P7 sind abgenommen; in 
 | ID | Thema | Offen |
 |---|---|---|
 | VIS-003 | 3D-Szenen und Licht | Satellitentextur (Freigabe), Atmosphäre, Kamerafahrten und Wege, Gelände-LOD, Hindernisse in 3D |
-| VIS-005 | Foto-Overlay und Kalibrierung | Speichern im Projekt, Ausrichtung in die Planung übernehmen (geprüft: es gibt nur Laden und Kalibrieren) |
+| VIS-005 | Foto-Overlay und Kalibrierung | Ausrichtung in die Planung übernehmen (Speichern im Projekt ist mit ADR-0048 umgesetzt und abgenommen) |
 | VIS-006 | Mobile AR (Android) | iOS (braucht einen Mac); Genauigkeit am Gerät vermessen; Linsenverzeichnung; Gebäude und Bäume als Verdeckung; Verwaltung der geladenen Kacheln; Projekte und Standorte vom Desktop; automatische Tests der Android-Oberfläche |
 | SRCH-005, AI-001 | KI-Planung | Online-Anbieter mit Kosten- und Datenschutzkontrolle (Freigabe), Erklärung der Ergebnisse |
 | SEC-002 | Plugins | Signatur und Vertrieb (geprüft: keine Signaturprüfung vorhanden) |
@@ -62,8 +62,7 @@ Stand: 2026-12-21, nach Abschluss P7. Alle Phasen P1 bis P7 sind abgenommen; in 
 
 | Punkt | Herkunft | Hinweis |
 |---|---|---|
-| Secret-Scanning in `npm run verify` | HANDOVER, NFR-07 | geprüft: fehlt |
-| `cargo audit` in `npm run verify` | HANDOVER, NFR-07 | einmal am 2026-12-19 ausgeführt (0 Schwachstellen), läuft nicht automatisch; `chrono` und `chrono-tz` gelten als nicht gepflegt |
+| Secret-Scanning: Git-Vorgeschichte; `chrono`/`chrono-tz` ersetzen | NFR-07 | Mustersuche und `cargo audit` laufen in `npm run verify`; die beiden Bibliotheken gelten als nicht gepflegt |
 | Performance: schwächere Grafik, Mehrmonitor-Last, Karte mit Linien und Flächen | P5-Messreihe | Suchkern, 3D, Karte und App-Start sind gemessen |
 | Neue Modelle und Kataloge: Gate-Prüfung vor dem Fixieren der Performancebudgets | NFR-03 | Benchmark vor Fixierung |
 | Schwellen der fotografischen Chancen, Höhenwind, Transparenz mit eigenen Beobachtungen kalibrieren | MET-002/003 (P4) | heute Annahmen |

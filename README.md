@@ -54,7 +54,7 @@ scripts/verify.mjs     Lokale Gesamtprüfung (`npm run verify`, ersetzt die CI �
 npm ci
 ```
 
-Alle Prüfungen am Stück (Oberfläche bauen, Format, Clippy, Rust-Tests, `npm run check`, `npm audit`).
+Alle Prüfungen am Stück (Oberfläche bauen, Format, Clippy, Rust-Tests, `npm run check`, Suche nach Zugangsdaten, `npm audit`, `cargo audit`; Letzteres braucht `cargo install cargo-audit`).
 Entwickelt wird nur lokal; diese Prüfung ersetzt die GitHub-CI und muss vor jedem Commit grün sein (ADR-0012):
 
 ```powershell

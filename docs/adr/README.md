@@ -55,6 +55,7 @@ fachlichen und technischen Freigabe durch den Auftraggeber (Masterprompt §3, Ra
 | [0045](0045-luftbild-swissimage-online.md) | Luftbild Schweiz (SWISSIMAGE) als Online-Ebene mit eigener Zustimmung (GEO-001; P7 Etappe D2) | **Angenommen** (P7 Etappe D2) |
 | [0046](0046-nachtlichter-nasa-gibs.md) | Nachtlichter (NASA GIBS) als Online-Ebene mit eigener Zustimmung (GEO-001; P7 Etappe D3) | **Angenommen** (P7 Etappe D3) |
 | [0047](0047-schutzgebiete-bafu.md) | Schutzgebiete Schweiz (BAFU) als Online-Ebene mit Legende (GEO-001; P7 Etappe D4) | **Angenommen** (P7 Etappe D4) |
+| [0048](0048-foto-overlay-im-projekt.md) | Foto-Overlay im Projekt speichern (VIS-005) | **Angenommen** |
 | ADR-01 (Konzept) | Desktop-/Mobile-Shell (Tauri 2 oder Alternative) | **Entschieden → [ADR-0008](0008-desktop-shell-tauri.md)** (Mobile offen) | Gate A |
 | ADR-02 (Konzept) | Astronomiebibliothek, Ephemeriden, Zeitskalen-Präzision | **Entschieden → [ADR-0007](0007-astronomiebibliothek.md)** | Gate B |
 | ADR-03 (Konzept) | CesiumJS vs. Three.js, Offline-Terrain | **P1: 2D → [ADR-0009](0009-sucher-2d.md)**; 3D offen | vor P5 |
