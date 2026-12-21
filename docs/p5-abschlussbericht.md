@@ -109,4 +109,4 @@ Antworten ausser Bereich, falsche Art, Rechte nur nach Freigabe, Planungswerte n
 
 ## 6. Entscheid des Auftraggebers
 
-Entschieden am 2026-12-20: **(a) P5 ist abgenommen**, mit den Punkten 1 bis 5 aus Abschnitt 5 als dokumentiertem Restumfang (Backlog). **(b)** Die offenen Teile des Performanceprofils (Karte mit Plugin-Objekten, Auftrag über die Oberfläche) sind danach gemessen und in Abschnitt 4 nachgetragen. Mobile AR (Punkt 1) wurde nicht als Phase P6 beschlossen; die Entscheidung dazu bleibt offen.
+Entschieden am 2026-12-20: **(a) P5 ist abgenommen**, mit den Punkten 1 bis 5 aus Abschnitt 5 als dokumentiertem Restumfang (Backlog). **(b)** Die offenen Teile des Performanceprofils (Karte mit Plugin-Objekten, Auftrag über die Oberfläche) sind danach gemessen und in Abschnitt 4 nachgetragen. Mobile AR (Punkt 1) wird als Phase P6 geführt, begonnen am 2026-12-20 ([Übersicht](p6-uebersicht.md)).

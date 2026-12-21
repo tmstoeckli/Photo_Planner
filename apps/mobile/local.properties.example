@@ -1,0 +1,2 @@
+# Kopieren nach local.properties (nicht einchecken) und Pfad anpassen.
+sdk.dir=C\:\\Users\\<Name>\\AppData\\Local\\Android\\Sdk

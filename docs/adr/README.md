@@ -50,13 +50,14 @@ fachlichen und technischen Freigabe durch den Auftraggeber (Masterprompt §3, Ra
 | [0040](0040-weitere-geloeste-fenster.md) | Weitere gelöste Fenster: 3D-Szene, Foto-Overlay, Wetter, Karte (P5 Mehrmonitor); Klarstellung zu den Rechten gelöster Fenster | **Angenommen** (P5 Etappe 5) |
 | [0041](0041-plugins-karte-rechner.md) | Plugins: Karten- und Rechner-Provider; Berechtigung «Planungswerte» nur nach Freigabe (SEC-002, P5 Etappe 6) | **Angenommen** (P5 Etappe 6) |
 | [0042](0042-ki-lokal-wunsch-zu-suchfiltern.md) | KI-Assistent: lokales Modell übersetzt Wünsche in Suchfilter, KI liefert keine Astronomie (SRCH-005, AI-001, ADR-08; P5 Etappe 7) | **Angenommen** (P5 Etappe 7) |
+| [0043](0043-mobile-ar-android.md) | Mobile AR auf Android: native Kotlin-App mit Rust-Kern (VIS-006, Konzept-ADR-07; P6) | **Angenommen** (P6 Etappe 1) |
 | ADR-01 (Konzept) | Desktop-/Mobile-Shell (Tauri 2 oder Alternative) | **Entschieden → [ADR-0008](0008-desktop-shell-tauri.md)** (Mobile offen) | Gate A |
 | ADR-02 (Konzept) | Astronomiebibliothek, Ephemeriden, Zeitskalen-Präzision | **Entschieden → [ADR-0007](0007-astronomiebibliothek.md)** | Gate B |
 | ADR-03 (Konzept) | CesiumJS vs. Three.js, Offline-Terrain | **P1: 2D → [ADR-0009](0009-sucher-2d.md)**; 3D offen | vor P5 |
 | ADR-04 (Konzept) | DEM-/Kartenanbieter, Caching- und Weitergaberechte | **Anbieter → [ADR-0010](0010-geodaten-osm-copernicus.md)**; Rechte bestätigt 2026-12-15 (siehe Register) | Gate D |
 | ADR-05 (Konzept) | Numerische Toleranzmatrix, Referenzhardware | **Freigegeben 2026-12-15** – [toleranzmatrix.md](../toleranzmatrix.md) | Abnahme P1 |
 | ADR-06 (Konzept) | Sync-Protokoll und Konfliktstrategie | Offen | vor P4 |
-| ADR-07 (Konzept) | Mobile AR-Bridge | Offen | vor P5 |
+| ADR-07 (Konzept) | Mobile AR-Bridge | **Entschieden** → [ADR-0043](0043-mobile-ar-android.md) (native Kotlin-App, Rust-Kern als Bibliothek; P6) | P6 |
 | ADR-08 (Konzept) | Lokales KI-Modell / Online-Provider | **Lokal gewählt** → [ADR-0042](0042-ki-lokal-wunsch-zu-suchfiltern.md); Online-Anbieter offen | vor P5 |
 
 ## ADR-02 Kandidaten (historisch)

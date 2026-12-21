@@ -1,7 +1,7 @@
 [workspace]
 resolver = "2"
 members = [
-    "crates/core", "crates/astro", "crates/geo", "crates/photo", "crates/storage", "crates/viewfinder", "crates/search", "crates/offline", "crates/places", "crates/calc", "crates/sky", "crates/skyquality", "crates/exchange", "crates/keystore", "crates/weather", "crates/plugin", "crates/ai",
+    "crates/core", "crates/astro", "crates/geo", "crates/photo", "crates/storage", "crates/viewfinder", "crates/search", "crates/offline", "crates/places", "crates/calc", "crates/sky", "crates/skyquality", "crates/exchange", "crates/keystore", "crates/weather", "crates/plugin", "crates/ai", "crates/mobile", "crates/mobile-jni",
     "apps/desktop/src-tauri",
 ]
 

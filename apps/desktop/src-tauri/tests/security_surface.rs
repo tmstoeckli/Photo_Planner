@@ -126,6 +126,7 @@ fn the_sandbox_the_plugin_providers_and_the_ai_crate_touch_neither_network_nor_p
         "crates/ai/src/lib.rs",
         "crates/ai/src/intent.rs",
         "crates/ai/src/prompt.rs",
+        "crates/mobile/src/lib.rs",
     ] {
         let src = production(&root().join(f));
         for needle in [
@@ -325,9 +326,10 @@ fn every_crate_inherits_the_unsafe_ban_and_the_ai_commands_check_the_address_fir
         .filter(|p| p.file_name().is_some_and(|n| n == "Cargo.toml"))
     {
         let t = fs::read_to_string(p).unwrap();
-        if rel(p) == "crates/keystore/Cargo.toml" {
-            // Einzige Ausnahme (ADR-0032): vier Systemaufrufe der Windows-Anmeldeinformationsverwaltung; `deny` statt `forbid`.
-            assert!(t.contains("unsafe_code = \"deny\""));
+        if rel(p) == "crates/keystore/Cargo.toml" || rel(p) == "crates/mobile-jni/Cargo.toml" {
+            // Die beiden einzigen Ausnahmen: vier Systemaufrufe der Windows-Anmeldeinformationsverwaltung (ADR-0032)
+            // und das Exportsymbol der JNI-Hülle der Android-App (ADR-0043); `deny` statt `forbid`.
+            assert!(t.contains("unsafe_code = \"deny\""), "{}", rel(p));
         } else {
             assert!(
                 t.contains("[lints]") && t.contains("workspace = true"),
@@ -336,7 +338,7 @@ fn every_crate_inherits_the_unsafe_ban_and_the_ai_commands_check_the_address_fir
             );
         }
     }
-    // `unsafe` steht in genau einer Quelldatei.
+    // `unsafe` steht in genau einer Quelldatei; die JNI-Hülle hat nur das Exportsymbol (siehe unten).
     let with_unsafe: Vec<String> = rust_sources()
         .iter()
         .filter(|p| {
@@ -347,6 +349,33 @@ fn every_crate_inherits_the_unsafe_ban_and_the_ai_commands_check_the_address_fir
         .map(|p| rel(p))
         .collect();
     assert_eq!(with_unsafe, ["crates/keystore/src/lib.rs"]);
+    // Die JNI-Hülle (ADR-0043) öffnet `unsafe_code` genau einmal, für das ungemangelte Symbol der einen nativen Methode,
+    // und in keiner anderen Quelldatei kommt eine solche Öffnung vor.
+    let opened: Vec<(String, usize)> = rust_sources()
+        .iter()
+        .map(|p| {
+            (
+                rel(p),
+                production(p).matches("allow(unsafe_code)").count()
+                    + production(p).matches("unsafe(no_mangle)").count(),
+            )
+        })
+        .filter(|(f, n)| *n > 0 && !f.starts_with("crates/keystore/"))
+        .collect();
+    assert_eq!(opened, [("crates/mobile-jni/src/lib.rs".to_owned(), 2)]);
+    let jni = production(&root().join("crates/mobile-jni/src/lib.rs"));
+    assert_eq!(jni.matches("extern \"system\"").count(), 1, "genau eine native Methode");
+    for needle in [
+        "std::net",
+        "ureq",
+        "std::process",
+        "Command::new",
+        "std::fs",
+        "std::env",
+        "libc::",
+    ] {
+        assert!(!jni.contains(needle), "JNI-Hülle enthält {needle}");
+    }
     let ai = production(&root().join("apps/desktop/src-tauri/src/ai.rs"));
     assert_eq!(
         ai.matches("Endpoint::parse(").count(),

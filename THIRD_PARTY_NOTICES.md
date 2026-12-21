@@ -146,3 +146,10 @@ Die Testreferenzen in `tests/reference/golden/T-03_sun_moon_horizons.json` stamm
 **NASA/JPL Horizons** (Ephemeride DE441). Sie werden nicht mit der Anwendung ausgeliefert.
 
 Die vollständige Liste der Daten und Abhängigkeiten steht in `docs/register/data-sources.json`.
+
+## Android-App (P6 Etappe 1)
+
+Die native Android-App (`apps/mobile`) und ihre Brücke zum Rechenkern verwenden: **jni** 0.22.5 mit `jni-sys`, `jni-sys-macros`, `jni-macros`,
+`simd_cesu8`, `simdutf8`, `windows-link` (je MIT OR Apache-2.0); als Bauwerkzeuge **Gradle** 9.9.4 und das **Android-Gradle-Plugin** 9.5.3 (Apache-2.0)
+sowie das **Android-NDK** r27d (Apache-2.0, die Lizenzen der Werkzeugkette stehen in `NOTICE.toolchain` des NDK; nur zum Bauen, wird nicht ausgeliefert).
+In der App selbst liegen die **Kotlin-Standardbibliothek** 2.2.10 und **JetBrains annotations** 13.0 (Apache-2.0).
