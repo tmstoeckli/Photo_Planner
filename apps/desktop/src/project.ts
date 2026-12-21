@@ -19,6 +19,7 @@ import {
   type Target,
   type PhotoOverlay,
 } from "@photoplanner/contracts";
+import type { SkyHit } from "./api.ts";
 import { defaultPhotoCalc } from "./photoCalc.ts";
 
 export const DISPLAY_TIME_ZONE = "Europe/Zurich";
@@ -89,6 +90,8 @@ export interface PlanState {
   refraction: RefractionModel;
   /** Eigene Sonnenhöhen [°] (AST-002), aufsteigend. */
   sunLevels: number[];
+  /** Gewähltes Himmelsobjekt (AST-006) der aktiven Variante; `null` = keines. */
+  skyTarget: SkyHit | null;
   /** Suchauftrag der Rückwärtssuche (SRCH-001, seit P2 Etappe 3); `null` = keiner. */
   searchJob: SearchJob | null;
   /** Projektorganisation (PRJ-001, seit P3 Etappe 6): Ordner, Kategorie, Favorit, Tags, Notizen. */
@@ -145,6 +148,7 @@ export function newPlan(): PlanState {
     layers: defaultLayers(),
     refraction: { kind: "STANDARD" },
     sunLevels: [],
+    skyTarget: null,
     searchJob: null,
     folder: null,
     category: null,
@@ -240,6 +244,7 @@ export function buildProject(plan: PlanState): Project {
           azimuthOffsetDeg: round(plan.offset.az, 6),
           elevationOffsetDeg: round(plan.offset.el, 6),
         },
+        ...(plan.skyTarget ? { skyObject: { kind: plan.skyTarget.kind, id: plan.skyTarget.id, label: plan.skyTarget.label } } : {}),
         refraction: plan.refraction,
         ...(plan.sunLevels.length > 0 ? { sunElevationsDeg: plan.sunLevels } : {}),
         sourceVersions,
@@ -398,6 +403,8 @@ export function fromProjectJson(json: string): PlanState {
     layers,
     refraction: scenario?.refraction ?? { kind: "STANDARD" },
     sunLevels: scenario?.sunElevationsDeg ?? [],
+    // Helligkeit und Sternbild stehen nur in der Trefferliste; der Kern rechnet allein mit der Kennung.
+    skyTarget: scenario?.skyObject ? { ...scenario.skyObject, mag: null, constellation: null, inCatalog: true } : null,
     searchJob: p.searchJobs.find((j) => j.query !== undefined) ?? null,
     folder: p.folder ?? null,
     category: p.category ?? null,

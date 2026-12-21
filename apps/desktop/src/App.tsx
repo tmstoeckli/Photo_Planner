@@ -279,7 +279,9 @@ export function App() {
       return DEFAULT_SKY_OPTIONS;
     }
   });
-  const [skyTarget, setSkyTarget] = useState<SkyHit | null>(null);
+  // Das gewählte Himmelsobjekt gehört zum Projekt (Variante) und wird mit ihm gespeichert.
+  const skyTarget = plan.skyTarget;
+  const setSkyTarget = (t: SkyHit | null) => setPlan((cur) => ({ ...cur, skyTarget: t }));
   // «Objekt folgen» (AST-005): `followOffset` ist der zuletzt vom Folgen gesetzte Schwenk; jeder andere beendet es.
   const [follow, setFollow] = useState<FollowId | null>(null);
   const followOffset = useRef<PlanState["offset"] | null>(null);

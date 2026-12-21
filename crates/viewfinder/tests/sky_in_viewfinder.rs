@@ -311,6 +311,25 @@ fn without_package_named_stars_from_iau_list() {
     assert!(!t.from_catalog && t.label.starts_with("Betelgeuse"));
 }
 
+/// Ein im Projekt gespeichertes Objekt, das hier fehlt (Stern ohne Katalog und ohne Namen): Hinweis statt Fehler.
+#[test]
+fn unknown_target_is_a_note_not_an_error() {
+    let flat = Ground { wall_m: None };
+    let sky = SkyInput {
+        data: data(),
+        catalog: None,
+        options: SkyOptions::default(),
+        target_id: Some("HIP 99999999".into()),
+    };
+    let i = input(Some((110.0, 30.0)), RefractionModel::Standard, 14.0);
+    let v = compose_sky(&i, &scene(&i, &flat), &flat, &sky).expect("Himmel");
+    assert!(v.target.is_none());
+    assert!(v
+        .notes
+        .iter()
+        .any(|n| n.contains("HIP 99999999") && n.contains("nicht gefunden")));
+}
+
 /// Abnahme AST-004: «Referenzdaten ergeben eine stimmige galaktische Ausrichtung.»
 /// Galaktisches Zentrum (Sgr A*) gegen SOFA `atco13`; Ausrichtung zentriert es; Band und Äquator liegen im Bild.
 #[test]

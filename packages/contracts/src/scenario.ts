@@ -59,6 +59,17 @@ export const Scenario = z.strictObject({
       elevationOffsetDeg: z.number().min(-90).max(90),
     })
     .optional(),
+  /**
+   * Gewähltes Himmelsobjekt (AST-006, optional): Stern, Sternbild oder Deep-Sky-Objekt. `id` ist die Kennung des
+   * Rechenkerns (`HIP …`, `IAU …`, `CON …`, `DSO …`, `PLG …`); der Name dient der Anzeige.
+   */
+  skyObject: z
+    .strictObject({
+      kind: z.enum(["STAR", "CONSTELLATION", "DEEP_SKY"]),
+      id: z.string().min(1).max(500),
+      label: z.string().min(1).max(300),
+    })
+    .optional(),
   /** Refraktionsmodell (TER-005, seit P2 Etappe 1, optional; fehlt es, gilt die Standardatmosphäre). */
   refraction: RefractionModel.optional(),
   /**

@@ -130,6 +130,35 @@
       ],
       "additionalProperties": false
     },
+    "skyObject": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "STAR",
+            "CONSTELLATION",
+            "DEEP_SKY"
+          ]
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "label"
+      ],
+      "additionalProperties": false
+    },
     "refraction": {
       "oneOf": [
         {

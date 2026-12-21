@@ -751,15 +751,20 @@ pub fn compose_sky(input: &SceneInput, scene: &Scene, dem: &dyn ElevationModel, 
     }
 
     // Ziel
-    let target = match &sky.target_id {
-        Some(id) => {
-            let t = sky
-                .data
-                .resolve(sky.catalog, id)
-                .map_err(|_| CoreError::ValueOutOfRange {
-                    field: "sky.targetId",
-                    reason: "Himmelsobjekt nicht gefunden",
-                })?;
+    // Ein im Projekt gespeichertes Objekt kann hier fehlen (z. B. Stern ohne Hipparcos-Paket): Hinweis statt Fehler,
+    // damit der Sucher bedienbar bleibt und sich das Objekt entfernen lässt.
+    let resolved = sky.target_id.as_ref().and_then(|id| {
+        sky.data
+            .resolve(sky.catalog, id)
+            .map_err(|_| {
+                notes.push(format!(
+                    "Himmelsobjekt «{id}» nicht gefunden (fehlt der Sternkatalog?)."
+                ))
+            })
+            .ok()
+    });
+    let target = match resolved {
+        Some(t) => {
             let (az, el_airless) = frame.horizontal(&t.star);
             let (ra, dec) = frame.of_date(&t.star);
             let (az, el) = observed(az, el_airless);
