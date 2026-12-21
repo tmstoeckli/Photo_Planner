@@ -1177,6 +1177,7 @@ fn main() {
             photo_calibration::photo_calibrate,
             terrain_3d::terrain_mesh_3d,
             terrain_3d::obstacle_mesh_3d,
+            terrain_3d::terrain_path_3d,
             plugins::plugin_list,
             plugins::plugin_install,
             plugins::plugin_remove,

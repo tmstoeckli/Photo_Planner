@@ -91,6 +91,54 @@ fn ring_distances(n: usize, radius_m: f64, base_m: f64) -> Vec<f64> {
     out
 }
 
+/// Grösste Zahl Bodenpunkte entlang einer Linie.
+pub const MAX_PATH_POINTS: usize = 4_000;
+
+/// Bodenpunkte entlang einer Linie (Breite, Länge) für die Kamerafahrt, höchstens `spacing_m` auseinander, im selben
+/// Rahmen wie das Gitter (Ost, oben, Nord). Punkte ohne Höhendaten entfallen.
+pub fn path_points(
+    camera: &GeodeticPosition,
+    dem: &dyn ElevationModel,
+    line: &[(f64, f64)],
+    spacing_m: f64,
+    refraction_k: f64,
+) -> CoreResult<Vec<f32>> {
+    let bad = |field: &'static str, reason: &'static str| CoreError::ValueOutOfRange { field, reason };
+    if line.len() < 2 || line.len() > 500 {
+        return Err(bad("line", "zulässig: 2 bis 500 Punkte"));
+    }
+    if !(1.0..=1_000.0).contains(&spacing_m) || !(-1.0..=1.0).contains(&refraction_k) {
+        return Err(bad("spacingM", "zulässig: 1 m bis 1000 m"));
+    }
+    let metres = |a: (f64, f64), b: (f64, f64)| {
+        let dy = (b.0 - a.0).to_radians() * EARTH_RADIUS_M;
+        let dx = (b.1 - a.1).to_radians() * EARTH_RADIUS_M * a.0.to_radians().cos();
+        dx.hypot(dy)
+    };
+    let total: f64 = line.windows(2).map(|w| metres(w[0], w[1])).sum();
+    // Lange Linien gröber abtasten, damit die Zahl der Punkte begrenzt bleibt.
+    let step = spacing_m.max(total / (MAX_PATH_POINTS - line.len()) as f64);
+    let mut ground = vec![line[0]];
+    for w in line.windows(2) {
+        let parts = (metres(w[0], w[1]) / step).ceil().max(1.0) as usize;
+        for i in 1..=parts {
+            let t = i as f64 / parts as f64;
+            ground.push((w[0].0 + (w[1].0 - w[0].0) * t, w[0].1 + (w[1].1 - w[0].1) * t));
+        }
+    }
+    let mut out = Vec::with_capacity(3 * ground.len());
+    for (lat, lon) in ground {
+        if let Some(h) = dem.elevation_m(lat, lon)? {
+            let p = GeodeticPosition::from_degrees(lat, lon, Height::new(h, dem.vertical_reference())?)?;
+            let (az, el, range) = direction_to(camera, &p, refraction_k);
+            let (sa, ca) = az.to_radians().sin_cos();
+            let (se, ce) = el.to_radians().sin_cos();
+            out.extend([(range * ce * sa) as f32, (range * se) as f32, (range * ce * ca) as f32]);
+        }
+    }
+    Ok(out)
+}
+
 /// Baut das Gitter um `camera`.
 pub fn terrain_mesh(
     camera: &GeodeticPosition,
@@ -296,6 +344,19 @@ mod tests {
         let dlat = (10_000.0 / EARTH_RADIUS_M).to_degrees();
         assert!((geo(0).0 - (46.5 + dlat)).abs() < 1e-5 && (geo(0).1 - 8.0).abs() < 1e-5);
         assert!((geo(9).0 - 46.5).abs() < 1e-5 && geo(9).1 > 8.1);
+    }
+
+    /// Die Linie wird dicht abgetastet, liegt wie das Gitter und lässt Stellen ohne Höhendaten aus.
+    #[test]
+    fn path_points_follow_the_ground() {
+        let line = [(46.5, 8.0), (46.51, 8.0), (46.51, 8.3)];
+        let p = path_points(&camera(), &Synthetic, &line, 50.0, 0.13).unwrap();
+        let n = p.len() / 3;
+        assert!(n > 200 && n < 400, "{n}");
+        // Zweiter Teil endet östlich von 8,2° (ohne Daten): letzter Punkt bei rund 15 km Ost.
+        assert!((f64::from(p[p.len() - 3]) - 15_300.0).abs() < 200.0);
+        assert!(p[0].abs() < 1.0 && p[2].abs() < 1.0);
+        assert!(path_points(&camera(), &Synthetic, &line[..1], 50.0, 0.13).is_err());
     }
 
     #[test]

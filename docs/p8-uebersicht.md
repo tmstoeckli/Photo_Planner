@@ -1,6 +1,6 @@
 # P8 – 3D-Szene vervollständigen (VIS-003)
 
-Stand: 2026-12-21. Umfang und Reihenfolge vom Auftraggeber gewählt («Alle fünf»). Jede Etappe: Umsetzung, `npm run verify`, Bericht mit Handtest,
+Stand: 2026-12-21. **Alle fünf Etappen abgenommen.** Umfang und Reihenfolge vom Auftraggeber gewählt («Alle fünf»). Jede Etappe: Umsetzung, `npm run verify`, Bericht mit Handtest,
 Handtest durch den Auftraggeber, Commit und Push auf Anweisung.
 
 | Etappe | Inhalt | Daten und Freigaben |

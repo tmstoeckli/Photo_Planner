@@ -5,7 +5,7 @@ use crate::obstacles::{load_data, ObstacleOptions};
 use crate::{dem_read, on_ground, AppState, CmdResult, CommandError, GroundPoint};
 use pp_core::atmosphere::RefractionModel;
 use pp_viewfinder::obstacle3d::{obstacle_mesh, Vertex};
-use pp_viewfinder::terrain3d::{terrain_mesh, TerrainMeshOptions};
+use pp_viewfinder::terrain3d::{path_points, terrain_mesh, TerrainMeshOptions};
 use serde::Deserialize;
 use tauri::Manager;
 
@@ -108,6 +108,51 @@ pub async fn obstacle_mesh_3d(app: tauri::AppHandle, request: ObstacleMeshReques
             put(&mut out, &b.top);
         }
         put(&mut out, &mesh.vegetation);
+        Ok(tauri::ipc::Response::new(out))
+    })
+    .await
+    .map_err(|e| CommandError::new("E_INTERNAL", e.to_string()))?
+}
+
+/// Anfrage der Bodenpunkte entlang einer Linie.
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct TerrainPathRequest {
+    camera: GroundPoint,
+    refraction: Option<RefractionModel>,
+    points: Vec<PathPoint>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct PathPoint {
+    latitude_deg: f64,
+    longitude_deg: f64,
+}
+
+/// Bodenpunkte einer gezeichneten Linie für die Kamerafahrt: je Punkt 3 `f32` (Ost, oben, Nord), alle 50 m.
+#[tauri::command]
+pub async fn terrain_path_3d(app: tauri::AppHandle, request: TerrainPathRequest) -> CmdResult<tauri::ipc::Response> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<AppState>();
+        let dem = dem_read(&state)?;
+        let set = dem.set();
+        let camera = on_ground(set, request.camera)?;
+        let k = request
+            .refraction
+            .unwrap_or_default()
+            .validate()?
+            .atmosphere()
+            .terrain_k;
+        let line: Vec<(f64, f64)> = request
+            .points
+            .iter()
+            .map(|p| (p.latitude_deg, p.longitude_deg))
+            .collect();
+        let out: Vec<u8> = path_points(&camera, set, &line, 50.0, k)?
+            .iter()
+            .flat_map(|v| v.to_le_bytes())
+            .collect();
         Ok(tauri::ipc::Response::new(out))
     })
     .await

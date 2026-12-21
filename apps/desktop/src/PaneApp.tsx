@@ -14,6 +14,7 @@ import type { BBox } from "./offline.ts";
 import type { LayerId, MapViewState } from "./project.ts";
 import { PhotoCalibrationPanel } from "./PhotoCalibrationPanel.tsx";
 import { Profile } from "./Profile.tsx";
+import type { Shape } from "./shapes.ts";
 import { Terrain3DPanel, type Scene3DInput } from "./Terrain3DPanel.tsx";
 import { Timeline } from "./Timeline.tsx";
 import { WeatherPanel } from "./WeatherPanel.tsx";
@@ -41,6 +42,7 @@ export interface PaneStates {
     hasDem: boolean;
     texture: { available: boolean; consent: boolean };
     obstacles: ObstacleOptions;
+    lines: Shape[];
   };
   photo: Omit<PhotoProps, "onSave">;
   weather: Omit<WeatherProps, "onPick">;

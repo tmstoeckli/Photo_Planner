@@ -1349,6 +1349,16 @@ export const obstacleMesh = async (camera: GroundPoint, refraction: RefractionMo
     }),
   );
 
+/** Bodenpunkte (Ost, oben, Nord) entlang einer Linie im Rahmen der 3D-Szene. */
+export const terrainPath = async (
+  camera: GroundPoint,
+  refraction: RefractionModel,
+  points: { latitudeDeg: number; longitudeDeg: number }[],
+): Promise<Float32Array> =>
+  new Float32Array(
+    await invoke<ArrayBuffer>("terrain_path_3d", { request: { camera, refraction: RefractionModel.parse(refraction), points } }),
+  );
+
 /** Bytes eines Fotos (JPEG, PNG, WebP) zur Anzeige. */
 export const photoImage = (path: string) => invoke<ArrayBuffer>("photo_image", { path });
 /** Blickrichtung (und auf Wunsch Brennweite) eines Fotos aus mindestens drei Landmarken (VIS-005). */

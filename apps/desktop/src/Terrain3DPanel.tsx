@@ -15,6 +15,8 @@ import {
   DoubleSide,
   Euler,
   FogExp2,
+  Line,
+  LineBasicMaterial,
   Mesh,
   MeshBasicMaterial,
   MeshLambertMaterial,
@@ -26,8 +28,10 @@ import {
   WebGLRenderer,
 } from "three";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { friendlyError, obstacleMesh, terrainMesh, type GroundPoint, type ObstacleOptions, type RefractionModel, type Scene } from "./api.ts";
+import { friendlyError, obstacleMesh, terrainMesh, terrainPath, type GroundPoint, type ObstacleOptions, type RefractionModel, type Scene } from "./api.ts";
 import type { ObstacleSolids } from "./obstacle3d.ts";
+import { FLIGHT_HEIGHTS_M, flightPath, flightSeconds, poseAt, type FlightKind } from "./cameraPath.ts";
+import type { Shape } from "./shapes.ts";
 import { direction, fanIndices, extinctionPerM, lighting, meshIndices, sky, threePositions, viewText, VISIBILITY_KM, type Sky, type TerrainMesh } from "./terrain3d.ts";
 import { composeTexture, NEAR_RADIUS_M, splitIndices, textureUv, tilePlan } from "./terrainTexture.ts";
 
@@ -64,6 +68,8 @@ interface Rig {
   nearTexture: MeshLambertMaterial;
   buildings: Mesh;
   vegetation: Mesh;
+  /** Gewählte Linie der Kamerafahrt am Boden. */
+  route: Line;
   obstacleMaterials: { building: MeshLambertMaterial; vegetation: MeshLambertMaterial; precision: MeshBasicMaterial };
 }
 
@@ -136,6 +142,7 @@ function createRig(canvas: HTMLCanvasElement): Rig {
     precision: new MeshBasicMaterial({ color: "#262626", fog: false, side: DoubleSide }),
   };
   const buildings = new Mesh(new BufferGeometry(), obstacleMaterials.building);
+  const route = new Line(new BufferGeometry(), new LineBasicMaterial({ color: "#ffd400", fog: false }));
   const vegetation = new Mesh(new BufferGeometry(), obstacleMaterials.vegetation);
   const dome = new Mesh(
     new SphereGeometry(SKY_RADIUS_M, 96, 48),
@@ -150,9 +157,9 @@ function createRig(canvas: HTMLCanvasElement): Rig {
   const moonLight = new DirectionalLight("#9db4ff", 0);
   const ambient = new AmbientLight("#ffffff", 0.5);
   const fog = new FogExp2("#aaaaaa", extinctionPerM(60));
-  scene.add(dome, terrain, near, buildings, vegetation, sun, moon, marker, sunLight, moonLight, ambient);
+  scene.add(dome, terrain, near, buildings, vegetation, route, sun, moon, marker, sunLight, moonLight, ambient);
   scene.fog = fog;
-  return { renderer, scene, camera, terrain, dome, sun, moon, marker, sunLight, moonLight, ambient, fog, photoMaterial, precisionMaterial, near, farTexture, nearTexture, buildings, vegetation, obstacleMaterials };
+  return { renderer, scene, camera, terrain, dome, sun, moon, marker, sunLight, moonLight, ambient, fog, photoMaterial, precisionMaterial, near, farTexture, nearTexture, buildings, vegetation, obstacleMaterials, route };
 }
 
 /** Färbt die Himmelskuppel; ohne `sky` einfarbig (Präzision). */
@@ -182,9 +189,11 @@ export interface Terrain3DProps {
   onTextureConsent: () => void;
   /** Dieselben Hindernis-Ebenen wie im Sucher. */
   obstacles: ObstacleOptions;
+  /** Gezeichnete Linien für die Kamerafahrt. */
+  lines: Shape[];
 }
 
-export function Terrain3DPanel({ camera, refraction, scene, hasDem, texture, onTextureConsent, obstacles }: Terrain3DProps) {
+export function Terrain3DPanel({ camera, refraction, scene, hasDem, texture, onTextureConsent, obstacles, lines }: Terrain3DProps) {
   // Die Zeichenfläche entsteht erst, wenn Standort und Höhenmodell da sind; der Aufbau muss darauf warten.
   const [canvasEl, setCanvasEl] = useState<HTMLCanvasElement | null>(null);
   const rigRef = useRef<Rig | null>(null);
@@ -207,6 +216,17 @@ export function Terrain3DPanel({ camera, refraction, scene, hasDem, texture, onT
     const stored = Number(localStorage.getItem(VISIBILITY_KEY));
     return (VISIBILITY_KM as readonly number[]).includes(stored) ? stored : 60;
   });
+
+  const [flight, setFlight] = useState<FlightKind>("orbit");
+  const [lineId, setLineId] = useState("");
+  const [heightM, setHeightM] = useState<number>(100);
+  const [tempo, setTempo] = useState(1);
+  const [running, setRunning] = useState<"off" | "play" | "pause">("off");
+  const [ground, setGround] = useState<Float32Array | null>(null);
+  /** Fortschritt und Ausgangsblick der laufenden Fahrt; `null` = keine Fahrt. */
+  const flying = useRef<{ t: number; yaw0: number } | null>(null);
+  const [percent, setPercent] = useState(0);
+  const line = lines.find((l) => l.id === lineId) ?? lines[0] ?? null;
 
   const cameraKey = camera ? `${camera.latitudeDeg},${camera.longitudeDeg},${camera.heightAboveGroundM}` : "";
   const refractionKey = JSON.stringify(refraction);
@@ -252,6 +272,7 @@ export function Terrain3DPanel({ camera, refraction, scene, hasDem, texture, onT
       rig.near.geometry.dispose();
       rig.buildings.geometry.dispose();
       rig.vegetation.geometry.dispose();
+      rig.route.geometry.dispose();
       rig.farTexture.map?.dispose();
       rig.nearTexture.map?.dispose();
       rig.dome.geometry.dispose();
@@ -425,8 +446,9 @@ export function Terrain3DPanel({ camera, refraction, scene, hasDem, texture, onT
   // Kamera.
   const placeCamera = useCallback(() => {
     const rig = rigRef.current;
-    if (!rig) return;
+    if (!rig || flying.current) return; // während einer Fahrt führt diese die Kamera
     const cam = rig.camera;
+    cam.position.set(0, 0, 0);
     rig.marker.visible = view === "bird";
     if (view === "finder" && scene) {
       cam.position.set(0, 0, 0);
@@ -462,9 +484,109 @@ export function Terrain3DPanel({ camera, refraction, scene, hasDem, texture, onT
     placeCamera();
   }, [placeCamera, noGl, canvasEl]);
 
+  // Bodenpunkte der gewählten Linie.
+  const routeKey = flight === "line" && line ? JSON.stringify(line.points) : "";
+  useEffect(() => {
+    setGround(null);
+    if (!camera || !hasDem || !routeKey || !line) return;
+    let live = true;
+    terrainPath(camera, refraction, line.points)
+      .then((g) => live && setGround(g))
+      .catch((e: unknown) => live && setError(friendlyError(e)));
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [routeKey, cameraKey, refractionKey, hasDem]);
+  const path = useMemo(() => (ground ? flightPath(ground, heightM) : null), [ground, heightM]);
+
+  useEffect(() => {
+    const rig = rigRef.current;
+    if (!rig) return;
+    rig.route.geometry.dispose();
+    const points = new Float32Array(ground?.length ?? 0);
+    ground?.forEach((v, i) => (points[i] = i % 3 === 2 ? -v : i % 3 === 1 ? v + 4 : v));
+    rig.route.geometry = new BufferGeometry();
+    rig.route.geometry.setAttribute("position", new BufferAttribute(points, 3));
+    draw();
+  }, [ground, draw, noGl, canvasEl]);
+
+  /** Stellt die Kamera auf den Fortschritt `t` der Fahrt. */
+  const fly = useCallback(
+    (t: number, yaw0: number) => {
+      const rig = rigRef.current;
+      if (!rig) return;
+      const cam = rig.camera;
+      cam.rotation.order = "YXZ";
+      rig.marker.visible = flight === "orbit";
+      if (flight === "orbit") {
+        const o = orbit.current.bird;
+        const yaw = ((yaw0 + 360 * t) * Math.PI) / 180;
+        const pitch = (o.pitch * Math.PI) / 180;
+        cam.position.set(o.dist * Math.sin(yaw) * Math.cos(pitch), o.dist * Math.sin(pitch), -o.dist * Math.cos(yaw) * Math.cos(pitch));
+        cam.lookAt(0, 0, 0);
+        cam.fov = 45;
+        rig.marker.scale.setScalar(Math.max(8, o.dist * 0.012));
+      } else if (flight === "pan") {
+        const o = orbit.current.free;
+        cam.position.set(0, 0, 0);
+        cam.rotation.set((o.pitch * Math.PI) / 180, (-(yaw0 + 360 * t) * Math.PI) / 180, 0, "YXZ");
+        cam.fov = o.fov;
+      } else if (path) {
+        const pose = poseAt(path, t);
+        cam.position.set(...pose.position);
+        cam.rotation.set((pose.pitchDeg * Math.PI) / 180, (-pose.yawDeg * Math.PI) / 180, 0, "YXZ");
+        cam.fov = 60;
+      }
+      cam.updateProjectionMatrix();
+      draw();
+    },
+    [flight, path, draw],
+  );
+
+  const stopFlight = useCallback(() => {
+    flying.current = null;
+    setRunning("off");
+    setPercent(0);
+    placeCamera();
+  }, [placeCamera]);
+
+  const startFlight = () => {
+    flying.current ??= { t: 0, yaw0: flight === "orbit" ? orbit.current.bird.yaw : orbit.current.free.yaw };
+    setRunning("play");
+  };
+
+  useEffect(() => {
+    if (running !== "play") return;
+    let handle = 0;
+    let last = performance.now();
+    const step = (now: number) => {
+      const f = flying.current;
+      if (!f) return;
+      f.t = Math.min(1, f.t + ((now - last) / 1000 / flightSeconds(flight, path)) * tempo);
+      last = now;
+      fly(f.t, f.yaw0);
+      setPercent(Math.round(100 * f.t));
+      if (f.t < 1) handle = requestAnimationFrame(step);
+      else {
+        flying.current = null;
+        setRunning("off");
+      }
+    };
+    handle = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(handle);
+  }, [running, flight, path, tempo, fly]);
+
+  // Andere Fahrt, Linie, Ansicht oder anderer Standort: Fahrt beenden.
+  useEffect(() => {
+    if (flying.current) stopFlight();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [view, flight, lineId, cameraKey]);
+
   // Bedienung mit der Maus.
   const drag = useRef<{ x: number; y: number } | null>(null);
   const onDown = (e: React.PointerEvent) => {
+    if (running !== "off") stopFlight();
     if (view === "finder") return;
     drag.current = { x: e.clientX, y: e.clientY };
     (e.target as Element).setPointerCapture?.(e.pointerId);
@@ -490,7 +612,7 @@ export function Terrain3DPanel({ camera, refraction, scene, hasDem, texture, onT
     drag.current = null;
   };
   const onWheel = (e: React.WheelEvent) => {
-    if (view === "finder") return;
+    if (view === "finder" || flying.current) return;
     const f = Math.exp(e.deltaY * 0.0012);
     if (view === "free") orbit.current.free.fov = Math.max(5, Math.min(100, orbit.current.free.fov * f));
     else orbit.current.bird.dist = Math.max(300, Math.min(90_000, orbit.current.bird.dist * f));
@@ -499,7 +621,7 @@ export function Terrain3DPanel({ camera, refraction, scene, hasDem, texture, onT
   };
 
   const frameAspect = scene ? scene.fieldOfView.frame.widthMm / scene.fieldOfView.frame.heightMm : 16 / 9;
-  const aspect = view === "finder" ? frameAspect : 16 / 9;
+  const aspect = view === "finder" && running === "off" ? frameAspect : 16 / 9;
 
   if (!camera) return <p className="muted">Zuerst einen Standort setzen.</p>;
   if (!hasDem) return <p className="muted">Für die 3D-Szene zuerst eine Höhenkachel importieren.</p>;
@@ -572,6 +694,59 @@ export function Terrain3DPanel({ camera, refraction, scene, hasDem, texture, onT
         )}
         {busy && <span className="muted">rechnet …</span>}
       </div>
+      <div className="t3d-controls">
+        <label>
+          Kamerafahrt
+          <select value={flight} onChange={(e) => setFlight(e.target.value as FlightKind)}>
+            <option value="orbit">Rundflug um den Standort</option>
+            <option value="pan">Schwenk 360° vom Standort</option>
+            <option value="line">Flug entlang einer Linie</option>
+          </select>
+        </label>
+        {flight === "line" && lines.length > 0 && (
+          <>
+            <label>
+              Linie
+              <select value={line?.id ?? ""} onChange={(e) => setLineId(e.target.value)}>
+                {lines.map((l) => (
+                  <option key={l.id} value={l.id}>
+                    {l.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Flughöhe
+              <select value={heightM} onChange={(e) => setHeightM(Number(e.target.value))}>
+                {FLIGHT_HEIGHTS_M.map((h) => (
+                  <option key={h} value={h}>
+                    {h} m über Grund
+                  </option>
+                ))}
+              </select>
+            </label>
+          </>
+        )}
+        <label>
+          Tempo
+          <select value={tempo} onChange={(e) => setTempo(Number(e.target.value))}>
+            {[0.5, 1, 2, 4].map((v) => (
+              <option key={v} value={v}>
+                {v.toLocaleString("de-CH")}×
+              </option>
+            ))}
+          </select>
+        </label>
+        <button type="button" disabled={flight === "line" && !path} onClick={() => (running === "play" ? setRunning("pause") : startFlight())}>
+          {running === "play" ? "Pause" : running === "pause" ? "Weiter" : "Start"}
+        </button>
+        <button type="button" disabled={running === "off"} onClick={stopFlight}>
+          Stopp
+        </button>
+        {running !== "off" && <span className="muted">{percent} %</span>}
+      </div>
+      {flight === "line" && lines.length === 0 && <p className="muted">Zuerst links unter «Linien und Flächen» eine Linie zeichnen und speichern.</p>}
+      {flight === "line" && ground && !path && <p className="muted">Entlang dieser Linie fehlen Höhendaten.</p>}
       {error && <p className="notice error">{error}</p>}
       {texture.available && wantTexture && !texture.consent && (
         <p className="notice">
@@ -598,15 +773,16 @@ export function Terrain3DPanel({ camera, refraction, scene, hasDem, texture, onT
         />
       </div>
       <p className="muted">
-        {view === "finder" && scene && (
+        {running === "off" && view === "finder" && scene && (
           <>
             {viewText(scene.pointing.azimuthDeg, scene.pointing.elevationDeg, scene.fieldOfView.verticalDeg, scene.pointing.rollDeg)}.{" "}
             {scene.fieldOfView.frame.distortion ? "Die Verzeichnung des Objektivprofils ist hier nicht abgebildet (Sucher: ja). " : ""}
           </>
         )}
-        {view === "finder" && !scene && "Für den Sucherblick fehlt die Szene (Standort und Höhendaten prüfen). "}
-        {view === "free" && "Ziehen: umsehen, Mausrad: Bildwinkel. "}
-        {view === "bird" && "Ziehen: drehen und kippen, Mausrad: Abstand; roter Punkt = Standort. "}
+        {running !== "off" && "Kamerafahrt; Ziehen beendet sie. "}
+        {running === "off" && view === "finder" && !scene && "Für den Sucherblick fehlt die Szene (Standort und Höhendaten prüfen). "}
+        {running === "off" && view === "free" && "Ziehen: umsehen, Mausrad: Bildwinkel. "}
+        {running === "off" && view === "bird" && "Ziehen: drehen und kippen, Mausrad: Abstand; roter Punkt = Standort. "}
         {light && sun && (
           <>
             Sonne {sun.elevationApparentDeg.toLocaleString("de-CH", { maximumFractionDigits: 1 })}° ({light.phase})

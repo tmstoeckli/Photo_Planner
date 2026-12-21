@@ -1437,6 +1437,7 @@ export function App() {
       hasDem: !!obsTile,
       texture: { available: basemapMode === "online", consent: onlineLayers.aerial.consent },
       obstacles: obstacleOptions,
+      lines: shapes.filter((x) => x.kind === "line"),
     },
     photo: {
       camera: obs ? groundPoint(obs, obs.cameraHeightM) : null,
@@ -2327,6 +2328,7 @@ export function App() {
                   hasDem={!!obsTile}
                   texture={{ available: basemapMode === "online", consent: onlineLayers.aerial.consent }}
                   obstacles={obstacleOptions}
+                  lines={shapes.filter((x) => x.kind === "line")}
                   onTextureConsent={() => setOnlineLayers((cur) => grantConsent(localStorage, cur, "aerial"))}
                 />
               )}
