@@ -21,6 +21,7 @@ import {
 } from "./api.ts";
 import { placeSearch, type PlaceHit } from "./places.ts";
 import {
+  alignmentOf,
   clientToPixel,
   fixed,
   MAX_LANDMARKS,
@@ -32,6 +33,7 @@ import {
   reportText,
   toInput,
   toOverlay,
+  type Alignment,
   type LandmarkDraft,
 } from "./photoCalibration.ts";
 import { Viewfinder } from "./Viewfinder.tsx";
@@ -61,6 +63,8 @@ interface Props {
   /** Wechselt, wenn ein anderes Projekt geladen wird; dann gilt `saved` neu. */
   projectKey: string;
   onSave: (overlay: PhotoOverlay | null) => void;
+  /** Berechnete Ausrichtung in die Planung (Sucher) übernehmen. */
+  onApply: (alignment: Alignment) => void;
 }
 
 interface Photo {
@@ -83,7 +87,7 @@ function loadImage(url: string): Promise<HTMLImageElement> {
 
 const mimeOf = (path: string) => (/\.png$/i.test(path) ? "image/png" : /\.webp$/i.test(path) ? "image/webp" : "image/jpeg");
 
-export function PhotoCalibrationPanel({ camera, cameraLabel, rig, refraction, targets, utc, timeZone, saved, projectKey, onSave }: Props) {
+export function PhotoCalibrationPanel({ camera, cameraLabel, rig, refraction, targets, utc, timeZone, saved, projectKey, onSave, onApply }: Props) {
   const [photo, setPhoto] = useState<Photo | null>(null);
   const [landmarks, setLandmarks] = useState<LandmarkDraft[]>([]);
   const [selected, setSelected] = useState<string | null>(null);
@@ -102,6 +106,10 @@ export function PhotoCalibrationPanel({ camera, cameraLabel, rig, refraction, ta
   const [notice, setNotice] = useState<string | null>(null);
   // Nach dem Wiederherstellen einmal selbst kalibrieren.
   const [autoCalibrate, setAutoCalibrate] = useState(false);
+  const [withTime, setWithTime] = useState(true);
+  const [applied, setApplied] = useState(false);
+  /** Standort, für den die Kalibrierung gerechnet wurde. */
+  const [calibratedFor, setCalibratedFor] = useState("");
   const loadRun = useRef(0);
   const svgRef = useRef<SVGSVGElement | null>(null);
   const urlRef = useRef<string | null>(null);
@@ -120,6 +128,7 @@ export function PhotoCalibrationPanel({ camera, cameraLabel, rig, refraction, ta
     setOverlay(null);
     setView("markers");
     setCopied(false);
+    setApplied(false);
   };
 
   /** Liest das Foto; `null`, wenn inzwischen ein anderes geladen wird. */
@@ -277,6 +286,7 @@ export function PhotoCalibrationPanel({ camera, cameraLabel, rig, refraction, ta
         landmarks: inputs,
       });
       setReport(r);
+      setCalibratedFor(JSON.stringify(camera));
     } catch (e) {
       setError(friendlyError(e));
     } finally {
@@ -571,6 +581,25 @@ export function PhotoCalibrationPanel({ camera, cameraLabel, rig, refraction, ta
               {t}
             </p>
           ))}
+          <div className="row">
+            <button
+              type="button"
+              disabled={!camera || JSON.stringify(camera) !== calibratedFor}
+              onClick={() => {
+                onApply(alignmentOf(report, withTime ? captureUtc : null));
+                setApplied(true);
+              }}
+            >
+              Ausrichtung in die Planung übernehmen
+            </button>
+            {captureUtc && (
+              <label className="check">
+                <input type="checkbox" checked={withTime} onChange={(e) => setWithTime(e.target.checked)} /> auch Aufnahmezeit
+              </label>
+            )}
+            {applied && <span className="ok">Übernommen: Blickrichtung, Roll, Brennweite{withTime && captureUtc ? " und Zeit" : ""}.</span>}
+          </div>
+          {camera && JSON.stringify(camera) !== calibratedFor && <p className="warn">Der Standort hat sich geändert: zuerst neu kalibrieren.</p>}
           <div className="row">
             <button type="button" onClick={() => void copyReport()}>
               Bericht kopieren

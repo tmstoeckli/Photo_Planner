@@ -14,6 +14,7 @@ import {
   MAX_LANDMARKS,
   type LandmarkDraft,
 } from "./photoCalibration.ts";
+import { alignedRig, alignmentOf } from "./photoCalibration.ts";
 import { defaultRig, fromProjectJson, newPlan, toProjectJson } from "./project.ts";
 
 const draft = (over: Partial<LandmarkDraft> = {}): LandmarkDraft => ({
@@ -163,5 +164,19 @@ describe("Foto-Overlay im Projekt", () => {
     const plan = { ...newPlan(), photoOverlay: overlay };
     expect(fromProjectJson(toProjectJson(plan)).photoOverlay).toEqual(overlay);
     expect(fromProjectJson(toProjectJson(newPlan())).photoOverlay).toBeNull();
+  });
+});
+
+describe("Ausrichtung in die Planung übernehmen", () => {
+  const report = {
+    fit: { azimuthDeg: 208.1234, elevationDeg: 26.5, rollDeg: -1.23456, focalLengthMm: 85.4321 },
+    frame: { widthMm: 24, heightMm: 36 },
+  } as unknown as Parameters<typeof alignmentOf>[0];
+
+  it("übernimmt Richtung, Roll, Brennweite und Hochformat", () => {
+    const a = alignmentOf(report, "2026-08-01T05:00:00Z");
+    expect(a).toEqual({ azimuthDeg: 208.1234, elevationDeg: 26.5, rollDeg: -1.235, focalLengthMm: 85.43, orientation: "PORTRAIT", utc: "2026-08-01T05:00:00Z" });
+    const rig = alignedRig({ label: "Kamera", focalLengthMm: 600, rollDeg: 0, orientation: "LANDSCAPE", sensorWidthMm: 36 } as never, a);
+    expect(rig).toMatchObject({ label: "Kamera", sensorWidthMm: 36, focalLengthMm: 85.43, rollDeg: -1.235, orientation: "PORTRAIT" });
   });
 });

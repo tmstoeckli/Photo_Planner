@@ -12,6 +12,7 @@ import { MapArea, type MapAreaState } from "./MapArea.tsx";
 import type { MapPoint } from "./MapView.tsx";
 import type { BBox } from "./offline.ts";
 import type { LayerId, MapViewState } from "./project.ts";
+import type { Alignment } from "./photoCalibration.ts";
 import { PhotoCalibrationPanel } from "./PhotoCalibrationPanel.tsx";
 import { Profile } from "./Profile.tsx";
 import type { Shape } from "./shapes.ts";
@@ -44,7 +45,7 @@ export interface PaneStates {
     obstacles: ObstacleOptions;
     lines: Shape[];
   };
-  photo: Omit<PhotoProps, "onSave">;
+  photo: Omit<PhotoProps, "onSave" | "onApply">;
   weather: Omit<WeatherProps, "onPick">;
   map: MapAreaState;
 }
@@ -60,6 +61,7 @@ export type PaneAction =
   | { type: "setUtc"; utc: string }
   | { type: "step"; step: Step; dir: 1 | -1 }
   | { type: "photoOverlay"; overlay: PhotoOverlay | null }
+  | { type: "photoApply"; alignment: Alignment }
   | { type: "textureConsent" }
   | { type: "mapConsent" }
   | { type: "mapOnlineLayer"; id: OnlineLayerId; on: boolean }
@@ -121,7 +123,7 @@ export function PaneApp({ kind }: { kind: PaneKind }) {
       )}
       {kind === "scene" && <Terrain3DPanel {...(state as PaneStates["scene"])} onTextureConsent={() => act({ type: "textureConsent" })} />}
       {kind === "photo" && (
-        <PhotoCalibrationPanel {...(state as PaneStates["photo"])} onSave={(overlay) => act({ type: "photoOverlay", overlay })} />
+        <PhotoCalibrationPanel {...(state as PaneStates["photo"])} onSave={(overlay) => act({ type: "photoOverlay", overlay })} onApply={(alignment) => act({ type: "photoApply", alignment })} />
       )}
       {kind === "weather" && <WeatherPanel {...(state as PaneStates["weather"])} onPick={(utc) => act({ type: "setUtc", utc })} />}
       {kind === "horizon" &&

@@ -117,6 +117,32 @@ export function overlayRig(rig: CameraRig, report: CalibrationReport): { rig: Ca
   return { rig: out, distortionKept: keep };
 }
 
+/** Was aus der Kalibrierung in die Planung übernommen wird. */
+export interface Alignment {
+  azimuthDeg: number;
+  elevationDeg: number;
+  rollDeg: number;
+  focalLengthMm: number;
+  orientation: "LANDSCAPE" | "PORTRAIT";
+  /** Aufnahmezeit; `null` lässt die Zeit der Planung stehen. */
+  utc: string | null;
+}
+
+export function alignmentOf(report: CalibrationReport, utc: string | null): Alignment {
+  const r = (v: number, d: number) => Math.round(v * 10 ** d) / 10 ** d;
+  return {
+    azimuthDeg: report.fit.azimuthDeg,
+    elevationDeg: report.fit.elevationDeg,
+    rollDeg: r(Math.max(-180, Math.min(180, report.fit.rollDeg)), 3),
+    focalLengthMm: r(report.fit.focalLengthMm, 2),
+    orientation: report.frame.widthMm >= report.frame.heightMm ? "LANDSCAPE" : "PORTRAIT",
+    utc,
+  };
+}
+
+/** Kamerasatz der Planung mit Brennweite, Roll und Hoch-/Querformat des Fotos; alles andere bleibt. */
+export const alignedRig = (rig: CameraRig, a: Alignment): CameraRig => ({ ...rig, focalLengthMm: a.focalLengthMm, rollDeg: a.rollDeg, orientation: a.orientation });
+
 /** Zahl mit `d` Nachkommastellen; ein Wert, der auf null rundet, erscheint ohne Minus. */
 export const fixed = (v: number, d: number) =>
   (Math.abs(v) < 0.5 * 10 ** -d ? 0 : v).toLocaleString("de-CH", { minimumFractionDigits: d, maximumFractionDigits: d });

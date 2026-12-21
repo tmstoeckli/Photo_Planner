@@ -107,6 +107,7 @@ import { DataPanel, attentionText, type BasemapUpdate } from "./DataPanel.tsx";
 import { PlaceSearch } from "./PlaceSearch.tsx";
 import { ShapesPanel } from "./ShapesPanel.tsx";
 import { addPoint, mapShapes, type Shape } from "./shapes.ts";
+import { alignedRig, type Alignment } from "./photoCalibration.ts";
 import { asSavedPlace, listSavedPlaces, samePlace, savePlace } from "./places.ts";
 import { foldAttrs, FoldToggle, ThemeSelect, useFold, useLayout, WORKSPACES } from "./layout.tsx";
 import { grantConsent, loadOnlineLayers, setOnlineLayer } from "./onlineLayers.ts";
@@ -1275,6 +1276,13 @@ export function App() {
     busy,
     cropText: s && shownCrop ? cropText(shownCrop, s, plan.rig, allProfiles) : null,
   };
+  /** Kalibriertes Foto (VIS-005): Sucher auf dessen Blickrichtung, Kamerasatz auf Brennweite, Roll und Format. */
+  const applyAlignment = (a: Alignment) => {
+    if (!s || !sceneOffset) return;
+    startFollow(null);
+    setPlan((cur) => ({ ...cur, rig: alignedRig(cur.rig, a), offset: offsetFor(s.pointing, sceneOffset, a, 6) }));
+    if (a.utc) setUtc(a.utc);
+  };
   const vfActions: ViewfinderActions = {
     move: (dAz, dEl) => {
       if (!s || !sceneOffset) return;
@@ -1497,6 +1505,8 @@ export function App() {
         return mapActions.onBounds(a.bounds);
       case "mapLayers":
         return mapActions.onLayersChange(a.layers);
+      case "photoApply":
+        return applyAlignment(a.alignment);
       case "photoOverlay":
         return setPlan((cur) => ({ ...cur, photoOverlay: a.overlay }));
       case "mapView":
@@ -2694,6 +2704,7 @@ export function App() {
                   saved={plan.photoOverlay}
                   projectKey={`${plan.projectId}:${openCount}`}
                   onSave={(photoOverlay) => setPlan((cur) => ({ ...cur, photoOverlay }))}
+                  onApply={applyAlignment}
                 />
               )}
             </section>
