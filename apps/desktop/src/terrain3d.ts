@@ -78,17 +78,6 @@ export function meshIndices(mesh: TerrainMesh): Uint32Array {
   return out.slice(0, used);
 }
 
-/** Mittlere Höhe (y) des innersten Rings; dort liegt die Mitte unter der Kamera (Füllung des Lochs im Gitter). */
-export function centerHeight(mesh: TerrainMesh): number {
-  let sum = 0;
-  let n = 0;
-  for (let j = 0; j < mesh.azimuthSteps; j++) {
-    const y = mesh.positions[3 * j + 1];
-    if (y !== undefined && Number.isFinite(y)) (sum += y, n++);
-  }
-  return n ? sum / n : 0;
-}
-
 /**
  * Dreiecksfächer vom Mittelpunkt (Index `center`, ausserhalb der Gitterecken) zum innersten Ring; füllt das Loch unter
  * der Kamera. Normale nach oben; Dreiecke mit fehlenden Ecken entfallen.
@@ -172,6 +161,56 @@ export function lighting(sunElevationDeg: number, moonElevationDeg: number | nul
     sunColor: hex(mix([255, 255, 245], [255, 170, 110], e > 0 ? low : 1)),
     moonIntensity: moonUp ? 0.15 * clamp01(moonElevationDeg / 10) : 0,
     ambient: 0.12 + 0.5 * day + 0.12 * dusk,
+  };
+}
+
+/** Sichtweiten zur Wahl [km] (meteorologische Sichtweite nach Koschmieder). */
+export const VISIBILITY_KM = [150, 60, 20, 5] as const;
+
+/** Schwächung je Meter zur Sichtweite: bei der Sichtweite bleiben 2 % Kontrast (β = 3,912 / V). */
+export const extinctionPerM = (visibilityKm: number) => 3.912 / (visibilityKm * 1000);
+
+type Rgb = [number, number, number];
+const rgb = (color: string): Rgb => [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16)) as Rgb;
+
+export interface Sky {
+  /** Farbe am Horizont, zugleich Dunstfarbe (Hex). */
+  haze: string;
+  /** Himmelsfarbe (Hex) in Richtung `dir` = (Ost, oben, Nord). */
+  color: (dir: Rgb) => string;
+}
+
+/**
+ * Himmel mit Hof um die Sonne, Abendrot auf der Sonnenseite und Dunst je nach Sichtweite. Eine Näherung für die
+ * Anschauung, kein Strahlungstransport; die Richtung der Sonne ist die berechnete.
+ */
+export function sky(light: Lighting, sunAzimuthDeg: number, sunElevationDeg: number, visibilityKm: number): Sky {
+  const thick = clamp01((60 - visibilityKm) / 55); // 0 ab 60 km, 1 bei 5 km
+  const grey = (c: Rgb, t: number): Rgb => {
+    const l = 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2];
+    return mix(c, [l, l, l], t);
+  };
+  const horizon = grey(rgb(light.skyHorizon), 0.6 * thick);
+  const top = mix(rgb(light.skyTop), horizon, 0.75 * thick);
+  const sun = direction(sunAzimuthDeg, sunElevationDeg);
+  const sunColor = rgb(light.sunColor);
+  const e = sunElevationDeg;
+  const halo = clamp01((e + 6) / 8) * (1 - 0.7 * thick);
+  const glow = clamp01(1 - Math.abs(e + 1) / 11) * (1 - 0.7 * thick); // Dämmerungsfarben um Sonnenauf- und -untergang
+  return {
+    haze: hex(horizon),
+    color: (dir) => {
+      const up = clamp01(dir[1]);
+      let c = mix(horizon, top, Math.sqrt(up));
+      const flat = Math.hypot(dir[0], dir[2]) * Math.hypot(sun[0], sun[2]);
+      const side = flat > 1e-9 ? (dir[0] * sun[0] + dir[2] * sun[2]) / flat : 0;
+      const low = (1 - up) ** 4;
+      c = mix(c, [255, 125, 55], 0.8 * glow * low * Math.max(0, side) ** 2);
+      c = mix(c, [105, 110, 150], 0.7 * glow * low * Math.max(0, -side));
+      const toSun = Math.max(0, dir[0] * sun[0] + dir[1] * sun[1] + dir[2] * sun[2]);
+      c = mix(c, sunColor, halo * (0.6 * toSun ** 200 + 0.25 * toSun ** 12));
+      return hex(c);
+    },
   };
 }
 

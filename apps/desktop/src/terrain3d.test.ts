@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { centerHeight, direction, fanIndices, lighting, meshIndices, parseTerrainMesh, threePositions, twilightPhase, viewText, type TerrainMesh } from "./terrain3d.ts";
+import { direction, extinctionPerM, sky, fanIndices, lighting, meshIndices, parseTerrainMesh, threePositions, twilightPhase, viewText, type TerrainMesh } from "./terrain3d.ts";
 
 function binary(rings: number, steps: number, fill: (ring: number, step: number) => [number, number, number]): ArrayBuffer {
   const buf = new ArrayBuffer(16 + 4 * rings + 20 * rings * steps);
@@ -80,9 +80,8 @@ describe("Dreiecke", () => {
 });
 
 describe("Mitte unter der Kamera", () => {
-  it("Fächer schliesst den innersten Ring, Normale nach oben, Mittelhöhe = Mittel des Rings", () => {
+  it("Fächer schliesst den innersten Ring, Normale nach oben", () => {
     const m = parseTerrainMesh(flat(3, 8));
-    expect(centerHeight(m)).toBeCloseTo(-50, 5);
     const fan = fanIndices(m, 24);
     expect(fan.length).toBe(3 * 8);
     const p = threePositions(m);
@@ -143,5 +142,39 @@ describe("Richtungen und Licht", () => {
 
   it("Sucher-Zeile", () => {
     expect(viewText(144.2558, 14.3759, 8.2, 0)).toBe("Azimut 144.3°, Höhe 14.4°, Roll 0.0°, Bildwinkel vertikal 8.2°");
+  });
+});
+
+describe("Himmel und Dunst", () => {
+  const lum = (c: string) => [1, 3, 5].reduce((a, i) => a + parseInt(c.slice(i, i + 2), 16), 0);
+  const red = (c: string) => parseInt(c.slice(1, 3), 16) - parseInt(c.slice(5, 7), 16);
+
+  it("lässt bei der Sichtweite 2 % Kontrast", () => {
+    expect(Math.exp(-extinctionPerM(60) * 60_000)).toBeCloseTo(0.02, 3);
+  });
+
+  it("hellt den Himmel um die Sonne auf", () => {
+    const s = sky(lighting(30, null), 90, 30, 60);
+    expect(lum(s.color(direction(90, 32)))).toBeGreaterThan(lum(s.color(direction(270, 32))));
+  });
+
+  it("färbt am Abend die Sonnenseite röter als die Gegenseite", () => {
+    const s = sky(lighting(0, null), 270, 0, 60);
+    expect(red(s.color(direction(270, 1)))).toBeGreaterThan(red(s.color(direction(90, 1))) + 80);
+  });
+
+  it("gleicht bei Nebel Zenit und Horizont an", () => {
+    const span = (km: number) => {
+      const s = sky(lighting(40, null), 180, 40, km);
+      return Math.abs(lum(s.color([0, 1, 0])) - lum(s.haze));
+    };
+    expect(span(5)).toBeLessThan(span(60) / 2);
+  });
+});
+
+describe("Dunst im Shader", () => {
+  it("findet die Stelle, die auf exponentielle Schwächung umgestellt wird", async () => {
+    const { ShaderChunk } = await import("three");
+    expect(ShaderChunk.fog_fragment).toContain("fogDensity * fogDensity * vFogDepth * vFogDepth");
   });
 });

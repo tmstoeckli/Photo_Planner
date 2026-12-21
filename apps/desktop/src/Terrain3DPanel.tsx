@@ -14,12 +14,13 @@ import {
   DirectionalLight,
   DoubleSide,
   Euler,
-  Fog,
+  FogExp2,
   Mesh,
   MeshBasicMaterial,
   MeshLambertMaterial,
   PerspectiveCamera,
   Scene as ThreeScene,
+  ShaderChunk,
   SphereGeometry,
   SRGBColorSpace,
   WebGLRenderer,
@@ -27,12 +28,16 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { friendlyError, obstacleMesh, terrainMesh, type GroundPoint, type ObstacleOptions, type RefractionModel, type Scene } from "./api.ts";
 import type { ObstacleSolids } from "./obstacle3d.ts";
-import { centerHeight, direction, fanIndices, lighting, meshIndices, threePositions, viewText, type TerrainMesh } from "./terrain3d.ts";
+import { direction, fanIndices, extinctionPerM, lighting, meshIndices, sky, threePositions, viewText, VISIBILITY_KM, type Sky, type TerrainMesh } from "./terrain3d.ts";
 import { composeTexture, NEAR_RADIUS_M, splitIndices, textureUv, tilePlan } from "./terrainTexture.ts";
 
 type View = "finder" | "free" | "bird";
 type Look = "photo" | "precision";
 
+// Dunst nach Koschmieder: exponentiell mit dem Abstand (Three.js rechnet für FogExp2 sonst mit dem Quadrat).
+ShaderChunk.fog_fragment = ShaderChunk.fog_fragment.replace("fogDensity * fogDensity * vFogDepth * vFogDepth", "fogDensity * vFogDepth");
+
+const VISIBILITY_KEY = "photoplanner.terrainVisibilityKm";
 const TEXTURE_KEY = "photoplanner.terrainTexture";
 const TEXTURE_GAIN = 1.8;
 const SKY_RADIUS_M = 150_000;
@@ -52,7 +57,7 @@ interface Rig {
   sunLight: DirectionalLight;
   moonLight: DirectionalLight;
   ambient: AmbientLight;
-  fog: Fog;
+  fog: FogExp2;
   photoMaterial: MeshLambertMaterial;
   precisionMaterial: MeshBasicMaterial;
   farTexture: MeshLambertMaterial;
@@ -88,14 +93,15 @@ function slopeColors(geometry: BufferGeometry): Float32Array {
   return out;
 }
 
-function buildGeometry(mesh: TerrainMesh): BufferGeometry {
+/** `groundY`: Boden unter der Kamera (die Kamera steht im Ursprung). */
+function buildGeometry(mesh: TerrainMesh, groundY: number): BufferGeometry {
   const positions = threePositions(mesh);
   for (let i = 0; i < positions.length; i++) if (!Number.isFinite(positions[i])) positions[i] = 0;
   // Mitte unter der Kamera als zusätzliche Ecke, damit im Gitter kein Loch bleibt.
   const count = positions.length / 3;
   const withCenter = new Float32Array(positions.length + 3);
   withCenter.set(positions);
-  withCenter[positions.length + 1] = centerHeight(mesh);
+  withCenter[positions.length + 1] = groundY;
   const g = new BufferGeometry();
   g.setAttribute("position", new BufferAttribute(withCenter, 3));
   const grid = meshIndices(mesh);
@@ -110,9 +116,10 @@ function buildGeometry(mesh: TerrainMesh): BufferGeometry {
 }
 
 function createRig(canvas: HTMLCanvasElement): Rig {
-  const renderer = new WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
+  // Logarithmische Tiefe: nah ab 0,5 m (sonst schaut man am Hang durch den Boden), fern bis 300 km.
+  const renderer = new WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true, logarithmicDepthBuffer: true });
   const scene = new ThreeScene();
-  const camera = new PerspectiveCamera(40, 16 / 9, 10, 300_000);
+  const camera = new PerspectiveCamera(40, 16 / 9, 0.5, 300_000);
   const photoMaterial = new MeshLambertMaterial({ vertexColors: true });
   const precisionMaterial = new MeshBasicMaterial({ color: "#262626", fog: false });
   const terrain = new Mesh(new BufferGeometry(), photoMaterial);
@@ -131,7 +138,7 @@ function createRig(canvas: HTMLCanvasElement): Rig {
   const buildings = new Mesh(new BufferGeometry(), obstacleMaterials.building);
   const vegetation = new Mesh(new BufferGeometry(), obstacleMaterials.vegetation);
   const dome = new Mesh(
-    new SphereGeometry(SKY_RADIUS_M, 32, 16),
+    new SphereGeometry(SKY_RADIUS_M, 96, 48),
     new MeshBasicMaterial({ vertexColors: true, side: BackSide, depthWrite: false, depthTest: false, fog: false }),
   );
   dome.renderOrder = -1;
@@ -142,23 +149,21 @@ function createRig(canvas: HTMLCanvasElement): Rig {
   const sunLight = new DirectionalLight("#ffffff", 1);
   const moonLight = new DirectionalLight("#9db4ff", 0);
   const ambient = new AmbientLight("#ffffff", 0.5);
-  const fog = new Fog("#aaaaaa", 20_000, 110_000);
+  const fog = new FogExp2("#aaaaaa", extinctionPerM(60));
   scene.add(dome, terrain, near, buildings, vegetation, sun, moon, marker, sunLight, moonLight, ambient);
   scene.fog = fog;
   return { renderer, scene, camera, terrain, dome, sun, moon, marker, sunLight, moonLight, ambient, fog, photoMaterial, precisionMaterial, near, farTexture, nearTexture, buildings, vegetation, obstacleMaterials };
 }
 
-/** Färbt die Himmelskuppel von Zenit (oben) zum Horizont. */
-function paintDome(dome: Mesh, top: string, horizon: string) {
+/** Färbt die Himmelskuppel; ohne `sky` einfarbig (Präzision). */
+function paintDome(dome: Mesh, sky: Sky | null, flat: string) {
   const g = dome.geometry as SphereGeometry;
   const pos = g.getAttribute("position");
   const colors = new Float32Array(pos.count * 3);
-  const a = new Color(top);
-  const b = new Color(horizon);
-  const c = new Color();
+  const c = new Color(flat);
   for (let i = 0; i < pos.count; i++) {
-    const t = Math.min(1, Math.max(0, pos.getY(i) / SKY_RADIUS_M));
-    c.copy(b).lerp(a, Math.sqrt(t));
+    // Three-Rahmen (z = Süd) in (Ost, oben, Nord).
+    if (sky) c.set(sky.color([pos.getX(i) / SKY_RADIUS_M, pos.getY(i) / SKY_RADIUS_M, -pos.getZ(i) / SKY_RADIUS_M]));
     colors.set([c.r, c.g, c.b], 3 * i);
   }
   g.setAttribute("color", new BufferAttribute(colors, 3));
@@ -198,6 +203,10 @@ export function Terrain3DPanel({ camera, refraction, scene, hasDem, texture, onT
   const [images, setImages] = useState<{ far: HTMLCanvasElement; near: HTMLCanvasElement; uvFar: Float32Array; uvNear: Float32Array; mesh: TerrainMesh } | null>(null);
   const [textureNote, setTextureNote] = useState<string | null>(null);
   const [solids, setSolids] = useState<ObstacleSolids | null>(null);
+  const [visibilityKm, setVisibilityKm] = useState<number>(() => {
+    const stored = Number(localStorage.getItem(VISIBILITY_KEY));
+    return (VISIBILITY_KM as readonly number[]).includes(stored) ? stored : 60;
+  });
 
   const cameraKey = camera ? `${camera.latitudeDeg},${camera.longitudeDeg},${camera.heightAboveGroundM}` : "";
   const refractionKey = JSON.stringify(refraction);
@@ -339,7 +348,7 @@ export function Terrain3DPanel({ camera, refraction, scene, hasDem, texture, onT
     if (!rig) return;
     rig.terrain.geometry.dispose();
     rig.near.geometry.dispose();
-    const full = mesh ? buildGeometry(mesh) : new BufferGeometry();
+    const full = mesh ? buildGeometry(mesh, -(camera?.heightAboveGroundM ?? 0)) : new BufferGeometry();
     rig.near.visible = false;
     rig.near.geometry = new BufferGeometry();
     rig.terrain.geometry = full;
@@ -384,8 +393,10 @@ export function Terrain3DPanel({ camera, refraction, scene, hasDem, texture, onT
     rig.buildings.material = precision ? rig.obstacleMaterials.precision : rig.obstacleMaterials.building;
     rig.vegetation.material = precision ? rig.obstacleMaterials.precision : rig.obstacleMaterials.vegetation;
     const l = light ?? lighting(30, null);
-    paintDome(rig.dome, precision ? "#f2f4f7" : l.skyTop, precision ? "#f2f4f7" : l.skyHorizon);
-    rig.fog.color = new Color(l.skyHorizon);
+    const heaven = sky(l, sun?.azimuthDeg ?? 180, sun?.elevationApparentDeg ?? 30, visibilityKm);
+    paintDome(rig.dome, precision ? null : heaven, "#f2f4f7");
+    rig.fog.color = new Color(heaven.haze);
+    rig.fog.density = extinctionPerM(visibilityKm);
     rig.scene.fog = precision ? null : rig.fog;
     rig.ambient.intensity = precision ? 0 : l.ambient;
     rig.sunLight.visible = !precision;
@@ -409,7 +420,7 @@ export function Terrain3DPanel({ camera, refraction, scene, hasDem, texture, onT
       rig.moonLight.intensity = l.moonIntensity;
     }
     draw();
-  }, [light, sun, moon, look, mesh, images, draw, noGl, canvasEl]);
+  }, [light, sun, moon, look, mesh, images, visibilityKm, draw, noGl, canvasEl]);
 
   // Kamera.
   const placeCamera = useCallback(() => {
@@ -513,6 +524,23 @@ export function Terrain3DPanel({ camera, refraction, scene, hasDem, texture, onT
           <select value={look} onChange={(e) => setLook(e.target.value as Look)}>
             <option value="photo">Foto (Licht, Dunst)</option>
             <option value="precision">Präzision (Silhouette)</option>
+          </select>
+        </label>
+        <label>
+          Sichtweite
+          <select
+            value={visibilityKm}
+            disabled={look === "precision"}
+            onChange={(e) => {
+              localStorage.setItem(VISIBILITY_KEY, e.target.value);
+              setVisibilityKm(Number(e.target.value));
+            }}
+          >
+            {VISIBILITY_KM.map((v) => (
+              <option key={v} value={v}>
+                {v} km{v === 150 ? " (sehr klar)" : v === 60 ? " (klar)" : v === 20 ? " (dunstig)" : " (Nebel)"}
+              </option>
+            ))}
           </select>
         </label>
         <label>
