@@ -200,13 +200,14 @@ fn the_user_interface_makes_no_requests_of_its_own() {
 #[test]
 fn the_only_web_addresses_in_the_user_interface_are_the_known_ones() {
     let allowed_hosts: BTreeSet<&str> = [
-        "tiles.openfreemap.org", // Online-Karte, erst nach Zustimmung (K-11)
-        "wmts.geo.admin.ch",     // Luftbild swisstopo, erst nach Zustimmung (ADR-0045)
-        "www.openstreetmap.org", // Namensnennung (Link)
-        "protomaps.com",         // Namensnennung (Link)
-        "pptiles.localhost",     // eigenes Kartenprotokoll
-        "127.0.0.1",             // Vorgabe des lokalen Modellservers
-        "www.w3.org",            // XML-Namensräume
+        "tiles.openfreemap.org",   // Online-Karte, erst nach Zustimmung (K-11)
+        "gibs.earthdata.nasa.gov", // Nachtlichter NASA, erst nach Zustimmung (ADR-0046)
+        "wmts.geo.admin.ch",       // Luftbild swisstopo, erst nach Zustimmung (ADR-0045)
+        "www.openstreetmap.org",   // Namensnennung (Link)
+        "protomaps.com",           // Namensnennung (Link)
+        "pptiles.localhost",       // eigenes Kartenprotokoll
+        "127.0.0.1",               // Vorgabe des lokalen Modellservers
+        "www.w3.org",              // XML-Namensräume
     ]
     .into_iter()
     .collect();
@@ -256,6 +257,7 @@ fn the_content_security_policy_allows_only_the_known_sources() {
             "http://ipc.localhost",
             "https://tiles.openfreemap.org",
             "https://wmts.geo.admin.ch",
+            "https://gibs.earthdata.nasa.gov",
             "http://pptiles.localhost",
             "pptiles://localhost"
         ])
@@ -268,6 +270,7 @@ fn the_content_security_policy_allows_only_the_known_sources() {
             "blob:",
             "https://tiles.openfreemap.org",
             "https://wmts.geo.admin.ch",
+            "https://gibs.earthdata.nasa.gov",
             "http://pptiles.localhost",
             "pptiles://localhost"
         ])

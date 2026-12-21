@@ -2,6 +2,7 @@
  * Gelöstes Fenster (G3): zeigt eine Ansicht mit den Daten aus dem Hauptfenster und meldet Bedienungen zurück.
  * Rechnet nichts selbst.
  */
+import type { OnlineLayerId } from "./onlineLayers.ts";
 import { useEffect, useState } from "react";
 import { HorizonPanorama } from "./HorizonPanorama.tsx";
 import { listenHere, sendAction, sendReady, trackGeometry } from "./paneHost.ts";
@@ -49,7 +50,7 @@ export type PaneAction =
   | { type: "setUtc"; utc: string }
   | { type: "step"; step: Step; dir: 1 | -1 }
   | { type: "mapConsent" }
-  | { type: "mapAerial"; on: boolean }
+  | { type: "mapOnlineLayer"; id: OnlineLayerId; on: boolean }
   | { type: "mapBounds"; bounds: BBox }
   | { type: "mapLayers"; layers: Record<LayerId, boolean> }
   | { type: "mapView"; view: MapViewState }
@@ -97,7 +98,7 @@ export function PaneApp({ kind }: { kind: PaneKind }) {
           state={state as PaneStates["map"]}
           actions={{
             onConsent: () => act({ type: "mapConsent" }),
-            onAerial: (on) => act({ type: "mapAerial", on }),
+            onOnlineLayer: (id, on) => act({ type: "mapOnlineLayer", id, on }),
             onBounds: (bounds) => act({ type: "mapBounds", bounds }),
             onLayersChange: (layers) => act({ type: "mapLayers", layers }),
             onViewChange: (view) => act({ type: "mapView", view }),

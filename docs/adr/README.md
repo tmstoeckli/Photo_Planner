@@ -53,6 +53,7 @@ fachlichen und technischen Freigabe durch den Auftraggeber (Masterprompt §3, Ra
 | [0043](0043-mobile-ar-android.md) | Mobile AR auf Android: native Kotlin-App mit Rust-Kern (VIS-006, Konzept-ADR-07; P6) | **Angenommen** (P6 Etappe 1) |
 | [0044](0044-geoid-egm2008.md) | Geoidgitter EGM2008 als eingebauter Europa-Ausschnitt (GEO-003, TER-005; P7 Etappe D1) | **Angenommen** (P7 Etappe D1) |
 | [0045](0045-luftbild-swissimage-online.md) | Luftbild Schweiz (SWISSIMAGE) als Online-Ebene mit eigener Zustimmung (GEO-001; P7 Etappe D2) | **Angenommen** (P7 Etappe D2) |
+| [0046](0046-nachtlichter-nasa-gibs.md) | Nachtlichter (NASA GIBS) als Online-Ebene mit eigener Zustimmung (GEO-001; P7 Etappe D3) | **Angenommen** (P7 Etappe D3) |
 | ADR-01 (Konzept) | Desktop-/Mobile-Shell (Tauri 2 oder Alternative) | **Entschieden → [ADR-0008](0008-desktop-shell-tauri.md)** (Mobile offen) | Gate A |
 | ADR-02 (Konzept) | Astronomiebibliothek, Ephemeriden, Zeitskalen-Präzision | **Entschieden → [ADR-0007](0007-astronomiebibliothek.md)** | Gate B |
 | ADR-03 (Konzept) | CesiumJS vs. Three.js, Offline-Terrain | **P1: 2D → [ADR-0009](0009-sucher-2d.md)**; 3D offen | vor P5 |

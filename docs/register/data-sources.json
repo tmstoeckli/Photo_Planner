@@ -313,11 +313,31 @@
       "status": "cleared",
       "bundledInRelease": false,
       "usedIn": [
-        "apps/desktop/src/aerial.ts",
+        "apps/desktop/src/onlineLayers.ts",
         "apps/desktop/src-tauri/tauri.conf.json",
         "crates/offline/src/providers.rs"
       ],
       "notes": "Zugriff vom Auftraggeber am 2026-12-21 freigegeben (P7 Etappe D2, ADR-0045). Aufruf nur nach Zustimmung (SEC-001), keine Speicherung der Kacheln. Ohne Gewähr, Bedingungen jederzeit änderbar."
+    },
+    {
+      "id": "nasa-gibs",
+      "name": "NASA GIBS – Nachtlichter «Black Marble» 2016 (VIIRS_Black_Marble)",
+      "kind": "service",
+      "origin": "NASA Global Imagery Browse Services (gibs.earthdata.nasa.gov)",
+      "version": "Ebene VIIRS_Black_Marble, Stand 2016-01-01",
+      "licence": "NASA open data («full and open sharing»; Capabilities: Fees none, AccessConstraints none; https://nasa-gibs.github.io/gibs-api-docs/)",
+      "attribution": "We acknowledge the use of imagery provided by services from NASA's Global Imagery Browse Services (GIBS), part of NASA's Earth Science Data and Information System (ESDIS).",
+      "offlineCaching": "no",
+      "redistribution": "no",
+      "commercialUse": "yes",
+      "status": "cleared",
+      "bundledInRelease": false,
+      "usedIn": [
+        "apps/desktop/src/onlineLayers.ts",
+        "apps/desktop/src-tauri/tauri.conf.json",
+        "crates/offline/src/providers.rs"
+      ],
+      "notes": "Zugriff vom Auftraggeber am 2026-12-21 freigegeben (P7 Etappe D3, ADR-0046). Aufruf nur nach Zustimmung (SEC-001), keine Speicherung. Eine ausdrückliche Klausel zur kommerziellen Nutzung nennt die Dokumentation nicht."
     },
     {
       "id": "nga-egm2008",

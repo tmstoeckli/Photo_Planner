@@ -109,7 +109,7 @@ import { ShapesPanel } from "./ShapesPanel.tsx";
 import { addPoint, mapShapes, type Shape } from "./shapes.ts";
 import { asSavedPlace, listSavedPlaces, samePlace, savePlace } from "./places.ts";
 import { foldAttrs, FoldToggle, ThemeSelect, useFold, useLayout, WORKSPACES } from "./layout.tsx";
-import { AERIAL_CONSENT_KEY, AERIAL_KEY } from "./aerial.ts";
+import { loadOnlineLayers, setOnlineLayer } from "./onlineLayers.ts";
 import { BASEMAP_MODE_KEY, loadBasemapMode, offlineStyle, tileBase, type BasemapMode, type BBox, type OfflineStatus } from "./offline.ts";
 import { buildQuery, defaultForm, formFromQuery, toSearchJob, type SearchForm } from "./search.ts";
 import { HorizonPanorama, type PanoramaTarget } from "./HorizonPanorama.tsx";
@@ -254,8 +254,7 @@ export function App() {
   const [mapConsent, setMapConsent] = useState(() => localStorage.getItem(MAP_CONSENT_KEY) === "yes");
   const [dem, setDem] = useState<DemStatus | null>(null);
   const [basemapMode, setBasemapMode] = useState<BasemapMode>(loadBasemapMode);
-  const [aerial, setAerial] = useState(() => localStorage.getItem(AERIAL_KEY) === "yes");
-  const [aerialConsent, setAerialConsent] = useState(() => localStorage.getItem(AERIAL_CONSENT_KEY) === "yes");
+  const [onlineLayers, setOnlineLayers] = useState(() => loadOnlineLayers(localStorage));
   const [offStatus, setOffStatus] = useState<OfflineStatus | null>(null);
   // OFF-003: Hinweis auf abgelaufene/veraltete Daten; Vorgabe für das Neuladen einer Grundkarte.
   const [dataHint, setDataHint] = useState<string | null>(null);
@@ -1338,8 +1337,7 @@ export function App() {
   const mapState: MapAreaState = {
     basemapMode,
     consent: mapConsent,
-    aerial,
-    aerialConsent,
+    onlineLayers,
     basemap: offStatus
       ? { basemapBounds: offStatus.basemapBounds, basemapMaxZoom: offStatus.basemapMaxZoom, glyphs: offStatus.glyphs }
       : null,
@@ -1367,14 +1365,7 @@ export function App() {
       localStorage.setItem(MAP_CONSENT_KEY, "yes");
       setMapConsent(true);
     },
-    onAerial: (on) => {
-      localStorage.setItem(AERIAL_KEY, on ? "yes" : "no");
-      setAerial(on);
-      if (on) {
-        localStorage.setItem(AERIAL_CONSENT_KEY, "yes");
-        setAerialConsent(true);
-      }
-    },
+    onOnlineLayer: (id, on) => setOnlineLayers((cur) => setOnlineLayer(localStorage, cur, id, on)),
     onBounds: setMapBounds,
     onLayersChange: (layers) => setPlan((cur) => ({ ...cur, layers })),
     onViewChange: (map) => setPlan((cur) => ({ ...cur, map })),
@@ -1490,8 +1481,8 @@ export function App() {
         return setUtc(a.utc);
       case "mapConsent":
         return mapActions.onConsent();
-      case "mapAerial":
-        return mapActions.onAerial(a.on);
+      case "mapOnlineLayer":
+        return mapActions.onOnlineLayer(a.id, a.on);
       case "mapBounds":
         return mapActions.onBounds(a.bounds);
       case "mapLayers":

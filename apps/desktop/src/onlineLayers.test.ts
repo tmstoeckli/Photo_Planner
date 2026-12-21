@@ -1,0 +1,44 @@
+import { describe, expect, it } from "vitest";
+import { coveringLayers, isShown, loadOnlineLayers, ONLINE_LAYER_IDS, ONLINE_LAYERS, setOnlineLayer } from "./onlineLayers.ts";
+
+const memory = () => {
+  const m = new Map<string, string>();
+  return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v) };
+};
+
+describe("Online-Ebenen", () => {
+  it("fragen nur beim genannten Anbieter an", () => {
+    for (const id of ONLINE_LAYER_IDS) {
+      const l = ONLINE_LAYERS[id];
+      expect(l.source.tiles.map((t) => new URL(t.replace(/[{}]/g, "")).host)).toEqual([l.consent.host]);
+    }
+    expect(ONLINE_LAYERS.aerial.source.bounds).toEqual([5.140242, 45.398181, 11.47757, 48.230651]);
+    expect(ONLINE_LAYERS.nightlights.source.tiles[0]).toContain("/{z}/{y}/{x}.png");
+    expect(ONLINE_LAYERS.nightlights.source.maxzoom).toBe(8);
+  });
+
+  it("sind ohne Zustimmung aus und merken Wahl und Zustimmung je Ebene", () => {
+    const storage = memory();
+    const start = loadOnlineLayers(storage);
+    expect(ONLINE_LAYER_IDS.some((id) => isShown(start[id]))).toBe(false);
+    const on = setOnlineLayer(storage, start, "nightlights", true);
+    expect(isShown(on.nightlights)).toBe(true);
+    expect(isShown(on.aerial)).toBe(false);
+    const off = setOnlineLayer(storage, on, "nightlights", false);
+    expect(off.nightlights).toEqual({ on: false, consent: true });
+    expect(loadOnlineLayers(storage)).toEqual(off);
+  });
+
+  it("blenden nur Flächen und Linien über der Bildebene aus, keine Beschriftungen", () => {
+    const base = [
+      { id: "land", type: "fill" },
+      { id: "arrow", type: "symbol" },
+      { id: "bridge", type: "line" },
+      { id: "building-3d", type: "fill-extrusion" },
+      { id: "city", type: "symbol" },
+    ];
+    expect(coveringLayers(base, "arrow")).toEqual(["bridge", "building-3d"]);
+    expect(coveringLayers(base, undefined)).toEqual([]);
+    expect(coveringLayers(base, "fehlt")).toEqual([]);
+  });
+});

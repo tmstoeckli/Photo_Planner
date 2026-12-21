@@ -14,8 +14,15 @@
  * Gestaltungs-Etappe G1: Gesetzte Standorte und Ziele lassen sich mit der Maus ziehen; während des Ziehens folgen
  * Punkt, Sichtlinien und Richtungen von Sonne/Mond, beim Loslassen meldet `onMove` die neue Lage.
  */
-import { useEffect, useRef, useState } from "react";
-import { AERIAL_SOURCE, coveringLayers } from "./aerial.ts";
+import { Fragment, useEffect, useRef, useState } from "react";
+import {
+  coveringLayers,
+  isShown,
+  ONLINE_LAYER_IDS,
+  ONLINE_LAYERS,
+  type OnlineLayerId,
+  type OnlineLayerStates,
+} from "./onlineLayers.ts";
 import { same, withDrag, type DragState } from "./mapDrag.ts";
 import {
   Map as MapLibreMap,
@@ -84,9 +91,9 @@ export interface SearchOverlay {
 export interface Props {
   /** Kartenstil: URL (online) oder Stilobjekt (offline). */
   mapStyle: string | StyleSpecification;
-  /** Luftbild über der Grundkarte; `null` = nicht angeboten (Offline-Grundkarte). */
-  aerial: { on: boolean; consent: boolean } | null;
-  onAerial: (on: boolean) => void;
+  /** Online-Ebenen über der Grundkarte; `null` = nicht angeboten (Offline-Grundkarte). */
+  onlineLayers: OnlineLayerStates | null;
+  onOnlineLayer: (id: OnlineLayerId, on: boolean) => void;
   /** Hinweis zur Grundkarte in der Legende. */
   basemapNote: string;
   /** Basis-URL des lokalen Kachelprotokolls (Schummerung, Höhenlinien). */
@@ -281,8 +288,8 @@ export function MapView(props: Props) {
   const container = useRef<HTMLDivElement>(null);
   const map = useRef<MapLibreMap | null>(null);
   const [ready, setReady] = useState(false);
-  const [askAerial, setAskAerial] = useState(false);
-  // Ebenen der Grundkarte, die das Luftbild verdecken würden.
+  const [asking, setAsking] = useState<OnlineLayerId | null>(null);
+  // Ebenen der Grundkarte, die eine Bildebene verdecken würden.
   const covering = useRef<string[]>([]);
   const latest = useRef(props);
   latest.current = props;
@@ -562,23 +569,29 @@ export function MapView(props: Props) {
     (m.getSource("plan") as GeoJSONSource | undefined)?.setData(overlay(withDrag(props, drag.current)));
   });
 
-  const aerialOn = props.aerial?.on === true && props.aerial.consent;
+  const shown = ONLINE_LAYER_IDS.filter((id) => props.onlineLayers !== null && isShown(props.onlineLayers[id]));
+  const shownKey = shown.join(",");
   useEffect(() => {
     const m = map.current;
     if (!m || !ready) return;
-    // Die Quelle entsteht erst beim Einschalten: ohne Zustimmung gibt es keine Anfrage.
-    if (aerialOn && !m.getSource("pp-aerial")) {
-      m.addSource("pp-aerial", AERIAL_SOURCE);
-      m.addLayer({ id: "pp-aerial", type: "raster", source: "pp-aerial" }, "pp-relief");
-    } else if (!aerialOn && m.getSource("pp-aerial")) {
-      m.removeLayer("pp-aerial");
-      m.removeSource("pp-aerial");
+    // Quellen entstehen erst beim Einschalten (ohne Zustimmung keine Anfrage). Neu aufgebaut wird in fester
+    // Reihenfolge unter den eigenen Ebenen.
+    for (const id of ONLINE_LAYER_IDS) {
+      if (m.getLayer(`pp-${id}`)) m.removeLayer(`pp-${id}`);
+      if (m.getSource(`pp-${id}`) && !shown.includes(id)) m.removeSource(`pp-${id}`);
     }
-    // Erst alles herstellen, dann die Ebenenwahl anwenden, zuletzt unter dem Luftbild Verdecktes ausblenden.
+    for (const id of shown) {
+      const layer = ONLINE_LAYERS[id];
+      if (!m.getSource(`pp-${id}`)) m.addSource(`pp-${id}`, layer.source);
+      m.addLayer({ id: `pp-${id}`, type: "raster", source: `pp-${id}`, paint: { "raster-opacity": layer.opacity } }, "pp-relief");
+    }
+    // Erst alles herstellen, dann die Ebenenwahl anwenden, zuletzt unter den Bildebenen Verdecktes ausblenden.
     for (const id of covering.current) m.setLayoutProperty(id, "visibility", "visible");
     applyLayers(m, props.layers);
-    if (aerialOn) for (const id of covering.current) m.setLayoutProperty(id, "visibility", "none");
-  }, [aerialOn, props.layers, ready]);
+    if (shown.length > 0) for (const id of covering.current) m.setLayoutProperty(id, "visibility", "none");
+    // `shownKey` steht für `shown`.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shownKey, props.layers, ready]);
 
   useEffect(() => {
     const v = props.restore.view;
@@ -602,34 +615,39 @@ export function MapView(props: Props) {
             {LAYERS[id].label}
           </label>
         ))}
-        {props.aerial && (
-          <>
-            <label className="check">
-              <input
-                type="checkbox"
-                checked={aerialOn}
-                onChange={(e) => {
-                  if (e.target.checked && !props.aerial?.consent) setAskAerial(true);
-                  else {
-                    setAskAerial(false);
-                    props.onAerial(e.target.checked);
-                  }
-                }}
-              />
-              Luftbild Schweiz (swisstopo, online)
-            </label>
-            {askAerial && !props.aerial.consent && (
-              <p className="muted">
-                Das Luftbild lädt Kacheln von <strong>swisstopo</strong> (wmts.geo.admin.ch). Der Anbieter sieht dabei, welchen Ausschnitt du
-                anschaust.{" "}
-                <button type="button" onClick={() => props.onAerial(true)}>
-                  Luftbild aktivieren
-                </button>
-              </p>
-            )}
-            {aerialOn && <p className="muted">Luftbild: SWISSIMAGE © swisstopo; bei Seen teils «Includes material © Planet». Es verdeckt Flächen und Wege der Grundkarte.</p>}
-          </>
-        )}
+        {props.onlineLayers &&
+          ONLINE_LAYER_IDS.map((id) => {
+            const layer = ONLINE_LAYERS[id];
+            const state = props.onlineLayers![id];
+            return (
+              <Fragment key={id}>
+                <label className="check">
+                  <input
+                    type="checkbox"
+                    checked={isShown(state)}
+                    onChange={(e) => {
+                      if (e.target.checked && !state.consent) setAsking(id);
+                      else {
+                        setAsking(null);
+                        props.onOnlineLayer(id, e.target.checked);
+                      }
+                    }}
+                  />
+                  {layer.label}
+                </label>
+                {asking === id && !state.consent && (
+                  <p className="muted">
+                    Diese Ebene lädt Kacheln von <strong>{layer.consent.provider}</strong> ({layer.consent.host}). Der Anbieter sieht dabei,
+                    welchen Ausschnitt du anschaust.{" "}
+                    <button type="button" onClick={() => props.onOnlineLayer(id, true)}>
+                      {layer.activate}
+                    </button>
+                  </p>
+                )}
+                {isShown(state) && <p className="muted">{layer.note}</p>}
+              </Fragment>
+            );
+          })}
         <ul>
           {LEGEND.filter((l) => l.text !== "Objekte aus Plugins" || (props.pluginFeatures ?? []).some((o) => o.features.length > 0)).map((l) => (
             <li key={l.text}>

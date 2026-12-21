@@ -181,6 +181,18 @@ pub const CATALOG: &[Provider] = &[
         needs_key: false,
         default_quota: None,
     },
+    Provider {
+        id: "nasa-gibs",
+        label: "NASA GIBS – Nachtlichter",
+        hosts: &["gibs.earthdata.nasa.gov"],
+        purpose: "Nachtlichter in der Online-Karte anzeigen (nur mit Zustimmung)",
+        cost: "kostenlos",
+        location: "Kartenausschnitt",
+        fallback: "Online-Karte ohne Nachtlichter.",
+        counted: false,
+        needs_key: false,
+        default_quota: None,
+    },
 ];
 
 /// Dienst eines Servers.
