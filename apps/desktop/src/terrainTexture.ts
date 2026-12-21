@@ -77,15 +77,25 @@ export function splitIndices(
 ): { near: Uint32Array; far: Uint32Array } {
   const vertices = azimuthSteps * ringDistanceM.length;
   const distance = (v: number) => (v >= vertices ? 0 : (ringDistanceM[Math.floor(v / azimuthSteps)] ?? 0));
-  const near: number[] = [];
-  const far: number[] = [];
+  const near = new Uint32Array(indices.length);
+  const far = new Uint32Array(indices.length);
+  let nearUsed = 0;
+  let farUsed = 0;
   for (let i = 0; i + 2 < indices.length; i += 3) {
     const a = indices[i] ?? 0;
     const b = indices[i + 1] ?? 0;
     const c = indices[i + 2] ?? 0;
-    (Math.max(distance(a), distance(b), distance(c)) <= nearM ? near : far).push(a, b, c);
+    if (Math.max(distance(a), distance(b), distance(c)) <= nearM) {
+      near[nearUsed++] = a;
+      near[nearUsed++] = b;
+      near[nearUsed++] = c;
+    } else {
+      far[farUsed++] = a;
+      far[farUsed++] = b;
+      far[farUsed++] = c;
+    }
   }
-  return { near: Uint32Array.from(near), far: Uint32Array.from(far) };
+  return { near: near.slice(0, nearUsed), far: far.slice(0, farUsed) };
 }
 
 function loadTile(url: string): Promise<HTMLImageElement | null> {

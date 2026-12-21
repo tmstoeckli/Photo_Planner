@@ -239,8 +239,9 @@ export function Terrain3DPanel({ camera, refraction, scene, hasDem, texture, onT
     terrainMesh({
       camera,
       radiusM: radiusKm * 1000,
-      rings: fine ? 140 : 96,
-      azimuthSteps: fine ? 1080 : 576,
+      // 0,25° je Schritt: in 6 km Abstand rund 26 m, also etwa das Raster des Höhenmodells; «feiner» verdichtet die Ringe.
+      rings: fine ? 400 : 200,
+      azimuthSteps: 1440,
       refraction,
     })
       .then((m) => live && setMesh(m))

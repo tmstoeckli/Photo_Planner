@@ -57,7 +57,9 @@ const finiteVertex = (p: Float32Array, v: number) =>
 /** Dreiecke (gegen den Uhrzeigersinn von oben gesehen = Normale nach oben); Vierecke mit fehlenden Ecken entfallen. */
 export function meshIndices(mesh: TerrainMesh): Uint32Array {
   const { rings, azimuthSteps: n, positions } = mesh;
-  const out: number[] = [];
+  // Vorab in voller Grösse: beim feinen Gitter sind es fast eine Million Dreiecke.
+  const out = new Uint32Array(6 * n * Math.max(0, rings - 1));
+  let used = 0;
   for (let i = 0; i + 1 < rings; i++) {
     for (let j = 0; j < n; j++) {
       const a = i * n + j;
@@ -65,10 +67,15 @@ export function meshIndices(mesh: TerrainMesh): Uint32Array {
       const c = (i + 1) * n + j;
       const d = (i + 1) * n + ((j + 1) % n);
       if (![a, b, c, d].every((v) => finiteVertex(positions, v))) continue;
-      out.push(a, b, c, b, d, c);
+      out[used++] = a;
+      out[used++] = b;
+      out[used++] = c;
+      out[used++] = b;
+      out[used++] = d;
+      out[used++] = c;
     }
   }
-  return Uint32Array.from(out);
+  return out.slice(0, used);
 }
 
 /** Mittlere Höhe (y) des innersten Rings; dort liegt die Mitte unter der Kamera (Füllung des Lochs im Gitter). */

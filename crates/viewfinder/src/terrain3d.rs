@@ -1,7 +1,7 @@
 //! Geländegitter für die 3D-Szene (VIS-003, P5 Etappe 2, ADR-0038).
 //!
-//! Das Gitter liegt in Polarform um den Standort: Ringe mit wachsendem Abstand (nah fein, fern grob) mal gleich grosse
-//! Azimutschritte. Jede Ecke wird mit derselben Richtungsrechnung wie im Sucher ([`crate::direction_to`]) in
+//! Das Gitter liegt in Polarform um den Standort: Ringe (nah im Raster des Höhenmodells, fern mit wachsendem Abstand)
+//! mal gleich grosse Azimutschritte. Jede Ecke wird mit derselben Richtungsrechnung wie im Sucher ([`crate::direction_to`]) in
 //! Azimut, scheinbare Höhe und Schrägdistanz umgesetzt und daraus in einen kartesischen Rahmen um die Kamera
 //! gelegt. Damit verwenden 3D-Szene (Foto- und Präzisionsmodus) und 2D-Sucher dieselben Koordinaten.
 
@@ -16,7 +16,7 @@ const EARTH_RADIUS_M: f64 = 6_371_008.8;
 /// Kleinster Ringabstand [m].
 pub const NEAREST_RING_M: f64 = 40.0;
 /// Grenzen der Gittergrösse.
-pub const MAX_RINGS: usize = 200;
+pub const MAX_RINGS: usize = 400;
 /// Grenzen der Azimutschritte.
 pub const MAX_AZIMUTH_STEPS: usize = 1440;
 /// Grösster Radius [m].
@@ -28,7 +28,7 @@ pub const MAX_RADIUS_M: f64 = 100_000.0;
 pub struct TerrainMeshOptions {
     /// Radius [m], 1000 bis 100000.
     pub radius_m: f64,
-    /// Anzahl Ringe (4 bis 200).
+    /// Anzahl Ringe (4 bis 400).
     pub rings: usize,
     /// Anzahl Azimutschritte (12 bis 1440).
     pub azimuth_steps: usize,
@@ -40,8 +40,8 @@ impl Default for TerrainMeshOptions {
     fn default() -> Self {
         Self {
             radius_m: 20_000.0,
-            rings: 96,
-            azimuth_steps: 576,
+            rings: 200,
+            azimuth_steps: 1440,
             refraction_k: 0.13,
         }
     }
@@ -64,10 +64,31 @@ pub struct TerrainMesh {
     pub geo_deg: Vec<f32>,
 }
 
-/// Abstand des Rings `i` von `n` (geometrisch von [`NEAREST_RING_M`] bis `radius_m`).
-fn ring_distance(i: usize, n: usize, radius_m: f64) -> f64 {
-    let t = i as f64 / (n - 1) as f64;
-    NEAREST_RING_M * (radius_m / NEAREST_RING_M).powf(t)
+/// Ringabstände von [`NEAREST_RING_M`] bis `radius_m` in `n` Ringen. Der Schritt ist `max(base_m, g · Abstand)`: nah im
+/// Raster des Höhenmodells (feiner trägt keine Information), fern wachsend; `g` ergibt sich aus Ringzahl und Radius.
+/// Reichen die Ringe für das Raster bis zum Rand, sind sie gleichmässig verteilt.
+fn ring_distances(n: usize, radius_m: f64, base_m: f64) -> Vec<f64> {
+    let steps = n - 1;
+    let uniform = (radius_m - NEAREST_RING_M) / steps as f64;
+    let base = base_m.min(uniform);
+    let walk = |g: f64| (0..steps).fold(NEAREST_RING_M, |d, _| d + base.max(g * d));
+    let (mut low, mut high) = (0.0, radius_m / NEAREST_RING_M);
+    for _ in 0..100 {
+        let mid = 0.5 * (low + high);
+        if walk(mid) < radius_m {
+            low = mid;
+        } else {
+            high = mid;
+        }
+    }
+    let mut d = NEAREST_RING_M;
+    let mut out = vec![d];
+    for _ in 0..steps {
+        d += base.max(low * d);
+        out.push(d);
+    }
+    out[steps] = radius_m;
+    out
 }
 
 /// Baut das Gitter um `camera`.
@@ -81,7 +102,7 @@ pub fn terrain_mesh(
         return Err(bad("radiusM", "zulässig: 1000 m bis 100000 m"));
     }
     if !(4..=MAX_RINGS).contains(&options.rings) {
-        return Err(bad("rings", "zulässig: 4 bis 200"));
+        return Err(bad("rings", "zulässig: 4 bis 400"));
     }
     if !(12..=MAX_AZIMUTH_STEPS).contains(&options.azimuth_steps) {
         return Err(bad("azimuthSteps", "zulässig: 12 bis 1440"));
@@ -94,9 +115,8 @@ pub fn terrain_mesh(
     let cos_lat = lat0.to_radians().cos().max(1e-6);
     let reference = dem.vertical_reference();
 
-    let ring_distance_m: Vec<f64> = (0..options.rings)
-        .map(|i| ring_distance(i, options.rings, options.radius_m))
-        .collect();
+    let base_m = dem.ground_spacing_m().clamp(10.0, 200.0);
+    let ring_distance_m = ring_distances(options.rings, options.radius_m, base_m);
     let mut positions = Vec::with_capacity(options.rings * options.azimuth_steps * 3);
     let mut geo_deg = Vec::with_capacity(options.rings * options.azimuth_steps * 2);
     let mut missing = 0;
@@ -177,23 +197,19 @@ mod tests {
         [m.positions[i], m.positions[i + 1], m.positions[i + 2]]
     }
 
+    /// Nah liegen die Ringe im Raster des Höhenmodells (30 m), fern wachsen die Abstände gleichmässig bis zum Radius.
     #[test]
-    fn rings_are_geometric_from_the_nearest_to_the_radius() {
-        let m = terrain_mesh(
-            &camera(),
-            &Synthetic,
-            TerrainMeshOptions {
-                radius_m: 10_000.0,
-                rings: 40,
-                azimuth_steps: 72,
-                refraction_k: 0.13,
-            },
-        )
-        .unwrap();
-        assert!((m.ring_distance_m[0] - NEAREST_RING_M).abs() < 1e-9);
-        assert!((m.ring_distance_m[39] - 10_000.0).abs() < 1e-6);
-        let ratio = m.ring_distance_m[1] / m.ring_distance_m[0];
-        assert!((m.ring_distance_m[20] / m.ring_distance_m[19] - ratio).abs() < 1e-9);
+    fn rings_follow_the_dem_near_and_grow_far() {
+        let d = ring_distances(200, 20_000.0, 30.0);
+        assert_eq!(d.len(), 200);
+        assert!((d[0] - NEAREST_RING_M).abs() < 1e-9 && (d[199] - 20_000.0).abs() < 1e-9);
+        assert!((d[1] - d[0] - 30.0).abs() < 1e-9 && (d[20] - d[19] - 30.0).abs() < 1e-9);
+        assert!(d.windows(2).all(|w| w[1] - w[0] >= 30.0 - 1e-6));
+        let ratio = d[198] / d[197];
+        assert!((d[150] / d[149] - ratio).abs() < 1e-9 && ratio > 1.0 && ratio < 1.03);
+        // Genug Ringe für das Raster: gleichmässig verteilt.
+        let even = ring_distances(400, 5_000.0, 30.0);
+        assert!((even[1] - even[0] - (even[399] - even[398])).abs() < 1e-6);
     }
 
     /// Jede Ecke liegt genau dort, wo der Sucher die Richtung rechnet: Azimut, scheinbare Höhe und Distanz stimmen.
