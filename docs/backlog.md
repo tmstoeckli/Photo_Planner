@@ -1,6 +1,6 @@
 # Backlog – zurückgestellte und offene Punkte
 
-Stand: 2026-12-21, nach Abnahme P6. Alle Phasen P1 bis P6 sind abgenommen; als Nächstes folgen Bedienung/Planung und Daten/Karten ([P7-Übersicht](p7-uebersicht.md)). Zusammengestellt aus den Abschlussberichten und Übersichten, dem Pflichtenheft und HANDOVER.
+Stand: 2026-12-21, nach Abschluss P7. Alle Phasen P1 bis P7 sind abgenommen; in P7 wurde D5 (Gaia-Auszug) zurückgestellt ([P7-Übersicht](p7-uebersicht.md)). Zusammengestellt aus den Abschlussberichten und Übersichten, dem Pflichtenheft und HANDOVER.
 «Geprüft» heisst: am 2026-12-21 mit einer Suche im Code bestätigt; alle anderen Punkte sind aus den Berichten übernommen. «Freigabe» heisst: braucht vor Beginn eine ausdrückliche Freigabe des Auftraggebers (Download, neuer Anbieter oder neue Bibliothek).
 
 ## 1. Teilweise erfüllte Anforderungen (Restumfang aus [P5](p5-abschlussbericht.md) und [P6](p6-abschlussbericht.md))
@@ -28,17 +28,18 @@ Stand: 2026-12-21, nach Abnahme P6. Alle Phasen P1 bis P6 sind abgenommen; als N
 
 | Punkt | Herkunft | Hinweis |
 |---|---|---|
-| swisstopo-Daten, automatische Regionalwahl | GEO-005 (P1) | Lizenz offen; eigene Download-Freigabe |
-| swisstopo-Gebäude | TER-004 (P3) | OSM-Gebäudehöhen meist geschätzt (10 m) |
+| swisstopo-Höhenmodell (swissALTI3D) und Landeskarte, automatische Regionalwahl | GEO-005 (P1) | Lizenz geklärt, Download nicht freigegeben; braucht LV95-Raster und Höhenbezug LN02. Das Luftbild ist seit P7 D2 online vorhanden |
+| swisstopo-Gebäude und Oberflächenmodell | TER-004 (P3) | OSM-Gebäudehöhen meist geschätzt (10 m); eigene Download-Freigabe |
 | Umrechnung LN02/LHN95 (CHGeo2004) | ADR-0004 | EGM2008 ist mit P7 D1 umgesetzt; Schweizer Höhenbezüge bleiben unumgerechnet |
 | Gaia-Auszug (Sterne schwächer als Hipparcos) | AST-005 (P3) | Zurückgestellt 2026-12-21 (P7 D5); Lizenz CC BY-NC 3.0 IGO |
 | Falchi-Atlas mit echter Datei prüfen | AST-008 (P3) | GFZ gibt ihn nur auf Anfrage frei; Anfrage durch den Auftraggeber |
-| Kartenebenen: Lichtverschmutzung aus dem Falchi-Atlas; Schutzgebiete ausserhalb der Schweiz und Angaben per Klick; Luftbild ausserhalb der Schweiz | GEO-001 (P1/P2) | neue Anbieter, Lizenzprüfung |
+| Kartenebenen: Lichtverschmutzung aus dem Falchi-Atlas; Schutzgebiete ausserhalb der Schweiz und Angaben per Klick; Luftbild ausserhalb der Schweiz | GEO-001 (P1/P2) | neue Anbieter, Lizenzprüfung. Luftbild Schweiz, NASA-Nachtlichter und Schutzgebiete Schweiz sind mit P7 D2–D4 vorhanden |
 | Weitergabe (Release) der fünf in P4 bestätigten Quellen | EXT-002 | `celestrak-gp`, `mpc-comet-elements`, `xml-schemas-gpx-kml`, `iers-eop-user-supplied`, `sony-equipment-specs`: bestätigt für private, nichtkommerzielle Nutzung; Weitergabe nicht geklärt, nicht im Release |
 | Sony-Profilwerte gegen Datenblatt prüfen | CAM-001 (P2) | vor einem Release |
 | Open-Meteo bei kommerzieller Nutzung | MET-001 (P4) | Abonnement nötig |
 | Protomaps-Grundkarte und -Schriften | P2 Etappe 4/5 | im P2-Bericht als offen geführt; Register-Stand vor Release prüfen |
 | Meteorstromliste erneuern | AST-007 (P4) | Tabelle gilt für 2027 |
+| Datensatzeigene Bedingungen der BAFU-Schutzgebiete auf geocat.ch prüfen | P7 D4, ADR-0047 | vor einem Release; bisher nur die allgemeinen Bedingungen der Geodienste gelesen |
 
 ## 4. Funktionsumfang, bewusst zurückgestellt
 
@@ -67,6 +68,7 @@ Stand: 2026-12-21, nach Abnahme P6. Alle Phasen P1 bis P6 sind abgenommen; als N
 | Neue Modelle und Kataloge: Gate-Prüfung vor dem Fixieren der Performancebudgets | NFR-03 | Benchmark vor Fixierung |
 | Schwellen der fotografischen Chancen, Höhenwind, Transparenz mit eigenen Beobachtungen kalibrieren | MET-002/003 (P4) | heute Annahmen |
 | Schwellen des Vertrauensindikators (Mobile) am Gerät prüfen | VIS-006 (P6) | heute gesetzt, nicht gemessen |
+| Geoid-Umrechnung in der Android-App am Gerät prüfen | P7 D1 | bisher nur durch Tests im Kern und in der Desktop-App geprüft |
 | LV95 gegen amtliche Kontrollpunkte (mm-Niveau) | HANDOVER | bisher ≈ 1 m gegen Näherungsformeln |
 | Schaltsekundentabelle erneuern | Kern | gültig bis 2027-06-28 (geprüft) |
 | Zeitplan für die Datensicherung (FreeFileSync) | HANDOVER | läuft nur von Hand |
