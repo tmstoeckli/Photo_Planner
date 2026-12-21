@@ -97,7 +97,7 @@ import { SessionsPanel } from "./SessionsPanel.tsx";
 import { parseFolder, parseTags, PLAN_SOURCE_TEXT, planFromPhoto } from "./sessions.ts";
 import { BLOCKER_TEXT, parseObstacleOptions } from "./obstacles.ts";
 import { SkyQualityPanel } from "./SkyQualityPanel.tsx";
-import { nightDate, offsetFor, trailFromAstro } from "./sky.ts";
+import { followPosition, nightDate, offsetFor, trailFromAstro, type FollowId } from "./sky.ts";
 import { MapArea, type MapAreaActions, type MapAreaState } from "./MapArea.tsx";
 import type { MapPoint, PluginMapOverlay, SightLine } from "./MapView.tsx";
 import { SearchPanel } from "./SearchPanel.tsx";
@@ -275,6 +275,13 @@ export function App() {
     }
   });
   const [skyTarget, setSkyTarget] = useState<SkyHit | null>(null);
+  // «Objekt folgen» (AST-005): `followOffset` ist der zuletzt vom Folgen gesetzte Schwenk; jeder andere beendet es.
+  const [follow, setFollow] = useState<FollowId | null>(null);
+  const followOffset = useRef<PlanState["offset"] | null>(null);
+  const startFollow = (id: FollowId | null) => {
+    followOffset.current = null;
+    setFollow(id);
+  };
   // Hilfslinien im Sucher (VIS-007), lokal gespeichert.
   const [guides, setGuides] = useState<GuideOptions>(() => {
     try {
@@ -505,12 +512,31 @@ export function App() {
     const obstacles = obstacleOptions;
     const planets = planetOptions.show ? { track: planetOptions.track } : null;
     const skyObjects = sceneSkyObjects(skyObjectOptions);
+    // Von Hand geschwenkt, neues Ziel oder anderes Projekt: nicht mehr folgen.
+    const following = follow !== null && (followOffset.current === null || followOffset.current === offset) ? follow : null;
+    if (follow !== null && following === null) startFollow(null);
     let cancelled = false;
     const t = setTimeout(() => {
       setBusy(true);
       computeScene({ camera, target, cameraRig: plan.rig, pointing: null, utc: plan.utc, refraction, sky, obstacles, planets, skyObjects })
         .then(async (s) => {
           let res = s;
+          if (following) {
+            const at = followPosition(s.value, following);
+            if (!at) {
+              if (!cancelled) startFollow(null);
+            } else {
+              const next = offsetFor(s.value.pointing, { az: 0, el: 0 }, at);
+              if (next.az !== offset.az || next.el !== offset.el) {
+                if (!cancelled) {
+                  followOffset.current = next;
+                  setPlan((cur) => (cur.offset === offset ? { ...cur, offset: next } : cur));
+                }
+                return;
+              }
+              followOffset.current = offset;
+            }
+          }
           // Neigung ausserhalb dessen, was der Kern rechnet (−89° … 89°): auf die Grenze setzen statt kein Bild.
           const elMax = EL_LIMIT - s.value.pointing.elevationDeg;
           const elMin = -EL_LIMIT - s.value.pointing.elevationDeg;
@@ -570,7 +596,7 @@ export function App() {
     };
     // Absichtlich nur die Felder, die die Rechnung beeinflussen (nicht Kartenausschnitt/Ebenen).
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [plan.observers, plan.targets, plan.activeObserverId, plan.viewTargetId, plan.offset, plan.rig, plan.utc, plan.refraction, dem, skyOptions, skyTarget, obstacleOptions, planetOptions, skyObjectOptions, offStatus, wideFocal]);
+  }, [plan.observers, plan.targets, plan.activeObserverId, plan.viewTargetId, plan.offset, plan.rig, plan.utc, plan.refraction, dem, skyOptions, skyTarget, obstacleOptions, planetOptions, skyObjectOptions, offStatus, wideFocal, follow]);
 
   // Tagesereignisse von Sonne und Mond am aktiven Standort (AST-001).
   const eventDate = localTime.slice(0, 10);
@@ -2176,6 +2202,24 @@ export function App() {
                       {distortionSummary(plan.rig)}
                       {plan.rig.distortion && !plan.rig.distortion.enabled ? " · aus (Lochkamera)" : ""}
                     </span>
+                  </div>
+                  <div className="row">
+                    <label title="Der Sucher bleibt beim Ändern der Zeit auf den Körper gerichtet. Schwenken von Hand beendet das Folgen.">
+                      Folgen
+                      <select value={follow ?? ""} onChange={(e) => startFollow((e.target.value || null) as FollowId | null)}>
+                        <option value="">aus</option>
+                        <option value="sun">Sonne</option>
+                        <option value="moon">Mond</option>
+                        {skyTarget && <option value="object">{skyTarget.label}</option>}
+                        {planetOptions.show &&
+                          PLANETS.map((b) => (
+                            <option key={b} value={b}>
+                              {BODY_NAMES[b]}
+                            </option>
+                          ))}
+                      </select>
+                    </label>
+                    {follow && (followPosition(s, follow)?.elevationDeg ?? 0) < 0 && <span className="muted">unter dem Horizont</span>}
                   </div>
                   <div className="row">
                     <label>

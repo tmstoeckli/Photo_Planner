@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  followPosition,
   clampDeepSkyMagnitude,
   clampLimitingMagnitude,
   clampMinElevation,
@@ -100,5 +101,26 @@ describe("Deep-Sky (AST-006)", () => {
     );
     expect(framingText({ ...base, widthFraction: 0.5, heightFraction: 1.17, fits: false })).toMatch(/^passt nicht ins Bild/);
     expect(framingText({ ...base, widthFraction: 0.04, heightFraction: 0.09, fits: true })).toMatch(/^sehr klein/);
+  });
+});
+
+describe("Objekt folgen", () => {
+  const scene = {
+    bodies: [{ body: "sun", azimuthDeg: 100, elevationApparentDeg: 20 }],
+    planets: { planets: [{ body: "jupiter", azimuthDeg: 200, elevationApparentDeg: -5 }] },
+    sky: { target: { azimuthDeg: 300, elevationDeg: 40 } },
+  } as unknown as Parameters<typeof followPosition>[0];
+
+  it("findet Sonne, Planet und gewähltes Objekt", () => {
+    expect(followPosition(scene, "sun")).toEqual({ azimuthDeg: 100, elevationDeg: 20 });
+    expect(followPosition(scene, "jupiter")).toEqual({ azimuthDeg: 200, elevationDeg: -5 });
+    expect(followPosition(scene, "object")).toEqual({ azimuthDeg: 300, elevationDeg: 40 });
+    expect(followPosition(scene, "mars")).toBeNull();
+  });
+
+  it("ergibt einen Schwenk, der bei unveränderter Grundrichtung stabil bleibt", () => {
+    const base = { azimuthDeg: 350, elevationDeg: 2 };
+    const offset = offsetFor(base, { az: 0, el: 0 }, followPosition(scene, "sun")!);
+    expect(offset).toEqual({ az: 110, el: 18 });
   });
 });

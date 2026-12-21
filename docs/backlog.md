@@ -49,7 +49,7 @@ Stand: 2026-12-21, nach Abnahme P6. Alle Phasen P1 bis P6 sind abgenommen; als N
 | Punkte gezeichneter Formen verschieben, Formen je Projekt und exportieren | GEO-002 (P7 C2) | Orte (C1) sowie Linien und Flächen (C2) sind umgesetzt |
 | Kalender und Vergleich im Ranking | SRCH-003 (P2) | Rangliste und Karte vorhanden |
 | Erreichbarkeit als Suchbedingung | SRCH-002 (P2) | laut P2-Übersicht teilweise offen |
-| «Objekt folgen» im Sucher | AST-005 (P3) | geprüft: nicht vorhanden |
+| Kometen und Satelliten im Sucher verfolgen | AST-005 (P7 C3) | Sonne, Mond, gewähltes Objekt und Planeten sind mit C3 umgesetzt |
 | Echte Nebelumrisse; Deep-Sky-Objekt im Projekt speichern | AST-006 (P3) | heute Ellipse |
 | Profil-Sync (Profile und Vorlagen zwischen Geräten) | PRJ-003 (P4) | heute nur Projekte, Sync auf Knopfdruck, unverschlüsselt |
 | Satellitenblitze/-züge, Kometen mit Störungsrechnung und Schweiflänge, Mondrand nicht kugelförmig | AST-007 (P4) | Genauigkeit der Quellen |

@@ -1,3 +1,4 @@
+import type { PlanetBody, Scene } from "./api.ts";
 /** Darstellung des Sternhimmels im Sucher (AST-005): Punktgrösse nach Helligkeit, Farbe nach B−V. */
 import type { Astro } from "./photoCalc.ts";
 
@@ -132,4 +133,17 @@ export function framingText(f: {
   const fill = Math.max(f.widthFraction, f.heightFraction);
   const verdict = !f.fits ? "passt nicht ins Bild" : fill < 0.1 ? "sehr klein im Bild" : fill < 0.3 ? "klein im Bild" : "passt ins Bild";
   return `${verdict} (${share}); grosse Achse = halbe Bildhöhe bei ${Math.round(f.focalForHalfHeightMm).toLocaleString("de-CH")} mm`;
+}
+
+/** Was der Sucher beim Ändern der Zeit im Bild hält (AST-005). */
+export type FollowId = "sun" | "moon" | "object" | PlanetBody;
+
+/** Lage des verfolgten Körpers in der berechneten Szene (scheinbare Höhe), `null` = nicht vorhanden. */
+export function followPosition(scene: Scene, id: FollowId): { azimuthDeg: number; elevationDeg: number } | null {
+  if (id === "object") {
+    const t = scene.sky?.target;
+    return t ? { azimuthDeg: t.azimuthDeg, elevationDeg: t.elevationDeg } : null;
+  }
+  const b = id === "sun" || id === "moon" ? scene.bodies.find((x) => x.body === id) : scene.planets?.planets.find((x) => x.body === id);
+  return b ? { azimuthDeg: b.azimuthDeg, elevationDeg: b.elevationApparentDeg } : null;
 }
