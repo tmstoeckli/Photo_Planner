@@ -8,7 +8,7 @@
 use pp_core::coords::{Height, VerticalReference};
 use pp_exchange::csv::{CsvOptions, Separator, Table};
 use pp_exchange::envelope;
-use pp_exchange::geo::{GeoExport, GeoPoint, PointKind, SightLine, ViewFan};
+use pp_exchange::geo::{ExportShape, GeoExport, GeoPoint, PointKind, SightLine, ViewFan};
 use pp_exchange::ics::{Calendar, CalendarEvent};
 use pp_exchange::pdf::{Align, Block, Report, TableColumn};
 use serde_json::{json, Value};
@@ -101,6 +101,7 @@ fn geo_sample() -> GeoExport {
             horizontal_fov_deg: 10.3,
             radius_m: 60_000.0,
         }],
+        shapes: vec![],
     }
 }
 
@@ -309,6 +310,35 @@ fn gpx_and_kml_samples() {
             assert!((a.longitude_deg - b.longitude_deg).abs() <= 5e-8);
         }
     }
+}
+
+#[test]
+fn gpx_and_kml_shapes() {
+    let mut doc = geo_sample();
+    let points = vec![[46.95, 7.44], [46.96, 7.45], [46.94, 7.46]];
+    doc.shapes = vec![
+        ExportShape {
+            label: "Weg <1>".into(),
+            closed: false,
+            points: points.clone(),
+            description: Some("Länge 2,4 km".into()),
+        },
+        ExportShape {
+            label: "Wiese".into(),
+            closed: true,
+            points,
+            description: None,
+        },
+    ];
+    let gpx = pp_exchange::gpx::write(&doc).expect("GPX");
+    let kml = pp_exchange::kml::write(&doc).expect("KML");
+    check_golden("shapes.gpx", gpx.as_bytes());
+    check_golden("shapes.kml", kml.as_bytes());
+    // Linie 3 Punkte, Fläche geschlossen 4 Punkte.
+    assert_eq!(gpx.matches("<trkpt ").count(), 7);
+    assert!(kml.contains("<LineString>") && kml.contains("<LinearRing>"));
+    doc.shapes[1].points.truncate(2);
+    assert!(pp_exchange::kml::write(&doc).is_err());
 }
 
 #[test]

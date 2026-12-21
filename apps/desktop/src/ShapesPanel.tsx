@@ -3,7 +3,9 @@
  * die Kartenklicks dort ankommen (auch aus dem gelösten Kartenfenster).
  */
 import { useCallback, useEffect, useState } from "react";
-import { friendlyError } from "./api.ts";
+import { save } from "@tauri-apps/plugin-dialog";
+import { exportGeoFile, friendlyError } from "./api.ts";
+import { safeFileName } from "./exchange.ts";
 import { FoldToggle, useFold, useLayout } from "./layout.tsx";
 import type { MapPoint } from "./MapView.tsx";
 import {
@@ -13,6 +15,7 @@ import {
   measureText,
   minimumPoints,
   saveShape,
+  shapesExport,
   type Shape,
   type ShapeKind,
   type ShapeMeasure,
@@ -35,6 +38,7 @@ export function ShapesPanel({ draft, onDraft, saved, onSaved, onShow, version }:
   const [measures, setMeasures] = useState<Record<string, ShapeMeasure>>({});
   const [current, setCurrent] = useState<ShapeMeasure | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
 
   const reload = useCallback(async () => {
     try {
@@ -81,6 +85,21 @@ export function ShapesPanel({ draft, onDraft, saved, onSaved, onShow, version }:
     if (ok) await change(() => deleteShape(s.id));
   };
 
+  const exportShapes = async (shapes: Shape[], format: "GPX" | "KML") => {
+    setMessage(null);
+    try {
+      const ext = format.toLowerCase();
+      const name = shapes.length === 1 ? shapes[0]!.name : "Linien und Flächen";
+      const path = await save({ defaultPath: safeFileName(name, ext), filters: [{ name: format, extensions: [ext] }] });
+      if (!path) return;
+      await exportGeoFile(path, format, shapesExport(shapes, measures, new Date().toISOString()));
+      setError(null);
+      setMessage(`Gespeichert: ${path}`);
+    } catch (e) {
+      setError(friendlyError(e));
+    }
+  };
+
   // Abschnitt, der zum zuletzt gesetzten Punkt führt (bei Flächen folgt danach noch die Schlussseite).
   const last = draft && draft.points.length >= 2 ? current?.segments[draft.points.length - 2] : undefined;
 
@@ -102,7 +121,7 @@ export function ShapesPanel({ draft, onDraft, saved, onSaved, onShow, version }:
       )}
       {draft && (
         <div className="shape-draft">
-          <p className="muted">In die Karte klicken, um Punkte zu setzen.</p>
+          <p className="muted">In die Karte klicken, um Punkte zu setzen. Gesetzte Punkte lassen sich ziehen.</p>
           <label>
             Name
             <input type="text" maxLength={120} value={draft.name} onChange={(e) => onDraft({ ...draft, name: e.target.value })} />
@@ -150,6 +169,12 @@ export function ShapesPanel({ draft, onDraft, saved, onSaved, onShow, version }:
                 <button type="button" className="link" disabled={draft !== null} onClick={() => onDraft(s)}>
                   Bearbeiten
                 </button>
+                <button type="button" className="link" onClick={() => void exportShapes([s], "KML")}>
+                  KML …
+                </button>
+                <button type="button" className="link" onClick={() => void exportShapes([s], "GPX")}>
+                  GPX …
+                </button>
                 <button type="button" className="link danger" disabled={draft !== null} onClick={() => void remove(s)}>
                   Löschen
                 </button>
@@ -158,6 +183,17 @@ export function ShapesPanel({ draft, onDraft, saved, onSaved, onShow, version }:
           );
         })}
       </ul>
+      {saved.length > 1 && (
+        <p className="row">
+          <button type="button" onClick={() => void exportShapes(saved, "KML")}>
+            Alle als KML …
+          </button>
+          <button type="button" onClick={() => void exportShapes(saved, "GPX")}>
+            Alle als GPX …
+          </button>
+        </p>
+      )}
+      {message && <p className="muted">{message}</p>}
       {error && <p className="warn">{error}</p>}
     </section>
   );

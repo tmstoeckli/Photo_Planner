@@ -1,4 +1,4 @@
-//! KML 2.2 (OGC 07-147r2): Standorte, Ziele, Sichtlinien und Bildwinkel-Fächer.
+//! KML 2.2 (OGC 07-147r2): Standorte, Ziele, Sichtlinien, Bildwinkel-Fächer, eigene Linien und Flächen.
 //!
 //! Koordinaten in WGS84 (EPSG:4326) als «Länge,Breite» (Reihenfolge laut KML), 7 Nachkommastellen, alle Geometrien
 //! am Boden (`clampToGround`, keine Höhenangabe); Höhen stehen in der Beschreibung mit Bezug. Geprüft gegen das
@@ -106,6 +106,33 @@ pub fn write(doc: &GeoExport) -> ExchangeResult<String> {
         }
         s.push_str("  </Folder>\n");
     }
+    if !doc.shapes.is_empty() {
+        s.push_str("  <Folder>\n    <name>Linien und Flächen</name>\n");
+        for f in &doc.shapes {
+            s.push_str(&format!("    <Placemark>\n      <name>{}</name>\n", escape(&f.label)));
+            if let Some(d) = f.description.as_deref().filter(|x| !x.trim().is_empty()) {
+                s.push_str(&format!("      <description>{}</description>\n", escape(d)));
+            }
+            s.push_str(
+                "      <Style><LineStyle><color>ff9e17b5</color><width>2</width></LineStyle>\
+                 <PolyStyle><color>409e17b5</color></PolyStyle></Style>\n",
+            );
+            let c = coords(&f.path());
+            if f.closed {
+                s.push_str(&format!(
+                    "      <Polygon><tessellate>1</tessellate><altitudeMode>clampToGround</altitudeMode>\
+                     <outerBoundaryIs><LinearRing><coordinates>{c}</coordinates></LinearRing></outerBoundaryIs>\
+                     </Polygon>\n    </Placemark>\n"
+                ));
+            } else {
+                s.push_str(&format!(
+                    "      <LineString><tessellate>1</tessellate><altitudeMode>clampToGround</altitudeMode>\
+                     <coordinates>{c}</coordinates></LineString>\n    </Placemark>\n"
+                ));
+            }
+        }
+        s.push_str("  </Folder>\n");
+    }
     s.push_str("</Document>\n</kml>\n");
     Ok(s)
 }
@@ -178,6 +205,7 @@ mod tests {
 
     fn sample() -> GeoExport {
         GeoExport {
+            shapes: vec![],
             title: "Test".into(),
             description: Some("Variante A".into()),
             exported_utc: "2027-02-19T22:00:00Z".into(),

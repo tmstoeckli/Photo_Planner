@@ -1,4 +1,5 @@
-//! GPX 1.1 (TopoGrafix, <https://www.topografix.com/GPX/1/1/>): Standorte und Ziele als Wegpunkte.
+//! GPX 1.1 (TopoGrafix, <https://www.topografix.com/GPX/1/1/>): Standorte und Ziele als Wegpunkte, eigene Linien und
+//! Flächen als Spuren.
 //!
 //! Koordinaten in WGS84 (EPSG:4326) mit 7 Nachkommastellen (≈ 1 cm). `<ele>` wird nur für Höhen über Meer
 //! geschrieben (LHN95, LN02, EGM2008), wie es Navigationsgeräte erwarten; der Höhenbezug steht in `<cmt>`.
@@ -12,7 +13,7 @@ use crate::{fixed, parse_utc, ExchangeError, ExchangeResult};
 /// Name des Programms im Attribut `creator`.
 pub const CREATOR: &str = "PhotoPlanner Pro";
 
-/// Schreibt GPX 1.1 mit den Punkten des Exports (Sichtlinien und Fächer gibt es in GPX nicht).
+/// Schreibt GPX 1.1 mit den Punkten und Formen des Exports (Sichtlinien und Fächer gibt es in GPX nicht).
 pub fn write(doc: &GeoExport) -> ExchangeResult<String> {
     doc.validate()?;
     let time = parse_utc(&doc.exported_utc, "Exportzeit")?.format("%Y-%m-%dT%H:%M:%SZ");
@@ -61,6 +62,23 @@ pub fn write(doc: &GeoExport) -> ExchangeResult<String> {
         s.push_str(&format!("    <sym>{}</sym>\n", p.kind.label()));
         s.push_str(&format!("    <type>{}</type>\n", p.kind.label()));
         s.push_str("  </wpt>\n");
+    }
+    // GPX kennt keine Flächen: sie stehen als geschlossene Spur, die Art in <type>.
+    for f in &doc.shapes {
+        s.push_str(&format!("  <trk>\n    <name>{}</name>\n", escape(&f.label)));
+        if let Some(d) = f.description.as_deref().filter(|d| !d.trim().is_empty()) {
+            s.push_str(&format!("    <desc>{}</desc>\n", escape(d)));
+        }
+        let kind = if f.closed { "Fläche" } else { "Linie" };
+        s.push_str(&format!("    <type>{kind}</type>\n    <trkseg>\n"));
+        for (lat, lon) in f.path() {
+            s.push_str(&format!(
+                "      <trkpt lat=\"{}\" lon=\"{}\"/>\n",
+                fixed(lat, 7),
+                fixed(lon, 7)
+            ));
+        }
+        s.push_str("    </trkseg>\n  </trk>\n");
     }
     s.push_str("</gpx>\n");
     Ok(s)
@@ -122,6 +140,7 @@ mod tests {
 
     fn sample() -> GeoExport {
         GeoExport {
+            shapes: vec![],
             title: "Mond & Eiger".into(),
             description: None,
             exported_utc: "2027-02-19T22:00:00Z".into(),

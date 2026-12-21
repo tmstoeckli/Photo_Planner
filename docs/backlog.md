@@ -43,7 +43,7 @@ Stand: 2026-12-21, nach Abschluss P7. Alle Phasen P1 bis P7 sind abgenommen; in 
 |---|---|---|
 | GPS auf dem Desktop | GEO-002 (P2) | auf Android mit P6 vorhanden |
 | Sichtkegel und Kartenrotation | GEO-004 / UX (P2) | nur vorgemerkt |
-| Punkte gezeichneter Formen verschieben, Formen je Projekt und exportieren | GEO-002 (P7 C2) | Orte (C1) sowie Linien und Flächen (C2) sind umgesetzt |
+| Gezeichnete Formen je Projekt ablegen und aus GPX/KML importieren | GEO-002 (P7 C2) | Zeichnen, Verschieben und Export sind umgesetzt |
 | Kalender und Vergleich im Ranking | SRCH-003 (P2) | Rangliste und Karte vorhanden |
 | Erreichbarkeit als Suchbedingung | SRCH-002 (P2) | laut P2-Übersicht teilweise offen |
 | Echte Nebelumrisse; Deep-Sky-Objekt im Projekt speichern | AST-006 (P3) | heute Ellipse |

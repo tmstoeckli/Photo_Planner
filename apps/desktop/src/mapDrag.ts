@@ -1,5 +1,5 @@
 /**
- * Ziehen gesetzter Standorte und Ziele auf der Karte (Gestaltungs-Etappe G1): vorläufige Lage während des Ziehens,
+ * Ziehen gesetzter Standorte, Ziele und Formpunkte auf der Karte (Gestaltungs-Etappe G1, GEO-002): vorläufige Lage während des Ziehens,
  * nur Darstellung. Erst beim Loslassen übernimmt die App die neue Lage (Geländehöhe neu).
  */
 /** Lage in Grad (wie `MapPoint` der Karte). */
@@ -13,11 +13,13 @@ export interface DragProps {
   observers: (MapPoint & { id: string })[];
   targets: (MapPoint & { id: string })[];
   sightLines: { from: MapPoint; to: MapPoint }[];
+  shapes?: { points: MapPoint[]; draft: boolean }[];
 }
 
 /** Punkt, der gerade gezogen wird. */
 export interface DragState {
-  kind: "observer" | "target";
+  kind: "observer" | "target" | "shape";
+  /** Bei `shape` die Nummer des Punkts im Entwurf. */
   id: string;
   from: MapPoint;
   to: MapPoint;
@@ -28,6 +30,11 @@ export const same = (a: MapPoint, b: MapPoint) => a.latitudeDeg === b.latitudeDe
 /** Eigenschaften mit dem gezogenen Punkt an seiner vorläufigen Lage (nur Darstellung). */
 export function withDrag<P extends DragProps>(props: P, d: DragState | null): P {
   if (!d) return props;
+  if (d.kind === "shape")
+    return {
+      ...props,
+      shapes: props.shapes?.map((s) => (s.draft ? { ...s, points: s.points.map((p, i) => (String(i) === d.id ? d.to : p)) } : s)),
+    };
   const move = <T extends MapPoint & { id: string }>(l: T[]) => l.map((m) => (m.id === d.id ? { ...m, latitudeDeg: d.to.latitudeDeg, longitudeDeg: d.to.longitudeDeg } : m));
   const end = (p: MapPoint) => (same(p, d.from) ? { latitudeDeg: d.to.latitudeDeg, longitudeDeg: d.to.longitudeDeg } : p);
   return {

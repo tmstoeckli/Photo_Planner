@@ -80,6 +80,29 @@ pub struct ViewFan {
     pub radius_m: f64,
 }
 
+/// Eigene Linie oder Fläche (GEO-002).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ExportShape {
+    /// Name.
+    pub label: String,
+    /// Fläche (Ring wird geschlossen) statt Linie.
+    pub closed: bool,
+    /// Punkte [Breite, Länge] WGS84 [°], ohne Wiederholung des ersten Punkts.
+    pub points: Vec<[f64; 2]>,
+    /// Zusatztext (z. B. Länge oder Fläche).
+    #[serde(default)]
+    pub description: Option<String>,
+}
+
+impl ExportShape {
+    /// Punkte in Zeichenreihenfolge; bei Flächen mit dem ersten Punkt am Ende.
+    pub(crate) fn path(&self) -> Vec<(f64, f64)> {
+        let first = self.points.first().filter(|_| self.closed);
+        self.points.iter().chain(first).map(|p| (p[0], p[1])).collect()
+    }
+}
+
 /// Inhalt eines GPX- oder KML-Exports.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -99,6 +122,9 @@ pub struct GeoExport {
     /// Bildwinkel (nur KML).
     #[serde(default)]
     pub fans: Vec<ViewFan>,
+    /// Eigene Linien und Flächen.
+    #[serde(default)]
+    pub shapes: Vec<ExportShape>,
 }
 
 impl GeoExport {
@@ -130,6 +156,14 @@ impl GeoExport {
                     "{}: Länge oder Richtung ungültig",
                     f.label
                 )));
+            }
+        }
+        for s in &self.shapes {
+            if s.points.len() < if s.closed { 3 } else { 2 } {
+                return Err(ExchangeError::InvalidInput(format!("{}: zu wenige Punkte", s.label)));
+            }
+            for p in &s.points {
+                check_lat_lon(p[0], p[1], &s.label)?;
             }
         }
         Ok(())

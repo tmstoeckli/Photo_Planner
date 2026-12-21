@@ -118,8 +118,8 @@ export interface Props {
   /** Orte, Linien und Flächen aus Karten-Plugins (nur auf Knopfdruck geholt). */
   pluginFeatures?: PluginMapOverlay[];
   onPick: (p: MapPoint) => void;
-  /** Gesetzten Punkt gezogen und losgelassen. */
-  onMove?: (kind: "observer" | "target", id: string, p: MapPoint) => void;
+  /** Gesetzten Punkt gezogen und losgelassen (bei `shape`: `id` = Nummer des Punkts im Entwurf). */
+  onMove?: (kind: DragState["kind"], id: string, p: MapPoint) => void;
 }
 
 
@@ -213,7 +213,7 @@ function overlay(props: Props): FeatureCollection {
       features.push({ type: "Feature", properties, geometry: { type: "Polygon", coordinates: [ring(s.points)] } });
     else if (points.length >= 2) features.push({ type: "Feature", properties, geometry: { type: "LineString", coordinates: points } });
     if (s.draft)
-      for (const p of points) features.push({ type: "Feature", properties: { kind: "shape-point" }, geometry: { type: "Point", coordinates: p } });
+      points.forEach((p, index) => features.push({ type: "Feature", properties: { kind: "shape-point", index }, geometry: { type: "Point", coordinates: p } }));
   }
   for (const o of props.pluginFeatures ?? []) {
     for (const f of o.features) {
@@ -532,20 +532,38 @@ export function MapView(props: Props) {
       m.on("mouseleave", "pp-points", () => {
         if (!drag.current) canvas.style.cursor = "";
       });
+      const startDrag = (kind: DragState["kind"], id: string, from: MapPoint) => {
+        drag.current = { kind, id, from, to: from };
+        canvas.style.cursor = "grabbing";
+        m.on("mousemove", onDragMove);
+        m.once("mouseup", onDragEnd);
+      };
+      // Punkte der gerade bearbeiteten Linie oder Fläche.
+      m.on("mouseenter", "pp-shape-point", () => {
+        if (latest.current.onMove && !drag.current) canvas.style.cursor = "move";
+      });
+      m.on("mouseleave", "pp-shape-point", () => {
+        if (!drag.current) canvas.style.cursor = "";
+      });
+      m.on("mousedown", "pp-shape-point", (e) => {
+        const index: unknown = e.features?.[0]?.properties?.index;
+        if (!latest.current.onMove || drag.current || e.originalEvent.button !== 0 || typeof index !== "number") return;
+        const point = latest.current.shapes.find((s) => s.draft)?.points[index];
+        if (!point) return;
+        e.preventDefault(); // keine Kartenverschiebung
+        startDrag("shape", String(index), { latitudeDeg: point.latitudeDeg, longitudeDeg: point.longitudeDeg });
+      });
       m.on("mousedown", "pp-points", (e) => {
         const f = e.features?.[0];
         const kind = f?.properties?.kind;
         const id = f?.properties?.id;
         if (!latest.current.onMove || e.originalEvent.button !== 0 || (kind !== "observer" && kind !== "target") || typeof id !== "string") return;
+        if (drag.current) return; // ein Formpunkt liegt auf dem Standort
         const list: MapMarker[] = kind === "observer" ? latest.current.observers : latest.current.targets;
         const point = list.find((x) => x.id === id);
         if (!point) return;
         e.preventDefault(); // keine Kartenverschiebung
-        const from = { latitudeDeg: point.latitudeDeg, longitudeDeg: point.longitudeDeg };
-        drag.current = { kind, id, from, to: from };
-        canvas.style.cursor = "grabbing";
-        m.on("mousemove", onDragMove);
-        m.once("mouseup", onDragEnd);
+        startDrag(kind, id, { latitudeDeg: point.latitudeDeg, longitudeDeg: point.longitudeDeg });
       });
       setReady(true);
     });

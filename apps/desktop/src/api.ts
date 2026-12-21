@@ -1634,6 +1634,15 @@ export interface GeoExport {
   points: GeoPoint[];
   lines: SightLine[];
   fans: ViewFan[];
+  shapes?: ExportShape[];
+}
+
+export interface ExportShape {
+  label: string;
+  closed: boolean;
+  /** [Breite, Länge] WGS84. */
+  points: [number, number][];
+  description: string | null;
 }
 
 export interface ImportedPoint {

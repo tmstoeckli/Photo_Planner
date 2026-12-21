@@ -1,5 +1,6 @@
 /** Eigene Linien und Flächen (GEO-002): Aufrufe, Entwurf und Anzeige der Masse. Gerechnet wird im Kern. */
 import { invoke } from "@tauri-apps/api/core";
+import type { GeoExport } from "./api.ts";
 import type { MapPoint, MapShape } from "./MapView.tsx";
 
 export type ShapeKind = "line" | "area";
@@ -32,6 +33,35 @@ export function addPoint(draft: Shape, p: MapPoint): Shape {
   if (draft.points.length >= MAX_SHAPE_POINTS) return draft;
   const r = (v: number) => Math.round(v * 1e6) / 1e6;
   return { ...draft, points: [...draft.points, { latitudeDeg: r(p.latitudeDeg), longitudeDeg: r(p.longitudeDeg) }] };
+}
+
+/** Verschiebt einen Punkt des Entwurfs (auf der Karte gezogen). */
+export function movePointOfShape(draft: Shape, index: number, p: MapPoint): Shape {
+  if (!draft.points[index]) return draft;
+  const r = (v: number) => Math.round(v * 1e6) / 1e6;
+  const at = { latitudeDeg: r(p.latitudeDeg), longitudeDeg: r(p.longitudeDeg) };
+  return { ...draft, points: draft.points.map((old, i) => (i === index ? at : old)) };
+}
+
+/** Inhalt eines GPX- oder KML-Exports der Formen; die Masse stehen in der Beschreibung. */
+export function shapesExport(shapes: Shape[], measures: Record<string, ShapeMeasure>, exportedUtc: string): GeoExport {
+  return {
+    title: shapes.length === 1 ? shapes[0]!.name : "Linien und Flächen",
+    description: null,
+    exportedUtc,
+    points: [],
+    lines: [],
+    fans: [],
+    shapes: shapes.map((s) => {
+      const m = measures[s.id];
+      return {
+        label: s.name,
+        closed: s.kind === "area",
+        points: s.points.map((p) => [p.latitudeDeg, p.longitudeDeg]),
+        description: m ? measureText(s.kind, m) : null,
+      };
+    }),
+  };
 }
 
 /** Gespeicherte Formen und Entwurf für die Karte; der Entwurf ersetzt seine gespeicherte Fassung. */

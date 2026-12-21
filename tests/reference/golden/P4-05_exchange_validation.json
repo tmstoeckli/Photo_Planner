@@ -18,6 +18,8 @@
     "sample.kml": "95891af4269511fa7ac8e70b530a6339883e34f61dc9a310b9762d570896f088",
     "sample.pdf": "5c82389a6edaf3672665d90d3590608c2458400f57837bf2a72fca1f20c3f18b",
     "sample.ppproj.json": "7efbd17d4723b3dd58f880ce9e24b5e74edd3cce4a49ce8a618e648d570ad090",
+    "shapes.gpx": "acd1024b49eeba1c4b7b7532278c98c77d38877ef73b8c561171845d5d970ec8",
+    "shapes.kml": "d84d501fc0b2ac8acfdaf8bdd7a5718ece005dfee3d9d33401daaec2aa1691d4",
     "viewfinder-sample.jpg": "f6eec62f02a8dd23fc12798195a75a39b604c5496ceae32c19801f683e5e4169"
   },
   "results": [
@@ -45,6 +47,26 @@
       "check": "KML: Bildwinkel-Fächer",
       "ok": true,
       "detail": "geschlossen=True, 7 Bogenpunkte, Abstand 59892…59926 m (Kugel; Soll 60 km ± 0,5 %)"
+    },
+    {
+      "check": "shapes.gpx gegen gpx.xsd",
+      "ok": true,
+      "detail": "gültig"
+    },
+    {
+      "check": "GPX: Linie und Fläche als Spur",
+      "ok": true,
+      "detail": "2 Spuren mit [3, 4] Punkten, Fläche geschlossen"
+    },
+    {
+      "check": "shapes.kml gegen ogckml22.xsd",
+      "ok": true,
+      "detail": "gültig"
+    },
+    {
+      "check": "KML: Linie und Fläche",
+      "ok": true,
+      "detail": "Linie 3 Punkte, Ring 4 Punkte, Länge,Breite"
     },
     {
       "check": "ICS: Aufbau nach RFC 5545",

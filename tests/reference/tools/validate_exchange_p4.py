@@ -6,6 +6,7 @@ Unverändertheit geprüft):
 
 - sample.gpx gegen das offizielle Schema GPX 1.1 (topografix.com), Validierung mit lxml.
 - sample.kml gegen das offizielle Schema OGC KML 2.2 (mit Atom und xAL), Validierung mit lxml.
+- shapes.gpx und shapes.kml (eigene Linien und Flächen, GEO-002) gegen dieselben Schemas; Spuren, Linie und Ring.
 - sample.ics mit einem eigenen Leser nach RFC 5545 (CRLF, Faltung ≤ 75 Byte, Pflichtfelder, UTC-Format,
   Maskierung) und gegen Referenzzeiten, die hier unabhängig aus Ortszeit (zoneinfo, IANA) gerechnet werden.
 - sample.csv mit dem csv-Modul: Spalten, UTC ↔ Ortszeit (zoneinfo), LV95 gegen die swisstopo-Näherungsformeln
@@ -135,6 +136,29 @@ def check_geo() -> None:
         "KML: Bildwinkel-Fächer",
         closed and d and all(abs(x - 60000) < 300 for x in d),
         f"geschlossen={closed}, {len(d)} Bogenpunkte, Abstand {min(d):.0f}…{max(d):.0f} m (Kugel; Soll 60 km ± 0,5 %)",
+    )
+
+
+def check_shapes() -> None:
+    gpx = validate_xml("shapes.gpx", "gpx.xsd")
+    ns = {"g": "http://www.topografix.com/GPX/1/1"}
+    tracks = gpx.findall("g:trk", ns)
+    pts = [[(p.get("lat"), p.get("lon")) for p in t.iterfind(".//g:trkpt", ns)] for t in tracks]
+    record(
+        "GPX: Linie und Fläche als Spur",
+        [t.findtext("g:type", namespaces=ns) for t in tracks] == ["Linie", "Fläche"]
+        and [len(p) for p in pts] == [3, 4] and pts[1][0] == pts[1][-1] and pts[0][0] != pts[0][-1],
+        f"{len(tracks)} Spuren mit {[len(p) for p in pts]} Punkten, Fläche geschlossen",
+    )
+    kml = validate_xml("shapes.kml", "ogckml22.xsd")
+    kns = {"k": "http://www.opengis.net/kml/2.2"}
+    folder = next(f for f in kml.iterfind(".//k:Folder", kns) if f.findtext("k:name", namespaces=kns) == "Linien und Flächen")
+    line = (folder.findtext(".//k:LineString/k:coordinates", namespaces=kns) or "").split()
+    ring = (folder.findtext(".//k:LinearRing/k:coordinates", namespaces=kns) or "").split()
+    record(
+        "KML: Linie und Fläche",
+        len(line) == 3 and len(ring) == 4 and ring[0] == ring[-1] and line[0] == "7.4400000,46.9500000",
+        f"Linie {len(line)} Punkte, Ring {len(ring)} Punkte, Länge,Breite",
     )
 
 
@@ -340,6 +364,7 @@ def check_project() -> None:
 def main() -> int:
     sys.stdout.reconfigure(encoding="utf-8")
     check_geo()
+    check_shapes()
     check_ics()
     check_csv()
     check_pdf()

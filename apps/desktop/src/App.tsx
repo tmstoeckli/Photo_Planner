@@ -106,7 +106,7 @@ import { SafetyPanel } from "./SafetyPanel.tsx";
 import { DataPanel, attentionText, type BasemapUpdate } from "./DataPanel.tsx";
 import { PlaceSearch } from "./PlaceSearch.tsx";
 import { ShapesPanel } from "./ShapesPanel.tsx";
-import { addPoint, mapShapes, type Shape } from "./shapes.ts";
+import { addPoint, mapShapes, movePointOfShape, type Shape } from "./shapes.ts";
 import { alignedRig, type Alignment } from "./photoCalibration.ts";
 import { asSavedPlace, listSavedPlaces, samePlace, savePlace } from "./places.ts";
 import { foldAttrs, FoldToggle, ThemeSelect, useFold, useLayout, WORKSPACES } from "./layout.tsx";
@@ -877,7 +877,8 @@ export function App() {
 
   /** Ort aus der Ortssuche als Standort oder Ziel übernehmen. */
   /** Gesetzten Standort oder gesetztes Ziel auf der Karte verschoben (G1): neue Lage, Geländehöhe neu. */
-  async function movePoint(kind: "observer" | "target", id: string, p: MapPoint) {
+  async function movePoint(kind: "observer" | "target" | "shape", id: string, p: MapPoint) {
+    if (kind === "shape") return setShapeDraft((d) => (d ? movePointOfShape(d, Number(id), p) : d));
     const r = (v: number) => Math.round(v * 1e6) / 1e6;
     const at = { latitudeDeg: r(p.latitudeDeg), longitudeDeg: r(p.longitudeDeg) };
     const ground = await terrainHeight(at.latitudeDeg, at.longitudeDeg).catch(() => null);

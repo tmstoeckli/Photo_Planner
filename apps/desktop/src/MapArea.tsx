@@ -41,7 +41,7 @@ export interface MapAreaActions {
   onLayersChange: (layers: Record<LayerId, boolean>) => void;
   onViewChange: (view: MapViewState) => void;
   onPick: (p: MapPoint) => void;
-  onMove: (kind: "observer" | "target", id: string, p: MapPoint) => void;
+  onMove: (kind: "observer" | "target" | "shape", id: string, p: MapPoint) => void;
 }
 
 export function MapArea({ state: st, actions }: { state: MapAreaState; actions: MapAreaActions }) {
