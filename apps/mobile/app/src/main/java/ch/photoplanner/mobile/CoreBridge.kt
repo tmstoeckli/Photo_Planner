@@ -21,4 +21,8 @@ object CoreBridge {
     /** Gelände: `{"op":"tiles"|"horizon","latitudeDeg":…,"longitudeDeg":…,"radiusM":…,"files":[…]}`. */
     @JvmStatic
     external fun terrain(request: String): String
+
+    /** Projektdatei vom Desktop: `{"file":…,"latitudeDeg":…,"longitudeDeg":…,"accuracyM":…,"heightM":…}`. */
+    @JvmStatic
+    external fun project(request: String): String
 }

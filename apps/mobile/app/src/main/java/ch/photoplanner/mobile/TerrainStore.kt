@@ -30,6 +30,10 @@ class TerrainStore(context: Context, private val changed: () -> Unit) {
     var skyline: JSONArray? = null
         private set
 
+    /** Geländehöhe am Standort [m ü. M.], `null` ohne Daten. */
+    var groundHeightM: Double? = null
+        private set
+
     /** Lesbarer Zustand für die Anzeige. */
     var status = "Gelände: nicht geladen"
         private set
@@ -66,7 +70,10 @@ class TerrainStore(context: Context, private val changed: () -> Unit) {
     /** Rechnet neu, wenn noch nichts vorliegt oder der Standort sich um mehr als 200 m verschoben hat. */
     fun update(at: Location) {
         val last = computedAt
-        if (last != null && last.distanceTo(at) > 2000) skyline = null // zu weit weg, um noch zu stimmen
+        if (last != null && last.distanceTo(at) > 2000) { // zu weit weg, um noch zu stimmen
+            skyline = null
+            groundHeightM = null
+        }
         if (busy || radiusM == 0 || (last != null && last.distanceTo(at) <= 200)) return
         work(at, radiusM, emptyList())
     }
@@ -102,6 +109,7 @@ class TerrainStore(context: Context, private val changed: () -> Unit) {
                 Log.i("PhotoPlanner", "terrain $text")
                 main.post {
                     skyline = result.getJSONArray("points")
+                    groundHeightM = result.getDouble("groundHeightM")
                     finish(text)
                 }
             } catch (e: Exception) {

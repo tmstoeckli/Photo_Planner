@@ -2,6 +2,7 @@
  * Import und Export (PRJ-002, P4 Etappe 2): Inhalte für GPX/KML, CSV, ICS und den PDF-Bericht aus dem Arbeitszustand.
  * Die Dateien schreibt und liest der Kern (`pp_exchange`); hier wird nur zusammengestellt, was hineinkommt.
  */
+import type { MobileExportResult } from "./api.ts";
 import type { Project, Session } from "@photoplanner/contracts";
 import {
   BODY_NAMES,
@@ -49,6 +50,13 @@ export function localText(utc: string, timeZone = DISPLAY_TIME_ZONE): string {
 /** UTC als «16:52:10 UTC». */
 export function utcClock(utc: string): string {
   return `${utc.slice(11, 19)} UTC`;
+}
+
+const MOBILE_COVERAGE = { COMPLETE: "erfasst", PARTIAL: "teilweise", NONE: "keine Daten" } as const;
+
+/** Abdeckung der Verdeckung je Standort nach dem Export für das Telefon. */
+export function mobileCoverageText(r: MobileExportResult): string {
+  return r.observers.map((o) => `${o.name}: Gebäude ${MOBILE_COVERAGE[o.buildings]}, Bäume ${MOBILE_COVERAGE[o.vegetation]}.`).join(" ");
 }
 
 /** Dateiname aus einem Titel: ohne in Windows unzulässige Zeichen, höchstens 80 Zeichen. */

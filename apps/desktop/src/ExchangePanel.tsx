@@ -10,6 +10,7 @@ import {
   exportCsvFile,
   exportGeoFile,
   exportIcsFile,
+  exportMobileProject,
   exportProjectFile,
   importGeoFile,
   readProjectFile,
@@ -29,6 +30,7 @@ import {
   importedToPlan,
   localText,
   projectCopy,
+  mobileCoverageText,
   safeFileName,
   sessionsCalendar,
   type FanInput,
@@ -170,6 +172,20 @@ export function ExchangePanel(p: Props) {
       setMessage(`Importiert: ${doc.title}`);
     });
 
+  const exportMobile = () =>
+    wrap(async () => {
+      const path = await save({ defaultPath: safeFileName(p.plan.title, "ppmobile.json"), filters: [{ name: "PhotoPlanner für das Telefon", extensions: ["json"] }] });
+      if (!path) return;
+      const r = await exportMobileProject({
+        path,
+        title: p.plan.title,
+        observers: p.plan.observers.map((o) => ({ name: o.label, latitudeDeg: o.latitudeDeg, longitudeDeg: o.longitudeDeg, heightAboveGroundM: o.cameraHeightM })),
+        targets: p.plan.targets.map((t) => ({ name: t.label, latitudeDeg: t.latitudeDeg, longitudeDeg: t.longitudeDeg, heightAboveGroundM: 0 })),
+        refraction: p.plan.refraction,
+      });
+      setMessage(`Gespeichert: ${path} (${kb(r.bytes)}, ${r.targets} Ziel(e)). ${mobileCoverageText(r)}`);
+    });
+
   const exportGeo = (format: "GPX" | "KML") =>
     wrap(async () => {
       const ext = format.toLowerCase();
@@ -284,6 +300,19 @@ export function ExchangePanel(p: Props) {
           {exists && <p className="muted">Ein Projekt mit dieser ID ist schon in der Datenbank.</p>}
         </div>
       )}
+
+      <h3>Telefon</h3>
+      <div className="row">
+        <button
+          type="button"
+          disabled={busy || p.plan.observers.length === 0}
+          onClick={() => void exportMobile()}
+          title="Standorte, Ziele und je Standort der Umriss von Gebäuden und Bäumen (*.ppmobile.json)"
+        >
+          Für das Telefon exportieren …
+        </button>
+      </div>
+      <p className="muted">Datei aufs Telefon kopieren und in der App mit «Projekt laden …» öffnen. Gebäude und Bäume gelten dort nur nahe beim Standort.</p>
 
       <h3>Orte (GPX, KML)</h3>
       <div className="row">

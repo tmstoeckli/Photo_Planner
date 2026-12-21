@@ -5,10 +5,12 @@
 //! Die Oberfläche der App rechnet nichts Astronomisches selbst (ADR-0001).
 
 pub mod pose;
+pub mod project;
 pub mod terrain;
 pub mod trust;
 
 pub use pose::camera_pose;
+pub use project::project;
 pub use terrain::terrain;
 
 use pp_astro::galactic::{galactic_to_icrs, BAND_HALF_WIDTH_DEG, SGR_A_STAR_DEC_DEG, SGR_A_STAR_RA_DEG};
@@ -20,7 +22,7 @@ use pp_core::time::UtcInstant;
 use serde::{Deserialize, Serialize};
 
 /// Version dieser Schnittstelle (Anfrage- und Antwortform).
-pub const INTERFACE_VERSION: u32 = 5;
+pub const INTERFACE_VERSION: u32 = 6;
 
 /// Anfrage «Stand von Sonne und Mond».
 #[derive(Debug, Deserialize)]

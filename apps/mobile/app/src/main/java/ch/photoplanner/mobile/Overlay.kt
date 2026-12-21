@@ -51,11 +51,12 @@ class Overlay(context: Context) : View(context) {
             val name = line.getString("name")
             val color = when (name) {
                 "Gelände" -> Color.argb(255, 120, 230, 120)
+                "Gebäude und Bäume" -> Color.argb(255, 255, 170, 80)
                 "Horizont" -> Color.argb(160, 255, 255, 255)
                 else -> Color.argb(170, 140, 180, 255)
             }
             stroke.strokeWidth = when (name) {
-                "Gelände" -> 2.5f
+                "Gelände", "Gebäude und Bäume" -> 2.5f
                 "Horizont", "Milchstrasse" -> 1.5f
                 else -> 1f
             } * dp
@@ -116,6 +117,11 @@ class Overlay(context: Context) : View(context) {
             "Mond" -> Color.rgb(235, 235, 245) to 10f
             "Galaktisches Zentrum" -> Color.rgb(140, 180, 255) to 7f
             "N", "O", "S", "W" -> Color.WHITE to 0f
-            else -> Color.rgb(255, 150, 110) to 5f
+            else -> if (name.startsWith(PROJECT_MARK)) Color.rgb(90, 235, 235) to 8f else Color.rgb(255, 150, 110) to 5f
         }
+
+    companion object {
+        /** Kennzeichen vor den Namen der Ziele aus der Projektdatei. */
+        const val PROJECT_MARK = "◎ "
+    }
 }

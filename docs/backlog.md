@@ -8,7 +8,7 @@ Stand: 2026-12-21, nach Abschluss P7. Alle Phasen P1 bis P7 sind abgenommen; in 
 | ID | Thema | Offen |
 |---|---|---|
 | VIS-003 | 3D-Szenen und Licht | Umgesetzt in [P8](p8-uebersicht.md) (V1 bis V5 abgenommen). Grenzen: Luftbild nur Schweiz; Sichtweite von Hand statt aus der Prognose; Fahrten ohne Videoaufnahme |
-| VIS-006 | Mobile AR (Android) | Genauigkeit am Gerät vermessen; Linsenverzeichnung; Gebäude und Bäume als Verdeckung; Verwaltung der geladenen Kacheln; Projekte und Standorte vom Desktop; automatische Tests der Android-Oberfläche |
+| VIS-006 | Mobile AR (Android) | Genauigkeit am Gerät vermessen; Linsenverzeichnung; Verwaltung der geladenen Kacheln; automatische Tests der Android-Oberfläche |
 | SRCH-005, AI-001 | KI-Planung | Online-Anbieter mit Kosten- und Datenschutzkontrolle (Freigabe), Erklärung der Ergebnisse |
 | SEC-002 | Plugins | Signatur und Vertrieb (geprüft: keine Signaturprüfung vorhanden) |
 

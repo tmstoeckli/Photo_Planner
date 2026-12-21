@@ -114,6 +114,10 @@ pub struct PoseRequest {
     /// «Gelände» abgebildet, und alles darunter gilt als verdeckt (ohne ihn: unter 0°).
     #[serde(default)]
     pub skyline: Vec<[f64; 2]>,
+    /// Oberkante von Gebäuden und Bäumen (aus der Projektdatei, [`crate::project`]); verdeckt zusätzlich zum
+    /// Gelände und wird als Linie «Gebäude und Bäume» abgebildet, wo sie darüber ragt.
+    #[serde(default)]
+    pub obstacles: Vec<[f64; 2]>,
     /// Bisherige Nachkalibrierung.
     #[serde(default)]
     pub correction: Correction,
@@ -379,7 +383,14 @@ pub fn pose(request: &PoseRequest) -> Result<PoseResponse, MobileError> {
     if skyline.len() > MAX_LINE_POINTS || skyline.iter().flatten().any(|v| !v.is_finite()) {
         return Err(invalid("Geländehorizont ungültig"));
     }
-    let is_hidden = |azimuth: f64, elevation: f64| elevation < skyline_at(skyline, azimuth);
+    let obstacles = &request.obstacles;
+    if obstacles.len() > MAX_LINE_POINTS || obstacles.iter().flatten().any(|v| !v.is_finite()) {
+        return Err(invalid("Umriss der Hindernisse ungültig"));
+    }
+    let is_hidden = |azimuth: f64, elevation: f64| {
+        elevation < skyline_at(skyline, azimuth)
+            || (!obstacles.is_empty() && elevation < skyline_at(obstacles, azimuth))
+    };
     // Abbildung einer Richtung (geografischer Azimut) ins Kamerabild.
     let image = |azimuth: f64, elevation: f64| -> Option<[f64; 2]> {
         let (tan_w, tan_h) = half?;
@@ -430,6 +441,18 @@ pub fn pose(request: &PoseRequest) -> Result<PoseResponse, MobileError> {
             name: "Gelände".into(),
             points: skyline.iter().map(|p| image(p[0], p[1])).collect(),
             hidden: vec![false; skyline.len()],
+        });
+    }
+
+    if !obstacles.is_empty() {
+        let above = |p: &[f64; 2]| p[1] > -89.0 && (skyline.is_empty() || p[1] > skyline_at(skyline, p[0]));
+        lines.push(ProjectedLine {
+            name: "Gebäude und Bäume".into(),
+            points: obstacles
+                .iter()
+                .map(|p| if above(p) { image(p[0], p[1]) } else { None })
+                .collect(),
+            hidden: vec![false; obstacles.len()],
         });
     }
 

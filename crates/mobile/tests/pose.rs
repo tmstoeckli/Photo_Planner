@@ -31,6 +31,7 @@ fn request(rotation: [f64; 9], declination_deg: f64, targets: Vec<Target>) -> Po
         view: None,
         lines: vec![],
         skyline: vec![],
+        obstacles: vec![],
         correction: Correction::default(),
         drag: None,
         quality: None,
@@ -390,5 +391,41 @@ fn a_landscape_picture_matches_the_desktop_projection() {
     assert!(
         (x - d.x_mm / 4.0).abs() < 1e-9 && (y - d.y_mm / 3.0).abs() < 1e-9,
         "{x} {y}"
+    );
+}
+
+#[test]
+fn buildings_and_trees_hide_in_addition_to_the_terrain() {
+    let target = |az: f64, el: f64| Target {
+        name: "z".into(),
+        azimuth_deg: az,
+        elevation_deg: el,
+    };
+    let mut r = request(
+        matrix(90.0, 0.0, 0.0),
+        0.0,
+        vec![target(90.0, 15.0), target(90.0, 25.0), target(45.0, 4.0)],
+    );
+    r.view = Some(VIEW);
+    r.skyline = vec![[0.0, 5.0], [360.0, 5.0]];
+    // Haus im Osten bis 20°, sonst nichts.
+    r.obstacles = vec![
+        [0.0, -90.0],
+        [80.0, -90.0],
+        [81.0, 20.0],
+        [99.0, 20.0],
+        [100.0, -90.0],
+        [360.0, -90.0],
+    ];
+    let p = pose(&r).unwrap();
+    assert_eq!(
+        p.targets.iter().map(|t| t.hidden).collect::<Vec<_>>(),
+        [true, false, true]
+    );
+    let line = p.lines.iter().find(|l| l.name == "Gebäude und Bäume").unwrap();
+    // Gezeichnet wird nur, was über das Gelände ragt.
+    assert_eq!(
+        line.points.iter().map(Option::is_some).collect::<Vec<_>>(),
+        [false, false, true, true, false, false]
     );
 }

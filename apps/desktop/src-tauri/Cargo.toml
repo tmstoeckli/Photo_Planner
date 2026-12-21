@@ -16,6 +16,7 @@ pp-photo = { path = "../../../crates/photo" }
 pp-calc = { path = "../../../crates/calc" }
 pp-storage = { path = "../../../crates/storage" }
 pp-geo = { path = "../../../crates/geo" }
+pp-mobile = { path = "../../../crates/mobile" }
 pp-viewfinder = { path = "../../../crates/viewfinder" }
 pp-search = { path = "../../../crates/search" }
 pp-offline = { path = "../../../crates/offline" }

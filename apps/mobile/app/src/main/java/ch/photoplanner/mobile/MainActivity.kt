@@ -3,6 +3,7 @@ package ch.photoplanner.mobile
 import android.Manifest
 import android.app.Activity
 import android.app.AlertDialog
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.graphics.Color
@@ -41,6 +42,10 @@ class MainActivity : Activity() {
     private var cameraProblem: String? = null
     private lateinit var terrain: TerrainStore
     private var hidden: Set<String> = emptySet()
+    private lateinit var project: ProjectStore
+    private var projectView: JSONObject? = null
+    private var projectFor = ""
+    private var projectProblem: String? = null
     private var sky: JSONObject? = null
     private var targets = JSONArray()
     private var lines = JSONArray()
@@ -128,6 +133,7 @@ class MainActivity : Activity() {
             writtenAt = 0
             refresh()
         }
+        project = ProjectStore(this)
         val buttons = buttons()
         output = TextView(this).apply {
             textSize = 13f
@@ -189,7 +195,10 @@ class MainActivity : Activity() {
                 addView(fineButton)
                 addView(reset)
             })
-            addView(button("Gelände laden …") { chooseTerrain() }, LinearLayout.LayoutParams(-2, -2))
+            addView(LinearLayout(context).apply {
+                addView(button("Gelände laden …") { chooseTerrain() })
+                addView(button("Projekt …") { chooseProject() })
+            })
         }
     }
 
@@ -254,6 +263,71 @@ class MainActivity : Activity() {
                 }
             }
             .show()
+    }
+
+    /** Ohne Projekt direkt zur Dateiauswahl, sonst ersetzen oder entfernen. */
+    private fun chooseProject() {
+        if (!project.loaded) return openProject()
+        AlertDialog.Builder(this)
+            .setTitle("Projekt")
+            .setItems(arrayOf("Andere Datei laden …", "Projekt entfernen")) { _, i ->
+                if (i == 0) {
+                    openProject()
+                } else {
+                    project.remove()
+                    projectChanged(null)
+                }
+            }
+            .show()
+    }
+
+    private fun openProject() {
+        startActivityForResult(
+            Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"),
+            PICK_PROJECT,
+        )
+    }
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        val uri = data?.data
+        if (requestCode != PICK_PROJECT || resultCode != RESULT_OK || uri == null) return
+        val message = try {
+            val summary = project.import(contentResolver, uri)
+            projectChanged(null)
+            "Geladen: $summary"
+        } catch (e: Exception) {
+            Log.w("PhotoPlanner", "Projektdatei abgelehnt", e)
+            "Nicht geladen: ${e.message}"
+        }
+        AlertDialog.Builder(this).setMessage(message).setPositiveButton("OK", null).show()
+    }
+
+    private fun projectChanged(problem: String?) {
+        projectView = null
+        projectFor = ""
+        projectProblem = problem
+        sky = null // Marken neu zusammenstellen
+        drawnAt = 0
+        writtenAt = 0
+    }
+
+    /** Ziele des Projekts von hier aus; ohne Standort nur Titel und Umfang. Gerechnet wird im Kern. */
+    private fun updateProject(): JSONObject? {
+        val fix = sensors.location
+        val height = terrain.groundHeightM?.plus(EYE_HEIGHT_M) ?: fix?.takeIf { it.hasAltitude() }?.altitude
+        val key = "${fix?.latitude}/${fix?.longitude}/${fix?.accuracy?.toInt()}/${height?.toInt()}"
+        if (key == projectFor) return projectView
+        projectFor = key
+        try {
+            projectView = project.view(fix?.latitude, fix?.longitude, fix?.accuracy?.toDouble(), height)
+            projectProblem = null
+        } catch (e: RuntimeException) {
+            Log.w("PhotoPlanner", "Projekt nicht anwendbar", e)
+            projectView = null
+            projectProblem = "Projekt: ${e.message}"
+        }
+        return projectView
     }
 
     private fun tileCount(n: Int) = if (n == 1) "1 Höhenkachel" else "$n Höhenkacheln"
@@ -399,6 +473,13 @@ class MainActivity : Activity() {
         add("Galaktisches Zentrum", centre.getDouble(0), centre.getDouble(1))
         for ((name, azimuth) in listOf("N" to 0.0, "O" to 90.0, "S" to 180.0, "W" to 270.0)) add(name, azimuth, 0.0)
 
+        updateProject()?.optJSONArray("targets")?.let {
+            for (i in 0 until it.length()) {
+                val t = it.getJSONObject(i)
+                add(Overlay.PROJECT_MARK + t.getString("name"), t.getDouble("azimuthDeg"), t.getDouble("elevationDeg"))
+            }
+        }
+
         // Mathematischer Horizont (Höhe 0°); das Gelände kommt als `skyline` dazu.
         val horizon = JSONArray()
         for (i in 0..72) horizon.put(JSONArray().put(i * 5.0).put(0.0))
@@ -427,6 +508,7 @@ class MainActivity : Activity() {
         request.put("screenRotationDeg", if (sensors.hasRotationSensor) screenRotation() * 90 else 0)
         camera.view?.let { request.put("view", it.put("landscape", picture.width > picture.height)) }
         terrain.skyline?.let { request.put("skyline", it) }
+        projectView?.optJSONArray("obstacles")?.let { if (it.length() > 0) request.put("obstacles", it) }
         correction?.let { request.put("correction", it) }
         val from = anchor
         val to = finger
@@ -551,10 +633,42 @@ class MainActivity : Activity() {
                     if (o.getBoolean("hidden")) " (verdeckt)" else ""),
             )
         }
+        describeProject(text, offsets)
         text.appendLine(terrain.status)
         if (terrain.skyline != null) text.appendLine(ATTRIBUTION)
         return text.toString()
     }
+
+    private fun describeProject(text: StringBuilder, offsets: JSONArray) {
+        projectProblem?.let { text.appendLine(it) }
+        val view = projectView ?: return
+        text.appendLine("Projekt «${view.getString("title")}»")
+        val observer = view.optJSONObject("observer")
+        if (observer == null) {
+            text.appendLine("Ziele erst mit Standort.")
+            return
+        }
+        text.appendLine(
+            "Standort «${observer.getString("name")}»: ${distance(observer.getDouble("distanceM"))} entfernt",
+        )
+        text.appendLine(observer.getString("note"))
+        val targets = view.getJSONArray("targets")
+        val marks = (0 until offsets.length()).map { offsets.getJSONObject(it) }
+            .filter { it.getString("name").startsWith(Overlay.PROJECT_MARK) }
+        for ((i, o) in marks.withIndex()) {
+            val az = o.getDouble("azimuthDifferenceDeg")
+            val el = o.getDouble("elevationDifferenceDeg")
+            val away = targets.optJSONObject(i)?.let { ", ${distance(it.getDouble("distanceM"))}" } ?: ""
+            text.appendLine(
+                fmt("%s %.0f° %s, %.0f° %s%s%s", o.getString("name"), Math.abs(az), if (az >= 0) "rechts" else "links",
+                    Math.abs(el), if (el >= 0) "höher" else "tiefer", away,
+                    if (o.getBoolean("hidden")) " (verdeckt)" else ""),
+            )
+        }
+    }
+
+    private fun distance(metres: Double) =
+        if (metres < 1000) fmt("%.0f m", metres) else fmt("%.1f km", metres / 1000)
 
     private fun accuracyText(): String {
         val heading = sensors.headingAccuracyDeg?.let { fmt("Richtung laut Sensor ±%.0f°", it) }
@@ -570,6 +684,9 @@ class MainActivity : Activity() {
     }
 
     private companion object {
+        const val PICK_PROJECT = 2
+        const val EYE_HEIGHT_M = 1.6
+
         /** Aufrecht, Blick nach Süden (Welt = R · Gerät), für Geräte ohne Lagesensor. */
         val MANUAL_ROTATION = floatArrayOf(-1f, 0f, 0f, 0f, 0f, 1f, 0f, 1f, 0f)
 

@@ -1,6 +1,6 @@
 //! # pp-mobile-jni – JNI-Brücke der Android-App (VIS-006, ADR-0043)
 //!
-//! Dünne Hülle: Sie nimmt einen Text von Kotlin, ruft `pp_mobile::sky_now`, `camera_pose` oder `terrain` und gibt den Text zurück. Fehler und
+//! Dünne Hülle: Sie nimmt einen Text von Kotlin, ruft `pp_mobile::sky_now`, `camera_pose`, `terrain` oder `project` und gibt den Text zurück. Fehler und
 //! Panics werden als Java-`RuntimeException` gemeldet, nie über die Sprachgrenze geworfen. Die Rechnung liegt
 //! vollständig in `pp-mobile`; hier steht nichts Fachliches.
 //!
@@ -87,4 +87,15 @@ pub extern "system" fn Java_ch_photoplanner_mobile_CoreBridge_terrain<'caller>(
     request: JString<'caller>,
 ) -> JString<'caller> {
     answer(unowned_env, request, pp_mobile::terrain)
+}
+
+/// `static native String project(String request)` der Klasse `ch.photoplanner.mobile.CoreBridge`.
+#[allow(unsafe_code)] // ungemangeltes Exportsymbol der nativen Methode
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_ch_photoplanner_mobile_CoreBridge_project<'caller>(
+    unowned_env: EnvUnowned<'caller>,
+    _class: JClass<'caller>,
+    request: JString<'caller>,
+) -> JString<'caller> {
+    answer(unowned_env, request, pp_mobile::project)
 }

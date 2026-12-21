@@ -13,6 +13,7 @@ mod data;
 mod dem_store;
 mod exchange;
 mod jobs;
+mod mobile_export;
 mod obstacles;
 mod offline;
 mod photo_calibration;
@@ -1169,6 +1170,7 @@ fn main() {
             sky::sky_search,
             sky::sky_import,
             obstacles::obstacle_horizon,
+            mobile_export::export_mobile_project,
             skyquality::sky_quality,
             skyquality::milky_way,
             skyquality::sky_object_window,

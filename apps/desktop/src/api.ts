@@ -1709,6 +1709,26 @@ export interface Report {
 
 export const exportProjectFile = (path: string, projectJson: string) => invoke<ExportResult>("export_project_file", { path, projectJson });
 export const readProjectFile = (path: string) => invoke<ProjectFile>("read_project_file", { path });
+/** Projektdatei für das Telefon (VIS-006): Standorte mit Umriss von Gebäuden und Bäumen, Ziele. */
+export interface MobileExportPoint {
+  name: string;
+  latitudeDeg: number;
+  longitudeDeg: number;
+  heightAboveGroundM: number;
+}
+export type MobileCoverage = "COMPLETE" | "PARTIAL" | "NONE";
+export interface MobileExportResult {
+  bytes: number;
+  observers: { name: string; buildings: MobileCoverage; vegetation: MobileCoverage }[];
+  targets: number;
+}
+export const exportMobileProject = (request: {
+  path: string;
+  title: string;
+  observers: MobileExportPoint[];
+  targets: MobileExportPoint[];
+  refraction: RefractionModel;
+}) => invoke<MobileExportResult>("export_mobile_project", { request });
 export const exportGeoFile = (path: string, format: "GPX" | "KML", data: GeoExport) => invoke<ExportResult>("export_geo_file", { path, format, data });
 export const importGeoFile = (path: string) => invoke<ImportedPoints>("import_geo_file", { path });
 export const exportCsvFile = (path: string, table: CsvTable, options: CsvOptions) => invoke<ExportResult>("export_csv_file", { path, table, options });

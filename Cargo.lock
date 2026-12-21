@@ -2649,6 +2649,7 @@ dependencies = [
  "pp-exchange",
  "pp-geo",
  "pp-keystore",
+ "pp-mobile",
  "pp-offline",
  "pp-photo",
  "pp-places",
