@@ -50,7 +50,7 @@ Speicherschicht (`StorageError::code()`, `crates/storage`):
 | `E_STORAGE_NEWER_DATABASE` | Datenbank stammt aus einer neueren Programmversion; wird nicht geöffnet |
 | `E_STORAGE_DATABASE` | Fehler von SQLite (Datei, Sperre, Integrität) |
 | `E_SAFETY` | Sicherung, Version, Papierkorb oder Sync-Ordner (PRJ-003): Sicherungsdatei fremd oder beschädigt, Version/Papierkorbeintrag nicht gefunden, ID existiert schon, Sync-Ordner nicht erreichbar oder nicht beschreibbar, kein offener Konflikt, unzulässiger Entscheid |
-| `E_PLACE` | gemerkter Ort oder Verlauf (GEO-002): Name, Koordinate, Höhe oder Notiz unzulässig, Ort nicht gefunden |
+| `E_PLACE` | gemerkter Ort, Verlauf, Linie oder Fläche (GEO-002): Name, Koordinate, Höhe, Notiz oder Punktzahl unzulässig |
 | `E_STORAGE_BUILTIN_PROFILE` | mitgeliefertes Kamera-/Objektivprofil kann nicht geändert, gelöscht oder importiert werden (CAM-001) |
 
 Desktop-Shell (`apps/desktop/src-tauri`):

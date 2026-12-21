@@ -46,7 +46,7 @@ Stand: 2026-12-21, nach Abnahme P6. Alle Phasen P1 bis P6 sind abgenommen; als N
 |---|---|---|
 | GPS auf dem Desktop | GEO-002 (P2) | auf Android mit P6 vorhanden |
 | Sichtkegel und Kartenrotation | GEO-004 / UX (P2) | nur vorgemerkt |
-| Linien/Polygone zeichnen | GEO-002 (P1/P2) | P7 Etappe C2; gemerkte Orte mit Notiz und Verlauf sind mit C1 umgesetzt |
+| Punkte gezeichneter Formen verschieben, Formen je Projekt und exportieren | GEO-002 (P7 C2) | Orte (C1) sowie Linien und Flächen (C2) sind umgesetzt |
 | Kalender und Vergleich im Ranking | SRCH-003 (P2) | Rangliste und Karte vorhanden |
 | Erreichbarkeit als Suchbedingung | SRCH-002 (P2) | laut P2-Übersicht teilweise offen |
 | «Objekt folgen» im Sucher | AST-005 (P3) | geprüft: nicht vorhanden |

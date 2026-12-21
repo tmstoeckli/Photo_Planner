@@ -63,6 +63,15 @@ export interface PluginMapOverlay {
   features: PluginMapFeature[];
 }
 
+/** Gezeichnete Linie oder Fläche. */
+export interface MapShape {
+  name: string;
+  kind: "line" | "area";
+  points: MapPoint[];
+  /** Wird gerade gezeichnet: Stützpunkte sichtbar. */
+  draft: boolean;
+}
+
 /** Rückwärtssuche: Suchgebiet, Ausschlusszonen und Treffer (SRCH-001). */
 export interface SearchOverlay {
   area: MapPoint[];
@@ -86,6 +95,8 @@ export interface Props {
   sightLines: SightLine[];
   bodies: BodyView[];
   tiles: TileInfo[];
+  /** Eigene Linien und Flächen samt der gerade gezeichneten (GEO-002). */
+  shapes: MapShape[];
   layers: Record<LayerId, boolean>;
   onLayersChange: (layers: Record<LayerId, boolean>) => void;
   /** Ansicht, auf die gesprungen wird, wenn sich `restore.key` ändert (Projekt geöffnet). */
@@ -184,6 +195,15 @@ function overlay(props: Props): FeatureCollection {
       geometry: { type: "Point", coordinates: pt(t) },
     });
   }
+  for (const s of props.shapes) {
+    const properties = { kind: "shape", label: s.name, draft: s.draft };
+    const points = s.points.map(pt);
+    if (s.kind === "area" && points.length >= 3)
+      features.push({ type: "Feature", properties, geometry: { type: "Polygon", coordinates: [ring(s.points)] } });
+    else if (points.length >= 2) features.push({ type: "Feature", properties, geometry: { type: "LineString", coordinates: points } });
+    if (s.draft)
+      for (const p of points) features.push({ type: "Feature", properties: { kind: "shape-point" }, geometry: { type: "Point", coordinates: p } });
+  }
   for (const o of props.pluginFeatures ?? []) {
     for (const f of o.features) {
       const properties = { label: f.name, plugin: o.pluginName };
@@ -212,6 +232,7 @@ const OWN_LAYERS: Partial<Record<LayerId, string[]>> = {
   sightLines: ["sight"],
   bodies: ["bodies"],
   search: ["zone-fill", "zone-line", "zone-excl", "candidates", "candidate-labels"],
+  shapes: ["shape-fill", "shape-line", "shape-point", "shape-label"],
   relief: ["relief"],
   contours: ["contours"],
 };
@@ -248,6 +269,7 @@ const LEGEND: { swatch: string; dashed?: boolean; dot?: boolean; text: string }[
   { swatch: "#8e44ad", text: "Suchgebiet" },
   { swatch: "#555555", dashed: true, text: "Ausschlusszone" },
   { swatch: "#8e44ad", dot: true, text: "Treffer der Suche (Rang)" },
+  { swatch: "#b5179e", text: "Eigene Linien und Flächen" },
   { swatch: "#0f9d8a", dot: true, text: "Objekte aus Plugins" },
 ];
 
@@ -335,6 +357,35 @@ export function MapView(props: Props) {
         source: "plan",
         filter: ["all", ["in", ["get", "kind"], ["literal", ["zone", "zone-draft"]]], ["==", ["get", "zone"], "exclusion"]],
         paint: { "line-color": "#555555", "line-width": 2, "line-dasharray": [2, 2] },
+      });
+      m.addLayer({
+        id: "pp-shape-fill",
+        type: "fill",
+        source: "plan",
+        filter: ["all", ["==", ["get", "kind"], "shape"], ["==", ["geometry-type"], "Polygon"]],
+        paint: { "fill-color": "#b5179e", "fill-opacity": 0.12 },
+      });
+      m.addLayer({
+        id: "pp-shape-line",
+        type: "line",
+        source: "plan",
+        filter: ["==", ["get", "kind"], "shape"],
+        paint: { "line-color": "#b5179e", "line-width": ["case", ["get", "draft"], 3, 2] },
+      });
+      m.addLayer({
+        id: "pp-shape-point",
+        type: "circle",
+        source: "plan",
+        filter: ["==", ["get", "kind"], "shape-point"],
+        paint: { "circle-radius": 4, "circle-color": "#ffffff", "circle-stroke-color": "#b5179e", "circle-stroke-width": 2 },
+      });
+      m.addLayer({
+        id: "pp-shape-label",
+        type: "symbol",
+        source: "plan",
+        filter: ["==", ["get", "kind"], "shape"],
+        layout: { "text-field": ["get", "label"], "text-font": ["Noto Sans Regular"], "text-size": 11 },
+        paint: { "text-color": "#7a0f6b", "text-halo-color": "#ffffff", "text-halo-width": 1.5 },
       });
       m.addLayer({
         id: "pp-sight",

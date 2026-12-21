@@ -1,13 +1,13 @@
 # P7 – Übersicht: Bedienung und Planung, Daten und Karten
 
-Stand: 2026-12-21, Etappe C1 abgenommen ([Bericht](p7-etappe-c1-bericht.md)). Auftrag des Auftraggebers: die Blöcke «C. Bedienung und Planung» und «D. Daten und Karten» aus dem [Backlog](backlog.md) sind die nächsten Schritte; **erst C, dann D**, erste Etappe **Orte merken**. Die Bezeichnung «P7» ist eine Arbeitsbezeichnung; das Pflichtenheft kennt diese Phase nicht.
+Stand: 2026-12-21, Etappe C1 abgenommen, C2 abgenommen ([Bericht](p7-etappe-c1-bericht.md)). Auftrag des Auftraggebers: die Blöcke «C. Bedienung und Planung» und «D. Daten und Karten» aus dem [Backlog](backlog.md) sind die nächsten Schritte; **erst C, dann D**, erste Etappe **Orte merken**. Die Bezeichnung «P7» ist eine Arbeitsbezeichnung; das Pflichtenheft kennt diese Phase nicht.
 
 ## Teil C – Bedienung und Planung (keine Downloads, keine neuen Anbieter vorgesehen)
 
 | Etappe | Inhalt | Anforderung |
 |---|---|---|
 | C1 | **Orte merken:** Favoriten und Notizen für Orte, Suchhistorie (lokal, löschbar). **Abgenommen (2026-12-21)** | GEO-002 |
-| C2 | Linien und Flächen auf der Karte zeichnen und messen, als eigene Ebene gespeichert | GEO-002, GEO-001 (eigene Annotationen) |
+| C2 | Linien und Flächen auf der Karte zeichnen und messen, als eigene Ebene gespeichert. **Abgenommen (2026-12-21)** ([Bericht](p7-etappe-c2-bericht.md)) | GEO-002, GEO-001 (eigene Annotationen) |
 | C3 | «Objekt folgen» im Sucher | AST-005 |
 | C4 | Profil-Sync: Ausrüstung und Checklistenvorlagen zwischen Geräten | PRJ-003 |
 

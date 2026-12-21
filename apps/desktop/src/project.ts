@@ -50,6 +50,7 @@ export const LAYERS = {
   sightLines: { label: "Sichtlinien", default: true },
   bodies: { label: "Richtung Sonne/Mond", default: true },
   search: { label: "Suchgebiet und Treffer", default: true },
+  shapes: { label: "Linien und Flächen", default: true },
   relief: { label: "Schummerung (lokal)", default: false },
   contours: { label: "Höhenlinien (lokal)", default: false },
 } as const;

@@ -465,10 +465,12 @@ impl ProjectStore {
                 };
                 report.library_added += tx.execute(&sql, [])? as u32;
             }
-            // Gemerkte Orte ebenso nur ergänzen (GEO-002); der Verlauf wird nicht zurückgeholt.
-            if has("places")? {
-                report.library_added +=
-                    tx.execute("INSERT OR IGNORE INTO main.places SELECT * FROM bk.places", [])? as u32;
+            // Gemerkte Orte, Linien und Flächen ebenso nur ergänzen (GEO-002); der Verlauf wird nicht zurückgeholt.
+            for table in ["places", "shapes"] {
+                if has(table)? {
+                    let sql = format!("INSERT OR IGNORE INTO main.{table} SELECT * FROM bk.{table}");
+                    report.library_added += tx.execute(&sql, [])? as u32;
+                }
             }
             tx.commit()?;
             Ok(report)

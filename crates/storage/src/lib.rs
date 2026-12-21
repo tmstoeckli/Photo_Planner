@@ -24,6 +24,7 @@ use uuid::Uuid;
 pub mod places;
 pub mod safety;
 pub mod search_jobs;
+pub mod shapes;
 pub mod sync;
 
 /// Unterstützte Schemaversion des Projektvertrags.
@@ -141,6 +142,14 @@ const MIGRATIONS: &[&str] = &[
         longitude   REAL NOT NULL,
         elevation_m REAL
     ) STRICT;",
+    // 8: Gezeichnete Linien und Flächen (GEO-002, P7 Etappe C2).
+    "CREATE TABLE shapes (
+        id         TEXT PRIMARY KEY NOT NULL,
+        name       TEXT NOT NULL,
+        kind       TEXT NOT NULL,
+        points     TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+    ) STRICT;",
 ];
 
 /// Aktuelle Datenbankversion.
@@ -172,7 +181,7 @@ pub enum StorageError {
     /// Sicherung, Version, Papierkorb oder Sync-Ordner (PRJ-003).
     #[error("{0}")]
     Safety(String),
-    /// Gemerkter Ort oder Verlauf (GEO-002).
+    /// Gemerkter Ort, Verlauf oder gezeichnete Form (GEO-002).
     #[error("{0}")]
     Place(String),
 }

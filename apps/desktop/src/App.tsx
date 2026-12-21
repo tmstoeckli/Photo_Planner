@@ -105,6 +105,8 @@ import { OfflinePanel } from "./OfflinePanel.tsx";
 import { SafetyPanel } from "./SafetyPanel.tsx";
 import { DataPanel, attentionText, type BasemapUpdate } from "./DataPanel.tsx";
 import { PlaceSearch } from "./PlaceSearch.tsx";
+import { ShapesPanel } from "./ShapesPanel.tsx";
+import { addPoint, mapShapes, type Shape } from "./shapes.ts";
 import { asSavedPlace, listSavedPlaces, samePlace, savePlace } from "./places.ts";
 import { foldAttrs, FoldToggle, ThemeSelect, useFold, useLayout, WORKSPACES } from "./layout.tsx";
 import { BASEMAP_MODE_KEY, loadBasemapMode, offlineStyle, tileBase, type BasemapMode, type BBox, type OfflineStatus } from "./offline.ts";
@@ -159,7 +161,7 @@ const OBJECT_MIN_ELEVATION_KEY = "photoplanner.objectMinElevationDeg";
 const OBSTACLE_OPTIONS_KEY = "photoplanner.obstacleLayers";
 const fmt = (v: number, d = 2) => v.toLocaleString("de-CH", { minimumFractionDigits: d, maximumFractionDigits: d });
 
-type PickMode = "observer" | "target" | "none" | "area" | "exclusion";
+type PickMode = "observer" | "target" | "none" | "area" | "exclusion" | "shape";
 
 /** Kachel, die einen Punkt abdeckt (nur Anzeige; gerechnet wird im Kern). */
 function tileAt(dem: DemStatus | null, p: MapPoint | null) {
@@ -231,6 +233,10 @@ export function App() {
   const [wideRes, setWideRes] = useState<WideScene | null>(null);
   const [pickMode, setPickMode] = useState<PickMode>("observer");
   const [restore, setRestore] = useState({ key: 0, view: plan.map });
+  // Linien und Flächen (GEO-002): Entwurf; während des Zeichnens gehen Kartenklicks in den Entwurf.
+  const [shapes, setShapes] = useState<Shape[]>([]);
+  const [shapeDraft, setShapeDraft] = useState<Shape | null>(null);
+  const pickBeforeShape = useRef<PickMode>("none");
   const [comparison, setComparison] = useState<Comparison | null>(null);
   const [events, setEvents] = useState<Result<DayEvents> | null>(null);
   const [eventsBusy, setEventsBusy] = useState(false);
@@ -791,8 +797,20 @@ export function App() {
     };
   }, [plan.observers, plan.targets, plan.refraction, dem]);
 
+  function editShape(next: Shape | null) {
+    if (next && !shapeDraft) {
+      pickBeforeShape.current = pickMode;
+      setPickMode("shape");
+    } else if (!next && shapeDraft) setPickMode(pickBeforeShape.current);
+    setShapeDraft(next);
+  }
+
   async function pick(p: MapPoint) {
     if (pickMode === "none") return;
+    if (pickMode === "shape") {
+      setShapeDraft((d) => (d ? addPoint(d, p) : d));
+      return;
+    }
     if (pickMode === "area" || pickMode === "exclusion") {
       const v = { latitudeDeg: p.latitudeDeg, longitudeDeg: p.longitudeDeg };
       setSearchForm((f) =>
@@ -1296,6 +1314,7 @@ export function App() {
     },
     observers: plan.observers,
     targets: plan.targets,
+    shapes: mapShapes(shapes, shapeDraft),
     activeObserverId: obs?.id ?? null,
     viewTargetId: vt?.id ?? null,
     sightLines: plan.layers.sightLines ? sightLines : [],
@@ -1670,7 +1689,7 @@ export function App() {
               ] as const
             ).map(([m, text]) => (
               <label key={m} className="radio">
-                <input type="radio" checked={pickMode === m} onChange={() => setPickMode(m)} />
+                <input type="radio" checked={pickMode === m} disabled={shapeDraft !== null} onChange={() => setPickMode(m)} />
                 {text}
               </label>
             ))}
@@ -1794,6 +1813,7 @@ export function App() {
           </button>
         </section>
 
+        <ShapesPanel draft={shapeDraft} onDraft={editShape} saved={shapes} onSaved={setShapes} onShow={showOnMap} />
         <section {...fold("time")}>
           <h2>
             <FoldToggle id="time" label="Zeit" />

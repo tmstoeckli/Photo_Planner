@@ -20,6 +20,7 @@ pub mod geotiff;
 pub mod horizon;
 pub mod line_of_sight;
 pub mod obstacles;
+pub mod shapes;
 
 pub use dem::{ElevationModel, GridDem};
 pub use dem_set::DemSet;
