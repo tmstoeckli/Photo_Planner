@@ -1,6 +1,6 @@
 # Backlog – zurückgestellte und offene Punkte
 
-Stand: 2026-12-21, nach Abnahme P6. Alle Phasen P1 bis P6 sind abgenommen; eine weitere Etappe ist nicht festgelegt. Zusammengestellt aus den Abschlussberichten und Übersichten, dem Pflichtenheft und HANDOVER.
+Stand: 2026-12-21, nach Abnahme P6. Alle Phasen P1 bis P6 sind abgenommen; als Nächstes folgen Bedienung/Planung und Daten/Karten ([P7-Übersicht](p7-uebersicht.md)). Zusammengestellt aus den Abschlussberichten und Übersichten, dem Pflichtenheft und HANDOVER.
 «Geprüft» heisst: am 2026-12-21 mit einer Suche im Code bestätigt; alle anderen Punkte sind aus den Berichten übernommen. «Freigabe» heisst: braucht vor Beginn eine ausdrückliche Freigabe des Auftraggebers (Download, neuer Anbieter oder neue Bibliothek).
 
 ## 1. Teilweise erfüllte Anforderungen (Restumfang aus [P5](p5-abschlussbericht.md) und [P6](p6-abschlussbericht.md))
@@ -46,8 +46,7 @@ Stand: 2026-12-21, nach Abnahme P6. Alle Phasen P1 bis P6 sind abgenommen; eine 
 |---|---|---|
 | GPS auf dem Desktop | GEO-002 (P2) | auf Android mit P6 vorhanden |
 | Sichtkegel und Kartenrotation | GEO-004 / UX (P2) | nur vorgemerkt |
-| Favoriten und Notizen für Orte, Linien/Polygone zeichnen | GEO-002 (P1/P2) | je Projekt gibt es Favorit, Tags und Notizen (geprüft) |
-| Suchhistorie | GEO-002 | geprüft: nicht vorhanden |
+| Linien/Polygone zeichnen | GEO-002 (P1/P2) | P7 Etappe C2; gemerkte Orte mit Notiz und Verlauf sind mit C1 umgesetzt |
 | Kalender und Vergleich im Ranking | SRCH-003 (P2) | Rangliste und Karte vorhanden |
 | Erreichbarkeit als Suchbedingung | SRCH-002 (P2) | laut P2-Übersicht teilweise offen |
 | «Objekt folgen» im Sucher | AST-005 (P3) | geprüft: nicht vorhanden |

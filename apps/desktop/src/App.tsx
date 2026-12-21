@@ -105,6 +105,7 @@ import { OfflinePanel } from "./OfflinePanel.tsx";
 import { SafetyPanel } from "./SafetyPanel.tsx";
 import { DataPanel, attentionText, type BasemapUpdate } from "./DataPanel.tsx";
 import { PlaceSearch } from "./PlaceSearch.tsx";
+import { asSavedPlace, listSavedPlaces, samePlace, savePlace } from "./places.ts";
 import { foldAttrs, FoldToggle, ThemeSelect, useFold, useLayout, WORKSPACES } from "./layout.tsx";
 import { BASEMAP_MODE_KEY, loadBasemapMode, offlineStyle, tileBase, type BasemapMode, type BBox, type OfflineStatus } from "./offline.ts";
 import { buildQuery, defaultForm, formFromQuery, toSearchJob, type SearchForm } from "./search.ts";
@@ -864,6 +865,21 @@ export function App() {
     setPlan((cur) => ({ ...cur, map: view }));
     setRestore((r) => ({ key: r.key + 1, view }));
   }
+
+  /** Zählt gemerkte Orte, damit die Liste in der Ortssuche nachzieht (GEO-002). */
+  const [placesVersion, setPlacesVersion] = useState(0);
+  const keepPlace = (p: { label: string; latitudeDeg: number; longitudeDeg: number }) => {
+    const place = asSavedPlace({ name: p.label, latitudeDeg: p.latitudeDeg, longitudeDeg: p.longitudeDeg, elevationM: null });
+    void listSavedPlaces()
+      .then(async (all) => {
+        const known = all.find((s) => samePlace(s, place));
+        if (known) return setStatus(`Ort ist schon gemerkt: «${known.name}».`);
+        await savePlace(place);
+        setPlacesVersion((v) => v + 1);
+        setStatus(`Ort gemerkt: «${place.name}».`);
+      })
+      .catch((e: unknown) => setError(describeError(e)));
+  };
 
   const updateObserver = (id: string, patch: Partial<ObserverState>) =>
     setPlan((cur) => ({ ...cur, observers: cur.observers.map((o) => (o.id === id ? { ...o, ...patch } : o)) }));
@@ -1644,7 +1660,7 @@ export function App() {
             <FoldToggle id="points" label="Standorte und Ziele" />
             Standorte und Ziele
           </h2>
-          <PlaceSearch onShow={showOnMap} onAdd={(k, p, label) => void addPlace(k, p, label)} />
+          <PlaceSearch onShow={showOnMap} onAdd={(k, p, label) => void addPlace(k, p, label)} version={placesVersion} />
           <div className="row" role="radiogroup" aria-label="Kartenklick">
             {(
               [
@@ -1674,6 +1690,9 @@ export function App() {
                     onChange={() => setPlan({ ...plan, activeObserverId: o.id })}
                   />
                   <input type="text" aria-label="Name" value={o.label} onChange={(e) => updateObserver(o.id, { label: e.target.value })} />
+                  <button type="button" className="link" aria-label={`${o.label} merken`} title="Ort merken" onClick={() => keepPlace(o)}>
+                    ☆
+                  </button>
                   <button
                     type="button"
                     className="link danger"
@@ -1735,6 +1754,9 @@ export function App() {
                     onChange={() => setPlan({ ...plan, viewTargetId: t.id, offset: { az: 0, el: 0 } })}
                   />
                   <input type="text" aria-label="Name" value={t.label} onChange={(e) => updateTarget(t.id, { label: e.target.value })} />
+                  <button type="button" className="link" aria-label={`${t.label} merken`} title="Ort merken" onClick={() => keepPlace(t)}>
+                    ☆
+                  </button>
                   <button
                     type="button"
                     className="link danger"

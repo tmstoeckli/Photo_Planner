@@ -1126,7 +1126,17 @@ button.primary.danger-bg {
 }
 .place-search .actions {
   display: inline-flex;
+  flex-wrap: wrap;
   gap: 0.7rem;
+  margin-right: 0.7rem;
+}
+.place-search .note {
+  white-space: pre-wrap;
+}
+.place-search details input,
+.place-search details textarea {
+  width: 100%;
+  box-sizing: border-box;
 }
 @media (max-width: 760px) {
   /* Einspaltig: Seitenleiste oben, Inhalt darunter; Seite scrollt als Ganzes. */

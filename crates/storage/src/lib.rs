@@ -21,6 +21,7 @@ use std::path::Path;
 use thiserror::Error;
 use uuid::Uuid;
 
+pub mod places;
 pub mod safety;
 pub mod search_jobs;
 pub mod sync;
@@ -123,6 +124,23 @@ const MIGRATIONS: &[&str] = &[
         key   TEXT PRIMARY KEY NOT NULL,
         value TEXT NOT NULL
     ) STRICT;",
+    // 7: Gemerkte Orte und Verlauf der Ortssuche (GEO-002, P7 Etappe C1).
+    "CREATE TABLE places (
+        id          TEXT PRIMARY KEY NOT NULL,
+        name        TEXT NOT NULL,
+        latitude    REAL NOT NULL,
+        longitude   REAL NOT NULL,
+        elevation_m REAL,
+        note        TEXT NOT NULL,
+        updated_at  TEXT NOT NULL
+    ) STRICT;
+    CREATE TABLE recent_places (
+        seq         INTEGER PRIMARY KEY AUTOINCREMENT,
+        name        TEXT NOT NULL,
+        latitude    REAL NOT NULL,
+        longitude   REAL NOT NULL,
+        elevation_m REAL
+    ) STRICT;",
 ];
 
 /// Aktuelle Datenbankversion.
@@ -154,6 +172,9 @@ pub enum StorageError {
     /// Sicherung, Version, Papierkorb oder Sync-Ordner (PRJ-003).
     #[error("{0}")]
     Safety(String),
+    /// Gemerkter Ort oder Verlauf (GEO-002).
+    #[error("{0}")]
+    Place(String),
 }
 
 impl StorageError {
@@ -166,6 +187,7 @@ impl StorageError {
             StorageError::Database(_) => "E_STORAGE_DATABASE",
             StorageError::SearchJob(_) => "E_SEARCH_JOB",
             StorageError::Safety(_) => "E_SAFETY",
+            StorageError::Place(_) => "E_PLACE",
         }
     }
 }

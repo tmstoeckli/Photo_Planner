@@ -385,8 +385,8 @@ impl ProjectStore {
         Ok(())
     }
 
-    /// Stellt die Projekte einer Sicherung wieder her (siehe Modulbeschreibung). Profile und Vorlagen werden nur
-    /// ergänzt, nie überschrieben.
+    /// Stellt die Projekte einer Sicherung wieder her (siehe Modulbeschreibung). Profile, Vorlagen und gemerkte Orte
+    /// werden nur ergänzt, nie überschrieben.
     pub fn restore_backup(&mut self, path: &Path) -> StorageResult<RestoreReport> {
         if !path.is_file() {
             return Err(safety("Sicherungsdatei nicht gefunden"));
@@ -464,6 +464,11 @@ impl ProjectStore {
                     format!("INSERT OR IGNORE INTO main.{table} (id, {label_col}, document) SELECT id, {label_col}, document FROM bk.{table}")
                 };
                 report.library_added += tx.execute(&sql, [])? as u32;
+            }
+            // Gemerkte Orte ebenso nur ergänzen (GEO-002); der Verlauf wird nicht zurückgeholt.
+            if has("places")? {
+                report.library_added +=
+                    tx.execute("INSERT OR IGNORE INTO main.places SELECT * FROM bk.places", [])? as u32;
             }
             tx.commit()?;
             Ok(report)

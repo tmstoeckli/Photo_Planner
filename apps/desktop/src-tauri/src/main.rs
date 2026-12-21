@@ -37,6 +37,7 @@ use pp_geo::{
 };
 use pp_photo::equipment::{builtin_profiles, EQUIPMENT_FORMAT, EQUIPMENT_SCHEMA_VERSION};
 use pp_photo::{camera::field_of_view as fov, CameraRigV1, EquipmentLibrary, EquipmentProfile, FieldOfView};
+use pp_storage::places::{PlacePoint, SavedPlace};
 use pp_storage::{ChecklistTemplateInfo, ImportReport, ProjectStore, ProjectSummary};
 use pp_viewfinder::{compose, day_events, DayEvents, Scene, SceneInput};
 use serde::{Deserialize, Serialize};
@@ -205,6 +206,36 @@ async fn photo_read(paths: Vec<String>, time_zone: Option<String>) -> CmdResult<
     })
     .await
     .map_err(|e| CommandError::new("E_PHOTO", e.to_string()))
+}
+
+#[tauri::command]
+fn list_saved_places(state: tauri::State<'_, AppState>) -> CmdResult<Vec<SavedPlace>> {
+    Ok(lock(&state)?.saved_places()?)
+}
+
+#[tauri::command]
+fn save_place(state: tauri::State<'_, AppState>, place: SavedPlace) -> CmdResult<SavedPlace> {
+    Ok(lock(&state)?.save_place(&place, &jobs::now_utc())?)
+}
+
+#[tauri::command]
+fn delete_place(state: tauri::State<'_, AppState>, id: String) -> CmdResult<()> {
+    Ok(lock(&state)?.delete_place(&id)?)
+}
+
+#[tauri::command]
+fn list_recent_places(state: tauri::State<'_, AppState>) -> CmdResult<Vec<PlacePoint>> {
+    Ok(lock(&state)?.recent_places()?)
+}
+
+#[tauri::command]
+fn remember_place(state: tauri::State<'_, AppState>, place: PlacePoint) -> CmdResult<()> {
+    Ok(lock(&state)?.remember_place(&place)?)
+}
+
+#[tauri::command]
+fn clear_recent_places(state: tauri::State<'_, AppState>) -> CmdResult<()> {
+    Ok(lock(&state)?.clear_recent_places()?)
 }
 
 #[tauri::command]
@@ -1052,6 +1083,12 @@ fn main() {
             sky_grid,
             export_image,
             photo_read,
+            list_saved_places,
+            save_place,
+            delete_place,
+            list_recent_places,
+            remember_place,
+            clear_recent_places,
             list_checklist_templates,
             save_checklist_template,
             delete_checklist_template,

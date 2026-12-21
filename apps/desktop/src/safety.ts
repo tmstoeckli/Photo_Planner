@@ -56,7 +56,7 @@ export function restoreSummary(r: RestoreReport): string {
   const parts = [`${r.projects} Projekte übernommen`];
   if (r.replaced > 0) parts.push(`${r.replaced} geänderte Fassungen als Version erhalten`);
   if (r.movedToTrash > 0) parts.push(`${r.movedToTrash} neuere Projekte in den Papierkorb gelegt`);
-  if (r.libraryAdded > 0) parts.push(`${r.libraryAdded} fehlende Profile/Vorlagen ergänzt`);
+  if (r.libraryAdded > 0) parts.push(`${r.libraryAdded} fehlende Profile/Vorlagen/Orte ergänzt`);
   return `Wiederhergestellt: ${parts.join(", ")}.`;
 }
 

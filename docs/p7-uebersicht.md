@@ -1,0 +1,28 @@
+# P7 – Übersicht: Bedienung und Planung, Daten und Karten
+
+Stand: 2026-12-21, Etappe C1 abgenommen ([Bericht](p7-etappe-c1-bericht.md)). Auftrag des Auftraggebers: die Blöcke «C. Bedienung und Planung» und «D. Daten und Karten» aus dem [Backlog](backlog.md) sind die nächsten Schritte; **erst C, dann D**, erste Etappe **Orte merken**. Die Bezeichnung «P7» ist eine Arbeitsbezeichnung; das Pflichtenheft kennt diese Phase nicht.
+
+## Teil C – Bedienung und Planung (keine Downloads, keine neuen Anbieter vorgesehen)
+
+| Etappe | Inhalt | Anforderung |
+|---|---|---|
+| C1 | **Orte merken:** Favoriten und Notizen für Orte, Suchhistorie (lokal, löschbar). **Abgenommen (2026-12-21)** | GEO-002 |
+| C2 | Linien und Flächen auf der Karte zeichnen und messen, als eigene Ebene gespeichert | GEO-002, GEO-001 (eigene Annotationen) |
+| C3 | «Objekt folgen» im Sucher | AST-005 |
+| C4 | Profil-Sync: Ausrüstung und Checklistenvorlagen zwischen Geräten | PRJ-003 |
+
+## Teil D – Daten und Karten (vor jeder Etappe Freigabe mit Quelle, Lizenz und Grösse)
+
+| Etappe | Inhalt | Stand der Quelle |
+|---|---|---|
+| D1 | Geoidgitter EGM2008; die Warnung `HEIGHT_NOT_TRANSFORMED` entfällt, wo das Gitter gilt | Download nicht freigegeben |
+| D2 | swisstopo: Höhenmodell, Landeskarte, Luftbild (SWISSIMAGE), Gebäude | Lizenz im Register «cleared»; Download nicht freigegeben |
+| D3 | Lichtverschmutzung als Kartenebene | Falchi-Atlas nur auf Anfrage bei der GFZ (Anfrage durch den Auftraggeber) |
+| D4 | Schutzgebiete als Kartenebene | Anbieter und Lizenz noch zu wählen |
+| D5 | Gaia-Auszug (Sterne schwächer als Hipparcos) | Download nicht freigegeben |
+
+Luftbild ausserhalb der Schweiz braucht einen weiteren Anbieter und ist nicht eingeplant. Die Reihenfolge in D ist ein Vorschlag und wird zu Beginn von D bestätigt.
+
+## Ablauf je Etappe
+
+Wie bisher: Umsetzung, `npm run verify`, Bericht mit Handtest, Handtest durch den Auftraggeber, Commit und Push auf Anweisung.

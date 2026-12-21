@@ -110,7 +110,7 @@ export function SafetyPanel({ projects, onProjectsChanged }: Props) {
           </p>
           <p>
             Geänderte Projekte bleiben als Version erhalten, Projekte, die es in der Sicherung nicht gab, kommen in den Papierkorb. Nichts geht
-            verloren. Profile und Vorlagen werden nur ergänzt.
+            verloren. Profile, Vorlagen und gemerkte Orte werden nur ergänzt.
           </p>
         </>
       ),
