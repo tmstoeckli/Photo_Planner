@@ -4,7 +4,7 @@
 
 use pp_core::units::Angle;
 use pp_mobile::camera_pose;
-use pp_mobile::pose::{pose, PoseRequest, Target};
+use pp_mobile::pose::{pose, Line, PoseRequest, Target, View};
 
 /// Matrix (zeilenweise, Welt = R · Gerät) eines Telefons im Hochformat, dessen Rückkamera nach (magnetischem)
 /// Azimut/Elevation blickt und um `roll` gedreht ist – dieselbe Basis wie in `pp_photo::projection`.
@@ -28,6 +28,8 @@ fn request(rotation: [f64; 9], declination_deg: f64, targets: Vec<Target>) -> Po
         rotation,
         declination_deg,
         targets,
+        view: None,
+        lines: vec![],
     }
 }
 
@@ -117,4 +119,97 @@ fn invalid_requests_are_refused_with_a_code() {
     assert_eq!(camera_pose("{}").unwrap_err().code, "E_MOBILE_REQUEST");
     let ok = r#"{"rotation":[1,0,0,0,0,-1,0,1,0],"declinationDeg":3.0}"#;
     assert!(camera_pose(ok).unwrap().contains("\"azimuthDeg\":3.0"));
+}
+
+/// Sensor 8 × 6 mm, 4 mm Brennweite: im Hochformat ±0,75 waagrecht und ±1 senkrecht (Tangens).
+const VIEW: View = View {
+    sensor_long_mm: 8.0,
+    sensor_short_mm: 6.0,
+    focal_mm: 4.0,
+};
+
+#[test]
+fn image_positions_match_the_desktop_projection_for_every_orientation() {
+    for (az, el, roll, decl) in [
+        (3.0, 0.0, 0.0, 0.0),
+        (100.0, 20.0, 30.0, 3.7),
+        (250.0, -15.0, -90.0, -5.0),
+    ] {
+        // Die Matrix gilt im magnetischen System; der geografische Azimut ist um die Missweisung grösser.
+        let steps: [(f64, f64); 3] = [(5.0, 3.0), (-12.0, -8.0), (20.0, 15.0)];
+        let targets = steps.map(|(da, de)| Target {
+            name: "z".into(),
+            azimuth_deg: az + decl + da,
+            elevation_deg: el + de,
+        });
+        let mut r = request(matrix(az, el, roll), decl, targets.into());
+        r.view = Some(VIEW);
+        let p = pose(&r).unwrap();
+        let desktop = pp_photo::projection::CameraPointing {
+            azimuth: Angle::from_degrees(az + decl),
+            elevation: Angle::from_degrees(el),
+            roll: Angle::from_degrees(roll),
+        };
+        // Desktop-Bildfeld in mm: Breite 6, Höhe 8, Brennweite 4 – dieselbe Geometrie.
+        let frame = pp_photo::ActiveFrame {
+            width_mm: 6.0,
+            height_mm: 8.0,
+            focal_length_mm: 4.0,
+            distortion: None,
+        };
+        for (offset, (da, de)) in p.targets.iter().zip(steps) {
+            let d = desktop
+                .project(
+                    &frame,
+                    Angle::from_degrees(az + decl + da),
+                    Angle::from_degrees(el + de),
+                )
+                .unwrap();
+            let [x, y] = offset.image.unwrap();
+            assert!(
+                (x - d.x_mm / 3.0).abs() < 1e-9 && (y - d.y_mm / 4.0).abs() < 1e-9,
+                "{az} {el} {roll}: {x} {y}"
+            );
+        }
+    }
+}
+
+#[test]
+fn directions_behind_the_camera_are_not_drawn_and_lines_keep_their_length() {
+    let mut r = request(matrix(0.0, 0.0, 0.0), 0.0, vec![]);
+    r.view = Some(VIEW);
+    r.lines = vec![Line {
+        name: "horizont".into(),
+        points: vec![[0.0, 0.0], [30.0, 0.0], [180.0, 0.0]],
+    }];
+    let p = pose(&r).unwrap();
+    let points = &p.lines[0].points;
+    assert_eq!(points.len(), 3);
+    let [x, y] = points[0].unwrap();
+    assert!(x.abs() < 1e-9 && y.abs() < 1e-9);
+    assert!((points[1].unwrap()[0] - 30f64.to_radians().tan() / 0.75).abs() < 1e-9);
+    assert!(points[2].is_none());
+    // Ohne Kamera keine Bildkoordinaten.
+    r.view = None;
+    assert!(pose(&r).unwrap().lines[0].points.iter().all(Option::is_none));
+}
+
+#[test]
+fn a_wide_sensor_is_cropped_to_four_by_three() {
+    let mut r = request(matrix(0.0, 0.0, 0.0), 0.0, vec![]);
+    // 16:9-Sensor: die lange Seite wird auf 4:3 der kurzen beschnitten.
+    r.view = Some(View {
+        sensor_long_mm: 16.0,
+        sensor_short_mm: 9.0,
+        focal_mm: 6.0,
+    });
+    let [w, h] = pose(&r).unwrap().field_of_view_deg.unwrap();
+    assert!((w - 2.0 * (4.5f64 / 6.0).atan().to_degrees()).abs() < 1e-9);
+    assert!((h - 2.0 * (6.0f64 / 6.0).atan().to_degrees()).abs() < 1e-9);
+    r.view = Some(View {
+        sensor_long_mm: 4.0,
+        sensor_short_mm: 6.0,
+        focal_mm: 4.0,
+    });
+    assert_eq!(pose(&r).unwrap_err().code, "E_MOBILE_REQUEST");
 }

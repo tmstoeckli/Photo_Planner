@@ -1,6 +1,6 @@
 # P6 – Übersicht: Mobile AR (VIS-006, Android)
 
-Stand: 2026-12-21 (Etappe 1 abgenommen; Etappe 2 abgenommen). Quelle der Anforderung: Pflichtenheft VIS-006 «Mobile AR»: *Kamera-Livebild mit Himmels- und Geländeoverlay, GPS/IMU/Kompass, manuelle Nachkalibrierung, Qualitätsindikator und Geräte-Fallback.*
+Stand: 2026-12-21 (Etappe 1 abgenommen; Etappe 2 abgenommen; Etappe 3 abgenommen). Quelle der Anforderung: Pflichtenheft VIS-006 «Mobile AR»: *Kamera-Livebild mit Himmels- und Geländeoverlay, GPS/IMU/Kompass, manuelle Nachkalibrierung, Qualitätsindikator und Geräte-Fallback.*
 Konzept: «GPS/IMU/Kompass nur als Startschätzung; manuelle Landmarken-Kalibrierung und sichtbarer Vertrauensindikator.» Konzept-ADR-07 «Mobile AR-Bridge und Geräte-Mindestanforderungen» wird als [ADR-0043](adr/0043-mobile-ar-android.md) entschieden.
 P5 ist abgenommen ([Abschlussbericht](p5-abschlussbericht.md)); VIS-006 war dort der Restumfang.
 
@@ -32,7 +32,7 @@ P5 ist abgenommen ([Abschlussbericht](p5-abschlussbericht.md)); VIS-006 war dort
 |---|---|---|
 | 1 | Gerüst: Gradle-Projekt `apps/mobile`, Rust-Brücke `crates/mobile` und `crates/mobile-jni` (JNI), Sonne/Mond-Stand aus dem Kern; ADR-0043 | **abgenommen (2026-12-21)**, Emulator und Handtest ([Bericht](p6-etappe1-bericht.md)); Bibliotheken am 2026-12-20 freigegeben |
 | 2 | Sensoren: Standort, Rotationsvektor, Genauigkeit; Kamerapose als Startschätzung (Deklination, Geräte-Ausrichtung) | **abgenommen (2026-12-21)**, Emulator und Handtest ([Bericht](p6-etappe2-bericht.md)) |
-| 3 | Kamera-Livebild mit Overlay: Sonne, Mond, Planeten, Milchstrasse; Kamerasicht und Bildwinkel | CameraX (androidx) |
+| 3 | Kamera-Livebild mit Overlay: Sonne, Mond, Planeten, Milchstrasse; Kamerasicht und Bildwinkel. **Abgenommen (2026-12-21)**, Emulator und Handtest auf Fairphone 4, Android 15 ([Bericht](p6-etappe3-bericht.md)) | keine (Camera2 eingebaut) |
 | 4 | Gelände im Overlay: Höhenmodell auf das Telefon (Offline-Paket übertragen oder lokal laden) | Datenweg Rechner → Telefon klären |
 | 5 | Manuelle Nachkalibrierung (Landmarken, Drehen/Kippen), Vertrauensindikator, Geräte-Fallback, Abnahme | – |
 
@@ -61,3 +61,4 @@ Hinweise: Gezählt sind die direkten Abhängigkeiten; Gradle und AndroidX ziehen
 Quellen: nur `dl.google.com` (Google Maven, NDK), `repo.maven.apache.org` (Maven Central), `services.gradle.org` und `crates.io`. **Nicht geprüft:** ob diese Versionen untereinander (Gradle 9.9.4, AGP 9.5.3, Kotlin 2.5.0, JDK 21) zusammenpassen; das zeigt der erste Bau, notfalls wird eine Version angepasst und hier nachgeführt.
 Neuere Vorabversionen (AGP 9.7.0-alpha01, CameraX 1.8.0-alpha01) werden nicht verwendet.
 **Freigabe vom 2026-12-20:** Etappe-1-Liste (CameraX bleibt bis Etappe 3 gesperrt). Genutzt wurden davon: `jni`, Gradle, Android-Gradle-Plugin; Kotlin kommt eingebaut mit dem Plugin (Standardbibliothek 2.2.10), das Kotlin-Plugin 2.5.0 und AndroidX wurden nicht gebraucht.
+**Etappe 3 (2026-12-21):** CameraX 1.7.0 war freigegeben, wurde aber nicht übernommen (rund 60 nachgezogene Pakete); das Kamerabild nutzt die eingebaute Camera2-Schnittstelle.

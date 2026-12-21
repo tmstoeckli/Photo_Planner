@@ -8,13 +8,15 @@ pub mod pose;
 
 pub use pose::camera_pose;
 
+use pp_astro::galactic::{galactic_to_icrs, BAND_HALF_WIDTH_DEG, SGR_A_STAR_DEC_DEG, SGR_A_STAR_RA_DEG};
+use pp_astro::stars::StarFrame;
 use pp_astro::{apparent_topocentric, Body, EarthOrientation, SofaEphemeris};
 use pp_core::coords::{GeodeticPosition, Height, VerticalReference};
 use pp_core::time::UtcInstant;
 use serde::{Deserialize, Serialize};
 
 /// Version dieser Schnittstelle (Anfrage- und Antwortform).
-pub const INTERFACE_VERSION: u32 = 1;
+pub const INTERFACE_VERSION: u32 = 2;
 
 /// Anfrage «Stand von Sonne und Mond».
 #[derive(Debug, Deserialize)]
@@ -43,7 +45,33 @@ pub struct Direction {
     pub angular_diameter_deg: f64,
 }
 
-/// Antwort «Stand von Sonne und Mond».
+/// Planet mit Richtung.
+#[derive(Debug, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct Planet {
+    /// Deutscher Name.
+    pub name: &'static str,
+    /// Azimut von Nord über Ost [°].
+    pub azimuth_deg: f64,
+    /// Scheinbare Elevation ohne Refraktion [°].
+    pub elevation_deg: f64,
+}
+
+/// Schematisches Milchstrassenband (galaktische Breite 0° und ±10°), je Punkt `[Azimut, Elevation]` [°].
+#[derive(Debug, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct MilkyWay {
+    /// Mittellinie, alle 5° galaktischer Länge, geschlossen.
+    pub centre: Vec<[f64; 2]>,
+    /// Oberer Rand (+10°).
+    pub upper: Vec<[f64; 2]>,
+    /// Unterer Rand (−10°).
+    pub lower: Vec<[f64; 2]>,
+    /// Galaktisches Zentrum (Sgr A*).
+    pub galactic_centre: [f64; 2],
+}
+
+/// Antwort «Stand des Himmels».
 #[derive(Debug, Serialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct SkyResponse {
@@ -53,6 +81,10 @@ pub struct SkyResponse {
     pub sun: Direction,
     /// Mond.
     pub moon: Direction,
+    /// Merkur bis Neptun.
+    pub planets: Vec<Planet>,
+    /// Milchstrasse.
+    pub milky_way: MilkyWay,
     /// Hinweise des Kerns (z. B. fehlende Refraktion, Gültigkeitszeitraum), als Text.
     pub warnings: Vec<String>,
 }
@@ -124,10 +156,49 @@ fn sky(request: &SkyRequest) -> Result<SkyResponse, MobileError> {
     };
     let sun = direction(Body::Sun)?;
     let moon = direction(Body::Moon)?;
+    let mut planets = Vec::new();
+    for (name, body) in [
+        ("Merkur", Body::Mercury),
+        ("Venus", Body::Venus),
+        ("Mars", Body::Mars),
+        ("Jupiter", Body::Jupiter),
+        ("Saturn", Body::Saturn),
+        ("Uranus", Body::Uranus),
+        ("Neptun", Body::Neptune),
+    ] {
+        let d = direction(body)?;
+        planets.push(Planet {
+            name,
+            azimuth_deg: d.azimuth_deg,
+            elevation_deg: d.elevation_deg,
+        });
+    }
+    let (frame, _) =
+        StarFrame::topocentric(&ephemeris, &observer, instant, EarthOrientation::default()).map_err(core_error)?;
+    let at = |ra: f64, dec: f64| {
+        let (az, el) = frame.horizontal_fixed(ra, dec);
+        [az.degrees(), el.degrees()]
+    };
+    let band = |b: f64| -> Vec<[f64; 2]> {
+        (0..=72)
+            .map(|i| {
+                let (ra, dec) = galactic_to_icrs(f64::from(i) * 5.0, b);
+                at(ra, dec)
+            })
+            .collect()
+    };
+    let milky_way = MilkyWay {
+        centre: band(0.0),
+        upper: band(BAND_HALF_WIDTH_DEG),
+        lower: band(-BAND_HALF_WIDTH_DEG),
+        galactic_centre: at(SGR_A_STAR_RA_DEG.to_radians(), SGR_A_STAR_DEC_DEG.to_radians()),
+    };
     Ok(SkyResponse {
         interface_version: INTERFACE_VERSION,
         sun,
         moon,
+        planets,
+        milky_way,
         warnings,
     })
 }

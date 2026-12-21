@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- Etappe 2: nur der Standort (Sonne, Mond, Missweisung). Kein Netz (keine INTERNET-Berechtigung), keine Kamera.
-         Der Standort bleibt auf dem Gerät. -->
+    <!-- Standort (Etappe 2) und Kamera (Etappe 3, nur Live-Vorschau, keine Aufnahmen). Kein Netz (keine
+         INTERNET-Berechtigung): Standort und Kamerabild bleiben auf dem Gerät. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-feature android:name="android.hardware.location.gps" android:required="false" />

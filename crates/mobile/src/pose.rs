@@ -27,6 +27,43 @@ pub struct Target {
     pub elevation_deg: f64,
 }
 
+/// Kamera, deren Bild überlagert wird. Gerechnet wird mit dem auf 4:3 beschnittenen Sensor im Hochformat.
+#[derive(Debug, Deserialize, Clone, Copy)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct View {
+    /// Lange Seite der genutzten Sensorfläche [mm].
+    pub sensor_long_mm: f64,
+    /// Kurze Seite [mm].
+    pub sensor_short_mm: f64,
+    /// Brennweite [mm].
+    pub focal_mm: f64,
+}
+
+/// Linienzug am Himmel (z. B. Horizont, Milchstrasse): Punkte `[Azimut, Elevation]` [°].
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Line {
+    /// Name, wird unverändert zurückgegeben.
+    pub name: String,
+    /// Punkte.
+    pub points: Vec<[f64; 2]>,
+}
+
+/// Höchstzahl der Punkte aller Linienzüge zusammen.
+pub const MAX_LINE_POINTS: usize = 2000;
+/// Punkte, deren Richtung weiter als rund 87° von der Achse liegt, werden nicht abgebildet.
+const MIN_FORWARD: f64 = 0.05;
+
+/// Projizierter Linienzug: je Punkt `[x, y]` oder `null` (hinter der Kamera).
+#[derive(Debug, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct ProjectedLine {
+    /// Name aus der Anfrage.
+    pub name: String,
+    /// Bildkoordinaten: x nach rechts, y nach oben, ±1 sind die Bildränder.
+    pub points: Vec<Option<[f64; 2]>>,
+}
+
 /// Anfrage «Kamerapose».
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -38,6 +75,12 @@ pub struct PoseRequest {
     /// Ziele.
     #[serde(default)]
     pub targets: Vec<Target>,
+    /// Kamera; nur dann werden Bildkoordinaten gerechnet.
+    #[serde(default)]
+    pub view: Option<View>,
+    /// Linienzüge (abgebildet nur mit `view`).
+    #[serde(default)]
+    pub lines: Vec<Line>,
 }
 
 /// Lage eines Ziels relativ zur Blickrichtung.
@@ -52,6 +95,8 @@ pub struct Offset {
     pub elevation_difference_deg: f64,
     /// Winkelabstand zwischen Blickrichtung und Ziel [°].
     pub separation_deg: f64,
+    /// Lage im Kamerabild (`[x, y]`, ±1 sind die Ränder), `null` ohne Kamera oder hinter ihr.
+    pub image: Option<[f64; 2]>,
 }
 
 /// Antwort «Kamerapose».
@@ -70,6 +115,10 @@ pub struct PoseResponse {
     pub near_vertical: bool,
     /// Lage der Ziele.
     pub targets: Vec<Offset>,
+    /// Bildwinkel `[waagrecht, senkrecht]` [°], `null` ohne Kamera.
+    pub field_of_view_deg: Option<[f64; 2]>,
+    /// Projizierte Linienzüge.
+    pub lines: Vec<ProjectedLine>,
 }
 
 fn invalid(message: impl Into<String>) -> MobileError {
@@ -128,6 +177,17 @@ fn check_rotation(r: &[f64; 9]) -> Result<(), MobileError> {
     Ok(())
 }
 
+/// Halbe Bildbreite und -höhe als Tangens, aus der auf 4:3 beschnittenen Sensorfläche (Hochformat).
+fn half_tangents(view: &View) -> Result<(f64, f64), MobileError> {
+    let values = [view.sensor_long_mm, view.sensor_short_mm, view.focal_mm];
+    if values.iter().any(|v| !v.is_finite() || *v <= 0.0 || *v > 1000.0) || view.sensor_long_mm < view.sensor_short_mm {
+        return Err(invalid("Kameradaten ungültig"));
+    }
+    let long = view.sensor_long_mm.min(view.sensor_short_mm * 4.0 / 3.0);
+    let short = view.sensor_short_mm.min(view.sensor_long_mm * 3.0 / 4.0);
+    Ok((short / 2.0 / view.focal_mm, long / 2.0 / view.focal_mm))
+}
+
 /// Rechnet Blickrichtung und Lage der Ziele.
 pub fn pose(request: &PoseRequest) -> Result<PoseResponse, MobileError> {
     check_rotation(&request.rotation)?;
@@ -147,6 +207,15 @@ pub fn pose(request: &PoseRequest) -> Result<PoseResponse, MobileError> {
     let roll_deg = dot(up, right0).atan2(dot(up, up0)).to_degrees();
 
     let axis = direction(azimuth_deg, elevation_deg);
+    let half = request.view.as_ref().map(half_tangents).transpose()?;
+    let device_right = [r[0], r[3], r[6]];
+    // Abbildung einer Richtung (geografischer Azimut) ins Kamerabild; die Matrix rechnet magnetisch.
+    let image = |azimuth: f64, elevation: f64| -> Option<[f64; 2]> {
+        let (tan_w, tan_h) = half?;
+        let d = direction(azimuth - request.declination_deg, elevation);
+        let z = dot(d, forward);
+        (z > MIN_FORWARD).then(|| [dot(d, device_right) / z / tan_w, dot(d, up) / z / tan_h])
+    };
     let targets = request
         .targets
         .iter()
@@ -161,6 +230,24 @@ pub fn pose(request: &PoseRequest) -> Result<PoseResponse, MobileError> {
                 azimuth_difference_deg: wrap180(t.azimuth_deg - azimuth_deg),
                 elevation_difference_deg: t.elevation_deg - elevation_deg,
                 separation_deg: dot(n, n).sqrt().atan2(dot(axis, d)).to_degrees(),
+                image: image(t.azimuth_deg, t.elevation_deg),
+            })
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+
+    if request.lines.iter().map(|l| l.points.len()).sum::<usize>() > MAX_LINE_POINTS {
+        return Err(invalid("zu viele Linienpunkte"));
+    }
+    let lines = request
+        .lines
+        .iter()
+        .map(|l| {
+            if l.points.iter().flatten().any(|v| !v.is_finite()) {
+                return Err(invalid(format!("Linie «{}» enthält ungültige Winkel", l.name)));
+            }
+            Ok(ProjectedLine {
+                name: l.name.clone(),
+                points: l.points.iter().map(|p| image(p[0], p[1])).collect(),
             })
         })
         .collect::<Result<Vec<_>, _>>()?;
@@ -172,6 +259,8 @@ pub fn pose(request: &PoseRequest) -> Result<PoseResponse, MobileError> {
         roll_deg,
         near_vertical: elevation_deg.abs() > NEAR_VERTICAL_DEG,
         targets,
+        field_of_view_deg: half.map(|(w, h)| [2.0 * w.atan().to_degrees(), 2.0 * h.atan().to_degrees()]),
+        lines,
     })
 }
 

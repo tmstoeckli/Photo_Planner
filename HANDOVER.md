@@ -272,6 +272,7 @@ Etappen 2 bis 5 ebenfalls (App `target/p2/debug/photoplanner-desktop.exe`). Cope
 - **P6 begonnen (Mobile AR, Android, 2026-12-20):** [docs/p6-uebersicht.md](docs/p6-uebersicht.md), [ADR-0043](docs/adr/0043-mobile-ar-android.md) (angenommen 2026-12-21). Entscheide: native Kotlin-App mit Rust-Kern als Bibliothek,
   native Sensoren und Kamera, echtes Telefon als Testgerät, NDK und Rust-Android-Ziele freigegeben; Rust-Ziele und NDK r27d installiert, `pp-astro` baut für Android arm64; **Etappe 1 umgesetzt (Gerüst `apps/mobile`, Brücke `crates/mobile` und `crates/mobile-jni`, im Emulator geprüft, Handtest bestanden 2026-12-21, gepusht als `19c5109`):** [docs/p6-etappe1-bericht.md](docs/p6-etappe1-bericht.md); zweite Ausnahme vom `unsafe`-Verbot (JNI-Hülle).
   **Etappe 2 umgesetzt (Standort, Lagesensor, Blickrichtung; 2026-12-21), Handtest bestanden:** [docs/p6-etappe2-bericht.md](docs/p6-etappe2-bericht.md).
+  **Etappe 3 umgesetzt (Kamerabild mit Überlagerung, Camera2 ohne Bibliothek; 2026-12-21), Handtest bestanden (Fairphone 4, Android 15):** [docs/p6-etappe3-bericht.md](docs/p6-etappe3-bericht.md).
 
 ## Einstieg
 - Überblick: [README.md](README.md) · Entscheidungen: [docs/adr](docs/adr/README.md)

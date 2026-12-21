@@ -107,3 +107,28 @@ fn invalid_requests_are_refused_with_a_code() {
         assert_eq!(e.code, "E_MOBILE_REQUEST", "{name}: {e}");
     }
 }
+
+#[test]
+fn planets_and_the_milky_way_come_with_the_sky() {
+    // 2026-07-15 22:00 UTC in Bern: Sommernacht, das galaktische Zentrum steht tief im Süden.
+    let answer: serde_json::Value = serde_json::from_str(
+        &sky_now(r#"{"unixSeconds":1784152800,"latitudeDeg":46.95,"longitudeDeg":7.45}"#).unwrap(),
+    )
+    .unwrap();
+    let planets = answer["planets"].as_array().unwrap();
+    assert_eq!(planets.len(), 7);
+    assert_eq!(planets[3]["name"], "Jupiter");
+    let way = &answer["milkyWay"];
+    for key in ["centre", "upper", "lower"] {
+        assert_eq!(way[key].as_array().unwrap().len(), 73, "{key}");
+    }
+    let centre = way["galacticCentre"].as_array().unwrap();
+    let (az, el) = (centre[0].as_f64().unwrap(), centre[1].as_f64().unwrap());
+    assert!(
+        (150.0..230.0).contains(&az) && (0.0..16.0).contains(&el),
+        "Sgr A*: {az} {el}"
+    );
+    // Der erste Punkt der Mittellinie (l = 0°, b = 0°) liegt beim Zentrum.
+    let first = way["centre"][0].as_array().unwrap();
+    assert!((first[0].as_f64().unwrap() - az).abs() < 1.0 && (first[1].as_f64().unwrap() - el).abs() < 1.0);
+}
