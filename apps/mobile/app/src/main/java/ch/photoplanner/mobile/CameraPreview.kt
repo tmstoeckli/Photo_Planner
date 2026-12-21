@@ -2,6 +2,7 @@ package ch.photoplanner.mobile
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.graphics.Matrix
 import android.graphics.SurfaceTexture
 import android.hardware.camera2.CameraCaptureSession
 import android.hardware.camera2.CameraCharacteristics
@@ -19,10 +20,14 @@ import org.json.JSONObject
 
 /**
  * Live-Bild der Rückkamera mit der eingebauten Camera2-Schnittstelle (keine Bibliothek). Es wird nichts
- * aufgenommen oder gespeichert. Die Ansicht muss im Verhältnis 3:4 (Hochformat) angelegt sein.
+ * aufgenommen oder gespeichert. Die Ansicht muss im Verhältnis 3:4 (Bildschirm hoch) bzw. 4:3 (quer) angelegt sein.
  */
-class CameraPreview(context: Context, private val failed: (String) -> Unit) : TextureView(context),
-    TextureView.SurfaceTextureListener {
+class CameraPreview(
+    context: Context,
+    /** Drehung des Bildschirms (`Surface.ROTATION_…`). */
+    private val rotation: () -> Int,
+    private val failed: (String) -> Unit,
+) : TextureView(context), TextureView.SurfaceTextureListener {
     private val manager = context.getSystemService(Context.CAMERA_SERVICE) as CameraManager
     private val handler = Handler(Looper.getMainLooper())
     private val cameraId: String? = findBackCamera()
@@ -144,11 +149,34 @@ class CameraPreview(context: Context, private val failed: (String) -> Unit) : Te
         }
     }
 
-    override fun onSurfaceTextureAvailable(surface: SurfaceTexture, width: Int, height: Int) = open()
+    /**
+     * Die Ansicht zeigt das Kamerabild aufrecht für die natürliche Lage des Geräts, auf ihre Grösse gestreckt. Ist der
+     * Bildschirm gedreht, wird es zurückgedreht; bei 90° und 270° vorher mit vertauschten Seiten skaliert.
+     */
+    fun applyTransform() {
+        if (width == 0 || height == 0) return
+        val turns = rotation()
+        val matrix = Matrix()
+        val centreX = width / 2f
+        val centreY = height / 2f
+        if (turns % 2 == 1) matrix.postScale(height.toFloat() / width, width.toFloat() / height, centreX, centreY)
+        matrix.postRotate(-90f * turns, centreX, centreY)
+        setTransform(matrix)
+    }
 
-    override fun onSurfaceTextureSizeChanged(surface: SurfaceTexture, width: Int, height: Int) {}
+    override fun onSurfaceTextureAvailable(surface: SurfaceTexture, width: Int, height: Int) {
+        applyTransform()
+        open()
+    }
 
-    override fun onSurfaceTextureDestroyed(surface: SurfaceTexture) = true
+    override fun onSurfaceTextureSizeChanged(surface: SurfaceTexture, width: Int, height: Int) = applyTransform()
+
+    /** Ohne Fläche wird die Kamera geschlossen; mit der nächsten Fläche öffnet sie neu. */
+    override fun onSurfaceTextureDestroyed(surface: SurfaceTexture): Boolean {
+        device?.close()
+        device = null
+        return true
+    }
 
     override fun onSurfaceTextureUpdated(surface: SurfaceTexture) {}
 }

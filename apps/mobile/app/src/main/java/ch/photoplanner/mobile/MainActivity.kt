@@ -4,10 +4,12 @@ import android.Manifest
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.Typeface
 import android.hardware.GeomagneticField
 import android.hardware.SensorManager
+import android.hardware.display.DisplayManager
 import android.location.Location
 import android.os.Bundle
 import android.os.Handler
@@ -15,6 +17,7 @@ import android.os.Looper
 import android.view.Gravity
 import android.view.MotionEvent
 import android.os.SystemClock
+import android.util.DisplayMetrics
 import android.util.Log
 import android.view.View
 import android.widget.Button
@@ -50,6 +53,23 @@ class MainActivity : Activity() {
     private var frames = 0
     private lateinit var trustLabel: TextView
     private var expectedFieldUt = 0.0
+    private lateinit var picture: FrameLayout
+    private lateinit var panel: ScrollView
+    private lateinit var root: LinearLayout
+
+    // Eine halbe Drehung ändert die Fensterform nicht und wird nur hier bemerkt.
+    private val displayListener = object : DisplayManager.DisplayListener {
+        override fun onDisplayChanged(displayId: Int) {
+            camera.applyTransform()
+            picture.requestLayout()
+            drawnAt = 0
+            refresh()
+        }
+
+        override fun onDisplayAdded(displayId: Int) {}
+
+        override fun onDisplayRemoved(displayId: Int) {}
+    }
 
     // Nachkalibrierung von Hand; gilt bis zum Beenden der App oder «Zurücksetzen».
     private var correction: JSONObject? = null
@@ -72,7 +92,7 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val pad = (12 * resources.displayMetrics.density).toInt()
-        camera = CameraPreview(this) { message -> cameraProblem = message }
+        camera = CameraPreview(this, { screenRotation() }) { message -> cameraProblem = message }
         skyOverlay = Overlay(this)
         trustLabel = TextView(this).apply {
             textSize = 13f
@@ -80,11 +100,22 @@ class MainActivity : Activity() {
             setPadding(pad, pad / 2, pad, pad / 2)
         }
         skyOverlay.setOnTouchListener { _, event -> drag(event) }
-        // Bild und Überlagerung deckungsgleich im Verhältnis 3:4 (Hochformat).
-        val picture = object : FrameLayout(this) {
+        // Bild und Überlagerung deckungsgleich im Verhältnis der Kamera: 3:4 bei hohem, 4:3 bei breitem Bildschirm.
+        picture = object : FrameLayout(this) {
             override fun onMeasure(widthSpec: Int, heightSpec: Int) {
-                val width = View.MeasureSpec.getSize(widthSpec)
-                super.onMeasure(widthSpec, View.MeasureSpec.makeMeasureSpec(width * 4 / 3, View.MeasureSpec.EXACTLY))
+                val wide = displayIsWide()
+                val ratio = if (wide) 4f / 3f else 3f / 4f
+                // Platz für die Messwerte lassen: quer höchstens 70 % der Breite, hoch 70 % der Höhe.
+                val window = resources.displayMetrics
+                var width = View.MeasureSpec.getSize(widthSpec)
+                var height = View.MeasureSpec.getSize(heightSpec).takeIf { it > 0 } ?: window.heightPixels
+                if (window.widthPixels > window.heightPixels) width = (width * 0.7f).toInt()
+                else height = (height * 0.7f).toInt()
+                if (width / ratio <= height) height = (width / ratio).toInt() else width = (height * ratio).toInt()
+                super.onMeasure(
+                    View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY),
+                )
             }
         }.apply {
             clipChildren = true
@@ -104,20 +135,20 @@ class MainActivity : Activity() {
             setTextColor(Color.rgb(220, 224, 232))
             setPadding(pad, pad, pad, pad)
         }
-        setContentView(LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
+        panel = ScrollView(this).apply {
+            addView(LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                addView(buttons)
+                addView(output)
+            })
+        }
+        root = LinearLayout(this).apply {
             setBackgroundColor(Color.rgb(16, 18, 24))
             // Seit Android 15 reicht die Oberfläche unter die Systemleisten.
             fitsSystemWindows = true
-            addView(picture)
-            addView(ScrollView(context).apply {
-                addView(LinearLayout(context).apply {
-                    orientation = LinearLayout.VERTICAL
-                    addView(buttons)
-                    addView(output)
-                })
-            })
-        })
+        }
+        setContentView(root)
+        arrange()
         sensors = Sensors(this) { refresh() }
         val missing = mutableListOf<String>()
         if (!hasCameraPermission()) missing += Manifest.permission.CAMERA
@@ -227,6 +258,39 @@ class MainActivity : Activity() {
 
     private fun tileCount(n: Int) = if (n == 1) "1 Höhenkachel" else "$n Höhenkacheln"
 
+    /** Breites Fenster: Bild links, Werte rechts; sonst Bild oben. */
+    private fun arrange() {
+        val wide = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+        // Die Ansichten bleiben eingehängt: Aushängen würde die Kamerafläche zerstören.
+        root.orientation = if (wide) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
+        root.gravity = Gravity.CENTER_HORIZONTAL
+        if (root.childCount == 0) {
+            root.addView(picture, LinearLayout.LayoutParams(-2, -2))
+            root.addView(panel)
+        }
+        panel.layoutParams = if (wide) LinearLayout.LayoutParams(0, -1, 1f) else LinearLayout.LayoutParams(-1, 0, 1f)
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        anchor = null
+        arrange()
+        camera.applyTransform()
+        drawnAt = 0
+        refresh()
+    }
+
+    @Suppress("DEPRECATION") // `Context.getDisplay` braucht Android 11; unterstützt wird ab Android 8
+    private fun screenRotation() = windowManager.defaultDisplay.rotation
+
+    /** Ob der ganze Bildschirm breiter als hoch ist (nicht nur das Fenster, z. B. bei geteiltem Bildschirm). */
+    @Suppress("DEPRECATION")
+    private fun displayIsWide(): Boolean {
+        val metrics = DisplayMetrics()
+        windowManager.defaultDisplay.getRealMetrics(metrics)
+        return metrics.widthPixels > metrics.heightPixels
+    }
+
     private fun hasCameraPermission() = checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
 
     private fun hasLocationPermission() =
@@ -237,6 +301,7 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         sensors.start(hasLocationPermission())
+        (getSystemService(DISPLAY_SERVICE) as DisplayManager).registerDisplayListener(displayListener, ticker)
         if (hasCameraPermission()) {
             cameraProblem = null
             camera.start()
@@ -250,6 +315,7 @@ class MainActivity : Activity() {
 
     override fun onPause() {
         ticker.removeCallbacks(tick)
+        (getSystemService(DISPLAY_SERVICE) as DisplayManager).unregisterDisplayListener(displayListener)
         sensors.stop()
         camera.stop()
         super.onPause()
@@ -357,7 +423,9 @@ class MainActivity : Activity() {
             .put("declinationDeg", declination)
             .put("targets", targets)
             .put("lines", lines)
-        camera.view?.let { request.put("view", it) }
+        // Die Geräteachsen der Matrix in Bildschirmachsen drehen; ohne Lagesensor gilt die Matrix schon dafür.
+        request.put("screenRotationDeg", if (sensors.hasRotationSensor) screenRotation() * 90 else 0)
+        camera.view?.let { request.put("view", it.put("landscape", picture.width > picture.height)) }
         terrain.skyline?.let { request.put("skyline", it) }
         correction?.let { request.put("correction", it) }
         val from = anchor

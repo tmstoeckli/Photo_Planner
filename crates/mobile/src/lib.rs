@@ -20,7 +20,7 @@ use pp_core::time::UtcInstant;
 use serde::{Deserialize, Serialize};
 
 /// Version dieser Schnittstelle (Anfrage- und Antwortform).
-pub const INTERFACE_VERSION: u32 = 4;
+pub const INTERFACE_VERSION: u32 = 5;
 
 /// Anfrage «Stand von Sonne und Mond».
 #[derive(Debug, Deserialize)]

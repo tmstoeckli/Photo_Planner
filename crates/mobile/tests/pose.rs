@@ -34,6 +34,7 @@ fn request(rotation: [f64; 9], declination_deg: f64, targets: Vec<Target>) -> Po
         correction: Correction::default(),
         drag: None,
         quality: None,
+        screen_rotation_deg: 0,
     }
 }
 
@@ -130,6 +131,7 @@ const VIEW: View = View {
     sensor_long_mm: 8.0,
     sensor_short_mm: 6.0,
     focal_mm: 4.0,
+    landscape: false,
 };
 
 #[test]
@@ -206,6 +208,7 @@ fn a_wide_sensor_is_cropped_to_four_by_three() {
         sensor_long_mm: 16.0,
         sensor_short_mm: 9.0,
         focal_mm: 6.0,
+        landscape: false,
     });
     let [w, h] = pose(&r).unwrap().field_of_view_deg.unwrap();
     assert!((w - 2.0 * (4.5f64 / 6.0).atan().to_degrees()).abs() < 1e-9);
@@ -214,6 +217,7 @@ fn a_wide_sensor_is_cropped_to_four_by_three() {
         sensor_long_mm: 4.0,
         sensor_short_mm: 6.0,
         focal_mm: 4.0,
+        landscape: false,
     });
     assert_eq!(pose(&r).unwrap_err().code, "E_MOBILE_REQUEST");
 }
@@ -321,4 +325,70 @@ fn a_correction_shifts_the_heading_and_is_limited_at_the_zenith() {
         elevation_deg: 0.0,
     };
     assert_eq!(pose(&r).unwrap_err().code, "E_MOBILE_REQUEST");
+}
+
+#[test]
+fn a_turned_screen_gives_the_same_picture_as_the_upright_one() {
+    for (az, el, roll) in [(30.0, 0.0, 0.0), (200.0, 25.0, 40.0), (100.0, -30.0, -10.0)] {
+        // Spalten der Matrix: Geräteachsen x, y, z in der Welt. Die Bildschirmachsen sollen die von `matrix` sein.
+        let m = matrix(az, el, roll);
+        let right = [m[0], m[3], m[6]];
+        let up = [m[1], m[4], m[7]];
+        let neg = |v: [f64; 3]| v.map(|c| -c);
+        for (rotation, x, y) in [
+            (0, right, up),
+            (90, up, neg(right)),
+            (180, neg(right), neg(up)),
+            (270, neg(up), right),
+        ] {
+            let device = [x[0], y[0], m[2], x[1], y[1], m[5], x[2], y[2], m[8]];
+            let mut r = request(device, 0.0, vec![]);
+            r.screen_rotation_deg = rotation;
+            let p = pose(&r).unwrap();
+            assert!(
+                close(p.azimuth_deg, az) && (p.elevation_deg - el).abs() < 1e-9,
+                "{rotation}"
+            );
+            assert!(close(p.roll_deg, roll), "{rotation}: {}", p.roll_deg);
+        }
+    }
+    let mut r = request(matrix(0.0, 0.0, 0.0), 0.0, vec![]);
+    r.screen_rotation_deg = 45;
+    assert_eq!(pose(&r).unwrap_err().code, "E_MOBILE_REQUEST");
+}
+
+#[test]
+fn a_landscape_picture_matches_the_desktop_projection() {
+    let target = Target {
+        name: "z".into(),
+        azimuth_deg: 62.0,
+        elevation_deg: 15.0,
+    };
+    let mut r = request(matrix(50.0, 8.0, 12.0), 0.0, vec![target]);
+    r.view = Some(View {
+        landscape: true,
+        ..VIEW
+    });
+    let p = pose(&r).unwrap();
+    let [w, h] = p.field_of_view_deg.unwrap();
+    assert!(w > h);
+    let desktop = pp_photo::projection::CameraPointing {
+        azimuth: Angle::from_degrees(50.0),
+        elevation: Angle::from_degrees(8.0),
+        roll: Angle::from_degrees(12.0),
+    };
+    let frame = pp_photo::ActiveFrame {
+        width_mm: 8.0,
+        height_mm: 6.0,
+        focal_length_mm: 4.0,
+        distortion: None,
+    };
+    let d = desktop
+        .project(&frame, Angle::from_degrees(62.0), Angle::from_degrees(15.0))
+        .unwrap();
+    let [x, y] = p.targets[0].image.unwrap();
+    assert!(
+        (x - d.x_mm / 4.0).abs() < 1e-9 && (y - d.y_mm / 3.0).abs() < 1e-9,
+        "{x} {y}"
+    );
 }

@@ -28,7 +28,7 @@ pub struct Target {
     pub elevation_deg: f64,
 }
 
-/// Kamera, deren Bild überlagert wird. Gerechnet wird mit dem auf 4:3 beschnittenen Sensor im Hochformat.
+/// Kamera, deren Bild überlagert wird. Gerechnet wird mit dem auf 4:3 beschnittenen Sensor, hoch oder quer.
 #[derive(Debug, Deserialize, Clone, Copy)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct View {
@@ -38,6 +38,9 @@ pub struct View {
     pub sensor_short_mm: f64,
     /// Brennweite [mm].
     pub focal_mm: f64,
+    /// Bild im Querformat (lange Sensorseite waagrecht).
+    #[serde(default)]
+    pub landscape: bool,
 }
 
 /// Linienzug am Himmel (z. B. Horizont, Milchstrasse): Punkte `[Azimut, Elevation]` [°].
@@ -120,6 +123,10 @@ pub struct PoseRequest {
     /// Zustand der Sensoren; damit enthält die Antwort eine Vertrauensstufe.
     #[serde(default)]
     pub quality: Option<Quality>,
+    /// Drehung des Bildschirms gegenüber der natürlichen Lage des Geräts: 0, 90, 180 oder 270
+    /// (Android `Display.getRotation`). Die Matrix bezieht sich auf das Gerät, Bild und Roll auf den Bildschirm.
+    #[serde(default)]
+    pub screen_rotation_deg: u16,
 }
 
 /// Lage eines Ziels relativ zur Blickrichtung.
@@ -222,7 +229,7 @@ fn check_rotation(r: &[f64; 9]) -> Result<(), MobileError> {
     Ok(())
 }
 
-/// Halbe Bildbreite und -höhe als Tangens, aus der auf 4:3 beschnittenen Sensorfläche (Hochformat).
+/// Halbe Bildbreite und -höhe als Tangens, aus der auf 4:3 beschnittenen Sensorfläche.
 fn half_tangents(view: &View) -> Result<(f64, f64), MobileError> {
     let values = [view.sensor_long_mm, view.sensor_short_mm, view.focal_mm];
     if values.iter().any(|v| !v.is_finite() || *v <= 0.0 || *v > 1000.0) || view.sensor_long_mm < view.sensor_short_mm {
@@ -230,7 +237,8 @@ fn half_tangents(view: &View) -> Result<(f64, f64), MobileError> {
     }
     let long = view.sensor_long_mm.min(view.sensor_short_mm * 4.0 / 3.0);
     let short = view.sensor_short_mm.min(view.sensor_long_mm * 3.0 / 4.0);
-    Ok((short / 2.0 / view.focal_mm, long / 2.0 / view.focal_mm))
+    let (width, height) = if view.landscape { (long, short) } else { (short, long) };
+    Ok((width / 2.0 / view.focal_mm, height / 2.0 / view.focal_mm))
 }
 
 /// Kameraachsen (vorne, rechts, oben) im System (Ost, Nord, oben) zu Azimut, Höhe und Roll [°].
@@ -309,7 +317,18 @@ pub fn pose(request: &PoseRequest) -> Result<PoseResponse, MobileError> {
     }
     let r = &request.rotation;
     let forward = [-r[2], -r[5], -r[8]];
-    let up = [r[1], r[4], r[7]];
+    // Bildschirmachsen aus den Geräteachsen. Bei 90° ist das Gerät gegen den Uhrzeigersinn gedreht (Oberkante
+    // links): oben liegt die Geräteachse +x. Entspricht Android `remapCoordinateSystem(AXIS_Y, AXIS_MINUS_X)`.
+    let x = [r[0], r[3], r[6]];
+    let y = [r[1], r[4], r[7]];
+    let negate = |v: [f64; 3]| v.map(|c| -c);
+    let (screen_right, up) = match request.screen_rotation_deg {
+        0 => (x, y),
+        90 => (negate(y), x),
+        180 => (negate(x), negate(y)),
+        270 => (y, negate(x)),
+        _ => return Err(invalid("Bildschirmdrehung muss 0, 90, 180 oder 270 sein")),
+    };
     let measured_elevation = forward[2].clamp(-1.0, 1.0).asin().to_degrees();
     let magnetic_deg = forward[0].atan2(forward[1]).to_degrees();
     // Waagrechtes «rechts» und dazu senkrechtes «oben» ohne Roll, im selben (magnetischen) System.
@@ -341,7 +360,7 @@ pub fn pose(request: &PoseRequest) -> Result<PoseResponse, MobileError> {
         (
             measured.azimuth_deg,
             measured.elevation_deg,
-            [forward, [r[0], r[3], r[6]], up],
+            [forward, screen_right, up],
         )
     } else {
         let axes = measured.corrected_axes(correction);
