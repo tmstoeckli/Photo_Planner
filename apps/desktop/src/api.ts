@@ -99,6 +99,9 @@ export interface DemStatus {
   verticalReference: string;
   sourceId: string;
   loading: boolean;
+  /** swissALTI3D-Kacheln im Index und davon im Speicher (ADR-0056). */
+  swissTiles: number;
+  swissResident: number;
 }
 
 export interface GroundPoint {

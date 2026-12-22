@@ -173,6 +173,40 @@ const M_PER_DEG_LAT: f64 = 111_194.93;
 /// Obergrenze der Zellen des Ausgabegitters (Schutz vor falschen Eingaben).
 const MAX_LV95_CELLS: usize = 40_000_000;
 
+/// Rahmen (Süd, West, Nord, Ost) eines LV95-Rasters in Breite/Länge aus den vier Eckzellen.
+fn lv95_frame(h: &Header) -> CoreResult<(f64, f64, f64, f64)> {
+    use pp_core::coords::lv95::{lv95_to_wgs84, Lv95Coordinate};
+    use pp_core::coords::Height;
+    let e0 = h.west;
+    let n0 = h.north;
+    let e1 = e0 + (h.cols as f64 - 1.0) * h.step_lon;
+    let n1 = n0 - (h.rows as f64 - 1.0) * h.step_lat;
+    let to_geo = |e: f64, n: f64| -> CoreResult<(f64, f64)> {
+        let c = Lv95Coordinate::new(e, n, Height::new(0.0, VerticalReference::EllipsoidBessel1841)?)?;
+        let p = lv95_to_wgs84(&c)?.value;
+        Ok((p.latitude().degrees(), p.longitude().degrees()))
+    };
+    let mut frame = (f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY);
+    for (e, n) in [(e0, n0), (e1, n0), (e0, n1), (e1, n1)] {
+        let (la, lo) = to_geo(e, n)?;
+        frame = (frame.0.min(la), frame.1.min(lo), frame.2.max(la), frame.3.max(lo));
+    }
+    Ok(frame)
+}
+
+/// Ausdehnung (Süd, West, Nord, Ost) einer LV95-Kachel in Breite/Länge, nur aus dem Kopf der Datei (ohne die
+/// Rasterdaten zu lesen). Grundlage des Kachelindex für das Laden nach Bedarf.
+pub fn lv95_bounds<R: Read + Seek>(reader: R) -> CoreResult<(f64, f64, f64, f64)> {
+    let mut dec = Decoder::new(reader)
+        .map_err(|e| invalid(format!("keine lesbare TIFF-Datei: {e}")))?
+        .with_limits(Limits::unlimited());
+    let h = read_header(&mut dec, true)?;
+    if h.crs != Crs::Lv95 {
+        return Err(invalid("erwartet wird ein Raster in LV95 (EPSG:2056)"));
+    }
+    lv95_frame(&h)
+}
+
 /// Liest eine GeoTIFF-Höhenkachel in LV95 (EPSG:2056, z. B. swissALTI3D) und rechnet sie auf ein
 /// Breiten-/Längengitter mit Zellgrösse `step_m` (Meter, mindestens die Zellgrösse der Quelle sinnvoll) um.
 ///
@@ -186,7 +220,7 @@ pub fn read_geotiff_lv95<R: Read + Seek>(
     source: DataSourceRef,
     step_m: f64,
 ) -> CoreResult<GridDem> {
-    use pp_core::coords::lv95::{lv95_to_wgs84, wgs84_to_lv95, Lv95Coordinate};
+    use pp_core::coords::lv95::wgs84_to_lv95;
     use pp_core::coords::{GeodeticPosition, Height};
     if !(step_m.is_finite() && step_m > 0.0) {
         return Err(invalid("Zellgrösse des Ausgabegitters muss positiv sein"));
@@ -210,27 +244,8 @@ pub fn read_geotiff_lv95<R: Read + Seek>(
         Some(nd) if v == nd => f32::NAN,
         _ => v,
     };
-    // Ausdehnung des Rasters (Zellmitten) in LV95 und Rahmen in Breite/Länge.
-    let e0 = h.west;
-    let n0 = h.north;
-    let e1 = e0 + (cols_in as f64 - 1.0) * h.step_lon;
-    let n1 = n0 - (rows_in as f64 - 1.0) * h.step_lat;
-    let to_geo = |e: f64, n: f64| -> CoreResult<(f64, f64)> {
-        let c = Lv95Coordinate::new(e, n, Height::new(0.0, VerticalReference::EllipsoidBessel1841)?)?;
-        let p = lv95_to_wgs84(&c)?.value;
-        Ok((p.latitude().degrees(), p.longitude().degrees()))
-    };
-    let mut lat_min = f64::INFINITY;
-    let mut lat_max = f64::NEG_INFINITY;
-    let mut lon_min = f64::INFINITY;
-    let mut lon_max = f64::NEG_INFINITY;
-    for (e, n) in [(e0, n0), (e1, n0), (e0, n1), (e1, n1)] {
-        let (la, lo) = to_geo(e, n)?;
-        lat_min = lat_min.min(la);
-        lat_max = lat_max.max(la);
-        lon_min = lon_min.min(lo);
-        lon_max = lon_max.max(lo);
-    }
+    let (e0, n0) = (h.west, h.north);
+    let (lat_min, lon_min, lat_max, lon_max) = lv95_frame(&h)?;
     let step_lat = step_m / M_PER_DEG_LAT;
     let step_lon = step_m / (M_PER_DEG_LAT * (0.5 * (lat_min + lat_max)).to_radians().cos());
     let rows = ((lat_max - lat_min) / step_lat).ceil() as usize + 1;

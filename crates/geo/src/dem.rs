@@ -21,6 +21,21 @@ pub trait ElevationModel {
     fn source(&self) -> DataSourceRef;
 }
 
+impl<T: ElevationModel + ?Sized> ElevationModel for std::sync::Arc<T> {
+    fn elevation_m(&self, latitude_deg: f64, longitude_deg: f64) -> CoreResult<Option<f64>> {
+        (**self).elevation_m(latitude_deg, longitude_deg)
+    }
+    fn vertical_reference(&self) -> VerticalReference {
+        (**self).vertical_reference()
+    }
+    fn ground_spacing_m(&self) -> f64 {
+        (**self).ground_spacing_m()
+    }
+    fn source(&self) -> DataSourceRef {
+        (**self).source()
+    }
+}
+
 /// Regelmässiges Gitter in Breite/Länge (Zellmittelpunkte = Gitterpunkte), Zeilen von Süd nach Nord.
 #[derive(Debug, Clone, PartialEq)]
 pub struct GridDem {
@@ -95,6 +110,11 @@ impl GridDem {
     /// Gitterabstand (Breite, Länge) in Grad.
     pub fn steps_deg(&self) -> (f64, f64) {
         (self.step_lat_deg, self.step_lon_deg)
+    }
+
+    /// Anzahl (Zeilen, Spalten).
+    pub fn shape(&self) -> (usize, usize) {
+        (self.rows, self.cols)
     }
 
     /// Ausdehnung der Gitterpunkte: (Süd, West, Nord, Ost) in Grad.

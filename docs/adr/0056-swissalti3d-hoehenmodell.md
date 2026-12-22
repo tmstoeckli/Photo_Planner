@@ -29,6 +29,15 @@ Bezug: GEO-005 (P1), Backlog «swisstopo-Höhenmodell», «Umrechnung LN02/LHN95
    vorhandene EGM2008-Gitter dienen. Der Fehler dieser Näherung ist **nicht bekannt**; ich würde ihn nach dem Download an Stichproben gegen Copernicus
    (EGM2008) messen und ausweisen, nicht schätzen. Reicht er nicht, muss CHGeo2004 beschafft werden.
 
+## Umsetzung H2 (22.12.2026)
+
+- `pp_geo::LayeredDem`: Ebenen mit Vorrang, alle mit demselben Höhenbezug (sonst Fehler); `pp_geo::LazyTiles`: Index aus den Dateiköpfen, Kacheln werden bei
+  der ersten Abfrage geladen und nach Budget (100 Mio. Zellen, rund 400 MB) wieder verdrängt; ein Ladefehler gilt als «keine Daten».
+- **Höhenbezug:** swissALTI3D-Höhen (LN02) werden als EGM2008 genommen (Näherung, Fehler **nicht gemessen**); Quelle und Version in jedem Ergebnis nennen das.
+- **Abtastung:** Die Sichtlinie tastet höchstens alle 10 m ab, auch wenn die Ebene 2 m hat (sonst brauchen 30 km Sichtlinie 15 000 Proben).
+- **Ablage:** `dem/swissalti3d/*.tif` im App-Datenordner (LV95-GeoTIFF); die App liest beim Start nur die Köpfe.
+- Grenze: Ein Horizont über 25 km Radius berührt mehr Kacheln als das Budget fasst und kann durch Neuladen langsam werden; mit echten Daten messen.
+
 ## Offene Entscheide für den Auftraggeber
 
 - Lizenz: ist die OGD-Nutzung für swissALTI3D für Sie ausreichend geklärt, oder soll ich bei swisstopo rückfragen (nur privater Gebrauch ist bisher

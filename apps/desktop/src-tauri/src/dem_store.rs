@@ -7,7 +7,10 @@
 use crate::{AppState, CommandError};
 use pp_core::coords::VerticalReference;
 use pp_core::provenance::DataSourceRef;
-use pp_geo::{read_geotiff, DemSet, ElevationModel, GridDem};
+use pp_geo::{
+    lv95_bounds, read_geotiff, read_geotiff_lv95, DemSet, ElevationModel, GridDem, LayeredDem, LazyTiles, TileBounds,
+};
+use std::sync::Arc;
 
 /// Mittlerer Erdradius für die Anzeige der Rasterweite [m].
 const MEAN_EARTH_RADIUS_M: f64 = 6_371_008.8;
@@ -22,7 +25,10 @@ pub struct DemStore {
     tiles: BTreeMap<String, GridDem>,
     /// Herkunft je Kachel: `import` oder `paket:<id>`.
     origins: BTreeMap<String, String>,
-    set: DemSet,
+    /// Kacheln der Schweiz (swissALTI3D, 2 m), erst bei Bedarf geladen (ADR-0056).
+    swiss: Option<Arc<LazyTiles>>,
+    /// Alle Ebenen mit Vorrang: swissALTI3D vor Copernicus.
+    set: LayeredDem,
     loading: bool,
 }
 
@@ -53,12 +59,21 @@ pub struct DemStatus {
     vertical_reference: &'static str,
     source_id: &'static str,
     loading: bool,
+    /// Anzahl swissALTI3D-Kacheln im Index und davon im Speicher.
+    swiss_tiles: usize,
+    swiss_resident: usize,
 }
 
 impl DemStore {
-    /// Höhenmodell aller geladenen Kacheln.
-    pub fn set(&self) -> &DemSet {
+    /// Höhenmodell aller Ebenen (swissALTI3D vor Copernicus).
+    pub fn set(&self) -> &LayeredDem {
         &self.set
+    }
+
+    /// Setzt die swissALTI3D-Kacheln (oder entfernt sie).
+    pub fn set_swiss(&mut self, swiss: Option<Arc<LazyTiles>>) -> Result<(), CommandError> {
+        self.swiss = swiss;
+        self.rebuild()
     }
 
     /// Fügt eine importierte Kachel hinzu (ersetzt eine gleichnamige).
@@ -117,7 +132,12 @@ impl DemStore {
         for g in self.tiles.values() {
             set.add(g.clone())?;
         }
-        self.set = set;
+        let mut layers: Vec<pp_geo::layered::Layer> = Vec::new();
+        if let Some(s) = &self.swiss {
+            layers.push(Box::new(s.clone()));
+        }
+        layers.push(Box::new(set));
+        self.set = LayeredDem::new(layers)?;
         Ok(())
     }
 
@@ -147,6 +167,8 @@ impl DemStore {
             vertical_reference: VerticalReference::Egm2008.as_str(),
             source_id: SOURCE_ID,
             loading: self.loading,
+            swiss_tiles: self.swiss.as_ref().map_or(0, |s| s.tile_count()),
+            swiss_resident: self.swiss.as_ref().map_or(0, |s| s.resident()),
         }
     }
 }
@@ -206,6 +228,84 @@ pub fn import_file(src: &Path, dir: &Path) -> Result<(String, GridDem), CommandE
     Ok((name, grid))
 }
 
+/// Ordner der swissALTI3D-Kacheln (LV95-GeoTIFF).
+pub fn swiss_dir(app: &tauri::AppHandle) -> Result<PathBuf, String> {
+    Ok(dem_dir(app)?.join("swissalti3d"))
+}
+
+/// Zellgrösse, auf die swissALTI3D beim Laden umgerechnet wird [m].
+const SWISS_STEP_M: f64 = 2.0;
+/// Höchstens so viele Zellen bleiben im Speicher (4 Bytes je Zelle, rund 400 MB).
+const SWISS_BUDGET_CELLS: usize = 100_000_000;
+const SWISS_SOURCE_ID: &str = "swissalti3d";
+
+/// Baut den Kachelindex aus den `.tif`-Dateien des Ordners (nur die Köpfe werden gelesen). `None`, wenn keine
+/// brauchbare Kachel da ist. Die Höhen sind LN02; sie gelten hier als EGM2008 (Näherung, Fehler nicht gemessen, ADR-0056).
+pub fn load_swiss_index(dir: &Path) -> Option<Arc<LazyTiles>> {
+    let mut files: Vec<PathBuf> = std::fs::read_dir(dir)
+        .ok()?
+        .filter_map(Result::ok)
+        .map(|e| e.path())
+        .filter(|p| {
+            p.extension()
+                .and_then(|e| e.to_str())
+                .map(str::to_ascii_lowercase)
+                .as_deref()
+                == Some("tif")
+        })
+        .collect();
+    files.sort();
+    let mut paths = Vec::new();
+    let mut bounds = Vec::new();
+    for p in files {
+        let head = std::fs::File::open(&p)
+            .map_err(|e| e.to_string())
+            .and_then(|f| lv95_bounds(std::io::BufReader::new(f)).map_err(|e| e.to_string()));
+        match head {
+            Ok((s, w, n, e)) => {
+                bounds.push(TileBounds {
+                    south_deg: s,
+                    west_deg: w,
+                    north_deg: n,
+                    east_deg: e,
+                });
+                paths.push(p);
+            }
+            Err(e) => eprintln!("swissALTI3D-Kachel {} übersprungen: {e}", p.display()),
+        }
+    }
+    if paths.is_empty() {
+        return None;
+    }
+    let loader = move |i: usize| {
+        let path = &paths[i];
+        let file = std::fs::File::open(path).map_err(|e| pp_core::CoreError::InvalidContract {
+            contract: "GeoTIFF",
+            reason: e.to_string(),
+        })?;
+        read_geotiff_lv95(
+            std::io::BufReader::new(file),
+            VerticalReference::Egm2008,
+            DataSourceRef {
+                id: SWISS_SOURCE_ID.into(),
+                version: "swissALTI3D 2 m, ©swisstopo; Höhen LN02, als EGM2008 genähert (Fehler nicht gemessen)".into(),
+            },
+            SWISS_STEP_M,
+        )
+    };
+    Some(Arc::new(LazyTiles::new(
+        bounds,
+        Box::new(loader),
+        SWISS_BUDGET_CELLS,
+        VerticalReference::Egm2008,
+        DataSourceRef {
+            id: SWISS_SOURCE_ID.into(),
+            version: "swissALTI3D 2 m, ©swisstopo; Höhen LN02, als EGM2008 genähert (Fehler nicht gemessen)".into(),
+        },
+        SWISS_STEP_M,
+    )))
+}
+
 /// Lädt alle bereits importierten Kacheln (beim Start, im Hintergrund).
 pub fn load_existing(app: &tauri::AppHandle) {
     let Ok(dir) = dem_dir(app) else { return };
@@ -240,7 +340,11 @@ pub fn load_existing(app: &tauri::AppHandle) {
         }
     }
     crate::offline::load_dem_packages(app);
+    let swiss = swiss_dir(app).ok().and_then(|d| load_swiss_index(&d));
     if let Ok(mut dem) = state.dem.write() {
+        if let Err(e) = dem.set_swiss(swiss) {
+            eprintln!("swissALTI3D nicht eingebunden: {}", e.message);
+        }
         dem.loading = false;
     };
 }

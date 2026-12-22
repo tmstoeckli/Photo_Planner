@@ -1,0 +1,476 @@
+//! Höhenmodell aus mehreren Ebenen mit Vorrang und Kacheln, die erst bei Bedarf geladen werden (ADR-0056).
+//!
+//! * [`LayeredDem`]: feinere Ebene zuerst (z. B. swissALTI3D), darunter die gröbere (Copernicus). Alle Ebenen
+//!   müssen denselben Höhenbezug melden; verschiedene Bezüge werden nie still gemischt.
+//! * [`LazyTiles`]: viele Kacheln, von denen nur die gerade benutzten im Speicher liegen. Jede Abfrage findet die
+//!   Kachel über einen Index, lädt sie bei Bedarf und wirft die am längsten unbenutzten wieder hinaus, sobald
+//!   das Speicherbudget überschritten ist.
+
+use crate::dem::{ElevationModel, GridDem};
+use pp_core::coords::VerticalReference;
+use pp_core::provenance::DataSourceRef;
+use pp_core::{CoreError, CoreResult};
+use std::collections::HashMap;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, OnceLock, RwLock};
+
+/// Kleinste Abtastweite der Sichtlinie [m]: feinere Ebenen werden trotzdem mit dieser Weite abgetastet, damit eine
+/// Sichtlinie über Dutzende Kilometer nicht zehntausende Proben braucht.
+pub const MIN_SAMPLING_M: f64 = 10.0;
+
+/// Eine Ebene des Höhenmodells.
+pub type Layer = Box<dyn ElevationModel + Send + Sync>;
+
+/// Ebenen mit Vorrang (die erste Ebene mit Daten an der Stelle gewinnt).
+#[derive(Default)]
+pub struct LayeredDem {
+    layers: Vec<Layer>,
+}
+
+impl LayeredDem {
+    /// Ebenen in der Reihenfolge ihres Vorrangs (fein vor grob). Alle müssen denselben Höhenbezug haben.
+    pub fn new(layers: Vec<Layer>) -> CoreResult<Self> {
+        if let Some(first) = layers.first() {
+            let reference = first.vertical_reference();
+            if let Some(other) = layers.iter().find(|l| l.vertical_reference() != reference) {
+                return Err(CoreError::HeightReferenceMismatch {
+                    reference: other.vertical_reference().as_str(),
+                    reason: "alle Ebenen eines Höhenmodells brauchen denselben Höhenbezug",
+                });
+            }
+        }
+        Ok(LayeredDem { layers })
+    }
+
+    /// Anzahl Ebenen.
+    pub fn layer_count(&self) -> usize {
+        self.layers.len()
+    }
+}
+
+impl ElevationModel for LayeredDem {
+    fn elevation_m(&self, latitude_deg: f64, longitude_deg: f64) -> CoreResult<Option<f64>> {
+        for l in &self.layers {
+            if let Some(h) = l.elevation_m(latitude_deg, longitude_deg)? {
+                return Ok(Some(h));
+            }
+        }
+        Ok(None)
+    }
+
+    fn vertical_reference(&self) -> VerticalReference {
+        self.layers
+            .first()
+            .map_or(VerticalReference::Unknown, |l| l.vertical_reference())
+    }
+
+    fn ground_spacing_m(&self) -> f64 {
+        self.layers
+            .iter()
+            .map(|l| l.ground_spacing_m())
+            .fold(f64::INFINITY, f64::min)
+            .clamp(MIN_SAMPLING_M, 1_000.0)
+    }
+
+    /// Quelle der obersten Ebene; die übrigen stehen in der Version.
+    fn source(&self) -> DataSourceRef {
+        let mut it = self.layers.iter().map(|l| l.source());
+        let Some(first) = it.next() else {
+            return DataSourceRef {
+                id: "synthetic-test-data".into(),
+                version: "leer".into(),
+            };
+        };
+        let rest: Vec<String> = it.map(|s| format!("{} {}", s.id, s.version)).collect();
+        if rest.is_empty() {
+            first
+        } else {
+            DataSourceRef {
+                id: first.id,
+                version: format!("{}; darunter {}", first.version, rest.join("; ")),
+            }
+        }
+    }
+}
+
+/// Ausdehnung einer Kachel in Grad (für den Index).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct TileBounds {
+    /// Süd [°].
+    pub south_deg: f64,
+    /// West [°].
+    pub west_deg: f64,
+    /// Nord [°].
+    pub north_deg: f64,
+    /// Ost [°].
+    pub east_deg: f64,
+}
+
+/// Rand, um den die Ausdehnung im Index vergrössert wird [°] (die umgerechnete Kachel ragt eine Zelle über den Rahmen).
+const INDEX_MARGIN_DEG: f64 = 0.0002;
+/// Kantenlänge der Indexzellen [°].
+const INDEX_CELL_DEG: f64 = 0.01;
+
+struct Slot {
+    tile: OnceLock<Option<Arc<GridDem>>>,
+    last_used: AtomicU64,
+}
+
+/// Lädt eine Kachel (Nummer im Index) und liefert das Gitter.
+pub type Loader = Box<dyn Fn(usize) -> CoreResult<GridDem> + Send + Sync>;
+
+/// Viele Kacheln einer Quelle; geladen wird erst bei der ersten Abfrage in der Kachel.
+pub struct LazyTiles {
+    bounds: Vec<TileBounds>,
+    index: HashMap<(i32, i32), Vec<u32>>,
+    loader: Loader,
+    cache: RwLock<HashMap<usize, Arc<Slot>>>,
+    budget_cells: usize,
+    clock: AtomicU64,
+    reference: VerticalReference,
+    source: DataSourceRef,
+    spacing_m: f64,
+    loads: AtomicU64,
+}
+
+fn cell_of(v: f64) -> i32 {
+    (v / INDEX_CELL_DEG).floor() as i32
+}
+
+impl LazyTiles {
+    /// `bounds`: Ausdehnung jeder Kachel; `loader` lädt Kachel Nummer *i*; `budget_cells`: höchstens so viele
+    /// Zellen bleiben im Speicher (4 Bytes je Zelle); `spacing_m`: Zellgrösse der Quelle.
+    pub fn new(
+        bounds: Vec<TileBounds>,
+        loader: Loader,
+        budget_cells: usize,
+        reference: VerticalReference,
+        source: DataSourceRef,
+        spacing_m: f64,
+    ) -> Self {
+        let mut index: HashMap<(i32, i32), Vec<u32>> = HashMap::new();
+        for (i, b) in bounds.iter().enumerate() {
+            for la in cell_of(b.south_deg - INDEX_MARGIN_DEG)..=cell_of(b.north_deg + INDEX_MARGIN_DEG) {
+                for lo in cell_of(b.west_deg - INDEX_MARGIN_DEG)..=cell_of(b.east_deg + INDEX_MARGIN_DEG) {
+                    index.entry((la, lo)).or_default().push(i as u32);
+                }
+            }
+        }
+        LazyTiles {
+            bounds,
+            index,
+            loader,
+            cache: RwLock::new(HashMap::new()),
+            budget_cells,
+            clock: AtomicU64::new(0),
+            reference,
+            source,
+            spacing_m,
+            loads: AtomicU64::new(0),
+        }
+    }
+
+    /// Anzahl Kacheln im Index.
+    pub fn tile_count(&self) -> usize {
+        self.bounds.len()
+    }
+
+    /// Anzahl Kacheln, die gerade im Speicher liegen.
+    pub fn resident(&self) -> usize {
+        self.cache
+            .read()
+            .map(|c| c.values().filter(|s| matches!(s.tile.get(), Some(Some(_)))).count())
+            .unwrap_or(0)
+    }
+
+    /// Wie oft eine Kachel geladen wurde (zur Kontrolle der Zwischenspeicherung).
+    pub fn loads(&self) -> u64 {
+        self.loads.load(Ordering::Relaxed)
+    }
+
+    fn slot(&self, i: usize) -> Arc<Slot> {
+        let now = self.clock.fetch_add(1, Ordering::Relaxed);
+        if let Some(s) = self.cache.read().ok().and_then(|c| c.get(&i).cloned()) {
+            s.last_used.store(now, Ordering::Relaxed);
+            return s;
+        }
+        let Ok(mut cache) = self.cache.write() else {
+            return Arc::new(Slot {
+                tile: OnceLock::new(),
+                last_used: AtomicU64::new(now),
+            });
+        };
+        let s = cache
+            .entry(i)
+            .or_insert_with(|| {
+                Arc::new(Slot {
+                    tile: OnceLock::new(),
+                    last_used: AtomicU64::new(now),
+                })
+            })
+            .clone();
+        s.last_used.store(now, Ordering::Relaxed);
+        s
+    }
+
+    /// Gitter der Kachel *i*; lädt sie bei Bedarf. Ein Ladefehler gilt wie «keine Daten» (und wird nicht wiederholt).
+    fn tile(&self, i: usize) -> Option<Arc<GridDem>> {
+        let slot = self.slot(i);
+        let loaded = slot
+            .tile
+            .get_or_init(|| {
+                self.loads.fetch_add(1, Ordering::Relaxed);
+                match (self.loader)(i) {
+                    Ok(g) => Some(Arc::new(g)),
+                    Err(e) => {
+                        eprintln!("Höhenkachel {i} nicht lesbar: {e}");
+                        None
+                    }
+                }
+            })
+            .clone();
+        if loaded.is_some() {
+            self.evict_if_needed(i);
+        }
+        loaded
+    }
+
+    /// Hält das Speicherbudget ein: wirft die am längsten unbenutzten Kacheln hinaus (nie die eben benutzte).
+    fn evict_if_needed(&self, keep: usize) {
+        let Ok(mut cache) = self.cache.write() else { return };
+        // Zellen der geladenen Kacheln zählen (Zellzahl steht im Gitter selbst).
+        let mut resident: Vec<(usize, u64, usize)> = cache
+            .iter()
+            .filter_map(|(k, s)| match s.tile.get() {
+                Some(Some(t)) => {
+                    let (r, c) = t.shape();
+                    Some((*k, s.last_used.load(Ordering::Relaxed), r * c))
+                }
+                _ => None,
+            })
+            .collect();
+        let mut total: usize = resident.iter().map(|x| x.2).sum();
+        if total <= self.budget_cells {
+            return;
+        }
+        resident.sort_by_key(|x| x.1);
+        for (k, _, n) in resident {
+            if total <= self.budget_cells {
+                break;
+            }
+            if k == keep {
+                continue;
+            }
+            cache.remove(&k);
+            total -= n;
+        }
+    }
+}
+
+impl ElevationModel for LazyTiles {
+    fn elevation_m(&self, latitude_deg: f64, longitude_deg: f64) -> CoreResult<Option<f64>> {
+        let Some(ids) = self.index.get(&(cell_of(latitude_deg), cell_of(longitude_deg))) else {
+            return Ok(None);
+        };
+        for &i in ids {
+            let b = &self.bounds[i as usize];
+            if latitude_deg < b.south_deg - INDEX_MARGIN_DEG
+                || latitude_deg > b.north_deg + INDEX_MARGIN_DEG
+                || longitude_deg < b.west_deg - INDEX_MARGIN_DEG
+                || longitude_deg > b.east_deg + INDEX_MARGIN_DEG
+            {
+                continue;
+            }
+            if let Some(t) = self.tile(i as usize) {
+                if let Some(h) = t.elevation_m(latitude_deg, longitude_deg)? {
+                    return Ok(Some(h));
+                }
+            }
+        }
+        Ok(None)
+    }
+
+    fn vertical_reference(&self) -> VerticalReference {
+        self.reference
+    }
+
+    fn ground_spacing_m(&self) -> f64 {
+        self.spacing_m
+    }
+
+    fn source(&self) -> DataSourceRef {
+        self.source.clone()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn src(id: &str) -> DataSourceRef {
+        DataSourceRef {
+            id: id.into(),
+            version: "test".into(),
+        }
+    }
+
+    /// Kachel Nummer `i`: 0,01° breit, ab 46 °N / 7 °O + i·0,01°, 11 × 11 Zellen, Höhe = 100·(i + 1).
+    fn tile(i: usize, reference: VerticalReference) -> GridDem {
+        GridDem::new(
+            46.0,
+            7.0 + i as f64 * 0.01,
+            0.001,
+            0.001,
+            11,
+            11,
+            vec![100.0 * (i as f32 + 1.0); 121],
+            reference,
+            src("synthetic-test-data"),
+        )
+        .expect("Kachel")
+    }
+
+    fn bounds(n: usize) -> Vec<TileBounds> {
+        (0..n)
+            .map(|i| TileBounds {
+                south_deg: 46.0,
+                west_deg: 7.0 + i as f64 * 0.01,
+                north_deg: 46.01,
+                east_deg: 7.01 + i as f64 * 0.01,
+            })
+            .collect()
+    }
+
+    fn lazy(n: usize, budget: usize) -> LazyTiles {
+        LazyTiles::new(
+            bounds(n),
+            Box::new(|i| Ok(tile(i, VerticalReference::Egm2008))),
+            budget,
+            VerticalReference::Egm2008,
+            src("fein"),
+            2.0,
+        )
+    }
+
+    #[test]
+    fn loads_a_tile_only_when_it_is_asked_for_and_only_once() {
+        let l = lazy(5, 10_000);
+        assert_eq!(l.loads(), 0);
+        assert_eq!(l.elevation_m(46.005, 7.025).expect("ok"), Some(300.0));
+        assert_eq!(l.elevation_m(46.006, 7.026).expect("ok"), Some(300.0));
+        assert_eq!((l.loads(), l.resident()), (1, 1));
+        // Ausserhalb jeder Kachel: keine Ladung.
+        assert_eq!(l.elevation_m(47.0, 7.025).expect("ok"), None);
+        assert_eq!(l.loads(), 1);
+    }
+
+    #[test]
+    fn evicts_the_least_recently_used_tile_over_budget() {
+        // Budget für zwei Kacheln (2 · 121 Zellen).
+        let l = lazy(4, 242);
+        for x in [7.005, 7.015, 7.025] {
+            l.elevation_m(46.005, x).expect("ok");
+        }
+        // Dritte Kachel verdrängt die erste.
+        assert_eq!(l.resident(), 2);
+        assert_eq!(l.loads(), 3);
+        // Zweite und dritte sind noch da (keine Neuladung), die erste wird neu geladen.
+        l.elevation_m(46.005, 7.015).expect("ok");
+        l.elevation_m(46.005, 7.025).expect("ok");
+        assert_eq!(l.loads(), 3);
+        assert_eq!(l.elevation_m(46.005, 7.005).expect("ok"), Some(100.0));
+        assert_eq!(l.loads(), 4);
+        assert_eq!(l.resident(), 2);
+    }
+
+    #[test]
+    fn a_failing_tile_counts_as_no_data_and_is_not_retried() {
+        let l = LazyTiles::new(
+            bounds(1),
+            Box::new(|_| {
+                Err(CoreError::InvalidContract {
+                    contract: "GeoTIFF",
+                    reason: "kaputt".into(),
+                })
+            }),
+            1000,
+            VerticalReference::Egm2008,
+            src("fein"),
+            2.0,
+        );
+        assert_eq!(l.elevation_m(46.005, 7.005).expect("ok"), None);
+        assert_eq!(l.elevation_m(46.005, 7.005).expect("ok"), None);
+        assert_eq!(l.loads(), 1);
+    }
+
+    #[test]
+    fn finer_layer_wins_where_it_has_data_and_the_coarse_one_fills_the_rest() {
+        let coarse = {
+            let mut s = crate::DemSet::new();
+            s.add(
+                GridDem::new(
+                    45.9,
+                    6.9,
+                    0.1,
+                    0.1,
+                    3,
+                    3,
+                    vec![50.0; 9],
+                    VerticalReference::Egm2008,
+                    src("synthetic-test-data"),
+                )
+                .expect("grob"),
+            )
+            .expect("add");
+            s
+        };
+        let layered = LayeredDem::new(vec![Box::new(lazy(2, 10_000)), Box::new(coarse)]).expect("Ebenen");
+        assert_eq!(layered.layer_count(), 2);
+        // Feine Ebene.
+        assert_eq!(layered.elevation_m(46.005, 7.005).expect("ok"), Some(100.0));
+        // Ausserhalb der feinen Kacheln, innerhalb der groben.
+        assert_eq!(layered.elevation_m(46.1, 7.1).expect("ok"), Some(50.0));
+        assert_eq!(layered.elevation_m(40.0, 7.1).expect("ok"), None);
+        // Abtastweite: fein 2 m, aber nie unter 10 m.
+        assert!((layered.ground_spacing_m() - MIN_SAMPLING_M).abs() < 1e-9);
+        let s = layered.source();
+        assert_eq!(s.id, "fein");
+        assert!(s.version.contains("darunter"), "{}", s.version);
+    }
+
+    #[test]
+    fn layers_with_different_vertical_references_are_refused() {
+        let other = LazyTiles::new(
+            bounds(1),
+            Box::new(|i| Ok(tile(i, VerticalReference::Ln02))),
+            1000,
+            VerticalReference::Ln02,
+            src("ln"),
+            2.0,
+        );
+        let e = LayeredDem::new(vec![Box::new(lazy(1, 1000)), Box::new(other)])
+            .err()
+            .expect("Fehler");
+        assert_eq!(e.code(), "E_HEIGHT_REFERENCE_MISMATCH");
+    }
+
+    #[test]
+    fn parallel_queries_load_each_tile_once() {
+        let l = std::sync::Arc::new(lazy(3, 100_000));
+        let handles: Vec<_> = (0..8)
+            .map(|k| {
+                let l = l.clone();
+                std::thread::spawn(move || {
+                    for step in 0..200 {
+                        let x = 7.0 + ((step * 7 + k) % 30) as f64 * 0.001;
+                        assert!(l.elevation_m(46.005, x).expect("ok").is_some());
+                    }
+                })
+            })
+            .collect();
+        for h in handles {
+            h.join().expect("Thread");
+        }
+        assert_eq!(l.loads(), 3);
+    }
+}
