@@ -347,3 +347,80 @@ fn plugin_target_matches_the_same_catalog_position() {
     );
     assert!((plugin.elevation_deg - own.elevation_deg).abs() < 0.01);
 }
+
+/// Punkt im Vieleck (Strahlverfahren) in Bildkoordinaten.
+fn inside(poly: &[pp_photo::ImagePoint], u: f64, v: f64) -> bool {
+    let mut c = false;
+    let mut j = poly.len() - 1;
+    for i in 0..poly.len() {
+        let (a, b) = (&poly[i], &poly[j]);
+        if (a.v > v) != (b.v > v) && u < (b.u - a.u) * (v - a.v) / (b.v - a.v) + a.u {
+            c = !c;
+        }
+        j = i;
+    }
+    c
+}
+
+fn extent(poly: &[pp_photo::ImagePoint]) -> (f64, f64) {
+    let (mut u0, mut u1, mut v0, mut v1) = (f64::MAX, f64::MIN, f64::MAX, f64::MIN);
+    for p in poly {
+        u0 = u0.min(p.u);
+        u1 = u1.max(p.u);
+        v0 = v0.min(p.v);
+        v1 = v1.max(p.v);
+    }
+    (u1 - u0, v1 - v0)
+}
+
+#[test]
+fn the_orion_nebula_has_real_contours_around_its_centre_and_andromeda_keeps_the_ellipse() {
+    let flat = Ground { wall_m: None };
+    let hit = &search(data(), None, "M42", 5)[0];
+    assert_eq!(hit.id, "DSO NGC1976");
+    // Sucher auf das Objekt ausrichten (erst grob, dann auf die berechnete Richtung), 100 mm.
+    let rough = input(Some((180.0, 35.0)), RefractionModel::Geometric, 100.0);
+    let (t0, _) = target(&rough, &flat, &hit.id, SkyOptions::default());
+    assert!(t0.visible, "{t0:?}");
+    let i = input(
+        Some((t0.azimuth_deg, t0.elevation_deg)),
+        RefractionModel::Geometric,
+        100.0,
+    );
+    let (t, _) = target(&i, &flat, &hit.id, SkyOptions::default());
+    let deep = t.deep_sky.as_ref().expect("Deep-Sky-Angaben");
+    // Mehrere Umrisse (Helligkeitsstufen, Teile), jeder geschlossen und im Bild.
+    assert!(deep.contours.len() >= 3, "{}", deep.contours.len());
+    for c in &deep.contours {
+        assert!(c.len() >= 3);
+        assert!(c.iter().all(|p| p.u.abs() < 1.5 && p.v.abs() < 1.5));
+    }
+    // Der Mittelpunkt (Bildmitte, weil ausgerichtet) liegt in mindestens einem Umriss.
+    assert!(
+        deep.contours.iter().any(|c| inside(c, 0.0, 0.0)),
+        "Mitte liegt in keinem Umriss"
+    );
+    // Grösse gegen die Datei: der grösste Umriss (schwächste Helligkeitsstufe) misst dort 224′ × 173′ (RA·cos δ, Dec, aus
+    // der Datei gemessen), die Katalog-Ellipse 90′ × 60′; die Bildflächen verhalten sich wie (224·173)/(90·60) = 7,2.
+    let (ew, eh) = extent(&deep.outline);
+    let sizes: Vec<(f64, f64)> = deep.contours.iter().map(|c| extent(c)).collect();
+    let (cw, ch) = sizes
+        .iter()
+        .fold((0.0_f64, 0.0_f64), |a, b| (a.0.max(b.0), a.1.max(b.1)));
+    let ratio = (cw * ch) / (ew * eh);
+    assert!(
+        (6.5..8.0).contains(&ratio),
+        "Fläche des grössten Umrisses {ratio:.2}-fach der Ellipse"
+    );
+    // Die Umrisse sind ineinander gestaffelt: der kleinste (21′ × 20′) ist deutlich kleiner als der grösste.
+    let smallest = sizes.iter().map(|s| s.0 * s.1).fold(f64::MAX, f64::min);
+    assert!(smallest < 0.05 * cw * ch, "kleinster Umriss {smallest:.4}");
+
+    // Ohne echte Umrisse bleibt es bei der Ellipse.
+    let m31 = &search(data(), None, "M31", 5)[0];
+    let i31 = input(Some((270.0, 30.0)), RefractionModel::Geometric, 50.0);
+    let (t31, _) = target(&i31, &flat, &m31.id, SkyOptions::default());
+    let d31 = t31.deep_sky.as_ref().expect("M 31");
+    assert!(d31.contours.is_empty());
+    assert_eq!(d31.outline.len(), OUTLINE_POINTS);
+}

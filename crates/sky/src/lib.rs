@@ -12,12 +12,14 @@ pub mod constellations;
 pub mod deepsky;
 pub mod hipparcos;
 pub mod names;
+pub mod outlines;
 pub mod search;
 
 pub use constellations::{Constellation, Constellations};
 pub use deepsky::{DeepSkyCatalog, DeepSkyObject};
 pub use hipparcos::{StarCatalog, StarRecord};
 pub use names::StarName;
+pub use outlines::{Contour, Outlines};
 pub use search::{search, HitKind, SkyHit};
 
 use pp_astro::stars::{CatalogStar, MAS_TO_RAD};

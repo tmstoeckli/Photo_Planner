@@ -177,6 +177,10 @@ pub struct DeepSkyView {
     pub image: ImagePoint,
     /// Umriss (Ellipse, 48 Punkte); leer ohne Grössenangabe.
     pub outline: Vec<ImagePoint>,
+    /// Echte Umrisse (OpenNGC `outlines`, mehrere Helligkeitsstufen und Teile); leer, wenn es keine gibt oder ein Punkt hinter der Kamera liegt.
+    /// Die Zeichnung nimmt sie anstelle der Ellipse.
+    #[serde(default)]
+    pub contours: Vec<Vec<ImagePoint>>,
 }
 
 /// Bildausschnitt eines Deep-Sky-Objekts aus dem Kameraprofil (Sucher auf das Objekt ausgerichtet).
@@ -213,6 +217,9 @@ pub struct DeepSkyTargetView {
     pub kind_de: String,
     /// Umriss in der aktuellen Ausrichtung (leer ohne Grösse oder wenn ein Punkt hinter der Kamera liegt).
     pub outline: Vec<ImagePoint>,
+    /// Echte Umrisse in der aktuellen Ausrichtung (siehe [`DeepSkyView::contours`]).
+    #[serde(default)]
+    pub contours: Vec<Vec<ImagePoint>>,
     /// Bildausschnitt bei Ausrichtung auf das Objekt (ohne Grösse: keiner).
     pub framing: Option<Framing>,
 }
@@ -700,6 +707,26 @@ pub fn compose_sky(input: &SceneInput, scene: &Scene, dem: &dyn ElevationModel, 
         }
         out
     };
+    // Echte Umrisse: nur die, die ganz vor der Kamera liegen (wie bei der Ellipse).
+    let contours_in = |o: &DeepSkyObject, p: &CameraPointing| -> Vec<Vec<ImagePoint>> {
+        sky.data
+            .deep_sky
+            .contours(o)
+            .iter()
+            .filter_map(|contour| {
+                contour
+                    .points
+                    .iter()
+                    .map(|&(ra, dec)| {
+                        let (az, el) = frame.horizontal_fixed(ra, dec);
+                        let (az, el) = observed(az, el);
+                        p.project(fov, Angle::from_degrees(az), Angle::from_degrees(el))
+                            .filter(|q| q.u.abs() < 50.0 && q.v.abs() < 50.0)
+                    })
+                    .collect::<Option<Vec<_>>>()
+            })
+            .collect()
+    };
     let mut deep_sky = Vec::new();
     if o.deep_sky {
         let mut candidates: Vec<&DeepSkyObject> = sky
@@ -746,6 +773,7 @@ pub fn compose_sky(input: &SceneInput, scene: &Scene, dem: &dyn ElevationModel, 
                 major_arcmin: d.major_arcmin,
                 image,
                 outline: outline_in(d, &pointing),
+                contours: contours_in(d, &pointing),
             });
         }
     }
@@ -822,6 +850,7 @@ pub fn compose_sky(input: &SceneInput, scene: &Scene, dem: &dyn ElevationModel, 
                     object: d.clone(),
                     kind_de: d.kind_de().to_string(),
                     outline: outline_in(d, &pointing),
+                    contours: contours_in(d, &pointing),
                     framing,
                 }
             });

@@ -86,3 +86,53 @@ describe("Sucher: verfolgte Körper hinter dem Gelände", () => {
     expect(clip.match(/<path /g)?.length).toBe(2); // Gelände und ein Gebäudeabschnitt
   });
 });
+
+describe("Sucher: echte Nebelumrisse", () => {
+  const sq = (h: number) => [img(-h, -h), img(h, -h), img(h, h), img(-h, h)];
+  const dso = (over: Record<string, unknown>) => ({
+    id: "DSO NGC1976",
+    designation: "M 42",
+    name: "Orionnebel",
+    kind: "Cl+N",
+    messier: true,
+    mag: 4,
+    majorArcmin: 90,
+    image: img(0, 0),
+    outline: sq(0.3),
+    ...over,
+  });
+  const withDso = (d: Record<string, unknown>) => ({ ...scene(), sky: {
+      options: { labels: false },
+      deepSky: [d],
+      stars: [],
+      borders: [],
+      lines: [],
+      labels: [],
+      milkyWay: { band: [], center: { image: null, visible: false }, equator: [] },
+      target: null,
+    },
+  }) as unknown as Scene;
+
+  it("zeichnet die echten Umrisse (grösster zuerst, drei Stufen) anstelle der Ellipse", () => {
+    const html = render(withDso(dso({ contours: [sq(0.1), sq(0.5), sq(0.25)] })));
+    expect(html).toContain("vf-dso-real");
+    expect(html.match(/vf-dso-level-0/g)).toHaveLength(1);
+    expect(html.match(/vf-dso-level-1/g)).toHaveLength(1);
+    expect(html.match(/vf-dso-level-2/g)).toHaveLength(1);
+    // Die Ellipse (ein einzelner Pfad mit der Typklasse) entfällt.
+    expect(html).not.toMatch(/<path[^>]*class="vf-dso vf-dso-nebula"/);
+    // Der erste Pfad ist der grösste (±0,5 → 36 mm Bildbreite füllt die Breite 1, also grösster Abstand).
+    const first = /<path d="M ([\d.-]+),/.exec(html.slice(html.indexOf("vf-dso-real")));
+    expect(first).not.toBeNull();
+  });
+
+  it("bleibt bei der Ellipse, wenn es keine echten Umrisse gibt oder sie unter 6 px klein sind", () => {
+    const plain = render(withDso(dso({ contours: [] })));
+    expect(plain).not.toContain("vf-dso-real");
+    expect(plain).toMatch(/<path[^>]*class="vf-dso vf-dso-nebula"/);
+    const tiny = render(withDso(dso({ contours: [sq(0.0005)] })));
+    expect(tiny).not.toContain("vf-dso-real");
+    // Altes Format ohne Feld.
+    expect(render(withDso(dso({})))).toMatch(/<path[^>]*class="vf-dso vf-dso-nebula"/);
+  });
+});

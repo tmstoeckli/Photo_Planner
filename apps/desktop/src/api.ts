@@ -742,6 +742,8 @@ export interface DeepSkyView {
   image: ImagePoint;
   /** Ellipse (48 Punkte); leer ohne Grösse. */
   outline: ImagePoint[];
+  /** Echte Umrisse (OpenNGC, mehrere Helligkeitsstufen); leer, wenn es keine gibt. Die Zeichnung nimmt sie anstelle der Ellipse. */
+  contours?: ImagePoint[][];
 }
 
 /** Bildausschnitt aus dem Kameraprofil (Sucher auf das Objekt ausgerichtet). */
@@ -779,7 +781,7 @@ export interface SkyTargetView {
   image: ImagePoint | null;
   fromCatalog: boolean;
   /** Nur bei Deep-Sky-Zielen. */
-  deepSky?: { object: DeepSkyObject; kindDe: string; outline: ImagePoint[]; framing: Framing | null };
+  deepSky?: { object: DeepSkyObject; kindDe: string; outline: ImagePoint[]; contours?: ImagePoint[][]; framing: Framing | null };
   /** Objektbahn ± 6 h (10-Minuten-Schritte). */
   path: PathPoint[];
 }

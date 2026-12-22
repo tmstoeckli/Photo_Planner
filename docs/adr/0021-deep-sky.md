@@ -80,3 +80,5 @@ CC-BY-SA-4.0 license»; `.reuse/dep5` weist alle Dateien CC-BY-SA-4.0 zu.
 - Erweiterbarkeit: Weitere Kataloge im OpenNGC-Format liest derselbe Leser; ein Import in der Oberfläche ist nicht
   umgesetzt.
 - Fenstergrenzen ±5 min; Kulmination auf 5 min, nahe dem Zenit ändert der Azimut dabei um Grade.
+
+**Nachtrag 22.12.2026 (P9):** Für 182 Objekte liefert die Anwendung zusätzlich echte Umrisse aus OpenNGC (`outlines_stellarium.dat`, CC BY-SA 4.0); der Sucher zeichnet sie anstelle der Ellipse. Die Ellipse bleibt Rückfall und Grundlage des Bildausschnitts. Einzelheiten: `docs/p9-nebelumrisse-bericht.md`.

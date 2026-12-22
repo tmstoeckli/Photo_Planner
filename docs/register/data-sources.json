@@ -552,8 +552,8 @@
       "id": "openngc",
       "name": "OpenNGC – NGC/IC-Objekte mit Messier-Querverweisen (Deep-Sky)",
       "kind": "dataset",
-      "origin": "Mattia Verga, github.com/mattiaverga/OpenNGC (database_files/NGC.csv, database_files/addendum.csv, NGC_guide.txt)",
-      "version": "Release v20260501 (2026-05-01), geladen 2026-12-17 vom Tag v20260501; SHA-256 NGC.csv 840fe0c9…aa9e, addendum.csv 1d8f0914…3983, NGC_guide.txt b7fca022…2810; mitgelieferter Auszug crates/sky/data/openngc/openngc-extract.csv (973 757 Byte, 13 371 Objekte)",
+      "origin": "Mattia Verga, github.com/mattiaverga/OpenNGC (database_files/NGC.csv, database_files/addendum.csv, NGC_guide.txt; outlines/outlines_stellarium.dat, outlines/metodology.txt)",
+      "version": "Release v20260501 (2026-05-01), geladen 2026-12-17 vom Tag v20260501; SHA-256 NGC.csv 840fe0c9…aa9e, addendum.csv 1d8f0914…3983, NGC_guide.txt b7fca022…2810; mitgelieferter Auszug crates/sky/data/openngc/openngc-extract.csv (973 757 Byte, 13 371 Objekte); Umrisse am 2026-12-22 vom Hauptzweig (master) geladen, unverändert: outlines_stellarium.dat (754 968 Byte, 513 Umrisse, 193 Namen, SHA-256 5c74c716…ef50) und metodology.txt (2 211 Byte, SHA-256 cb091ed1…7141c)",
       "licence": "CC BY-SA 4.0 (README: «released under CC-BY-SA-4.0 license»; .reuse/dep5: alle Dateien CC-BY-SA-4.0)",
       "attribution": "Deep-Sky-Objekte: OpenNGC, Credits: Mattia Verga, https://github.com/mattiaverga/OpenNGC (CC BY-SA 4.0); Auszug mit Änderungen (Spalten gekürzt, NonEx entfernt) unter derselben Lizenz",
       "offlineCaching": "yes",
@@ -563,6 +563,7 @@
       "bundledInRelease": true,
       "usedIn": [
         "crates/sky/src/deepsky.rs",
+        "crates/sky/src/outlines.rs",
         "crates/sky/data/openngc",
         "crates/sky/examples/openngc_extract.rs",
         "crates/sky/src/search.rs",
@@ -570,7 +571,7 @@
         "apps/desktop/src-tauri/src/main.rs",
         "apps/desktop/src-tauri/src/skyquality.rs"
       ],
-      "notes": "Entscheid Auftraggeber 2026-12-15 (OpenNGC, CC BY-SA 4.0). Download-Freigabe und Entscheid «mitliefern», «alle Objekte, Umriss als Ellipse», Mindesthöhe 30° am 2026-12-17. Share-Alike: Der Auszug (abgeleitete Datenbank) steht unter CC BY-SA 4.0 und trägt Quelle und Lizenz im Dateikopf; der übrige Code der App ist davon nicht betroffen (getrennte Datendatei). OpenNGC beruht auf NED, HyperLeda, SIMBAD, HEASARC und den NGC/IC-Notizen von Harold Corwin; deren Danksagungen stehen in THIRD_PARTY_NOTICES.md. Deutsche Objektnamen sind eine eigene Liste (crates/sky/src/deepsky.rs). Lizenz CC BY-SA 4.0 (mitgelieferter Auszug) vom Auftraggeber am 2026-12-17 bestätigt."
+      "notes": "Entscheid Auftraggeber 2026-12-15 (OpenNGC, CC BY-SA 4.0). Download-Freigabe und Entscheid «mitliefern», «alle Objekte, Umriss als Ellipse», Mindesthöhe 30° am 2026-12-17. Share-Alike: Der Auszug (abgeleitete Datenbank) steht unter CC BY-SA 4.0 und trägt Quelle und Lizenz im Dateikopf; der übrige Code der App ist davon nicht betroffen (getrennte Datendatei). OpenNGC beruht auf NED, HyperLeda, SIMBAD, HEASARC und den NGC/IC-Notizen von Harold Corwin; deren Danksagungen stehen in THIRD_PARTY_NOTICES.md. Deutsche Objektnamen sind eine eigene Liste (crates/sky/src/deepsky.rs). Lizenz CC BY-SA 4.0 (mitgelieferter Auszug) vom Auftraggeber am 2026-12-17 bestätigt. Umrisse (AST-006, P9): Download-Freigabe der beiden Dateien outlines_stellarium.dat und metodology.txt am 2026-12-22 durch den Auftraggeber; sie stehen im selben Projekt unter derselben Lizenz (CC BY-SA 4.0, .reuse/dep5: alle Dateien), werden unverändert mitgeliefert und tragen keinen Dateikopf (das Format kennt keine Kommentare); Quelle und Lizenz stehen in THIRD_PARTY_NOTICES.md. Die Konturen sind in Aladin (CDS) aus DSS2-Bildern gezeichnet; die Danksagung der Methodik ist übernommen."
     },
     {
       "id": "eth-canopy-height",

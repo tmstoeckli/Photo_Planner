@@ -44,7 +44,6 @@ Stand: 2026-12-21, nach Abschluss P7. Alle Phasen P1 bis P7 sind abgenommen; in 
 | GPS auf dem Desktop | GEO-002 (P2) | auf Android mit P6 vorhanden |
 | swissALTI3D: 8 von 475 Kacheln unlesbar (LZW-Randblock) | GEO-005 (P9 H3) | Dateien sind in Ordnung (Prüfsumme stimmt); Behebung braucht neuere `tiff`-Version oder `weezl` als direkte Abhängigkeit (Freigabe). Dort gilt Copernicus |
 | Gezeichnete Formen einem Projekt zuordnen | GEO-002 (P7 C2) | Zeichnen, Verschieben, Export und Import (GPX/KML) sind umgesetzt; die Formen liegen in der Bibliothek und gelten für alle Projekte (Projektdatei und Vertrag ändern sich dafür) |
-| Echte Nebelumrisse | AST-006 (P3) | heute Ellipse |
 | Versionen für Einträge der Sammlung; Schlüsselwechsel des verschlüsselten Sync-Ordners | PRJ-003 (P7 C4, P9) | Sync verschlüsselt und im Hintergrund sind umgesetzt (ADR-0057); neue Passphrase heisst heute: ausschalten und neu einschalten |
 | Satellitenblitze/-züge, Kometen mit Störungsrechnung und Schweiflänge, Mondrand nicht kugelförmig | AST-007 (P4) | Genauigkeit der Quellen |
 | PDF/A mit eingebetteten Schriften; KML-Höhen beim Import | PRJ-002 (P4) | |

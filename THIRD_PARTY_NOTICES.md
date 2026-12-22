@@ -97,6 +97,11 @@ https://github.com/mattiaverga/OpenNGC, Release v20260501, Lizenz **CC BY-SA 4.0
 Werte unverändert. Der Auszug steht unter derselben Lizenz (CC BY-SA 4.0); Quelle und Lizenz stehen im Dateikopf.
 Die deutschen Objektnamen sind eine eigene Zusammenstellung.
 
+Die **Umrisse** von rund 180 Nebeln und Sternhaufen (`crates/sky/data/openngc/outlines_stellarium.dat`, Methodik in
+`metodology.txt`) stammen aus demselben Projekt (Ordner `outlines`), Lizenz **CC BY-SA 4.0**, und werden unverändert
+mitgeliefert. Die Datei kennt keine Kommentarzeilen; Quelle und Lizenz stehen deshalb hier. This research has made use of
+"Aladin sky atlas" developed at CDS, Strasbourg Observatory, France.
+
 OpenNGC beruht unter anderem auf diesen Quellen, deren Danksagungen hier weitergegeben werden:
 This research has made use of the NASA/IPAC Extragalactic Database (NED), which is operated by the Jet Propulsion
 Laboratory, California Institute of Technology, under contract with the National Aeronautics and Space

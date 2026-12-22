@@ -212,6 +212,8 @@ pub struct DeepSkyCatalog {
     pub duplicates: usize,
     /// Anzahl ausgelassener nicht existierender Objekte.
     pub nonexistent: usize,
+    /// Echte Umrisse einzelner Nebel (OpenNGC `outlines`); leer bei einem Katalog ohne sie.
+    outlines: crate::Outlines,
 }
 
 /// Normiert eine Bezeichnung zum Suchschlüssel: Grossbuchstaben, ohne Leerzeichen, führende Nullen der ersten
@@ -447,13 +449,30 @@ pub fn parse(texts: &[&str]) -> SkyResult<DeepSkyCatalog> {
         keys,
         duplicates,
         nonexistent,
+        outlines: crate::Outlines::default(),
     })
 }
 
 impl DeepSkyCatalog {
     /// Mitgelieferter Auszug.
     pub fn embedded() -> SkyResult<DeepSkyCatalog> {
-        parse(&[EXTRACT_CSV])
+        let mut catalog = parse(&[EXTRACT_CSV])?;
+        catalog.outlines = crate::Outlines::embedded()?;
+        Ok(catalog)
+    }
+
+    /// Echte Umrisse eines Objekts (leer, wenn es keine gibt; dann bleibt die Ellipse aus den Achsen).
+    pub fn contours(&self, o: &DeepSkyObject) -> &[crate::Contour] {
+        let own = self.outlines.get(&key(&o.id));
+        match (own.is_empty(), o.messier) {
+            (true, Some(m)) => self.outlines.get(&format!("M{m}")),
+            _ => own,
+        }
+    }
+
+    /// Anzahl der Objekte mit echten Umrissen.
+    pub fn outlined_objects(&self) -> usize {
+        self.objects.iter().filter(|o| !self.contours(o).is_empty()).count()
     }
 
     /// Anzahl Objekte.

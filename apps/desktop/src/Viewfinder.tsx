@@ -183,6 +183,11 @@ export function Viewfinder({
     const ys = l.map((p) => toY(p.v));
     return Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
   };
+  // Echte Umrisse, grösster zuerst (innen liegende Stufen werden darüber gezeichnet); solche unter 6 px entfallen.
+  const realContours = (c: ImagePoint[][] | undefined) =>
+    (c ?? [])
+      .filter((l) => l.length > 2 && outlineSize(l) > 6)
+      .sort((a, b) => outlineSize(b) - outlineSize(a));
   // Beschriftung: Messier-Objekte und benannte Objekte, höchstens 30 (hellste zuerst).
   const dsoLabels = sky?.options.labels ? (sky.deepSky ?? []).filter((d) => d.messier || d.name).slice(0, 30) : [];
   const target = sky?.target ?? null;
@@ -298,6 +303,18 @@ export function Viewfinder({
                   {d.majorArcmin !== null ? ` · ${d.majorArcmin.toFixed(1)}′` : ""}
                 </title>
               );
+              const real = realContours(d.contours);
+              if (real.length > 0) {
+                return (
+                  <g key={d.id} className={`${cls} vf-dso-real`}>
+                    {real.map((c, i) => (
+                      <path key={i} d={`${poly(c)} Z`} className={`vf-dso-level vf-dso-level-${Math.min(i, 2)}`}>
+                        {i === 0 ? title : null}
+                      </path>
+                    ))}
+                  </g>
+                );
+              }
               return d.outline.length > 2 && outlineSize(d.outline) > 6 ? (
                 <path key={d.id} d={`${poly(d.outline)} Z`} className={cls}>
                   {title}
@@ -457,8 +474,15 @@ export function Viewfinder({
             </text>
           </g>
         )}
-        {target?.deepSky && target.deepSky.outline.length > 2 && (
-          <path d={`${poly(target.deepSky.outline)} Z`} className="vf-dso-target" />
+        {target?.deepSky && realContours(target.deepSky.contours).length > 0 ? (
+          <g className="vf-dso-target-real">
+            {realContours(target.deepSky.contours).map((c, i) => (
+              <path key={i} d={`${poly(c)} Z`} className={`vf-dso-target vf-dso-level-${Math.min(i, 2)}`} />
+            ))}
+          </g>
+        ) : (
+          target?.deepSky &&
+          target.deepSky.outline.length > 2 && <path d={`${poly(target.deepSky.outline)} Z`} className="vf-dso-target" />
         )}
         {sky?.target?.image && (
           <g className="vf-sky-target" transform={`translate(${toX(sky.target.image.u)},${toY(sky.target.image.v)})`}>

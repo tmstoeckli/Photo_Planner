@@ -1421,6 +1421,36 @@ details.accessories summary {
 .vf-dso-other {
   stroke: #b8c4d6;
 }
+.vf-dso-real {
+  fill: none;
+  stroke: none;
+}
+.vf-dso-real.vf-dso-galaxy path {
+  stroke: #ffb46b;
+}
+.vf-dso-real.vf-dso-nebula path {
+  stroke: #7fe0c4;
+}
+.vf-dso-real.vf-dso-cluster path {
+  stroke: #f3e27a;
+}
+.vf-dso-real.vf-dso-other path {
+  stroke: #b8c4d6;
+}
+.vf-dso-level {
+  fill: none;
+  stroke-width: 1;
+}
+.vf-dso-level-0 {
+  stroke-opacity: 0.45;
+  stroke-dasharray: 4 3;
+}
+.vf-dso-level-1 {
+  stroke-opacity: 0.75;
+}
+.vf-dso-level-2 {
+  stroke-opacity: 1;
+}
 .vf-dso-name {
   fill: #d9c7a8;
   font-size: 10px;
