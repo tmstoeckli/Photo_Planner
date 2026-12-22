@@ -8,6 +8,7 @@
 //! * [`pmtiles`]: PMTiles v3 lesen, Gebietsauszug planen und schreiben (Grundkarte Protomaps, ODbL).
 //! * [`copernicus`]: Kachelnamen und Adressen des Copernicus DEM GLO-30 (AWS Open Data).
 //! * [`relief`]: Schummerung und Höhenlinien als PNG-Kacheln aus dem lokalen Höhenmodell.
+//! * [`mvt`], [`walking`]: Vektorkacheln lesen und die Gehzeit über das Wegnetz der Grundkarte rechnen.
 //! * [`canopy`]: Gebietsauszug der Vegetationshöhe (ETH Global Canopy Height, Range-Anfragen, TER-004).
 //! * [`providers`]: Online-Dienste mit Freigabe, Tageskontingent und Ersatz (EXT-001, P4 Etappe 4).
 //! * [`datalog`]: Aktualisierungsprotokoll; [`lifecycle`]: Datenübersicht mit Alter und Gültigkeit;
@@ -23,12 +24,14 @@ pub mod jobs;
 pub mod leapseconds;
 pub mod lifecycle;
 pub mod lightpollution;
+pub mod mvt;
 pub mod orbits;
 pub mod pmtiles;
 pub mod providers;
 pub mod relief;
 pub mod stars;
 pub mod store;
+pub mod walking;
 pub mod weather;
 
 use std::fmt;

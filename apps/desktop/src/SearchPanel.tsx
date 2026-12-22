@@ -32,6 +32,8 @@ interface Props {
   form: SearchForm;
   onChange: (f: SearchForm) => void;
   targets: { id: string; label: string }[];
+  /** Standorte des Projekts (Ausgangspunkt der Erreichbarkeit). */
+  observers: { id: string; label: string }[];
   observerLabel: string | null;
   drawing: "area" | "exclusion" | null;
   onDraw: (mode: "area" | "exclusion" | null) => void;
@@ -244,13 +246,42 @@ export function SearchPanel(p: Props) {
         </fieldset>
 
         <fieldset>
+          <legend>Erreichbarkeit zu Fuss</legend>
+          <label className="check">
+            <input type="checkbox" checked={f.accessOn} onChange={(e) => set({ accessOn: e.target.checked })} />
+            Nur Orte, die ich zu Fuss in der Zeit erreiche
+          </label>
+          {f.accessOn && (
+            <>
+              <label>
+                Ausgangspunkt
+                <select value={f.accessStartId ?? ""} onChange={(e) => set({ accessStartId: e.target.value || null })}>
+                  <option value="">aktiver Standort{p.observerLabel ? ` (${p.observerLabel})` : ""}</option>
+                  {p.observers.map((o) => (
+                    <option key={o.id} value={o.id}>
+                      {o.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <NumberField label="Gehzeit höchstens [min]" value={f.accessMaxMinutes} min={5} max={600} onChange={(v) => v !== null && set({ accessMaxMinutes: Math.round(v) })} />
+              <p className="muted">
+                Gehzeit nach Tobler auf den Wegen der geladenen Offline-Karte (ohne Autobahnen, Bahnen, Seilbahnen); im freien Gelände 4 km/h. Pausen, Gepäck,
+                Schnee und Wegzustand sind nicht berücksichtigt. Das Kartenpaket des Gebiets muss geladen sein.
+              </p>
+            </>
+          )}
+        </fieldset>
+
+        <fieldset>
           <legend>Gewichtung</legend>
           {(Object.keys(WEIGHT_LABEL) as (keyof typeof WEIGHT_LABEL)[]).map((k) => {
-            const noData = k === "accessibility" || k === "weather";
+            const noData = k === "weather" || (k === "accessibility" && !f.accessOn);
             return (
               <label key={k} className="weight">
                 <span>
-                  {WEIGHT_LABEL[k]} {noData && <em className="muted">(keine Daten, wirkt nicht)</em>}
+                  {WEIGHT_LABEL[k]}{" "}
+                  {noData && <em className="muted">({k === "accessibility" ? "ohne Erreichbarkeit unter «Bedingungen» wirkungslos" : "keine Daten, wirkt nicht"})</em>}
                 </span>
                 <input
                   type="range"
@@ -365,6 +396,7 @@ export function SearchPanel(p: Props) {
                   <th>Fenster</th>
                   {r.mode === "LOCATIONS" && <th>Standort</th>}
                   <th>Distanz</th>
+                  {r.candidates.some((c) => c.walkingMinutes !== undefined) && <th>Gehzeit</th>}
                   <th>Abw. [D]</th>
                   <th>{r.body === "moon" ? "Mond" : "Sonne"}</th>
                   <th>Sonne</th>
@@ -393,6 +425,9 @@ export function SearchPanel(p: Props) {
                         </td>
                       )}
                       <td>{fmt(c.distanceM / 1000, 1)} km</td>
+                      {r.candidates.some((x) => x.walkingMinutes !== undefined) && (
+                        <td>{c.walkingMinutes !== undefined ? `${fmt(c.walkingMinutes, 0)} min` : "–"}</td>
+                      )}
                       <td>{fmt(c.errorDiameters)}</td>
                       <td>
                         {c.illumination !== null ? `${fmt(100 * c.illumination, 0)} % · ` : ""}

@@ -9,8 +9,9 @@ use crate::{dem_read, lock, stamp, AppState, CmdResult, CommandError};
 use pp_astro::SofaEphemeris;
 use pp_core::provenance::CalculationResult;
 use pp_core::CoreError;
+use pp_geo::ElevationModel;
 use pp_search::jobs::{chunk_request, merge, plan_chunks};
-use pp_search::{run_search, SearchReport, SearchRequest};
+use pp_search::{run_search_with_access, AccessField, SearchReport, SearchRequest};
 use pp_storage::search_jobs::{JobState, NewSearchJob, Reminder, SearchJobSummary};
 use serde::Serialize;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -119,6 +120,15 @@ fn run_job(app: &tauri::AppHandle, id: &str) {
     };
 }
 
+/// Gehzeit-Feld der Grundkarte als Zugang für die Suche.
+struct Walking(pp_offline::walking::WalkingField);
+
+impl AccessField for Walking {
+    fn walking_minutes(&self, latitude_deg: f64, longitude_deg: f64) -> Option<f64> {
+        self.0.minutes_at(latitude_deg, longitude_deg)
+    }
+}
+
 fn work(app: &tauri::AppHandle, id: &str) -> CmdResult<()> {
     let state = app.state::<AppState>();
     let control = &state.jobs;
@@ -142,6 +152,18 @@ fn work(app: &tauri::AppHandle, id: &str) -> CmdResult<()> {
         ));
     }
     let total = chunks.len() as f64;
+    // Wegnetz einmal je Auftrag; Höhen aus dem Höhenmodell, ohne Modell gilt der Weg als eben.
+    let walking = match &request.access {
+        Some(a) => {
+            let dem = dem_read(&state)?;
+            let elevation = |lat: f64, lon: f64| dem.set().elevation_m(lat, lon).ok().flatten();
+            let field = crate::offline::offline(&state)
+                .walking_field([a.start_latitude_deg, a.start_longitude_deg], a.max_minutes, &elevation)
+                .map_err(|m| CommandError::new("E_WALKING", m))?;
+            Some(Walking(field))
+        }
+        None => None,
+    };
     for chunk in chunks.iter().skip(record.summary.chunks_done as usize) {
         let i = chunk.index;
         let progress = |f: f64, phase: &str| {
@@ -155,7 +177,14 @@ fn work(app: &tauri::AppHandle, id: &str) -> CmdResult<()> {
         }
         let result = {
             let dem = dem_read(&state)?;
-            run_search(&chunk_request(&request, chunk), dem.set(), &SofaEphemeris, &progress)?
+            let access = walking.as_ref().map(|w| w as &(dyn AccessField + Sync));
+            run_search_with_access(
+                &chunk_request(&request, chunk),
+                dem.set(),
+                &SofaEphemeris,
+                access,
+                &progress,
+            )?
         };
         acc = Some(stamp(merge(acc, result, request.max_results)));
         let json = serde_json::to_string(&acc)

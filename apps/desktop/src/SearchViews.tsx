@@ -104,6 +104,8 @@ export function CandidateCompare(props: {
         {row("Fenster", cs.map((c) => `${hhmm(c.windowUtc[0])}–${hhmm(c.windowUtc[1])}`))}
         {props.mode === "LOCATIONS" && row("Standort", cs.map((c) => `${fmt(c.observer.latitudeDeg, 4)}, ${fmt(c.observer.longitudeDeg, 4)} · ${fmt(c.groundM, 0)} m`))}
         {row("Distanz", cs.map((c) => `${fmt(c.distanceM / 1000, 1)} km`))}
+        {cs.some((c) => c.walkingMinutes !== undefined) &&
+          row("Gehzeit", cs.map((c) => (c.walkingMinutes !== undefined ? `${fmt(c.walkingMinutes, 0)} min` : "–")), bestIndexes(num((c) => c.walkingMinutes ?? Number.NaN), false))}
         {row("Abweichung [D]", cs.map((c) => fmt(c.errorDiameters)), bestIndexes(num((c) => c.errorDiameters), false))}
         {row(props.body === "moon" ? "Mond" : "Sonne", cs.map((c) => `${c.illumination !== null ? `${fmt(100 * c.illumination, 0)} % · ` : ""}${VIS[c.bodyVisibility]}`))}
         {row("Sonnenhöhe", cs.map((c) => `${fmt(c.sunElevationDeg, 1)}°`))}

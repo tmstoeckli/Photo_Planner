@@ -19,7 +19,7 @@ pub mod jobs;
 pub mod path;
 mod solver;
 
-pub use solver::run_search;
+pub use solver::{run_search, run_search_with_access};
 
 use pp_astro::Body;
 use pp_core::atmosphere::RefractionModel;
@@ -123,7 +123,7 @@ pub struct Weights {
     pub sight: f64,
     /// Astronomische Bedingungen (Mondbeleuchtung, Sonnenhöhe in der Mitte des gewünschten Bereichs).
     pub astronomy: f64,
-    /// Erreichbarkeit (noch keine Daten).
+    /// Erreichbarkeit (Gehzeit über das Wegnetz; wirkt nur mit `access`).
     pub accessibility: f64,
     /// Wetter (noch keine Daten).
     pub weather: f64,
@@ -139,6 +139,24 @@ impl Default for Weights {
             weather: 0.0,
         }
     }
+}
+
+/// Erreichbarkeit zu Fuss (SRCH-002): Gehzeit vom Ausgangspunkt über das Wegnetz der Grundkarte.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct AccessRequest {
+    /// Ausgangspunkt, Breite WGS84 [°].
+    pub start_latitude_deg: f64,
+    /// Ausgangspunkt, Länge WGS84 [°].
+    pub start_longitude_deg: f64,
+    /// Längste zulässige Gehzeit [min], 5…600.
+    pub max_minutes: f64,
+}
+
+/// Gehzeit zu einem Punkt (vom Ausgangspunkt der Anfrage aus), berechnet ausserhalb der Suche.
+pub trait AccessField: Sync {
+    /// Gehzeit [min] oder `None`, wenn der Punkt über das Wegnetz nicht erreichbar ist.
+    fn walking_minutes(&self, latitude_deg: f64, longitude_deg: f64) -> Option<f64>;
 }
 
 /// Suchauftrag.
@@ -175,6 +193,9 @@ pub struct SearchRequest {
     /// Gewichte.
     #[serde(default)]
     pub weights: Weights,
+    /// Erreichbarkeit zu Fuss als Bedingung und Kriterium.
+    #[serde(default)]
+    pub access: Option<AccessRequest>,
     /// Refraktionsmodell.
     #[serde(default)]
     pub refraction: RefractionModel,
@@ -285,6 +306,11 @@ impl SearchRequest {
             (w.weather, "weights.weather"),
         ] {
             range(v, f, 0.0, 1.0)?;
+        }
+        if let Some(a) = &self.access {
+            range(a.start_latitude_deg, "access.startLatitudeDeg", -90.0, 90.0)?;
+            range(a.start_longitude_deg, "access.startLongitudeDeg", -180.0, 180.0)?;
+            range(a.max_minutes, "access.maxMinutes", 5.0, 600.0)?;
         }
         if self.max_results == 0 || self.max_results > 200 {
             return Err(CoreError::ValueOutOfRange {
@@ -415,6 +441,9 @@ pub struct Candidate {
     pub terrain_edge_deg: f64,
     /// Passt ins Bildfeld (nur mit Kamera).
     pub fits_in_frame: Option<bool>,
+    /// Gehzeit vom Ausgangspunkt [min] (nur mit Erreichbarkeit).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub walking_minutes: Option<f64>,
     /// Einzel-Scores.
     pub scores: Vec<CriterionScore>,
 }

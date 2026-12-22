@@ -56,6 +56,11 @@ export interface SearchForm {
   clearInBand: boolean;
   fitInFrame: boolean;
   weights: SearchWeightsForm;
+  /** Erreichbarkeit zu Fuss als Bedingung (Ausgangspunkt und längste Gehzeit). */
+  accessOn: boolean;
+  /** Ausgangspunkt: Standort-Kennung; `null` = aktiver Standort. */
+  accessStartId: string | null;
+  accessMaxMinutes: number;
   maxResults: number;
   cameraHeightM: number;
   area: MapPoint[];
@@ -85,6 +90,9 @@ export function defaultForm(startDate: string): SearchForm {
     clearInBand: false,
     fitInFrame: false,
     weights: { ...DEFAULT_WEIGHTS },
+    accessOn: false,
+    accessStartId: null,
+    accessMaxMinutes: 60,
     maxResults: 50,
     cameraHeightM: 1.6,
     area: [],
@@ -95,6 +103,8 @@ export function defaultForm(startDate: string): SearchForm {
 export interface QueryContext {
   target: MapPoint & { groundM: number | null };
   observer: (MapPoint & { cameraHeightM: number }) | null;
+  /** Standorte des Projekts als mögliche Ausgangspunkte der Erreichbarkeit. */
+  observers?: (MapPoint & { id: string })[];
   startUtc: string;
   endUtc: string;
   refraction: RefractionModel;
@@ -114,6 +124,8 @@ export function buildQuery(f: SearchForm, c: QueryContext): SearchQuery | string
       : null;
   const comp = f.composition === "CUSTOM" ? { horizontal: f.horizontal, vertical: f.vertical } : COMPOSITIONS[f.composition];
   const exclusions = f.exclusions.filter((z) => z.length >= 3);
+  const start = f.accessOn ? ((f.accessStartId !== null ? c.observers?.find((o) => o.id === f.accessStartId) : undefined) ?? c.observer) : null;
+  if (f.accessOn && !start) return "Erreichbarkeit braucht einen Ausgangspunkt: links einen Standort anlegen.";
   return {
     mode: f.mode,
     body: f.body,
@@ -135,6 +147,7 @@ export function buildQuery(f: SearchForm, c: QueryContext): SearchQuery | string
       fitInFrame: f.fitInFrame,
     },
     weights: { ...f.weights },
+    ...(start ? { access: { startLatitudeDeg: start.latitudeDeg, startLongitudeDeg: start.longitudeDeg, maxMinutes: f.accessMaxMinutes } } : {}),
     refraction: c.refraction,
     ...(f.fitInFrame ? { cameraRig: c.rig } : {}),
     maxResults: f.maxResults,
@@ -180,6 +193,9 @@ export function formFromQuery(q: SearchQuery, targets: (MapPoint & { id: string 
     clearInBand: q.constraints?.clearInBand ?? false,
     fitInFrame: q.constraints?.fitInFrame ?? false,
     weights: { ...DEFAULT_WEIGHTS, ...q.weights },
+    accessOn: q.access !== undefined,
+    accessStartId: null,
+    accessMaxMinutes: q.access?.maxMinutes ?? base.accessMaxMinutes,
     maxResults: q.maxResults ?? 50,
     cameraHeightM: q.cameraHeightM ?? 1.6,
     area: q.searchArea ?? [],

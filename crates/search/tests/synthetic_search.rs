@@ -10,7 +10,7 @@ use pp_core::time::UtcInstant;
 use pp_core::CoreResult;
 use pp_geo::ElevationModel;
 use pp_search::path::exact;
-use pp_search::{run_search, SearchMode, SearchRequest, Weights};
+use pp_search::{run_search, run_search_with_access, AccessField, AccessRequest, SearchMode, SearchRequest, Weights};
 use pp_viewfinder::direction_to;
 
 /// Kegel mit Spitze `peak` (Breite, Länge, Höhe), Basisradius `radius`, sonst Ebene 0 m.
@@ -360,4 +360,126 @@ fn job_chunks_are_calendar_months_with_overlap() {
     req.start_utc = "2026-12-18T10:00:00Z".into();
     req.end_utc = "2037-01-01T00:00:00Z".into();
     assert!(plan_chunks(&req).is_err(), "über 10 Jahre");
+}
+
+/// Gehzeit = Luftlinie vom Ausgangspunkt mit 5 km/h (nur für den Test); jenseits von 2 km nicht erreichbar.
+struct Beeline(f64, f64);
+
+impl AccessField for Beeline {
+    fn walking_minutes(&self, lat: f64, lon: f64) -> Option<f64> {
+        let dy = (lat - self.0).to_radians() * 6_371_000.0;
+        let dx = (lon - self.1).to_radians() * 6_371_000.0 * self.0.to_radians().cos();
+        let d = dx.hypot(dy);
+        (d <= 2_000.0).then(|| d / 5_000.0 * 60.0)
+    }
+}
+
+/// Erreichbarkeit als Bedingung und Kriterium: Treffer jenseits der Gehzeit fallen weg, der Score folgt der Gehzeit.
+#[test]
+fn location_search_respects_the_walking_time_limit() {
+    let (t0, cone) = scenario();
+    let mut req = request(SearchMode::Locations, &cone, t0, 0.5);
+    let free = run_search(&req, &cone, &SofaEphemeris, &|_, _| true)
+        .expect("Suche")
+        .value;
+    req.access = Some(AccessRequest {
+        start_latitude_deg: OBS.0,
+        start_longitude_deg: OBS.1,
+        max_minutes: 10.0,
+    });
+    req.weights = Weights {
+        accessibility: 1.0,
+        ..Weights::default()
+    };
+    let field = Beeline(OBS.0, OBS.1);
+    let r = run_search_with_access(&req, &cone, &SofaEphemeris, Some(&field), &|_, _| true)
+        .expect("Suche")
+        .value;
+    assert!(!r.candidates.is_empty(), "{:?} / {:?}", r.explanation, r.rejections);
+    // Ohne Grenze liegen Treffer jenseits von 833 m (sonst prüfte der Test nichts).
+    let beyond = |c: &pp_search::Candidate| {
+        Beeline(OBS.0, OBS.1)
+            .walking_minutes(c.observer.latitude_deg, c.observer.longitude_deg)
+            .is_none_or(|m| m > 10.0)
+    };
+    assert!(free.candidates.iter().any(beyond), "alle freien Treffer liegen nah");
+    assert!(r.rejections.iter().any(|x| x.code == "ACCESS"), "{:?}", r.rejections);
+    for c in &r.candidates {
+        let m = c.walking_minutes.expect("Gehzeit");
+        // 10 min bei 5 km/h = 833 m Luftlinie.
+        let d = m / 60.0 * 5_000.0;
+        assert!(m <= 10.0 && d <= 833.4, "Gehzeit {m}");
+        let s = c
+            .scores
+            .iter()
+            .find(|s| s.id == "accessibility")
+            .expect("Erreichbarkeit");
+        assert!(
+            (s.score - (1.0 - m / 10.0)).abs() < 1e-12,
+            "Score {} bei {m} min",
+            s.score
+        );
+    }
+    let k = r.criteria.iter().find(|k| k.id == "accessibility").expect("Kriterium");
+    assert!(k.available && k.effective_weight > 0.0);
+}
+
+/// Terminsuche: Ist der feste Standort zu weit weg, gibt es keine Treffer, und die Ursache steht dabei.
+#[test]
+fn date_search_reports_an_unreachable_observer() {
+    let (t0, cone) = scenario();
+    let mut req = request(SearchMode::Dates, &cone, t0, 2.0);
+    req.access = Some(AccessRequest {
+        start_latitude_deg: OBS.0 + 0.012,
+        start_longitude_deg: OBS.1,
+        max_minutes: 30.0,
+    });
+    // Ausgangspunkt ≈ 1,3 km entfernt: 16 min – innerhalb der Grenze, also Treffer.
+    let near = Beeline(OBS.0 + 0.012, OBS.1);
+    let ok = run_search_with_access(&req, &cone, &SofaEphemeris, Some(&near), &|_, _| true)
+        .expect("Suche")
+        .value;
+    assert!(!ok.candidates.is_empty());
+    assert!(ok
+        .candidates
+        .iter()
+        .all(|c| c.walking_minutes.is_some_and(|m| m < 30.0)));
+    // Grenze 5 min: nicht erreichbar.
+    req.access = req.access.map(|a| AccessRequest { max_minutes: 5.0, ..a });
+    let r = run_search_with_access(&req, &cone, &SofaEphemeris, Some(&near), &|_, _| true)
+        .expect("Suche")
+        .value;
+    assert!(r.candidates.is_empty());
+    assert!(
+        r.explanation.iter().any(|e| e.contains("nicht in 5,00 min erreichbar")),
+        "{:?}",
+        r.explanation
+    );
+    // Ausserhalb des Netzes: eigene Ursache.
+    let far = Beeline(OBS.0 + 0.2, OBS.1);
+    let r = run_search_with_access(&req, &cone, &SofaEphemeris, Some(&far), &|_, _| true)
+        .expect("Suche")
+        .value;
+    assert!(
+        r.rejections.iter().any(|x| x.code == "ACCESS_UNREACHABLE"),
+        "{:?}",
+        r.rejections
+    );
+}
+
+#[test]
+fn access_without_a_walking_field_is_refused() {
+    let (t0, cone) = scenario();
+    let mut req = request(SearchMode::Dates, &cone, t0, 1.0);
+    req.access = Some(AccessRequest {
+        start_latitude_deg: OBS.0,
+        start_longitude_deg: OBS.1,
+        max_minutes: 30.0,
+    });
+    assert!(run_search(&req, &cone, &SofaEphemeris, &|_, _| true).is_err());
+    req.access = Some(AccessRequest {
+        max_minutes: 2.0,
+        ..req.access.expect("access")
+    });
+    assert!(req.validate().is_err(), "unter 5 min ist ungültig");
 }

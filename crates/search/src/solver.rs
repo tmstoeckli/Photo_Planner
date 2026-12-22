@@ -2,8 +2,8 @@
 
 use crate::path::{exact, golden_min, SkyTrack};
 use crate::{
-    Candidate, Composition, Criterion, CriterionScore, Rejection, SearchMode, SearchReport, SearchRequest, SearchStats,
-    SightSummary, Vertex,
+    AccessField, Candidate, Composition, Criterion, CriterionScore, Rejection, SearchMode, SearchReport, SearchRequest,
+    SearchStats, SightSummary, Vertex,
 };
 use pp_astro::{moon_illumination, Body, Ephemeris};
 use pp_core::atmosphere::Atmosphere;
@@ -172,6 +172,8 @@ struct Ctx<'a, E: Ephemeris + Sync> {
     target: GeodeticPosition,
     /// (horizontaler, vertikaler) Bildwinkel [°].
     fov: Option<(f64, f64)>,
+    /// Gehzeit-Feld zur Anfrage (`req.access`).
+    access: Option<&'a (dyn AccessField + Sync)>,
     cancelled: AtomicBool,
 }
 
@@ -225,6 +227,14 @@ impl<E: Ephemeris + Sync> Ctx<'_, E> {
             lon,
             Height::new(ground + height_above_ground, self.dem.vertical_reference())?,
         )?;
+        let walking_minutes = match (&req.access, self.access) {
+            (Some(a), Some(field)) => match field.walking_minutes(lat, lon) {
+                Some(m) if m <= a.max_minutes => Some(m),
+                Some(m) => return Ok(Outcome::Rejected("ACCESS", m)),
+                None => return Ok(Outcome::Rejected("ACCESS_UNREACHABLE", 0.0)),
+            },
+            _ => None,
+        };
         let distance = geodesic_inverse(
             lat,
             lon,
@@ -361,6 +371,7 @@ impl<E: Ephemeris + Sync> Ctx<'_, E> {
             body_visibility,
             terrain_edge_deg: edge,
             fits_in_frame,
+            walking_minutes,
             scores: Vec::new(),
         })))
     }
@@ -401,8 +412,13 @@ fn criteria(req: &SearchRequest) -> Vec<Criterion> {
             label: "Erreichbarkeit".into(),
             weight: w.accessibility,
             effective_weight: 0.0,
-            available: false,
-            explanation: "keine Daten (Wegnetz folgt mit Offline-Paketen) – wirkt nicht".into(),
+            available: req.access.is_some(),
+            explanation: if req.access.is_some() {
+                "1 − Gehzeit/Höchstzeit; Gehzeit nach Tobler auf den Wegen der Grundkarte, im freien Gelände 4 km/h"
+                    .into()
+            } else {
+                "ohne Ausgangspunkt – wirkt nicht".into()
+            },
         },
         Criterion {
             id: "weather".into(),
@@ -489,14 +505,25 @@ fn score(req: &SearchRequest, crit: &[Criterion], c: &mut Candidate) {
             },
         },
     ];
-    for id in ["accessibility", "weather"] {
-        scores.push(CriterionScore {
-            id: id.into(),
-            score: 0.0,
-            contribution: 0.0,
-            detail: "keine Daten".into(),
-        });
-    }
+    let access = match (&req.access, c.walking_minutes) {
+        (Some(a), Some(m)) => Some((m, (1.0 - m / a.max_minutes).clamp(0.0, 1.0))),
+        _ => None,
+    };
+    scores.push(CriterionScore {
+        id: "accessibility".into(),
+        score: access.map_or(0.0, |x| x.1),
+        contribution: weight("accessibility") * access.map_or(0.0, |x| x.1),
+        detail: match (access, &req.access) {
+            (Some((m, _)), Some(a)) => format!("Gehzeit {} min bei Grenze {} min", f2(m), f2(a.max_minutes)),
+            _ => "keine Daten".into(),
+        },
+    });
+    scores.push(CriterionScore {
+        id: "weather".into(),
+        score: 0.0,
+        contribution: 0.0,
+        detail: "keine Daten".into(),
+    });
     c.score = scores.iter().map(|s| s.contribution).sum();
     c.scores = scores;
 }
@@ -511,6 +538,8 @@ fn rejection_label(code: &str) -> &'static str {
         "SIGHT_BAND" => "Sichtlinie nicht im ganzen Refraktionsband frei",
         "BODY_HIDDEN" => "Körper hinter dem Gelände (Kante höher als das Ziel)",
         "FRAME" => "Scheibe und Ziel passen nicht ins Bildfeld",
+        "ACCESS" => "Gehzeit vom Ausgangspunkt über der Grenze",
+        "ACCESS_UNREACHABLE" => "Standort über das Wegnetz nicht erreichbar",
         "NO_ELEVATION_DATA" => "keine Höhendaten am Standort",
         "TARGET_NOT_VISIBLE" => "Ziel vom Standort aus nicht sichtbar",
         _ => "sonstiger Grund",
@@ -547,6 +576,7 @@ impl Rejections {
                     "ILLUMINATION" => format!("höchste Beleuchtung {} %", f2(100.0 * v)),
                     "SUN_ELEVATION" => format!("knappste Überschreitung {}°", f2(*v)),
                     "DISTANCE" => format!("z. B. {} km", f2(v / 1000.0)),
+                    "ACCESS" => format!("kürzeste {} min", f2(*v)),
                     "SIGHT_BLOCKED" | "SIGHT_BAND" | "TARGET_NOT_VISIBLE" => format!("beste Freiheit {} m", f2(*v)),
                     "BODY_HIDDEN" => format!("Kante knappstens {}° über dem Scheibenrand", f2(*v)),
                     _ => String::new(),
@@ -556,15 +586,32 @@ impl Rejections {
     }
 }
 
-/// Führt eine Suche aus (deterministisch bei gleichen Daten und Eingaben).
+/// Führt eine Suche aus (deterministisch bei gleichen Daten und Eingaben); ohne Gehzeit-Feld, `access` ist dann nicht erlaubt.
 pub fn run_search<E: Ephemeris + Sync>(
     req: &SearchRequest,
     dem: &(dyn ElevationModel + Sync),
     ephemeris: &E,
     progress: Progress,
 ) -> CoreResult<CalculationResult<SearchReport>> {
+    run_search_with_access(req, dem, ephemeris, None, progress)
+}
+
+/// Wie [`run_search`], mit dem Gehzeit-Feld zu `req.access` (Erreichbarkeit zu Fuss).
+pub fn run_search_with_access<E: Ephemeris + Sync>(
+    req: &SearchRequest,
+    dem: &(dyn ElevationModel + Sync),
+    ephemeris: &E,
+    access: Option<&(dyn AccessField + Sync)>,
+    progress: Progress,
+) -> CoreResult<CalculationResult<SearchReport>> {
     let started = std::time::Instant::now();
     req.validate()?;
+    if req.access.is_some() && access.is_none() {
+        return Err(CoreError::InvalidContract {
+            contract: "SearchRequest",
+            reason: "Erreichbarkeit braucht das Wegnetz der Grundkarte".into(),
+        });
+    }
     let from = UtcInstant::parse_iso8601(&req.start_utc)?.unix_seconds();
     let to = UtcInstant::parse_iso8601(&req.end_utc)?.unix_seconds();
     if to <= from || (to - from) / 86_400.0 > crate::MAX_SPAN_DAYS {
@@ -602,6 +649,7 @@ pub fn run_search<E: Ephemeris + Sync>(
         atm: req.refraction.atmosphere(),
         target,
         fov,
+        access,
         cancelled: AtomicBool::new(false),
     };
     let crit = criteria(req);
@@ -656,7 +704,32 @@ pub fn run_search<E: Ephemeris + Sync>(
                 },
             )?
             .value;
-            if !los.visible {
+            let walk = match (&req.access, access) {
+                (Some(a), Some(f)) => Some((a.max_minutes, f.walking_minutes(obs.latitude_deg, obs.longitude_deg))),
+                _ => None,
+            };
+            if let Some((max, minutes)) = walk.filter(|(max, m)| m.is_none_or(|m| m > *max)) {
+                match minutes {
+                    Some(m) => {
+                        rejections.add("ACCESS", m);
+                        explanation.push(format!(
+                            "Der Standort ist vom Ausgangspunkt zu Fuss nicht in {} min erreichbar (kürzeste Gehzeit {} min). \
+                             Kein Termin kann das ändern – Grenze erhöhen oder anderen Ausgangspunkt wählen.",
+                            f2(max),
+                            f2(m)
+                        ));
+                    }
+                    None => {
+                        rejections.add("ACCESS_UNREACHABLE", 0.0);
+                        explanation.push(format!(
+                            "Der Standort ist vom Ausgangspunkt über das Wegnetz nicht in {} min erreichbar (kein Weg in der Nähe \
+                             oder keine Verbindung). Kein Termin kann das ändern.",
+                            f2(max)
+                        ));
+                    }
+                }
+                Vec::new()
+            } else if !los.visible {
                 rejections.add("TARGET_NOT_VISIBLE", los.min_clearance_m);
                 explanation.push(format!(
                     "Das Ziel ist vom Standort aus verdeckt (Hindernis {} km vom Standort entfernt, Sichtlinie {} m unter \

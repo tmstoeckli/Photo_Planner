@@ -27,6 +27,27 @@ describe("Suchformular → SearchQuery", () => {
     expect(parsed.searchArea).toBeUndefined();
   });
 
+  it("Erreichbarkeit: Ausgangspunkt aus dem gewählten Standort, sonst aus dem aktiven", () => {
+    const f = { ...defaultForm("2027-01-01"), targetId: "t1", accessOn: true, accessMaxMinutes: 90 };
+    const own = { id: "o2", latitudeDeg: 46.62, longitudeDeg: 8.04 };
+    const aktiv = SearchQuery.parse(buildQuery(f, ctx({ observers: [own] })));
+    expect(aktiv.access).toEqual({ startLatitudeDeg: 46.6122, startLongitudeDeg: 7.9416, maxMinutes: 90 });
+    const gewaehlt = SearchQuery.parse(buildQuery({ ...f, accessStartId: "o2" }, ctx({ observers: [own] })));
+    expect(gewaehlt.access).toEqual({ startLatitudeDeg: 46.62, startLongitudeDeg: 8.04, maxMinutes: 90 });
+    // Ohne Schalter kein access, ohne Ausgangspunkt eine verständliche Meldung.
+    expect(SearchQuery.parse(buildQuery({ ...f, accessOn: false }, ctx())).access).toBeUndefined();
+    expect(buildQuery(f, ctx({ observer: null }))).toMatch(/Standort/);
+    // Zurück ins Formular.
+    const back = formFromQuery(gewaehlt, [{ ...eiger }], { startDate: "2027-01-01", endDate: "2027-12-31" });
+    expect(back.accessOn).toBe(true);
+    expect(back.accessMaxMinutes).toBe(90);
+  });
+
+  it("Erreichbarkeit unter 5 Minuten ist ungültig", () => {
+    const f = { ...defaultForm("2027-01-01"), targetId: "t1", accessOn: true, accessMaxMinutes: 2 };
+    expect(SearchQuery.safeParse(buildQuery(f, ctx())).success).toBe(false);
+  });
+
   it("Standortsuche braucht ein Suchgebiet; Ausschlusszonen unter 3 Ecken fallen weg", () => {
     const f = { ...defaultForm("2027-01-01"), mode: "LOCATIONS" as const };
     expect(buildQuery(f, ctx())).toMatch(/Suchgebiet/);

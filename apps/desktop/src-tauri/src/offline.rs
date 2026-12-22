@@ -97,6 +97,26 @@ impl OfflineState {
         idx
     }
 
+    /// Gehzeit-Feld vom Ausgangspunkt aus den geladenen Grundkarten (SRCH-002 «Erreichbarkeit»).
+    pub fn walking_field(
+        &self,
+        start: [f64; 2],
+        max_minutes: f64,
+        elevation: &dyn Fn(f64, f64) -> Option<f64>,
+    ) -> Result<pp_offline::walking::WalkingField, String> {
+        let maps = self
+            .basemaps
+            .read()
+            .map_err(|_| "Grundkarten nicht lesbar".to_string())?;
+        let readers: Vec<&Reader<FileSource>> = maps.iter().map(|m| &m.reader).collect();
+        if readers.is_empty() {
+            return Err(
+                "Keine Grundkarte geladen: Für die Erreichbarkeit zu Fuss das Kartenpaket des Gebiets laden".into(),
+            );
+        }
+        pp_offline::walking::build(&readers, start, max_minutes, elevation).map_err(|e| e.message)
+    }
+
     /// Paketspeicher (für den Sternhimmel).
     pub fn store(&self) -> &PackageStore {
         &self.store
@@ -169,7 +189,7 @@ pub struct OfflineStatus {
     glyphs: bool,
 }
 
-fn offline(state: &AppState) -> &OfflineState {
+pub(crate) fn offline(state: &AppState) -> &OfflineState {
     &state.offline
 }
 

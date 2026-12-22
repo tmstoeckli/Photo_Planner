@@ -31,13 +31,21 @@ export const SearchConstraints = z.strictObject({
   fitInFrame: z.boolean().optional(),
 });
 
-/** Gewichte 0…1; Erreichbarkeit und Wetter haben noch keine Daten und wirken nicht. */
+/** Gewichte 0…1; Erreichbarkeit wirkt nur mit `access`, Wetter hat noch keine Daten und wirkt nicht. */
 export const SearchWeights = z.strictObject({
   composition: z.number().min(0).max(1),
   sight: z.number().min(0).max(1),
   astronomy: z.number().min(0).max(1),
   accessibility: z.number().min(0).max(1),
   weather: z.number().min(0).max(1),
+});
+
+/** Erreichbarkeit zu Fuss: Gehzeit vom Ausgangspunkt über das Wegnetz der Grundkarte (SRCH-002). */
+export const SearchAccess = z.strictObject({
+  startLatitudeDeg: LatitudeDeg,
+  startLongitudeDeg: LongitudeDeg,
+  /** Längste zulässige Gehzeit [min]. */
+  maxMinutes: z.number().min(5).max(600),
 });
 
 export const SearchQuery = z
@@ -71,6 +79,7 @@ export const SearchQuery = z
     }),
     constraints: SearchConstraints.optional(),
     weights: SearchWeights.optional(),
+    access: SearchAccess.optional(),
     refraction: RefractionModel.optional(),
     cameraRig: CameraRig.optional(),
     maxResults: z.number().int().min(1).max(200).optional(),

@@ -1476,6 +1476,8 @@ export interface SearchCandidate {
   bodyVisibility: Visibility3;
   terrainEdgeDeg: number;
   fitsInFrame: boolean | null;
+  /** Gehzeit vom Ausgangspunkt [min]; nur mit Erreichbarkeit. */
+  walkingMinutes?: number;
   scores: { id: SearchCriterion["id"]; score: number; contribution: number; detail: string }[];
 }
 

@@ -1000,7 +1000,7 @@ export function App() {
     try {
       const startUtc = (await localToUtc(`${searchForm.startDate}T00:00:00`, DISPLAY_TIME_ZONE, "earlier")).utc;
       const endUtc = (await localToUtc(shiftCalendar(`${searchForm.endDate}T00:00:00`, "day", 1), DISPLAY_TIME_ZONE, "earlier")).utc;
-      const q = buildQuery(searchForm, { target, observer: obs, startUtc, endUtc, refraction: plan.refraction, rig: plan.rig });
+      const q = buildQuery(searchForm, { target, observer: obs, observers: plan.observers, startUtc, endUtc, refraction: plan.refraction, rig: plan.rig });
       if (typeof q === "string") return setSearchError(q);
       const label = `${searchForm.body === "moon" ? "Mond" : "Sonne"} über ${target.label} (${searchForm.mode === "DATES" ? "Termine" : "Standorte"})`;
       // Jeder Start legt einen neuen Auftrag an; frühere bleiben in der Auftragsliste.
@@ -2063,6 +2063,7 @@ export function App() {
                   form={searchForm}
                   onChange={setSearchForm}
                   targets={plan.targets}
+                  observers={plan.observers.map((o) => ({ id: o.id, label: o.label }))}
                   observerLabel={obs?.label ?? null}
                   drawing={pickMode === "area" || pickMode === "exclusion" ? pickMode : null}
                   onDraw={draw}
