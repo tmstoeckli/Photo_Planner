@@ -57,6 +57,124 @@ struct Header {
     nodata: Option<f32>,
 }
 
+/// Liest einen Block. Fehlt einem LZW-Block nur das Endzeichen (so liefert swisstopo einzelne Randblöcke von swissALTI3D,
+/// ADR-0056), die Daten sind aber vollständig, wird er selbst entpackt; ein zu kurzer Strom bleibt ein Fehler.
+fn read_chunk_tolerant<R: Read + Seek>(dec: &mut Decoder<R>, index: u32) -> CoreResult<tiff::decoder::DecodingResult> {
+    let first = match dec.read_chunk(index) {
+        Ok(data) => return Ok(data),
+        Err(e) => e,
+    };
+    let fail = |reason: &str| invalid(format!("Rasterdaten nicht lesbar: {first} ({reason})"));
+    if !first.to_string().contains("lzw end code") {
+        return Err(invalid(format!("Rasterdaten nicht lesbar: {first}")));
+    }
+    // Nur das bekannte Format: 32 Bit Fliesskomma, LZW ohne Prädiktor.
+    let short = |dec: &mut Decoder<R>, tag: Tag| dec.find_tag(tag).ok().flatten().and_then(|v| v.into_u16().ok());
+    if short(dec, Tag::Compression) != Some(5)
+        || short(dec, Tag::Predictor).unwrap_or(1) != 1
+        || short(dec, Tag::BitsPerSample) != Some(32)
+        || short(dec, Tag::SampleFormat) != Some(3)
+    {
+        return Err(fail("Format nicht unterstützt"));
+    }
+    let list = |dec: &mut Decoder<R>, tiles: Tag, strips: Tag| -> Option<Vec<u64>> {
+        let v = match dec.find_tag(tiles).ok().flatten() {
+            Some(v) => v,
+            None => dec.find_tag(strips).ok().flatten()?,
+        };
+        v.into_u64_vec().ok()
+    };
+    let tiled = dec.find_tag(Tag::TileOffsets).ok().flatten().is_some();
+    let offsets = list(dec, Tag::TileOffsets, Tag::StripOffsets).ok_or_else(|| fail("Blockadressen fehlen"))?;
+    let counts = list(dec, Tag::TileByteCounts, Tag::StripByteCounts).ok_or_else(|| fail("Blockgrössen fehlen"))?;
+    let (offset, count) = match (offsets.get(index as usize), counts.get(index as usize)) {
+        (Some(&o), Some(&n)) if n <= 64 << 20 => (o, n as usize),
+        _ => return Err(fail("Blockadresse ungültig")),
+    };
+    // Wie sonst gelieferte Randblöcke: volle Blockbreite, aber nur die Zeilen mit Daten.
+    let (cw, _) = dec.chunk_dimensions();
+    let (dw, dh) = dec.chunk_data_dimensions(index);
+    let cells = if tiled {
+        cw as usize * dh as usize
+    } else {
+        dw as usize * dh as usize
+    };
+    let little = matches!(dec.byte_order(), tiff::tags::ByteOrder::LittleEndian);
+    let reader = dec.inner();
+    let mut raw = vec![0u8; count];
+    reader
+        .seek(std::io::SeekFrom::Start(offset))
+        .and_then(|_| reader.read_exact(&mut raw))
+        .map_err(|e| fail(&e.to_string()))?;
+    decode_lzw_f32(&raw, cells, little)
+        .map(tiff::decoder::DecodingResult::F32)
+        .ok_or_else(|| fail("Block unvollständig"))
+}
+
+/// Entpackt einen LZW-Strom zu `cells` 32-Bit-Fliesskommawerten. `None`, wenn der Strom weniger Daten liefert
+/// (dann wird nichts erfunden); ein fehlendes Endzeichen allein ist kein Grund zur Ablehnung.
+fn decode_lzw_f32(raw: &[u8], cells: usize, little_endian: bool) -> Option<Vec<f32>> {
+    let mut bytes = Vec::with_capacity(cells * 4);
+    let result = weezl::decode::Decoder::with_tiff_size_switch(weezl::BitOrder::Msb, 8)
+        .into_stream(&mut bytes)
+        .decode_all(raw);
+    if result.status.is_err() || bytes.len() < cells * 4 {
+        return None;
+    }
+    Some(
+        bytes[..cells * 4]
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .map(|b| {
+                if little_endian {
+                    f32::from_le_bytes(*b)
+                } else {
+                    f32::from_be_bytes(*b)
+                }
+            })
+            .collect(),
+    )
+}
+
+/// Ganzes Raster; bei fehlenden LZW-Endzeichen block für block (siehe [`read_chunk_tolerant`]).
+fn read_image_tolerant<R: Read + Seek>(dec: &mut Decoder<R>, h: &Header) -> CoreResult<Vec<f32>> {
+    let first = match dec.read_image() {
+        Ok(data) => return to_f32(data),
+        Err(e) => e,
+    };
+    if !first.to_string().contains("lzw end code") {
+        return Err(invalid(format!("Rasterdaten nicht lesbar: {first}")));
+    }
+    let (cw, ch) = dec.chunk_dimensions();
+    let (cw, ch) = (cw as usize, ch as usize);
+    if cw == 0 || ch == 0 {
+        return Err(invalid("ungültige Streifen-/Kachelgrösse"));
+    }
+    let across = h.cols.div_ceil(cw);
+    let down = h.rows.div_ceil(ch);
+    let mut out = vec![f32::NAN; h.rows * h.cols];
+    for band in 0..down {
+        for col_chunk in 0..across {
+            let index = band * across + col_chunk;
+            let data = to_f32(read_chunk_tolerant(dec, index as u32)?)?;
+            let (dw, dh) = dec.chunk_data_dimensions(index as u32);
+            let (dw, dh) = (dw as usize, dh as usize);
+            if dh == 0 || data.len() < dw * dh {
+                return Err(invalid("mehrkanalige Raster werden nicht unterstützt"));
+            }
+            let stride = data.len() / dh;
+            for local_r in 0..dh {
+                let r = band * ch + local_r;
+                for local_c in 0..dw {
+                    out[r * h.cols + col_chunk * cw + local_c] = data[local_r * stride + local_c];
+                }
+            }
+        }
+    }
+    Ok(out)
+}
+
 fn read_header<R: Read + Seek>(dec: &mut Decoder<R>, allow_lv95: bool) -> CoreResult<Header> {
     let (width, height) = dec.dimensions().map_err(|e| invalid(e.to_string()))?;
     let (cols, rows) = (width as usize, height as usize);
@@ -233,10 +351,7 @@ pub fn read_geotiff_lv95<R: Read + Seek>(
         return Err(invalid("erwartet wird ein Raster in LV95 (EPSG:2056)"));
     }
     let (rows_in, cols_in) = (h.rows, h.cols);
-    let data = to_f32(
-        dec.read_image()
-            .map_err(|e| invalid(format!("Rasterdaten nicht lesbar: {e}")))?,
-    )?;
+    let data = read_image_tolerant(&mut dec, &h)?;
     if data.len() != rows_in * cols_in {
         return Err(invalid("mehrkanalige Raster werden nicht unterstützt"));
     }
@@ -371,10 +486,7 @@ pub fn read_geotiff_window<R: Read + Seek>(
     for band in r0 / ch..=r1 / ch {
         for col_chunk in c0 / cw..=c1 / cw {
             let index = band * across + col_chunk;
-            let data = to_f32(
-                dec.read_chunk(index as u32)
-                    .map_err(|e| invalid(format!("Rasterdaten nicht lesbar: {e}")))?,
-            )?;
+            let data = to_f32(read_chunk_tolerant(&mut dec, index as u32)?)?;
             let (dw, dh) = dec.chunk_data_dimensions(index as u32);
             let (dw, dh) = (dw as usize, dh as usize);
             if data.len() < dw * dh {
@@ -625,6 +737,51 @@ mod tests {
 
     fn plane(e: f64, n: f64) -> f64 {
         500.0 + 0.1 * (e - 2_600_000.0) + 0.2 * (n - 1_200_000.0)
+    }
+
+    fn lzw(bytes: &[u8], finish: bool) -> Vec<u8> {
+        let mut out = Vec::new();
+        let mut enc = weezl::encode::Encoder::with_tiff_size_switch(weezl::BitOrder::Msb, 8);
+        if finish {
+            enc.into_stream(&mut out).encode_all(bytes).status.expect("LZW");
+        } else {
+            enc.into_stream(&mut out).encode(bytes).status.expect("LZW");
+        }
+        out
+    }
+
+    #[test]
+    fn lzw_blocks_are_unpacked_in_both_byte_orders_and_cut_to_the_cells_wanted() {
+        let values: Vec<f32> = (0..300).map(|i| 500.0 + i as f32 * 0.37).collect();
+        let little: Vec<u8> = values.iter().flat_map(|v| v.to_le_bytes()).collect();
+        let big: Vec<u8> = values.iter().flat_map(|v| v.to_be_bytes()).collect();
+        assert_eq!(
+            decode_lzw_f32(&lzw(&little, true), 300, true).as_deref(),
+            Some(&values[..])
+        );
+        assert_eq!(
+            decode_lzw_f32(&lzw(&big, true), 300, false).as_deref(),
+            Some(&values[..])
+        );
+        // Ein Block mit Auffüllung hinter den gewollten Zellen (nur die ersten 200 zählen).
+        assert_eq!(
+            decode_lzw_f32(&lzw(&little, true), 200, true).as_deref(),
+            Some(&values[..200])
+        );
+    }
+
+    #[test]
+    fn lzw_blocks_with_too_little_data_or_garbage_are_refused_instead_of_invented() {
+        let values: Vec<f32> = (0..300).map(|i| 500.0 + i as f32 * 0.37).collect();
+        let little: Vec<u8> = values.iter().flat_map(|v| v.to_le_bytes()).collect();
+        let full = lzw(&little, true);
+        // Strom endet vor den gewollten Zellen (abgeschnitten): nichts wird ergänzt.
+        assert_eq!(decode_lzw_f32(&full[..full.len() / 2], 300, true), None);
+        // Mehr Zellen verlangt als der Strom enthält.
+        assert_eq!(decode_lzw_f32(&full, 301, true), None);
+        // Ohne Abschluss des Kodierers fehlen die letzten Bytes: ebenfalls abgelehnt.
+        assert_eq!(decode_lzw_f32(&lzw(&little, false), 300, true), None);
+        assert_eq!(decode_lzw_f32(&[0xff; 64], 10, true), None);
     }
 
     #[test]
