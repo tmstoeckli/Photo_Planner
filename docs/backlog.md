@@ -43,7 +43,7 @@ Stand: 2026-12-21, nach Abschluss P7. Alle Phasen P1 bis P7 sind abgenommen; in 
 |---|---|---|
 | GPS auf dem Desktop | GEO-002 (P2) | auf Android mit P6 vorhanden |
 | Sichtkegel und Kartenrotation | GEO-004 / UX (P2) | nur vorgemerkt |
-| Gezeichnete Formen je Projekt ablegen und aus GPX/KML importieren | GEO-002 (P7 C2) | Zeichnen, Verschieben und Export sind umgesetzt |
+| Gezeichnete Formen einem Projekt zuordnen | GEO-002 (P7 C2) | Zeichnen, Verschieben, Export und Import (GPX/KML) sind umgesetzt; die Formen liegen in der Bibliothek und gelten für alle Projekte (Projektdatei und Vertrag ändern sich dafür) |
 | Echte Nebelumrisse | AST-006 (P3) | heute Ellipse |
 | Sync verschlüsselt und im Hintergrund; Versionen für Einträge der Sammlung | PRJ-003 (P7 C4) | Projekte und eigene Sammlung werden auf Knopfdruck abgeglichen, unverschlüsselt |
 | Satellitenblitze/-züge, Kometen mit Störungsrechnung und Schweiflänge, Mondrand nicht kugelförmig | AST-007 (P4) | Genauigkeit der Quellen |

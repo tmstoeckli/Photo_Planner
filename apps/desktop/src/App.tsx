@@ -2748,6 +2748,7 @@ export function App() {
                     await openProject(proj.id);
                   }}
                   onAddPoints={addImportedPoints}
+                  onShapesSaved={() => setLibraryVersion((v) => v + 1)}
                   confirmOverwrite={(title) =>
                     layout.confirm({
                       title: "Projekt ersetzen?",

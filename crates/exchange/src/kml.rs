@@ -4,7 +4,10 @@
 //! am Boden (`clampToGround`, keine Höhenangabe); Höhen stehen in der Beschreibung mit Bezug. Geprüft gegen das
 //! offizielle Schema (`tests/reference/schemas/p4-exchange/ogckml22.xsd`).
 
-use crate::geo::{fan_outline, kind_from_text, reference_text, GeoExport, ImportedPoint, ImportedPoints, PointKind};
+use crate::geo::{
+    fan_outline, kind_from_text, make_shape, reference_text, GeoExport, ImportedPoint, ImportedPoints, ImportedShape,
+    PointKind,
+};
 use crate::xml::{escape, Element};
 use crate::{fixed, parse_utc, ExchangeError, ExchangeResult};
 
@@ -137,12 +140,79 @@ pub fn write(doc: &GeoExport) -> ExchangeResult<String> {
     Ok(s)
 }
 
-fn collect(el: &Element, folder_kind: Option<PointKind>, out: &mut Vec<ImportedPoint>, skipped: &mut usize) {
+/// Punkte «Länge,Breite[,Höhe]» einer Koordinatenliste; `None`, wenn ein Eintrag ungültig ist.
+fn coordinate_list(text: &str) -> Option<Vec<[f64; 2]>> {
+    text.split_whitespace()
+        .map(|t| {
+            let mut parts = t.split(',').map(|x| x.trim().parse::<f64>());
+            match (parts.next(), parts.next()) {
+                (Some(Ok(lon)), Some(Ok(lat))) if crate::check_lat_lon(lat, lon, "").is_ok() => Some([lat, lon]),
+                _ => None,
+            }
+        })
+        .collect()
+}
+
+/// Linien (LineString) und Flächen (Polygon, nur der äussere Ring) eines Placemarks, auch in MultiGeometry.
+fn placemark_shapes(c: &Element, shapes: &mut Vec<ImportedShape>) -> (usize, usize) {
+    let (mut found, mut bad) = (0, 0);
+    let name = c.child_text("name");
+    let mut lines = Vec::new();
+    c.descendants("LineString", &mut lines);
+    let mut polygons = Vec::new();
+    c.descendants("Polygon", &mut polygons);
+    let total = lines.len() + polygons.len();
+    for (closed, el) in lines
+        .iter()
+        .map(|l| (false, *l))
+        .chain(polygons.iter().map(|p| (true, *p)))
+    {
+        let text = if closed {
+            el.child("outerBoundaryIs")
+                .and_then(|o| o.child("LinearRing"))
+                .and_then(|r| r.child_text("coordinates"))
+        } else {
+            el.child_text("coordinates")
+        };
+        let default = if closed { "Fläche" } else { "Linie" };
+        let label = match (&name, total) {
+            (Some(n), 1) => n.clone(),
+            (Some(n), _) => format!("{n} ({})", found + bad + 1),
+            (None, _) => format!("{default} {}", shapes.len() + 1),
+        };
+        match text
+            .as_deref()
+            .and_then(coordinate_list)
+            .and_then(|p| make_shape(label, closed, p))
+        {
+            Some(s) => {
+                shapes.push(s);
+                found += 1;
+            }
+            None => bad += 1,
+        }
+    }
+    (found, bad)
+}
+
+fn collect(
+    el: &Element,
+    folder_kind: Option<PointKind>,
+    out: &mut Vec<ImportedPoint>,
+    shapes: &mut Vec<ImportedShape>,
+    skipped: &mut usize,
+) {
     for c in &el.children {
         match c.name.as_str() {
             "Folder" | "Document" => {
                 let kind = c.child_text("name").as_deref().and_then(kind_from_text).or(folder_kind);
-                collect(c, kind, out, skipped);
+                collect(c, kind, out, shapes, skipped);
+            }
+            "Placemark" if c.child("Point").is_none() => {
+                let (found, bad) = placemark_shapes(c, shapes);
+                if found == 0 || bad > 0 {
+                    *skipped += 1;
+                }
             }
             "Placemark" => match c.child("Point").and_then(|p| p.child_text("coordinates")) {
                 Some(text) => {
@@ -176,12 +246,13 @@ pub(crate) fn read(root: &Element) -> ExchangeResult<ImportedPoints> {
         return Err(ExchangeError::Format("KML ohne Document, Folder oder Placemark".into()));
     }
     let mut points = Vec::new();
+    let mut shapes = Vec::new();
     let mut skipped = 0;
-    collect(root, None, &mut points, &mut skipped);
+    collect(root, None, &mut points, &mut shapes, &mut skipped);
     let mut notes = Vec::new();
     if skipped > 0 {
         notes.push(format!(
-            "{skipped} Element(e) ohne einzelnen Punkt (Linien, Flächen, ungültige Koordinaten) nicht übernommen."
+            "{skipped} Element(e) ohne gültigen Punkt, Linie oder Fläche (ungültige Koordinaten, Ring zu kurz) nicht übernommen."
         ));
     }
     if !points.is_empty() {
@@ -194,6 +265,7 @@ pub(crate) fn read(root: &Element) -> ExchangeResult<ImportedPoints> {
     Ok(ImportedPoints {
         format: "KML".into(),
         points,
+        shapes,
         notes,
     })
 }
@@ -254,7 +326,10 @@ mod tests {
         assert_eq!(back.points[0].kind, Some(PointKind::Observer));
         assert_eq!(back.points[1].kind, Some(PointKind::Target));
         assert!((back.points[1].latitude_deg - 46.5776).abs() < 1e-9);
-        assert!(back.notes.iter().any(|n| n.contains("2 Element")));
+        // Sichtlinie und Bildwinkel-Fächer kommen als Linie und Fläche zurück (die Oberfläche lässt wählen).
+        let kinds: Vec<_> = back.shapes.iter().map(|s| (s.label.as_str(), s.closed)).collect();
+        assert_eq!(kinds, [("Gurten → Eiger", false), ("Bildwinkel", true)]);
+        assert!(back.notes.iter().all(|n| !n.contains("Element(e)")), "{:?}", back.notes);
     }
 
     #[test]

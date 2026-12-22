@@ -36,6 +36,7 @@ import {
   type FanInput,
   type PointChoice,
 } from "./exchange.ts";
+import { saveShape } from "./shapes.ts";
 import { DISPLAY_TIME_ZONE, nowUtc, type ObserverState, type PlanState, type TargetState } from "./project.ts";
 
 const kb = (bytes: number) => `${(bytes / 1024).toLocaleString("de-CH", { maximumFractionDigits: 1 })} KB`;
@@ -106,6 +107,8 @@ interface Props {
   /** Geprüftes Projekt speichern und öffnen. */
   onImportProject: (p: Project) => Promise<void>;
   onAddPoints: (observers: ObserverState[], targets: TargetState[]) => void;
+  /** Nach dem Speichern importierter Linien und Flächen (die Formenliste lädt neu). */
+  onShapesSaved: () => void;
   confirmOverwrite: (title: string) => Promise<boolean>;
 }
 
@@ -121,7 +124,7 @@ export function ExchangePanel(p: Props) {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [preview, setPreview] = useState<ProjectPreview | null>(null);
-  const [points, setPoints] = useState<(ImportedPoints & { path: string; choices: PointChoice[] }) | null>(null);
+  const [points, setPoints] = useState<(ImportedPoints & { path: string; choices: PointChoice[]; shapeChoices: boolean[] }) | null>(null);
   const [separator, setSeparator] = useState<CsvSeparator>(readCsvSeparator);
 
   const wrap = async (f: () => Promise<void>) => {
@@ -203,7 +206,7 @@ export function ExchangePanel(p: Props) {
       const path = await open({ multiple: false, filters: [{ name: "GPX oder KML", extensions: ["gpx", "kml"] }] });
       if (typeof path !== "string") return;
       const r = await importGeoFile(path);
-      setPoints({ ...r, path, choices: r.points.map(defaultChoice) });
+      setPoints({ ...r, path, choices: r.points.map(defaultChoice), shapeChoices: r.shapes.map(() => true) });
     });
 
   const takePoints = () => {
@@ -213,6 +216,23 @@ export function ExchangePanel(p: Props) {
     setMessage(`Übernommen: ${r.observers.length} Standort(e), ${r.targets.length} Ziel(e). Die Geländehöhe wird aus dem Höhenmodell gerechnet.`);
     setPoints(null);
   };
+
+  const takeShapes = () =>
+    wrap(async () => {
+      if (!points) return;
+      const chosen = points.shapes.filter((_, i) => points.shapeChoices[i]);
+      for (const s of chosen) {
+        await saveShape({
+          id: crypto.randomUUID(),
+          name: s.label,
+          kind: s.closed ? "area" : "line",
+          points: s.points.map(([latitudeDeg, longitudeDeg]) => ({ latitudeDeg, longitudeDeg })),
+        });
+      }
+      p.onShapesSaved();
+      setMessage(`Übernommen: ${chosen.length} Linie(n) und Fläche(n); sie stehen unter «Linien und Flächen».`);
+      setPoints({ ...points, shapes: points.shapes.filter((_, i) => !points.shapeChoices[i]), shapeChoices: points.shapes.filter((_, i) => !points.shapeChoices[i]).map(() => true) });
+    });
 
   const exportSessions = () =>
     wrap(async () => {
@@ -377,9 +397,45 @@ export function ExchangePanel(p: Props) {
               </tbody>
             </table>
           )}
+          {points.shapes.length > 0 && (
+            <>
+              <table className="compact">
+                <thead>
+                  <tr>
+                    <th>Name</th>
+                    <th>Art</th>
+                    <th>Punkte</th>
+                    <th>Übernehmen</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {points.shapes.map((s, i) => (
+                    <tr key={i}>
+                      <td>{s.label}</td>
+                      <td>{s.closed ? "Fläche" : "Linie"}</td>
+                      <td>{s.originalPoints > s.points.length ? `${s.points.length} (von ${s.originalPoints})` : s.points.length}</td>
+                      <td>
+                        <input
+                          type="checkbox"
+                          aria-label={`${s.label} übernehmen`}
+                          checked={points.shapeChoices[i] ?? false}
+                          onChange={(ev) => setPoints({ ...points, shapeChoices: points.shapeChoices.map((c, j) => (j === i ? ev.target.checked : c)) })}
+                        />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <div className="row">
+                <button type="button" disabled={busy || !points.shapeChoices.some(Boolean)} onClick={() => void takeShapes()}>
+                  Linien und Flächen übernehmen ({points.shapeChoices.filter(Boolean).length})
+                </button>
+              </div>
+            </>
+          )}
           <div className="row">
             <button type="button" disabled={!points.choices.some(Boolean)} onClick={takePoints}>
-              Übernehmen
+              Punkte übernehmen
             </button>
             <button type="button" onClick={() => setPoints(null)}>
               Verwerfen

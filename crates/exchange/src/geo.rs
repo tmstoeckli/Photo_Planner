@@ -245,6 +245,53 @@ pub struct ImportedPoint {
     pub kind: Option<PointKind>,
 }
 
+/// Importierte Linie oder Fläche (GPX-Spur oder -Route, KML-LineString oder -Polygon).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ImportedShape {
+    /// Name (oder «Linie n» / «Fläche n»).
+    pub label: String,
+    /// Fläche (geschlossener Ring, ohne Wiederholung des ersten Punkts) statt Linie.
+    pub closed: bool,
+    /// Punkte [Breite, Länge] WGS84 [°]; höchstens `MAX_IMPORTED_SHAPE_POINTS`.
+    pub points: Vec<[f64; 2]>,
+    /// Punkte in der Datei, bevor sie ausgedünnt wurden.
+    pub original_points: usize,
+}
+
+/// Höchstzahl importierter Linien und Flächen.
+pub const MAX_IMPORTED_SHAPES: usize = 200;
+/// Höchstzahl Punkte je Form (wie beim Zeichnen).
+pub const MAX_IMPORTED_SHAPE_POINTS: usize = 500;
+
+/// Dünnt einen Zug gleichmässig auf höchstens `max` Punkte aus; erster und letzter Punkt bleiben.
+pub(crate) fn thin(points: Vec<[f64; 2]>, max: usize) -> Vec<[f64; 2]> {
+    if points.len() <= max || max < 2 {
+        return points;
+    }
+    let last = points.len() - 1;
+    (0..max)
+        .map(|i| points[(i * last + (max - 1) / 2) / (max - 1)])
+        .collect()
+}
+
+/// Baut eine Form aus rohen Punkten; `None`, wenn zu wenige. Bei Flächen entfällt ein wiederholter erster Punkt.
+pub(crate) fn make_shape(label: String, closed: bool, mut points: Vec<[f64; 2]>) -> Option<ImportedShape> {
+    if closed && points.len() > 1 && points.first() == points.last() {
+        points.pop();
+    }
+    if points.len() < if closed { 3 } else { 2 } {
+        return None;
+    }
+    let original_points = points.len();
+    Some(ImportedShape {
+        label,
+        closed,
+        points: thin(points, MAX_IMPORTED_SHAPE_POINTS),
+        original_points,
+    })
+}
+
 /// Ergebnis eines Imports von Punkten.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -253,6 +300,9 @@ pub struct ImportedPoints {
     pub format: String,
     /// Gelesene Punkte.
     pub points: Vec<ImportedPoint>,
+    /// Gelesene Linien und Flächen (seit P9).
+    #[serde(default)]
+    pub shapes: Vec<ImportedShape>,
     /// Hinweise (übersprungene Inhalte, Höhenbezug).
     pub notes: Vec<String>,
 }
@@ -279,8 +329,22 @@ pub fn import_points(text: &str) -> ExchangeResult<ImportedPoints> {
         ));
         out.points.truncate(MAX_IMPORTED_POINTS);
     }
-    if out.points.is_empty() {
-        out.notes.push("Die Datei enthält keine einzelnen Punkte.".into());
+    if out.shapes.len() > MAX_IMPORTED_SHAPES {
+        out.notes.push(format!(
+            "{} Linien und Flächen in der Datei; übernommen werden die ersten {MAX_IMPORTED_SHAPES}.",
+            out.shapes.len()
+        ));
+        out.shapes.truncate(MAX_IMPORTED_SHAPES);
+    }
+    let thinned = out.shapes.iter().filter(|s| s.original_points > s.points.len()).count();
+    if thinned > 0 {
+        out.notes.push(format!(
+            "{thinned} Form(en) hatten mehr als {MAX_IMPORTED_SHAPE_POINTS} Punkte und wurden gleichmässig ausgedünnt."
+        ));
+    }
+    if out.points.is_empty() && out.shapes.is_empty() {
+        out.notes
+            .push("Die Datei enthält weder Punkte noch Linien oder Flächen.".into());
     }
     Ok(out)
 }

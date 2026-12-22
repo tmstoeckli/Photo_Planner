@@ -6,7 +6,9 @@
 //! Ellipsoidische oder unbekannte Höhen stehen nur im Kommentar. Geprüft gegen das offizielle Schema
 //! (`tests/reference/schemas/p4-exchange/gpx.xsd`).
 
-use crate::geo::{is_above_sea_level, kind_from_text, reference_text, GeoExport, ImportedPoint, ImportedPoints};
+use crate::geo::{
+    is_above_sea_level, kind_from_text, make_shape, reference_text, GeoExport, ImportedPoint, ImportedPoints,
+};
 use crate::xml::{escape, Element};
 use crate::{fixed, parse_utc, ExchangeError, ExchangeResult};
 
@@ -112,11 +114,42 @@ pub(crate) fn read(root: &Element) -> ExchangeResult<ImportedPoints> {
             kind: w.child_text("type").as_deref().and_then(kind_from_text),
         });
     }
-    let tracks = root.children.iter().filter(|c| c.name == "trk").count();
-    let routes = root.children.iter().filter(|c| c.name == "rte").count();
-    if tracks + routes > 0 {
+    // Spuren (alle Segmente zusammen) und Routen werden zu Linien. Ungültige Koordinaten sind ein Fehler wie bei Wegpunkten.
+    let mut shapes = Vec::new();
+    let mut too_short = 0;
+    for (i, t) in root
+        .children
+        .iter()
+        .filter(|c| c.name == "trk" || c.name == "rte")
+        .enumerate()
+    {
+        let mut path = Vec::new();
+        let mut pts = Vec::new();
+        if t.name == "trk" {
+            for seg in t.children.iter().filter(|c| c.name == "trkseg") {
+                pts.extend(seg.children.iter().filter(|c| c.name == "trkpt"));
+            }
+        } else {
+            pts.extend(t.children.iter().filter(|c| c.name == "rtept"));
+        }
+        for p in pts {
+            let lat = number(p.attr("lat"), "Breite (lat)")?;
+            let lon = number(p.attr("lon"), "Länge (lon)")?;
+            crate::check_lat_lon(lat, lon, &format!("Punkt der Spur {}", i + 1))
+                .map_err(|e| ExchangeError::Format(e.to_string()))?;
+            path.push([lat, lon]);
+        }
+        let label = t
+            .child_text("name")
+            .unwrap_or_else(|| format!("Linie {}", shapes.len() + 1));
+        match make_shape(label, false, path) {
+            Some(s) => shapes.push(s),
+            None => too_short += 1,
+        }
+    }
+    if too_short > 0 {
         notes.push(format!(
-            "{tracks} Spur(en) und {routes} Route(n) nicht übernommen; nur Wegpunkte werden gelesen."
+            "{too_short} Spur(en) oder Route(n) mit weniger als 2 Punkten nicht übernommen."
         ));
     }
     if points.iter().any(|p| p.elevation_m.is_some()) {
@@ -128,6 +161,7 @@ pub(crate) fn read(root: &Element) -> ExchangeResult<ImportedPoints> {
     Ok(ImportedPoints {
         format: format!("GPX {version}"),
         points,
+        shapes,
         notes,
     })
 }
@@ -202,7 +236,8 @@ mod tests {
         assert_eq!(r.format, "GPX 1.0");
         assert_eq!(r.points[0].label, "Punkt 1");
         assert_eq!(r.points[0].kind, None);
-        assert!(r.notes.iter().any(|n| n.contains("1 Spur")));
+        assert!(r.notes.iter().any(|n| n.contains("weniger als 2 Punkten")));
+        assert!(r.shapes.is_empty());
         assert!(crate::geo::import_points(r#"<gpx version="1.1"><wpt lat="95" lon="8"/></gpx>"#).is_err());
         assert!(crate::geo::import_points(r#"<gpx version="1.1"><wpt lon="8"/></gpx>"#).is_err());
     }

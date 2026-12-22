@@ -1659,9 +1659,19 @@ export interface ImportedPoint {
   kind: "OBSERVER" | "TARGET" | null;
 }
 
+export interface ImportedShape {
+  label: string;
+  closed: boolean;
+  /** [Breite, Länge] WGS84 [°]. */
+  points: [number, number][];
+  /** Punkte in der Datei vor dem Ausdünnen. */
+  originalPoints: number;
+}
+
 export interface ImportedPoints {
   format: string;
   points: ImportedPoint[];
+  shapes: ImportedShape[];
   notes: string[];
 }
 
