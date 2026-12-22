@@ -34,7 +34,11 @@ use uuid::Uuid;
 mod library;
 pub use library::LIBRARY_DIR;
 
+mod crypt;
+pub use crypt::{is_envelope, read_marker, DecryptError, Envelope, Marker, SyncCipher, MARKER};
+
 const FOLDER_KEY: &str = "sync_folder";
+const AUTO_KEY: &str = "sync_auto";
 
 fn safety(msg: impl Into<String>) -> StorageError {
     StorageError::Safety(msg.into())
@@ -173,8 +177,36 @@ fn tombstone_path(dir: &Path, id: &str) -> PathBuf {
     dir.join(format!("{id}.deleted.json"))
 }
 
+fn file_name(path: &Path) -> String {
+    path.file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default()
+}
+
+/// Schreibt eine Datei des Ordners, verschlüsselt, wenn der Ordner es verlangt (Dateiname als zugeordnete Daten).
+fn write_atomic(path: &Path, text: &str, cipher: Option<&SyncCipher>) -> StorageResult<()> {
+    match cipher {
+        None => write_raw(path, text),
+        Some(c) => write_raw(path, &c.encrypt(&file_name(path), text)?),
+    }
+}
+
+/// Liest eine Datei des Ordners und entschlüsselt sie, wenn der Ordner verschlüsselt ist; `Err` ist die Begründung für die Meldung.
+fn read_text(path: &Path, cipher: Option<&SyncCipher>) -> Result<String, String> {
+    let raw = std::fs::read_to_string(path).map_err(|e| format!("nicht lesbar ({e})"))?;
+    match cipher {
+        None => Ok(raw),
+        Some(c) => c.decrypt(&file_name(path), &raw).map_err(|e| match e {
+            DecryptError::NotEnvelope => "nicht verschlüsselt (Ordner ist verschlüsselt)".to_owned(),
+            DecryptError::Failed => {
+                "nicht entschlüsselbar (falscher Schlüssel, veränderte oder vertauschte Datei)".to_owned()
+            }
+        }),
+    }
+}
+
 /// Schreibt über eine temporäre Datei und liest zur Kontrolle zurück.
-fn write_atomic(path: &Path, text: &str) -> StorageResult<()> {
+fn write_raw(path: &Path, text: &str) -> StorageResult<()> {
     let tmp = path.with_extension("json.tmp");
     std::fs::write(&tmp, text).map_err(|e| safety(format!("Schreiben in den Sync-Ordner fehlgeschlagen: {e}")))?;
     if let Err(e) = std::fs::rename(&tmp, path) {
@@ -188,10 +220,10 @@ fn write_atomic(path: &Path, text: &str) -> StorageResult<()> {
     Ok(())
 }
 
-fn read_remote(dir: &Path, id: &str, problems: &mut Vec<String>) -> Remote {
+fn read_remote(dir: &Path, id: &str, cipher: Option<&SyncCipher>, problems: &mut Vec<String>) -> Remote {
     let file = project_path(dir, id);
     if file.is_file() {
-        return match std::fs::read_to_string(&file) {
+        return match read_text(&file, cipher) {
             Ok(doc) => match inspect_project(&doc) {
                 Ok(s) if s.id == id => {
                     let hash = doc_hash(&doc);
@@ -209,7 +241,7 @@ fn read_remote(dir: &Path, id: &str, problems: &mut Vec<String>) -> Remote {
                 }
             },
             Err(e) => {
-                problems.push(format!("{id}.json: nicht lesbar ({e}); übersprungen"));
+                problems.push(format!("{id}.json: {e}; übersprungen"));
                 Remote::Unreadable
             }
         };
@@ -220,10 +252,143 @@ fn read_remote(dir: &Path, id: &str, problems: &mut Vec<String>) -> Remote {
     Remote::None
 }
 
+/// Zustand der Verschlüsselung eines Sync-Ordners.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FolderEncryption {
+    /// Der Ordner ist verschlüsselt (Markierungsdatei vorhanden).
+    pub encrypted: bool,
+    /// Der passende Schlüssel ist in diesem Programm geladen; ohne ihn ist ein Abgleich nicht möglich.
+    pub unlocked: bool,
+}
+
+/// Dateien des Ordners, die zum Abgleich gehören: `*.json` im Ordner und im Unterordner der Sammlung.
+fn synced_files(dir: &Path) -> StorageResult<Vec<PathBuf>> {
+    let mut out = Vec::new();
+    for d in [dir.to_path_buf(), dir.join(library::LIBRARY_DIR)] {
+        let Ok(entries) = std::fs::read_dir(&d) else {
+            continue;
+        };
+        for e in entries.flatten() {
+            let name = e.file_name().to_string_lossy().into_owned();
+            if e.path().is_file() && name.ends_with(".json") && !name.starts_with('.') {
+                out.push(e.path());
+            }
+        }
+    }
+    out.sort();
+    Ok(out)
+}
+
+/// Stellt alle Dateien auf Verschlüsselung (`to`) oder auf Klartext (`to == None`, dann ist `from` nötig) um; bereits
+/// umgestellte Dateien bleiben unberührt (wiederholbar nach einem Abbruch). Gibt die Zahl der umgestellten Dateien zurück.
+fn convert_files(dir: &Path, from: Option<&SyncCipher>, to: Option<&SyncCipher>) -> StorageResult<u32> {
+    let mut done = 0;
+    for path in synced_files(dir)? {
+        let name = file_name(&path);
+        let raw = std::fs::read_to_string(&path).map_err(|e| safety(format!("{name}: nicht lesbar ({e})")))?;
+        let new = match (to, is_envelope(&raw)) {
+            (Some(t), false) => t.encrypt(&name, &raw)?,
+            (None, true) => {
+                let f = from.ok_or(StorageError::SyncLocked)?;
+                f.decrypt(&name, &raw).map_err(|_| {
+                    safety(format!(
+                        "{name}: nicht entschlüsselbar (falscher Schlüssel oder beschädigt)"
+                    ))
+                })?
+            }
+            _ => continue,
+        };
+        write_raw(&path, &new)?;
+        done += 1;
+    }
+    Ok(done)
+}
+
 impl ProjectStore {
+    /// Ob der Ordner verschlüsselt ist und ob der Schlüssel dafür geladen ist.
+    pub fn sync_encryption(&self, dir: &Path) -> StorageResult<FolderEncryption> {
+        Ok(match read_marker(dir)? {
+            None => FolderEncryption {
+                encrypted: false,
+                unlocked: false,
+            },
+            Some(m) => FolderEncryption {
+                encrypted: true,
+                unlocked: self.sync_cipher.as_ref().is_some_and(|c| c.salt() == m.salt),
+            },
+        })
+    }
+
+    /// Lädt den Schlüssel eines verschlüsselten Ordners aus der Passphrase (falsche Passphrase: Fehler, nichts wird geladen).
+    pub fn unlock_sync_folder(&mut self, dir: &Path, passphrase: &str) -> StorageResult<()> {
+        let marker = read_marker(dir)?.ok_or_else(|| safety("Der Sync-Ordner ist nicht verschlüsselt"))?;
+        self.sync_cipher = Some(std::sync::Arc::new(SyncCipher::unlock(passphrase, &marker)?));
+        Ok(())
+    }
+
+    /// Vergisst den geladenen Schlüssel (der Ordner bleibt verschlüsselt).
+    pub fn lock_sync_folder(&mut self) {
+        self.sync_cipher = None;
+    }
+
+    /// Verschlüsselt den Sync-Ordner: legt die Markierung an (zuerst, damit ein Abbruch nichts unlesbar macht) und stellt dann alle Dateien um.
+    /// Ist der Ordner schon markiert, muss die Passphrase dazu passen; die übrigen Dateien werden dann nachgezogen.
+    /// Gibt die Zahl der umgestellten Dateien zurück.
+    pub fn enable_sync_encryption(&mut self, dir: &Path, passphrase: &str) -> StorageResult<u32> {
+        if !dir.is_dir() {
+            return Err(safety("Der Sync-Ordner ist nicht erreichbar"));
+        }
+        let cipher = match read_marker(dir)? {
+            Some(m) => SyncCipher::unlock(passphrase, &m)?,
+            None => {
+                let (c, m) = SyncCipher::create(passphrase)?;
+                crypt::write_marker(dir, &m)?;
+                c
+            }
+        };
+        let n = convert_files(dir, None, Some(&cipher))?;
+        self.sync_cipher = Some(std::sync::Arc::new(cipher));
+        Ok(n)
+    }
+
+    /// Stellt den Sync-Ordner wieder auf Klartext um (nur mit geladenem Schlüssel). Die Markierung wird zuletzt entfernt.
+    pub fn disable_sync_encryption(&mut self, dir: &Path) -> StorageResult<u32> {
+        let Some(cipher) = self.cipher_for(dir)? else {
+            return Err(safety("Der Sync-Ordner ist nicht verschlüsselt"));
+        };
+        let n = convert_files(dir, Some(&cipher), None)?;
+        std::fs::remove_file(dir.join(MARKER))
+            .map_err(|e| safety(format!("Entfernen der Markierung fehlgeschlagen: {e}")))?;
+        self.sync_cipher = None;
+        Ok(n)
+    }
+
+    /// Schlüssel für diesen Ordner: `None` bei einem Klartext-Ordner, [`StorageError::SyncLocked`], wenn er verschlüsselt ist und der
+    /// passende Schlüssel fehlt.
+    fn cipher_for(&self, dir: &Path) -> StorageResult<Option<std::sync::Arc<SyncCipher>>> {
+        match read_marker(dir)? {
+            None => Ok(None),
+            Some(m) => match &self.sync_cipher {
+                Some(c) if c.salt() == m.salt => Ok(Some(c.clone())),
+                _ => Err(StorageError::SyncLocked),
+            },
+        }
+    }
+
     /// Gewählter Sync-Ordner.
     pub fn sync_folder(&self) -> StorageResult<Option<String>> {
         self.setting_text(FOLDER_KEY)
+    }
+
+    /// Ob der Abgleich im Hintergrund laufen soll (Vorgabe: aus).
+    pub fn sync_auto(&self) -> StorageResult<bool> {
+        Ok(self.setting_text(AUTO_KEY)?.as_deref() == Some("1"))
+    }
+
+    /// Schaltet den Abgleich im Hintergrund ein oder aus.
+    pub fn set_sync_auto(&mut self, on: bool) -> StorageResult<()> {
+        self.set_setting_text(AUTO_KEY, on.then_some("1"))
     }
 
     /// Wählt den Sync-Ordner (`None`: Sync ausschalten). Der Ordner muss existieren und beschreibbar sein.
@@ -331,6 +496,8 @@ impl ProjectStore {
         if !dir.is_dir() {
             return Err(safety("Der Sync-Ordner ist nicht erreichbar"));
         }
+        let cipher = self.cipher_for(dir)?;
+        let c = cipher.as_deref();
         let mut report = SyncReport::default();
         let local = self.local_docs()?;
         let base = self.base_hashes()?;
@@ -363,7 +530,7 @@ impl ProjectStore {
         for id in ids {
             let l = local.get(&id).map(|d| (d.as_str(), doc_hash(d)));
             let b = base.get(&id).map(String::as_str);
-            let r = read_remote(dir, &id, &mut report.problems);
+            let r = read_remote(dir, &id, c, &mut report.problems);
             let outcome = (|| -> StorageResult<()> {
                 match (l, &r) {
                     // Gemeldet ist es schon; ein offener Konflikt bleibt bestehen.
@@ -378,7 +545,7 @@ impl ProjectStore {
                             let title = self.pull(&id, rd, rh, "Aus dem Sync-Ordner übernommen")?;
                             report.pulled.push(SyncItem { id: id.clone(), title });
                         } else if b == Some(rh.as_str()) {
-                            write_atomic(&project_path(dir, &id), ld)?;
+                            write_atomic(&project_path(dir, &id), ld, c)?;
                             self.set_base(&id, Some(&lh))?;
                             report.pushed.push(SyncItem {
                                 id: id.clone(),
@@ -390,7 +557,7 @@ impl ProjectStore {
                         }
                     }
                     (Some((ld, lh)), Remote::None) => {
-                        write_atomic(&project_path(dir, &id), ld)?;
+                        write_atomic(&project_path(dir, &id), ld, c)?;
                         self.set_base(&id, Some(&lh))?;
                         report.pushed.push(SyncItem {
                             id: id.clone(),
@@ -414,7 +581,7 @@ impl ProjectStore {
                         Some(bh) if bh == rh => {
                             let title = self.title_of(&id);
                             let stone = serde_json::json!({ "id": id, "title": title, "lastHash": rh });
-                            write_atomic(&tombstone_path(dir, &id), &stone.to_string())?;
+                            write_atomic(&tombstone_path(dir, &id), &stone.to_string(), c)?;
                             std::fs::remove_file(project_path(dir, &id))
                                 .map_err(|e| safety(format!("Entfernen im Sync-Ordner fehlgeschlagen: {e}")))?;
                             self.set_base(&id, None)?;
@@ -513,6 +680,8 @@ impl ProjectStore {
         if library::is_library_key(project_id) {
             return self.resolve_library(dir, project_id, choice);
         }
+        let cipher = self.cipher_for(dir)?;
+        let c = cipher.as_deref();
         let id = normalize_id(project_id)?;
         let row: Option<(String, Option<String>)> = self
             .conn
@@ -560,7 +729,7 @@ impl ProjectStore {
                     )?;
                 }
                 tx.commit()?;
-                write_atomic(&project_path(dir, &id), &ld)?;
+                write_atomic(&project_path(dir, &id), &ld, c)?;
                 self.set_base(&id, Some(&doc_hash(&ld)))?;
             }
             (ConflictKind::BothChanged, Choice::Remote) => {
@@ -570,7 +739,7 @@ impl ProjectStore {
             }
             (ConflictKind::DeletedRemoteChangedLocal, Choice::Local) => {
                 let ld = local.ok_or_else(|| safety("Das lokale Projekt fehlt"))?;
-                write_atomic(&project_path(dir, &id), &ld)?;
+                write_atomic(&project_path(dir, &id), &ld, c)?;
                 let _ = std::fs::remove_file(tombstone_path(dir, &id));
                 self.set_base(&id, Some(&doc_hash(&ld)))?;
             }
@@ -595,7 +764,7 @@ impl ProjectStore {
                 )?;
                 tx.commit()?;
                 let stone = serde_json::json!({ "id": id, "title": rs.title, "lastHash": doc_hash(&rd) });
-                write_atomic(&tombstone_path(dir, &id), &stone.to_string())?;
+                write_atomic(&tombstone_path(dir, &id), &stone.to_string(), c)?;
                 let _ = std::fs::remove_file(project_path(dir, &id));
                 self.set_base(&id, None)?;
             }

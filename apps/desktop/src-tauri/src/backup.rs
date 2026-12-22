@@ -4,7 +4,7 @@
 use crate::{lock, AppState, CmdResult, CommandError};
 use pp_core::time::UtcInstant;
 use pp_storage::safety::{RestoreReport, SafetySettings, TrashItem, VersionInfo};
-use pp_storage::sync::{Choice, ConflictInfo, ResolveReport, SyncReport};
+use pp_storage::sync::{Choice, ConflictInfo, FolderEncryption, ResolveReport, SyncReport};
 use pp_storage::{ProjectStore, ProjectSummary};
 use serde::Serialize;
 use std::path::{Path, PathBuf};
@@ -123,6 +123,14 @@ pub struct SafetyStatus {
     backups: Vec<BackupFile>,
     trash: Vec<TrashItem>,
     sync_folder: Option<String>,
+    /// Verschlüsselung des Sync-Ordners (`None` ohne Ordner oder wenn er nicht erreichbar ist).
+    sync_encryption: Option<FolderEncryption>,
+    /// Ob die Passphrase im Anmeldeinformationstresor liegt.
+    sync_passphrase_stored: bool,
+    /// Abgleich im Hintergrund eingeschaltet.
+    sync_auto: bool,
+    /// Letzter Lauf im Hintergrund.
+    auto: crate::sync_auto::AutoStatus,
     conflicts: Vec<ConflictInfo>,
 }
 
@@ -130,12 +138,19 @@ pub struct SafetyStatus {
 pub fn safety_status(state: tauri::State<'_, AppState>) -> CmdResult<SafetyStatus> {
     let dir = backup_dir(&state.database_path);
     let store = lock(&state)?;
+    let sync_folder = store.sync_folder()?;
     Ok(SafetyStatus {
         settings: store.settings()?,
         backup_dir: dir.display().to_string(),
         backups: list_backups(&dir),
         trash: store.list_trash()?,
-        sync_folder: store.sync_folder()?,
+        sync_encryption: sync_folder
+            .as_deref()
+            .and_then(|f| store.sync_encryption(Path::new(f)).ok()),
+        sync_passphrase_stored: pp_keystore::has_secret(SYNC_SECRET).unwrap_or(false),
+        sync_auto: store.sync_auto()?,
+        auto: state.sync_auto.status(),
+        sync_folder,
         conflicts: store.sync_conflicts()?,
     })
 }
@@ -204,25 +219,105 @@ fn folder(store: &ProjectStore) -> CmdResult<PathBuf> {
         .ok_or_else(|| CommandError::new("E_SAFETY", "Kein Sync-Ordner gewählt"))
 }
 
-/// Mit dem Sync-Ordner abgleichen. Vorher wird der aktuelle Stand gesichert, wenn heute noch keine Sicherung besteht.
-#[tauri::command]
-pub fn sync_run(state: tauri::State<'_, AppState>) -> CmdResult<SyncReport> {
+/// Name des Eintrags im Anmeldeinformationstresor für die Passphrase des Sync-Ordners.
+const SYNC_SECRET: &str = "sync-folder";
+
+/// Lädt bei einem verschlüsselten Ordner den Schlüssel aus dem Tresor, wenn er noch fehlt. Fehlt die Passphrase oder passt sie nicht,
+/// bleibt der Ordner gesperrt (`E_SYNC_LOCKED`).
+fn ensure_unlocked(store: &mut ProjectStore, dir: &Path) -> CmdResult<()> {
+    let state = store.sync_encryption(dir)?;
+    if !state.encrypted || state.unlocked {
+        return Ok(());
+    }
+    match pp_keystore::get_secret(SYNC_SECRET) {
+        Ok(Some(p)) if store.unlock_sync_folder(dir, &p).is_ok() => Ok(()),
+        _ => Err(pp_storage::StorageError::SyncLocked.into()),
+    }
+}
+
+/// Gleicht ab: Vorher wird der aktuelle Stand gesichert, wenn heute noch keine Sicherung besteht. Gemeinsam für den Knopf und den
+/// Abgleich im Hintergrund.
+pub(crate) fn run_sync(state: &AppState) -> CmdResult<SyncReport> {
     let dir = backup_dir(&state.database_path);
-    let mut store = lock(&state)?;
+    let mut store = lock(state)?;
     let target = folder(&store)?;
+    ensure_unlocked(&mut store, &target)?;
     // Einträge der Sammlung haben keinen Papierkorb: würde der Abgleich welche löschen, wird vorher neu gesichert.
     if store.sync_would_delete_entries(&target)? {
         write_backup(&store, &dir, true)?;
     } else if list_backups(&dir).is_empty() {
         write_backup(&store, &dir, false)?;
     }
-    Ok(store.sync_with(&target)?)
+    let report = store.sync_with(&target)?;
+    state.sync_auto.ran();
+    Ok(report)
+}
+
+/// Mit dem Sync-Ordner abgleichen.
+#[tauri::command]
+pub fn sync_run(state: tauri::State<'_, AppState>) -> CmdResult<SyncReport> {
+    run_sync(&state)
+}
+
+/// Verschlüsselt den Sync-Ordner mit der Passphrase und merkt sie im Anmeldeinformationstresor. Liefert die Zahl der umgestellten Dateien.
+#[tauri::command]
+pub fn sync_encryption_enable(state: tauri::State<'_, AppState>, passphrase: String) -> CmdResult<u32> {
+    let mut store = lock(&state)?;
+    let target = folder(&store)?;
+    let n = store.enable_sync_encryption(&target, &passphrase)?;
+    pp_keystore::set_secret(SYNC_SECRET, &passphrase)?;
+    Ok(n)
+}
+
+/// Gibt auf diesem Gerät die Passphrase eines schon verschlüsselten Ordners ein und merkt sie im Tresor.
+#[tauri::command]
+pub fn sync_encryption_unlock(state: tauri::State<'_, AppState>, passphrase: String) -> CmdResult<()> {
+    let mut store = lock(&state)?;
+    let target = folder(&store)?;
+    store.unlock_sync_folder(&target, &passphrase)?;
+    pp_keystore::set_secret(SYNC_SECRET, &passphrase)?;
+    Ok(())
+}
+
+/// Stellt den Sync-Ordner wieder auf Klartext um und löscht die gemerkte Passphrase. Liefert die Zahl der umgestellten Dateien.
+#[tauri::command]
+pub fn sync_encryption_disable(state: tauri::State<'_, AppState>) -> CmdResult<u32> {
+    let mut store = lock(&state)?;
+    let target = folder(&store)?;
+    ensure_unlocked(&mut store, &target)?;
+    let n = store.disable_sync_encryption(&target)?;
+    let _ = pp_keystore::delete_secret(SYNC_SECRET);
+    Ok(n)
+}
+
+/// Vergisst die gemerkte Passphrase auf diesem Gerät (der Ordner bleibt verschlüsselt).
+#[tauri::command]
+pub fn sync_passphrase_forget(state: tauri::State<'_, AppState>) -> CmdResult<()> {
+    let mut store = lock(&state)?;
+    store.lock_sync_folder();
+    pp_keystore::delete_secret(SYNC_SECRET)?;
+    Ok(())
+}
+
+/// Abgleich im Hintergrund ein- oder ausschalten.
+#[tauri::command]
+pub fn sync_set_auto(state: tauri::State<'_, AppState>, on: bool) -> CmdResult<bool> {
+    let mut store = lock(&state)?;
+    store.set_sync_auto(on)?;
+    Ok(store.sync_auto()?)
+}
+
+/// Meldet, dass ein Projekt gespeichert wurde: Der Abgleich im Hintergrund folgt nach kurzer Ruhe.
+#[tauri::command]
+pub fn sync_nudge(state: tauri::State<'_, AppState>) {
+    state.sync_auto.nudge();
 }
 
 #[tauri::command]
 pub fn sync_resolve(state: tauri::State<'_, AppState>, id: String, choice: Choice) -> CmdResult<ResolveReport> {
     let mut store = lock(&state)?;
     let target = folder(&store)?;
+    ensure_unlocked(&mut store, &target)?;
     Ok(store.resolve_conflict(&target, &id, choice)?)
 }
 

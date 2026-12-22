@@ -22,6 +22,7 @@ mod plugins;
 mod sky;
 mod skyobjects;
 mod skyquality;
+mod sync_auto;
 mod terrain_3d;
 mod weather;
 
@@ -87,6 +88,7 @@ pub(crate) struct AppState {
     sky: sky::SkyCache,
     obstacles: obstacles::ObstacleCache,
     planets: planets::PlanetSearchControl,
+    sync_auto: sync_auto::SyncAuto,
 }
 
 fn lock(state: &AppState) -> CmdResult<std::sync::MutexGuard<'_, ProjectStore>> {
@@ -1090,7 +1092,10 @@ fn main() {
                 sky: sky::SkyCache::default(),
                 obstacles: obstacles::ObstacleCache::default(),
                 planets: planets::PlanetSearchControl::default(),
+                sync_auto: sync_auto::SyncAuto::default(),
             });
+            // PRJ-003: Abgleich im Hintergrund (nur, wenn der Haken gesetzt ist).
+            sync_auto::spawn(app.handle().clone());
             // Bereits importierte Kacheln im Hintergrund laden (Start nicht blockieren).
             let handle = app.handle().clone();
             std::thread::spawn(move || dem_store::load_existing(&handle));
@@ -1225,6 +1230,12 @@ fn main() {
             backup::trash_delete,
             backup::sync_set_folder,
             backup::sync_run,
+            backup::sync_encryption_enable,
+            backup::sync_encryption_unlock,
+            backup::sync_encryption_disable,
+            backup::sync_passphrase_forget,
+            backup::sync_set_auto,
+            backup::sync_nudge,
             backup::sync_resolve,
             planets::planet_events_search,
             planets::planet_events_cancel,

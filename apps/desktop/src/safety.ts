@@ -1,5 +1,5 @@
 /** Sicherung und Sync (PRJ-003, P4 Etappe 8): Texte der Oberfläche; gerechnet wird im Kern. */
-import type { ConflictChoice, ConflictInfo, ConflictKind, RestoreReport, SyncReport } from "./api.ts";
+import type { AutoSyncOutcome, ConflictChoice, ConflictInfo, ConflictKind, RestoreReport, SyncReport } from "./api.ts";
 
 /** Datum und Uhrzeit (UTC) lesbar, «2026-12-18T10:05:00Z» → «18.12.2026 10:05 UTC». */
 export function stamp(iso: string | null | undefined): string {
@@ -75,6 +75,22 @@ export function syncSummary(r: SyncReport): string {
   add(r.unchanged, "unverändert");
   add(r.conflicts.length, r.conflicts.length === 1 ? "Konflikt (nichts überschrieben)" : "Konflikte (nichts überschrieben)");
   return parts.length === 0 ? "Nichts abzugleichen." : `Abgleich: ${parts.join(", ")}.`;
+}
+
+/** Zeile zum letzten Lauf im Hintergrund. */
+export function autoSummary(o: AutoSyncOutcome): string {
+  const at = stamp(o.at);
+  if (o.report) return `Zuletzt im Hintergrund abgeglichen (${at}): ${syncSummary(o.report)}`;
+  return o.errorCode === "E_SYNC_LOCKED"
+    ? `Hintergrund-Abgleich (${at}) wartet: Die Passphrase des verschlüsselten Ordners fehlt auf diesem Gerät.`
+    : `Hintergrund-Abgleich (${at}) fehlgeschlagen: ${o.error ?? "unbekannter Fehler"}`;
+}
+
+/** Ob die Passphrase für einen neuen verschlüsselten Ordner brauchbar ist (mindestens 12 Zeichen, zweimal gleich). */
+export function passphraseProblem(first: string, second: string): string | null {
+  if ([...first].length < 12) return "Die Passphrase braucht mindestens 12 Zeichen (ein ganzer Satz ist am besten).";
+  if (first !== second) return "Die beiden Eingaben stimmen nicht überein.";
+  return null;
 }
 
 /** Zusammenfassung einer Wiederherstellung aus einer Sicherung. */

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ConflictInfo, SyncReport } from "./api.ts";
-import { conflictChoices, conflictSides, restoreSummary, stamp, syncSummary } from "./safety.ts";
+import { autoSummary, conflictChoices, conflictSides, passphraseProblem, restoreSummary, stamp, syncSummary } from "./safety.ts";
 
 const report = (p: Partial<SyncReport>): SyncReport => ({
   pushed: [],
@@ -59,5 +59,25 @@ describe("Sicherung und Sync (PRJ-003)", () => {
     expect(restoreSummary({ projects: 2, replaced: 1, movedToTrash: 1, libraryAdded: 0 })).toBe(
       "Wiederhergestellt: 2 Projekte übernommen, 1 geänderte Fassungen als Version erhalten, 1 neuere Projekte in den Papierkorb gelegt.",
     );
+  });
+});
+
+describe("Verschlüsselter Sync und Abgleich im Hintergrund (ADR-0057)", () => {
+  it("prüft die Passphrase wie der Kern: mindestens 12 Zeichen, zweimal gleich", () => {
+    expect(passphraseProblem("kurz", "kurz")).toContain("12 Zeichen");
+    expect(passphraseProblem("elf Zeichen", "elf Zeichen")).toContain("12 Zeichen");
+    expect(passphraseProblem("ein langer Satz!", "ein langer Satz?")).toContain("stimmen nicht überein");
+    expect(passphraseProblem("ein langer Satz!", "ein langer Satz!")).toBeNull();
+    // Gezählt werden Zeichen, nicht Bytes: zwölf Umlaute genügen.
+    expect(passphraseProblem("äöüäöüäöüäöü", "äöüäöüäöüäöü")).toBeNull();
+  });
+
+  it("fasst den letzten Lauf im Hintergrund zusammen", () => {
+    const ok = autoSummary({ at: "2026-12-22T12:15:00Z", report: report({ pulled: [{ id: "a", title: "A" }] }), errorCode: null, error: null, localChanged: true });
+    expect(ok).toBe("Zuletzt im Hintergrund abgeglichen (22.12.2026 12:15 UTC): Abgleich: 1 aus dem Ordner übernommen.");
+    const locked = autoSummary({ at: "2026-12-22T12:15:00Z", report: null, errorCode: "E_SYNC_LOCKED", error: "x", localChanged: false });
+    expect(locked).toContain("Passphrase");
+    const failed = autoSummary({ at: "2026-12-22T12:15:00Z", report: null, errorCode: "E_SAFETY", error: "Ordner nicht erreichbar", localChanged: false });
+    expect(failed).toContain("fehlgeschlagen: Ordner nicht erreichbar");
   });
 });

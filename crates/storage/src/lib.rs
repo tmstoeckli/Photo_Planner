@@ -184,6 +184,9 @@ pub enum StorageError {
     /// Gemerkter Ort, Verlauf oder gezeichnete Form (GEO-002).
     #[error("{0}")]
     Place(String),
+    /// Der Sync-Ordner ist verschlüsselt, und die Passphrase wurde noch nicht eingegeben.
+    #[error("Der Sync-Ordner ist verschlüsselt; die Passphrase wird gebraucht")]
+    SyncLocked,
 }
 
 impl StorageError {
@@ -197,6 +200,7 @@ impl StorageError {
             StorageError::SearchJob(_) => "E_SEARCH_JOB",
             StorageError::Safety(_) => "E_SAFETY",
             StorageError::Place(_) => "E_PLACE",
+            StorageError::SyncLocked => "E_SYNC_LOCKED",
         }
     }
 }
@@ -304,6 +308,8 @@ pub fn inspect_project(json: &str) -> StorageResult<ProjectSummary> {
 /// Projektspeicher in einer SQLite-Datei.
 pub struct ProjectStore {
     conn: Connection,
+    /// Schlüssel des verschlüsselten Sync-Ordners, solange er entsperrt ist (nur im Arbeitsspeicher).
+    sync_cipher: Option<std::sync::Arc<sync::SyncCipher>>,
 }
 
 impl ProjectStore {
@@ -334,7 +340,10 @@ impl ProjectStore {
             tx.pragma_update(None, "user_version", i as u32 + 1)?;
             tx.commit()?;
         }
-        Ok(ProjectStore { conn })
+        Ok(ProjectStore {
+            conn,
+            sync_cipher: None,
+        })
     }
 
     /// Version der geöffneten Datenbank.

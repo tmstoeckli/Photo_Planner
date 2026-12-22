@@ -60,3 +60,14 @@ opt-level = 3
 opt-level = 3
 [profile.dev.package.pp-weather]
 opt-level = 3
+# Verschlüsselter Sync-Ordner (ADR-0057): Argon2id mit 64 MiB braucht unoptimiert mehrere Sekunden statt rund 0,2 s.
+[profile.dev.package.argon2]
+opt-level = 3
+[profile.dev.package.blake2]
+opt-level = 3
+[profile.dev.package.chacha20]
+opt-level = 3
+[profile.dev.package.poly1305]
+opt-level = 3
+[profile.dev.package.chacha20poly1305]
+opt-level = 3

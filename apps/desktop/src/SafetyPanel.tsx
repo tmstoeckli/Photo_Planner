@@ -4,7 +4,7 @@
  * als Version erhalten.
  */
 import { open } from "@tauri-apps/plugin-dialog";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   backupNow,
   backupRestore,
@@ -13,8 +13,13 @@ import {
   projectVersions,
   safetySetSettings,
   safetyStatus,
+  syncEncryptionDisable,
+  syncEncryptionEnable,
+  syncEncryptionUnlock,
+  syncPassphraseForget,
   syncResolve,
   syncRun,
+  syncSetAuto,
   syncSetFolder,
   trashDelete,
   trashRestore,
@@ -26,7 +31,7 @@ import {
 } from "./api.ts";
 import { FoldToggle, useFold, useLayout } from "./layout.tsx";
 import { formatBytes } from "./offline.ts";
-import { conflictChoices, CONFLICT_TEXT, conflictSides, restoreSummary, stamp, syncSummary } from "./safety.ts";
+import { autoSummary, conflictChoices, CONFLICT_TEXT, conflictSides, passphraseProblem, restoreSummary, stamp, syncSummary } from "./safety.ts";
 
 interface Props {
   projects: ProjectSummary[];
@@ -47,6 +52,11 @@ export function SafetyPanel({ projects, onProjectsChanged, onLibraryChanged }: P
   const [versionsFor, setVersionsFor] = useState("");
   const [versions, setVersions] = useState<VersionInfo[]>([]);
   const [draft, setDraft] = useState<SafetySettings | null>(null);
+  const [pass, setPass] = useState("");
+  const [pass2, setPass2] = useState("");
+  const [encForm, setEncForm] = useState(false);
+  /** Zuletzt gesehener Zähler der Läufe im Hintergrund (nur bei Änderung die Listen neu laden). */
+  const seenAuto = useRef<number | null>(null);
 
   const refresh = useCallback(async () => {
     try {
@@ -60,6 +70,20 @@ export function SafetyPanel({ projects, onProjectsChanged, onLibraryChanged }: P
   useEffect(() => {
     void refresh();
   }, [refresh]);
+  // Läufe im Hintergrund: Stand regelmässig holen; haben sie lokale Daten verändert, die Listen neu laden.
+  useEffect(() => {
+    const t = window.setInterval(() => void refresh(), 30_000);
+    return () => window.clearInterval(t);
+  }, [refresh]);
+  useEffect(() => {
+    const a = status?.auto;
+    if (!a) return;
+    if (seenAuto.current !== null && a.counter !== seenAuto.current && a.last?.localChanged) {
+      onProjectsChanged();
+      onLibraryChanged();
+    }
+    seenAuto.current = a.counter;
+  }, [status?.auto, onProjectsChanged, onLibraryChanged]);
   useEffect(() => {
     if (!versionsFor) {
       setVersions([]);
@@ -91,6 +115,37 @@ export function SafetyPanel({ projects, onProjectsChanged, onLibraryChanged }: P
         await syncSetFolder(path);
         return `Sync-Ordner: ${path}`;
       });
+  };
+
+  const enableEncryption = () =>
+    run(async () => {
+      const n = await syncEncryptionEnable(pass);
+      setPass("");
+      setPass2("");
+      setEncForm(false);
+      return `Sync-Ordner verschlüsselt (${n} Datei(en) umgestellt). Die Passphrase ist in der Anmeldeinformationsverwaltung von Windows gemerkt.`;
+    });
+
+  const unlockFolder = () =>
+    run(async () => {
+      await syncEncryptionUnlock(pass);
+      setPass("");
+      return "Passphrase stimmt; der Ordner ist auf diesem Gerät entsperrt.";
+    });
+
+  const disableEncryption = async () => {
+    const ok = await confirm({
+      title: "Verschlüsselung ausschalten?",
+      ok: "Ausschalten",
+      danger: true,
+      body: (
+        <p>
+          Alle Dateien im Sync-Ordner werden wieder unverschlüsselt abgelegt, auch für Cloud-Clients und andere, die den Ordner sehen. Die gemerkte
+          Passphrase wird gelöscht. Andere Geräte mit dem alten Stand melden den Ordner dann als geändert.
+        </p>
+      ),
+    });
+    if (ok) await run(async () => `Verschlüsselung ausgeschaltet (${await syncEncryptionDisable()} Datei(en) umgestellt).`);
   };
 
   const sync = () =>
@@ -165,8 +220,101 @@ export function SafetyPanel({ projects, onProjectsChanged, onLibraryChanged }: P
           <p className="muted">
             Jedes Projekt liegt als eigene Datei im Ordner, gelöschte als Löschmarke. Abgeglichen werden auch Ausrüstung, Checklistenvorlagen,
             Korrekturprofile, gemerkte Orte sowie Linien und Flächen (Unterordner «bibliothek»), nicht der Suchverlauf. Das Programm hat kein Konto und
-            keinen eigenen Cloud-Dienst; die Übertragung besorgt das Laufwerk oder der Cloud-Client. Die Dateien sind unverschlüsselt.
+            keinen eigenen Cloud-Dienst; die Übertragung besorgt das Laufwerk oder der Cloud-Client.{" "}
+            {status.syncEncryption?.encrypted
+              ? "Die Dateien sind verschlüsselt; Dateinamen, Anzahl und Zeitpunkte der Änderungen bleiben sichtbar."
+              : "Die Dateien sind unverschlüsselt."}
           </p>
+          {status.syncFolder && (
+            <>
+              <p>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={status.syncAuto}
+                    disabled={busy}
+                    onChange={(e) => void run(async () => ((await syncSetAuto(e.target.checked)) ? "Abgleich im Hintergrund eingeschaltet." : "Abgleich im Hintergrund ausgeschaltet."))}
+                  />{" "}
+                  Im Hintergrund abgleichen
+                </label>{" "}
+                <span className="muted">
+                  Beim Start, 30 s nach dem Speichern eines Projekts und alle 15 min, solange das Programm läuft. Konflikte entscheidet der Abgleich nie von
+                  selbst.
+                </span>
+              </p>
+              {status.syncAuto && status.auto.last && (
+                <p className={status.auto.last.error ? "warn-text" : "muted"}>{autoSummary(status.auto.last)}</p>
+              )}
+              {status.syncEncryption && !status.syncEncryption.encrypted && (
+                <>
+                  <p>
+                    {!encForm ? (
+                      <button type="button" disabled={busy} onClick={() => setEncForm(true)}>
+                        Ordner verschlüsseln …
+                      </button>
+                    ) : (
+                      <span>
+                        <label>
+                          Passphrase{" "}
+                          <input type="password" autoComplete="new-password" value={pass} onChange={(e) => setPass(e.target.value)} />
+                        </label>{" "}
+                        <label>
+                          Wiederholen{" "}
+                          <input type="password" autoComplete="new-password" value={pass2} onChange={(e) => setPass2(e.target.value)} />
+                        </label>{" "}
+                        <button type="button" disabled={busy || passphraseProblem(pass, pass2) !== null} onClick={() => void enableEncryption()}>
+                          Verschlüsseln
+                        </button>{" "}
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => {
+                            setEncForm(false);
+                            setPass("");
+                            setPass2("");
+                          }}
+                        >
+                          Abbrechen
+                        </button>
+                      </span>
+                    )}
+                  </p>
+                  {encForm && (
+                    <p className={passphraseProblem(pass, pass2) && pass ? "warn-text" : "muted"}>
+                      {(pass && passphraseProblem(pass, pass2)) ||
+                        "Es gibt kein Konto und keine Wiederherstellung: Wer die Passphrase vergisst, kann den Ordner nicht mehr lesen (die Projekte hier bleiben erhalten). Auf jedem weiteren Gerät geben Sie sie einmal ein."}
+                    </p>
+                  )}
+                </>
+              )}
+              {status.syncEncryption?.encrypted && !status.syncEncryption.unlocked && (
+                <p>
+                  <span className="warn-text">Der Ordner ist verschlüsselt.</span>{" "}
+                  <label>
+                    Passphrase{" "}
+                    <input type="password" autoComplete="current-password" value={pass} onChange={(e) => setPass(e.target.value)} />
+                  </label>{" "}
+                  <button type="button" disabled={busy || pass.length === 0} onClick={() => void unlockFolder()}>
+                    Entsperren
+                  </button>
+                </p>
+              )}
+              {status.syncEncryption?.encrypted && status.syncEncryption.unlocked && (
+                <p>
+                  <span className="ok">Verschlüsselt und entsperrt</span>{" "}
+                  <span className="muted">(XChaCha20-Poly1305, Schlüssel aus der Passphrase mit Argon2id).</span>{" "}
+                  {status.syncPassphraseStored && (
+                    <button type="button" disabled={busy} onClick={() => void run(async () => (await syncPassphraseForget(), "Passphrase auf diesem Gerät vergessen."))}>
+                      Passphrase hier vergessen
+                    </button>
+                  )}{" "}
+                  <button type="button" disabled={busy} onClick={() => void disableEncryption()}>
+                    Verschlüsselung ausschalten
+                  </button>
+                </p>
+              )}
+            </>
+          )}
           {report && report.problems.length > 0 && (
             <ul className="warn">
               {report.problems.map((p) => (

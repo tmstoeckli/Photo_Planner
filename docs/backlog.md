@@ -45,7 +45,7 @@ Stand: 2026-12-21, nach Abschluss P7. Alle Phasen P1 bis P7 sind abgenommen; in 
 | swissALTI3D: 8 von 475 Kacheln unlesbar (LZW-Randblock) | GEO-005 (P9 H3) | Dateien sind in Ordnung (Prüfsumme stimmt); Behebung braucht neuere `tiff`-Version oder `weezl` als direkte Abhängigkeit (Freigabe). Dort gilt Copernicus |
 | Gezeichnete Formen einem Projekt zuordnen | GEO-002 (P7 C2) | Zeichnen, Verschieben, Export und Import (GPX/KML) sind umgesetzt; die Formen liegen in der Bibliothek und gelten für alle Projekte (Projektdatei und Vertrag ändern sich dafür) |
 | Echte Nebelumrisse | AST-006 (P3) | heute Ellipse |
-| Sync verschlüsselt und im Hintergrund; Versionen für Einträge der Sammlung | PRJ-003 (P7 C4) | Projekte und eigene Sammlung werden auf Knopfdruck abgeglichen, unverschlüsselt |
+| Versionen für Einträge der Sammlung; Schlüsselwechsel des verschlüsselten Sync-Ordners | PRJ-003 (P7 C4, P9) | Sync verschlüsselt und im Hintergrund sind umgesetzt (ADR-0057); neue Passphrase heisst heute: ausschalten und neu einschalten |
 | Satellitenblitze/-züge, Kometen mit Störungsrechnung und Schweiflänge, Mondrand nicht kugelförmig | AST-007 (P4) | Genauigkeit der Quellen |
 | PDF/A mit eingebetteten Schriften; KML-Höhen beim Import | PRJ-002 (P4) | |
 | Wetter: Klimatologie, Export, Wetterbild im Sucher, Geländehöhe statt Modellgelände | MET-001/004 (P4) | Entscheid 2026-12-18: nur Hinweis |

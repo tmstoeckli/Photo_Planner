@@ -6,7 +6,10 @@
 //! Schlüssel `<art>:<id>`. Alles aus dem Ordner wird vor dem Speichern wie eine Eingabe geprüft. Einträge haben weder
 //! Versionen noch Papierkorb: die Anwendung sichert deshalb vor einem Abgleich, der hier etwas löschen würde.
 
-use super::{doc_hash, safety, write_atomic, Choice, ConflictInfo, ConflictKind, ResolveReport, SyncItem, SyncReport};
+use super::{
+    doc_hash, read_text, safety, write_atomic, Choice, ConflictInfo, ConflictKind, ResolveReport, SyncCipher, SyncItem,
+    SyncReport,
+};
 use crate::places::SavedPlace;
 use crate::shapes::Shape;
 use crate::{normalize_id, ProjectStore, StorageResult};
@@ -113,10 +116,10 @@ enum Remote {
     Unreadable,
 }
 
-fn read_remote(kind: Kind, root: &Path, id: &str, problems: &mut Vec<String>) -> Remote {
+fn read_remote(kind: Kind, root: &Path, id: &str, cipher: Option<&SyncCipher>, problems: &mut Vec<String>) -> Remote {
     let file = kind.file(root, id);
     if file.is_file() {
-        let doc = std::fs::read_to_string(&file).ok().filter(|d| {
+        let doc = read_text(&file, cipher).ok().filter(|d| {
             serde_json::from_str::<Value>(d).is_ok_and(|v| v.get("id").and_then(Value::as_str) == Some(id))
         });
         return match doc {
@@ -136,9 +139,9 @@ fn read_remote(kind: Kind, root: &Path, id: &str, problems: &mut Vec<String>) ->
     Remote::None
 }
 
-fn write_tombstone(kind: Kind, root: &Path, id: &str) -> StorageResult<()> {
+fn write_tombstone(kind: Kind, root: &Path, id: &str, cipher: Option<&SyncCipher>) -> StorageResult<()> {
     let stone = serde_json::json!({ "id": id });
-    write_atomic(&kind.tombstone(root, id), &stone.to_string())
+    write_atomic(&kind.tombstone(root, id), &stone.to_string(), cipher)
 }
 
 fn remove_file(path: &Path) -> StorageResult<()> {
@@ -217,13 +220,20 @@ impl ProjectStore {
 
     /// Übernimmt die Fassung aus dem Ordner. Weicht der gespeicherte Text davon ab (z. B. Leerzeichen im Namen),
     /// wird er zurückgeschrieben, damit beide Seiten gleich sind.
-    fn pull_library(&mut self, kind: Kind, root: &Path, id: &str, doc: &str) -> StorageResult<()> {
+    fn pull_library(
+        &mut self,
+        kind: Kind,
+        root: &Path,
+        id: &str,
+        doc: &str,
+        cipher: Option<&SyncCipher>,
+    ) -> StorageResult<()> {
         self.apply_library(kind, doc)?;
         let stored = self
             .library_doc(kind, id)?
             .ok_or_else(|| safety("Eintrag wurde nicht gespeichert"))?;
         if stored != doc {
-            write_atomic(&kind.file(root, id), &stored)?;
+            write_atomic(&kind.file(root, id), &stored, cipher)?;
         }
         self.set_base(&format!("{}:{id}", kind.prefix()), Some(&doc_hash(&stored)))
     }
@@ -251,6 +261,8 @@ impl ProjectStore {
         still_open: &mut BTreeSet<String>,
     ) -> StorageResult<()> {
         let root = dir.join(LIBRARY_DIR);
+        let cipher = self.cipher_for(dir)?;
+        let c = cipher.as_deref();
         // Ohne eigene Einträge und ohne Unterordner gibt es nichts abzugleichen; dann wird auch keiner angelegt.
         let mut empty = !root.exists();
         for kind in KINDS {
@@ -293,7 +305,7 @@ impl ProjectStore {
                 let key = format!("{}:{id}", kind.prefix());
                 let l = local.get(&id);
                 let b = base.get(&key).map(String::as_str);
-                let r = read_remote(kind, &root, &id, &mut report.problems);
+                let r = read_remote(kind, &root, &id, c, &mut report.problems);
                 let item = |doc: &str| SyncItem {
                     id: key.clone(),
                     title: title(kind, doc),
@@ -310,10 +322,10 @@ impl ProjectStore {
                                 self.set_base(&key, Some(&lh))?;
                                 report.unchanged += 1;
                             } else if b == Some(lh.as_str()) {
-                                self.pull_library(kind, &root, &id, rd)?;
+                                self.pull_library(kind, &root, &id, rd, c)?;
                                 report.pulled.push(item(rd));
                             } else if b == Some(rh.as_str()) {
-                                write_atomic(&kind.file(&root, &id), ld)?;
+                                write_atomic(&kind.file(&root, &id), ld, c)?;
                                 self.set_base(&key, Some(&lh))?;
                                 report.pushed.push(item(ld));
                             } else {
@@ -322,7 +334,7 @@ impl ProjectStore {
                             }
                         }
                         (Some(ld), Remote::None) => {
-                            write_atomic(&kind.file(&root, &id), ld)?;
+                            write_atomic(&kind.file(&root, &id), ld, c)?;
                             self.set_base(&key, Some(&doc_hash(ld)))?;
                             report.pushed.push(item(ld));
                         }
@@ -338,7 +350,7 @@ impl ProjectStore {
                         }
                         (None, Remote::File(rd)) => match b {
                             Some(bh) if bh == doc_hash(rd) => {
-                                write_tombstone(kind, &root, &id)?;
+                                write_tombstone(kind, &root, &id, c)?;
                                 remove_file(&kind.file(&root, &id))?;
                                 self.set_base(&key, None)?;
                                 report.tombstoned.push(item(rd));
@@ -348,7 +360,7 @@ impl ProjectStore {
                                 still_open.insert(key.clone());
                             }
                             None => {
-                                self.pull_library(kind, &root, &id, rd)?;
+                                self.pull_library(kind, &root, &id, rd, c)?;
                                 report.pulled.push(item(rd));
                             }
                         },
@@ -401,6 +413,8 @@ impl ProjectStore {
     pub(super) fn resolve_library(&mut self, dir: &Path, key: &str, choice: Choice) -> StorageResult<ResolveReport> {
         let (entry, id) = parse_key(key).ok_or_else(|| safety("Unbekannter Eintrag"))?;
         let root = dir.join(LIBRARY_DIR);
+        let cipher = self.cipher_for(dir)?;
+        let c = cipher.as_deref();
         let row: Option<(String, Option<String>)> = self
             .conn
             .query_row(
@@ -418,12 +432,12 @@ impl ProjectStore {
         match (kind, choice) {
             (ConflictKind::BothChanged | ConflictKind::DeletedRemoteChangedLocal, Choice::Local) => {
                 let ld = mine()?;
-                write_atomic(&entry.file(&root, &id), &ld)?;
+                write_atomic(&entry.file(&root, &id), &ld, c)?;
                 remove_file(&entry.tombstone(&root, &id))?;
                 self.set_base(key, Some(&doc_hash(&ld)))?;
             }
             (ConflictKind::BothChanged | ConflictKind::DeletedLocalChangedRemote, Choice::Remote) => {
-                self.pull_library(entry, &root, &id, &theirs()?)?;
+                self.pull_library(entry, &root, &id, &theirs()?, c)?;
             }
             (ConflictKind::BothChanged, Choice::Both) => {
                 let (ld, rd) = (mine()?, theirs()?);
@@ -436,7 +450,7 @@ impl ProjectStore {
                 value["id"] = Value::String(copy.clone());
                 value[field] = Value::String(name);
                 self.apply_library(entry, &value.to_string())?;
-                write_atomic(&entry.file(&root, &id), &ld)?;
+                write_atomic(&entry.file(&root, &id), &ld, c)?;
                 self.set_base(key, Some(&doc_hash(&ld)))?;
                 report.copy_id = Some(copy);
             }
@@ -445,7 +459,7 @@ impl ProjectStore {
                 self.set_base(key, None)?;
             }
             (ConflictKind::DeletedLocalChangedRemote, Choice::Local) => {
-                write_tombstone(entry, &root, &id)?;
+                write_tombstone(entry, &root, &id, c)?;
                 remove_file(&entry.file(&root, &id))?;
                 self.set_base(key, None)?;
             }

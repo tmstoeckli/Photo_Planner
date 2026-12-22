@@ -25,6 +25,7 @@ import {
   loadProject,
   localToUtc,
   saveProject,
+  syncNudge,
   scene as computeScene,
   terrainHeight,
   compare,
@@ -1092,6 +1093,7 @@ export function App() {
     try {
       const doc = toProjectJson({ ...plan, demVersion });
       await saveProject(doc);
+      void syncNudge().catch(() => undefined);
       // Gespeicherter Stand wird Basis für Felder ausserhalb der Oberfläche (verlustfrei).
       const saved = fromProjectJson(doc);
       setPlan((cur) => ({ ...cur, base: saved.base }));
@@ -2755,6 +2757,7 @@ export function App() {
                   }
                   onImportProject={async (proj) => {
                     await saveProject(JSON.stringify(proj, null, 2));
+                    void syncNudge().catch(() => undefined);
                     setProjects(await listProjects());
                     await openProject(proj.id);
                   }}

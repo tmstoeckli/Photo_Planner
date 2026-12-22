@@ -2319,7 +2319,32 @@ export interface SafetyStatus {
   backups: BackupFile[];
   trash: TrashItem[];
   syncFolder: string | null;
+  /** Verschlüsselung des Sync-Ordners (null ohne Ordner oder wenn er nicht erreichbar ist). */
+  syncEncryption: FolderEncryption | null;
+  /** Die Passphrase liegt im Anmeldeinformationstresor dieses Geräts. */
+  syncPassphraseStored: boolean;
+  /** Abgleich im Hintergrund eingeschaltet. */
+  syncAuto: boolean;
+  /** Letzter Lauf im Hintergrund. */
+  auto: AutoSyncStatus;
   conflicts: ConflictInfo[];
+}
+export interface FolderEncryption {
+  encrypted: boolean;
+  unlocked: boolean;
+}
+export interface AutoSyncOutcome {
+  at: string;
+  report: SyncReport | null;
+  /** `E_SYNC_LOCKED`: die Passphrase fehlt oder passt nicht. */
+  errorCode: string | null;
+  error: string | null;
+  /** Der Lauf hat lokale Projekte oder Einträge verändert. */
+  localChanged: boolean;
+}
+export interface AutoSyncStatus {
+  counter: number;
+  last: AutoSyncOutcome | null;
 }
 export interface SyncItem {
   id: string;
@@ -2362,5 +2387,13 @@ export const trashRestore = (id: string) => invoke<ProjectSummary>("trash_restor
 export const trashDelete = (id: string) => invoke<boolean>("trash_delete", { id });
 export const syncSetFolder = (path: string | null) => invoke<string | null>("sync_set_folder", { path });
 export const syncRun = () => invoke<SyncReport>("sync_run");
+/** Verschlüsselt den Sync-Ordner (ADR-0057); liefert die Zahl der umgestellten Dateien. */
+export const syncEncryptionEnable = (passphrase: string) => invoke<number>("sync_encryption_enable", { passphrase });
+export const syncEncryptionUnlock = (passphrase: string) => invoke<void>("sync_encryption_unlock", { passphrase });
+export const syncEncryptionDisable = () => invoke<number>("sync_encryption_disable");
+export const syncPassphraseForget = () => invoke<void>("sync_passphrase_forget");
+export const syncSetAuto = (on: boolean) => invoke<boolean>("sync_set_auto", { on });
+/** Meldet, dass ein Projekt gespeichert wurde (der Abgleich im Hintergrund folgt nach kurzer Ruhe). */
+export const syncNudge = () => invoke<void>("sync_nudge");
 export const syncResolve = (id: string, choice: ConflictChoice) =>
   invoke<{ copyId: string | null }>("sync_resolve", { id, choice });
