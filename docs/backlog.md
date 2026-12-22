@@ -25,7 +25,7 @@ Stand: 2026-12-21, nach Abschluss P7. Alle Phasen P1 bis P7 sind abgenommen; in 
 
 | Punkt | Herkunft | Hinweis |
 |---|---|---|
-| swisstopo-Höhenmodell (swissALTI3D) und Landeskarte, automatische Regionalwahl | GEO-005 (P1) | Lizenz geklärt, Download nicht freigegeben; braucht LV95-Raster und Höhenbezug LN02. Das Luftbild ist seit P7 D2 online vorhanden |
+| swisstopo-Landeskarte, Höhenbezug LN02 genau (CHGeo2004), automatische Regionalwahl | GEO-005 (P1) | swissALTI3D 2 m ist seit P9 H1–H3 da (ADR-0056 Entwurf); offen: Lizenz von swissALTI3D ausdrücklich bestätigen, Umrechnung LN02/LHN95 (Geoid-Datei nicht gefunden), Landeskarte. Das Luftbild ist seit P7 D2 online vorhanden |
 | swisstopo-Gebäude und Oberflächenmodell | TER-004 (P3) | OSM-Gebäudehöhen meist geschätzt (10 m); eigene Download-Freigabe |
 | Umrechnung LN02/LHN95 (CHGeo2004) | ADR-0004 | EGM2008 ist mit P7 D1 umgesetzt; Schweizer Höhenbezüge bleiben unumgerechnet |
 | Gaia-Auszug (Sterne schwächer als Hipparcos) | AST-005 (P3) | Zurückgestellt 2026-12-21 (P7 D5); Lizenz CC BY-NC 3.0 IGO |

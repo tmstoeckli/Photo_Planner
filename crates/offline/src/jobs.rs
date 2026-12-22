@@ -91,6 +91,9 @@ pub struct DownloadRequest {
     /// Vegetationshöhe (ETH Global Canopy Height) für das Gebiet laden (seit P3 Etappe 5; Gebiet ≤ 0,5°).
     #[serde(default)]
     pub canopy: bool,
+    /// swissALTI3D (swisstopo, 2 m) für das Gebiet laden (seit P9 H3, ADR-0056; nur Schweiz).
+    #[serde(default)]
+    pub swiss_dem: bool,
 }
 
 /// Art eines Plan-Eintrags.
@@ -107,6 +110,8 @@ pub enum ItemKind {
     Stars,
     /// Vegetationshöhe (ETH, Gebietsauszug).
     Canopy,
+    /// swissALTI3D-Kacheln (ein Eintrag für das ganze Gebiet).
+    SwissDem,
 }
 
 /// Was mit einem Eintrag geschieht.
@@ -174,6 +179,9 @@ pub struct DownloadPlan {
     /// Kacheln der Vegetationshöhe: (Dateiname, Adresse, Grösse, Änderungsdatum) (intern).
     #[serde(skip)]
     pub canopy_tiles: Vec<(String, String, u64, Option<String>)>,
+    /// Kacheln von swissALTI3D mit Adresse und Prüfsumme laut Katalog (intern).
+    #[serde(skip)]
+    pub swiss_tiles: Vec<crate::swissalti::SwissTile>,
 }
 
 /// Ergebnis eines Laufs.
@@ -241,7 +249,7 @@ pub fn plan_with_imports(
     imported: &[String],
 ) -> OfflineResult<DownloadPlan> {
     request.bbox.validate(MAX_EXTENT_DEG)?;
-    if !request.dem && !request.basemap && !request.stars && !request.canopy {
+    if !request.dem && !request.basemap && !request.stars && !request.canopy && !request.swiss_dem {
         return Err(OfflineError::new(
             "E_OUT_OF_RANGE",
             "nichts gewählt (Höhenmodell, Grundkarte, Sternkatalog oder Vegetationshöhe)",
@@ -260,6 +268,77 @@ pub fn plan_with_imports(
     let mut build = None;
     let mut basemap_plan = None;
     let mut canopy_tiles = Vec::new();
+    let mut swiss_tiles = Vec::new();
+    if request.swiss_dem {
+        hosts.push(crate::swissalti::HOST.to_string());
+        let b = &request.bbox;
+        let mut url = Some(crate::swissalti::items_url(
+            b.min_longitude_deg,
+            b.min_latitude_deg,
+            b.max_longitude_deg,
+            b.max_latitude_deg,
+        ));
+        let mut all = Vec::new();
+        let mut pages = 0;
+        while let Some(u) = url.take() {
+            pages += 1;
+            if pages > 50 {
+                return Err(OfflineError::new(
+                    "E_STAC",
+                    "Katalog liefert zu viele Seiten – Gebiet verkleinern",
+                ));
+            }
+            let (tiles, next) = crate::swissalti::parse_items(&net.get(&u)?)?;
+            all.extend(tiles);
+            if all.len() > crate::swissalti::MAX_TILES * 2 {
+                return Err(OfflineError::new(
+                    "E_OUT_OF_RANGE",
+                    format!(
+                        "Gebiet zu gross für swissALTI3D (mehr als {} Kacheln)",
+                        crate::swissalti::MAX_TILES
+                    ),
+                ));
+            }
+            url = next.filter(|n| n.starts_with(&format!("https://{}/", crate::swissalti::HOST)));
+        }
+        swiss_tiles = crate::swissalti::newest_per_tile(all);
+        if swiss_tiles.len() > crate::swissalti::MAX_TILES {
+            return Err(OfflineError::new(
+                "E_OUT_OF_RANGE",
+                format!(
+                    "{} Kacheln: Gebiet zu gross für swissALTI3D (höchstens {})",
+                    swiss_tiles.len(),
+                    crate::swissalti::MAX_TILES
+                ),
+            ));
+        }
+        let missing = swiss_tiles
+            .iter()
+            .filter(|t| store.get(&t.package_id()).is_none())
+            .count() as u64;
+        let label = format!(
+            "swissALTI3D 2 m, {} Kacheln ({} schon vorhanden), Grösse geschätzt",
+            swiss_tiles.len(),
+            swiss_tiles.len() as u64 - missing
+        );
+        let first_url = swiss_tiles.first().map(|t| t.url.clone()).unwrap_or_default();
+        let (action, bytes) = if swiss_tiles.is_empty() {
+            (Action::Missing, 0)
+        } else if missing == 0 {
+            (Action::Installed, 0)
+        } else {
+            (Action::New, missing * crate::swissalti::TILE_BYTES_ESTIMATE)
+        };
+        items.push(PlanItem {
+            id: "swissalti3d.gebiet".into(),
+            label,
+            kind: ItemKind::SwissDem,
+            action,
+            download_bytes: bytes,
+            disk_bytes: bytes,
+            url: first_url,
+        });
+    }
     if request.dem {
         hosts.push(host(copernicus::BASE_URL));
         for (lat, lon) in copernicus::tiles_for(&request.bbox) {
@@ -469,6 +548,7 @@ pub fn plan_with_imports(
         basemap_plan,
         dem_info,
         canopy_tiles,
+        swiss_tiles,
     })
 }
 
@@ -530,6 +610,7 @@ pub fn run(store: &PackageStore, net: &dyn Net, plan: &DownloadPlan, progress: P
             ItemKind::Basemap => run_basemap(store, net, plan, item, done, total, progress),
             ItemKind::Stars => run_stars(store, net, plan, item, done, total, progress),
             ItemKind::Canopy => run_canopy(store, net, plan, item, done, total, progress),
+            ItemKind::SwissDem => run_swiss(store, net, plan, item, done, total, progress),
         };
         match r {
             Ok(()) => {
@@ -653,6 +734,78 @@ fn run_dem(
     m.source_url = Some(item.url.clone());
     store.install(&staging, m)?;
     let _ = std::fs::remove_dir_all(&work);
+    Ok(())
+}
+
+/// Lädt die Kacheln des Plans einzeln: Grösse per HEAD, Download fortsetzbar, SHA-256 gegen den Katalog; jede
+/// Kachel wird als eigenes Paket übernommen (ein Abbruch behält die fertigen).
+fn run_swiss(
+    store: &PackageStore,
+    net: &dyn Net,
+    plan: &DownloadPlan,
+    _item: &PlanItem,
+    done: u64,
+    total: u64,
+    progress: Progress,
+) -> OfflineResult<()> {
+    let mut have = done;
+    for tile in &plan.swiss_tiles {
+        let id = tile.package_id();
+        if store.get(&id).is_some() {
+            continue;
+        }
+        let info = net
+            .head(&tile.url)?
+            .ok_or_else(|| OfflineError::new("E_DOWNLOAD", format!("Kachel {} nicht gefunden", tile.name)))?;
+        let work = store.work_dir(&id)?;
+        let staging = work.join("pkg");
+        std::fs::create_dir_all(&staging)?;
+        let name = tile.url.rsplit('/').next().unwrap_or("tile.tif").to_string();
+        let file = staging.join(&name);
+        net.download(
+            &tile.url,
+            &file,
+            &info,
+            have,
+            total.max(have + info.size_bytes),
+            progress,
+        )?;
+        if fetch::sha256_file(&file)? != tile.sha256 {
+            let _ = std::fs::remove_dir_all(&work);
+            return Err(OfflineError::new(
+                "E_CHECKSUM",
+                format!(
+                    "Prüfsumme der Kachel {} stimmt nicht mit dem Katalog überein – Datei verworfen",
+                    tile.name
+                ),
+            ));
+        }
+        for e in std::fs::read_dir(&staging)?.filter_map(Result::ok) {
+            if e.file_name().to_string_lossy() != name {
+                let _ = std::fs::remove_file(e.path());
+            }
+        }
+        let (s, w, n, e) = pp_geo::lv95_bounds(std::io::BufReader::new(std::fs::File::open(&file)?))
+            .map_err(|e| OfflineError::new("E_DOWNLOAD", format!("Kachel {} nicht lesbar: {e}", tile.name)))?;
+        let bbox = BBox {
+            min_latitude_deg: s,
+            min_longitude_deg: w,
+            max_latitude_deg: n,
+            max_longitude_deg: e,
+        };
+        let mut m = base_manifest(&id, format!("swissALTI3D {}", tile.name), bbox, region_text(&bbox));
+        m.crs = "EPSG:2056".into();
+        m.vertical_reference = "LN02".into();
+        m.resolution_m = Some(2.0);
+        m.layers = vec!["swissdem".into()];
+        m.licence_register_id = "swisstopo-geodata".into();
+        m.data_date = format!("{}-01-01T00:00:00Z", tile.year);
+        m.source_url = Some(tile.url.clone());
+        store.install(&staging, m)?;
+        let _ = std::fs::remove_dir_all(&work);
+        have += info.size_bytes;
+        let _ = progress(have, total.max(have), "übernommen");
+    }
     Ok(())
 }
 

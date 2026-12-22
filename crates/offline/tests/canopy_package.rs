@@ -103,6 +103,7 @@ fn request(b: BBox) -> DownloadRequest {
         max_zoom: 12,
         stars: false,
         canopy: true,
+        swiss_dem: false,
     }
 }
 

@@ -38,6 +38,21 @@ Bezug: GEO-005 (P1), Backlog «swisstopo-Höhenmodell», «Umrechnung LN02/LHN95
 - **Ablage:** `dem/swissalti3d/*.tif` im App-Datenordner (LV95-GeoTIFF); die App liest beim Start nur die Köpfe.
 - Grenze: Ein Horizont über 25 km Radius berührt mehr Kacheln als das Budget fasst und kann durch Neuladen langsam werden; mit echten Daten messen.
 
+## Umsetzung H3 (Download, 22.12.2026)
+
+- **Katalog:** Die Kachelliste kommt aus dem STAC-Katalog von `data.geo.admin.ch` (Abfrage mit dem Rechteck des Gebiets, mehrere Seiten). Je Blatt gilt die
+  neueste Ausgabe; Adresse und SHA-256 (Multihash `1220…`) stammen aus dem Katalog; Adressen auf fremden Servern werden verworfen.
+- **Plan und Bestätigung:** «swissALTI3D» ist ein Haken in der Gebietsprognose (nur Schweiz). Die Prognose zeigt Anzahl der Kacheln und eine **geschätzte**
+  Grösse (1,2 MB je Kachel; der Katalog nennt keine Grösse); höchstens 1500 Kacheln. Geladen wird erst nach der Bestätigung.
+- **Download:** Je Kachel Grösse per HEAD, fortsetzbarer Download, SHA-256 gegen den Katalog; bei Abweichung wird die Datei verworfen, fertige Kacheln bleiben.
+  Jede Kachel ist ein eigenes Paket `swissalti3d.<Blatt>` (Ebene `swissdem`, EPSG:2056, LN02, Register `swisstopo-geodata`).
+- **Einbindung:** Nach dem Start, nach einem Download und nach dem Löschen baut die App den Kachelindex aus `dem/swissalti3d/*.tif` und den Paketen neu auf.
+  In der Paketliste stehen die Kacheln als eine Zeile mit «Alle löschen».
+- **Dienst:** `swisstopo-geodata` (Host `data.geo.admin.ch`) als eigener Dienst mit Zählung, abschaltbar unter Einstellungen › Online-Dienste.
+- **Echte Kachel (22.12.2026):** `swissalti3d_2019_2646-1163_2_2056_5728.tif` (1 112 249 Byte): SHA-256 gleich dem Katalog; Kopfangaben gleich der Katalog-Ausdehnung;
+  Lesen und Umrechnen 236 ms. Gegen Copernicus an 704 Punkten: Mittel −1,14 m, Median −0,58 m, 10 %/90 % −3,57/+1,20 m (enthält den Unterschied
+  Oberflächen- gegen Geländemodell, ist also eine obere Grenze für den Fehler der Näherung LN02 ≈ EGM2008).
+
 ## Offene Entscheide für den Auftraggeber
 
 - Lizenz: ist die OGD-Nutzung für swissALTI3D für Sie ausreichend geklärt, oder soll ich bei swisstopo rückfragen (nur privater Gebrauch ist bisher

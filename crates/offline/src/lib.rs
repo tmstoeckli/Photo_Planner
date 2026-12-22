@@ -31,6 +31,7 @@ pub mod providers;
 pub mod relief;
 pub mod stars;
 pub mod store;
+pub mod swissalti;
 pub mod walking;
 pub mod weather;
 

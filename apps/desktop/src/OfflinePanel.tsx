@@ -19,6 +19,7 @@ import {
   offlineCancel,
   offlineCleanup,
   offlineDelete,
+  swissDeleteAll,
   offlineDownload,
   offlinePlan,
   offlineProgress,
@@ -55,7 +56,10 @@ const KIND_TEXT: Record<string, string> = {
   stars: "Sternkatalog",
   lightpollution: "Lichtverschmutzung",
   canopy: "Vegetationshöhe",
+  swissdem: "Höhenmodell swissALTI3D",
 };
+
+const isSwiss = (id: string) => id.startsWith("swissalti3d.");
 
 export function OfflinePanel(p: Props) {
   const { confirm } = useLayout();
@@ -70,6 +74,7 @@ export function OfflinePanel(p: Props) {
   const [maxZoom, setMaxZoom] = useState(14);
   const [stars, setStars] = useState(false);
   const [canopy, setCanopy] = useState(false);
+  const [swissDem, setSwissDem] = useState(false);
   const [starImport, setStarImport] = useState<string | null>(null);
   const [lightImport, setLightImport] = useState<string | null>(null);
   const [plan, setPlan] = useState<DownloadPlan | null>(null);
@@ -126,7 +131,7 @@ export function OfflinePanel(p: Props) {
     setPlan(null);
     setPlanning(true);
     try {
-      setPlan(await offlinePlan({ bbox, regionName: regionName.trim() || "Gebiet", dem, basemap, maxZoom, stars, canopy }));
+      setPlan(await offlinePlan({ bbox, regionName: regionName.trim() || "Gebiet", dem, basemap, maxZoom, stars, canopy, swissDem }));
     } catch (e) {
       setError(errText(e));
     } finally {
@@ -182,6 +187,30 @@ export function OfflinePanel(p: Props) {
     setError(null);
     try {
       const s = await offlineDelete(id);
+      setStatus(s);
+      p.onChanged(s);
+    } catch (e) {
+      setError(errText(e));
+    }
+  };
+
+  const swissPkgs = status?.packages.filter((x) => isSwiss(x.id)) ?? [];
+  const removeSwiss = async () => {
+    const ok = await confirm({
+      title: "swissALTI3D löschen?",
+      ok: "Löschen",
+      danger: true,
+      body: (
+        <p>
+          Alle {swissPkgs.length} Kacheln werden entfernt; Projekte bleiben unverändert. Das Gelände fällt danach auf Copernicus (30 m) zurück,
+          bis du die Kacheln wieder lädst.
+        </p>
+      ),
+    });
+    if (!ok) return;
+    setError(null);
+    try {
+      const s = await swissDeleteAll();
       setStatus(s);
       p.onChanged(s);
     } catch (e) {
@@ -270,7 +299,21 @@ export function OfflinePanel(p: Props) {
             </tr>
           </thead>
           <tbody>
-            {status.packages.map((pkg) => {
+            {swissPkgs.length > 0 && (
+              <tr key="swiss-group">
+                <td>swissALTI3D 2 m, {swissPkgs.length} Kacheln</td>
+                <td>Höhenmodell swissALTI3D</td>
+                <td>{swissPkgs.length === 1 ? (swissPkgs[0]?.region.name ?? "") : "mehrere Kacheln"}</td>
+                <td>{date(swissPkgs.map((x) => x.dataDate).sort().slice(-1)[0] ?? "")}</td>
+                <td>{formatBytes(swissPkgs.reduce((a, x) => a + x.sizeBytes, 0))}</td>
+                <td>
+                  <button type="button" disabled={running} onClick={() => void removeSwiss()}>
+                    Alle löschen
+                  </button>
+                </td>
+              </tr>
+            )}
+            {status.packages.filter((x) => !isSwiss(x.id)).map((pkg) => {
               const v = verify[pkg.id];
               return (
                 <tr key={pkg.id}>
@@ -410,6 +453,10 @@ export function OfflinePanel(p: Props) {
           <input type="checkbox" checked={canopy} onChange={(e) => setCanopy(e.target.checked)} />
           Vegetationshöhe (ETH Global Canopy Height 2020, 10 m; Gebiet höchstens 0,5° × 0,5°)
         </label>
+        <label className="check">
+          <input type="checkbox" checked={swissDem} onChange={(e) => setSwissDem(e.target.checked)} />
+          Höhenmodell swissALTI3D (swisstopo, 2 m, nur Schweiz; rund 1,2 MB je km², höchstens 1500 Kacheln; © swisstopo)
+        </label>
       </div>
       {problem && <p className="warn">{problem}</p>}
       <p className="muted">
@@ -417,9 +464,10 @@ export function OfflinePanel(p: Props) {
         {dem && " copernicus-dem-30m.s3.amazonaws.com"}
         {basemap && " build-metadata.protomaps.dev, build.protomaps.com"}
         {stars && " vizier.cfa.harvard.edu"}
-        {canopy && " libdrive.ethz.ch"}. Heruntergeladen wird erst nach deiner Bestätigung.
+        {canopy && " libdrive.ethz.ch"}
+        {swissDem && " data.geo.admin.ch"}. Heruntergeladen wird erst nach deiner Bestätigung.
       </p>
-      <button type="button" disabled={!!problem || planning || running || (!dem && !basemap && !stars && !canopy)} onClick={() => void makePlan()}>
+      <button type="button" disabled={!!problem || planning || running || (!dem && !basemap && !stars && !canopy && !swissDem)} onClick={() => void makePlan()}>
         {planning ? "Prognose läuft …" : "Prognose abrufen"} <span className="badge online">online</span>
       </button>
 

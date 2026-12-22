@@ -64,9 +64,11 @@ export interface DownloadRequest {
   stars: boolean;
   /** Vegetationshöhe (ETH, TER-004) für das Gebiet; höchstens 0,5° × 0,5°. */
   canopy: boolean;
+  /** swissALTI3D (swisstopo, 2 m) für das Gebiet, nur Schweiz (ADR-0056). */
+  swissDem: boolean;
 }
 
-export type ItemKind = "DEM" | "BASEMAP" | "GLYPHS" | "STARS" | "CANOPY";
+export type ItemKind = "DEM" | "BASEMAP" | "GLYPHS" | "STARS" | "CANOPY" | "SWISS_DEM";
 export type ItemAction = "NEW" | "REPLACE" | "INSTALLED" | "MISSING";
 
 export interface PlanItem {
@@ -111,6 +113,8 @@ export const offlineProgress = () => invoke<DownloadProgress>("offline_progress"
 export const offlineCancel = () => invoke<void>("offline_cancel");
 export const offlineVerify = (id: string) => invoke<VerifyReport>("offline_verify", { id });
 export const offlineDelete = (id: string) => invoke<OfflineStatus>("offline_delete", { id });
+/** Entfernt alle swissALTI3D-Kacheln auf einmal (ein Index-Neuaufbau statt je Kachel). */
+export const swissDeleteAll = () => invoke<OfflineStatus>("swiss_delete_all");
 export const offlineCleanup = () => invoke<number>("offline_cleanup");
 export const offlineSetQuota = (bytes: number) => invoke<Usage>("offline_set_quota", { bytes });
 

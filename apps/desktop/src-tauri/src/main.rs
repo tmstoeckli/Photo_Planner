@@ -1164,6 +1164,7 @@ fn main() {
             offline::offline_cancel,
             offline::offline_verify,
             offline::offline_delete,
+            offline::swiss_delete_all,
             offline::offline_cleanup,
             offline::offline_set_quota,
             offline::place_search,

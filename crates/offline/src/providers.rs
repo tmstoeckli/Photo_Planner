@@ -170,6 +170,19 @@ pub const CATALOG: &[Provider] = &[
         default_quota: None,
     },
     Provider {
+        id: "swisstopo-geodata",
+        label: "swisstopo – Höhenmodell swissALTI3D",
+        hosts: &["data.geo.admin.ch"],
+        purpose:
+            "Höhenkacheln swissALTI3D (2 m) für ein Gebiet in der Schweiz laden (nur nach Bestätigung des Downloads)",
+        cost: "kostenlos (Quellenangabe © swisstopo)",
+        location: "Rechteck des gewählten Gebiets",
+        fallback: "Höhenmodell Copernicus (30 m).",
+        counted: true,
+        needs_key: false,
+        default_quota: None,
+    },
+    Provider {
         id: "swisstopo-wmts",
         label: "swisstopo – Luftbild und Schutzgebiete",
         hosts: &["wmts.geo.admin.ch"],

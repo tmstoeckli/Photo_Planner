@@ -271,6 +271,9 @@ pub async fn offline_download(app: tauri::AppHandle) -> CmdResult<RunReport> {
         }
         o.reload_basemaps();
         state.sky.reset();
+        if report.installed.iter().any(|id| id.starts_with("swissalti3d.")) {
+            crate::dem_store::reload_swiss(&handle);
+        }
         report
     })
     .await
@@ -341,7 +344,11 @@ fn busy(o: &OfflineState) -> CmdResult<()> {
 
 /// Löscht ein Paket und nimmt seine Daten aus dem Speicher.
 #[tauri::command]
-pub fn offline_delete(state: tauri::State<'_, AppState>, id: String) -> CmdResult<OfflineStatus> {
+pub fn offline_delete(
+    app: tauri::AppHandle,
+    state: tauri::State<'_, AppState>,
+    id: String,
+) -> CmdResult<OfflineStatus> {
     let o = offline(&state);
     busy(o)?;
     // Grundkarten-Datei erst schliessen (Windows sperrt offene Dateien nicht beim Lesen, aber sicher ist sicher).
@@ -359,6 +366,22 @@ pub fn offline_delete(state: tauri::State<'_, AppState>, id: String) -> CmdResul
         .remove_origin(&format!("paket:{id}"))?;
     // Gleichnamige Importe (falls vorhanden) bleiben die Quelle; sonst ist das Gebiet jetzt ohne Höhen.
     drop(removed);
+    if id.starts_with("swissalti3d.") {
+        crate::dem_store::reload_swiss(&app);
+    }
+    Ok(offline_status(state))
+}
+
+/// Löscht alle swissALTI3D-Kachelpakete und baut den Index einmal neu.
+#[tauri::command]
+pub fn swiss_delete_all(app: tauri::AppHandle, state: tauri::State<'_, AppState>) -> CmdResult<OfflineStatus> {
+    let o = offline(&state);
+    busy(o)?;
+    let (list, _) = o.store.list();
+    for p in list.iter().filter(|p| p.manifest.id.starts_with("swissalti3d.")) {
+        o.store.delete(&p.manifest.id)?;
+    }
+    crate::dem_store::reload_swiss(&app);
     Ok(offline_status(state))
 }
 

@@ -23,6 +23,7 @@ fn main() {
         max_zoom: 14,
         stars: false,
         canopy: false,
+        swiss_dem: false,
     };
     let t = std::time::Instant::now();
     let p = plan(&store, &HttpNet, req).expect("Plan");

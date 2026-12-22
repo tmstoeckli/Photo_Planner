@@ -237,15 +237,26 @@ pub fn swiss_dir(app: &tauri::AppHandle) -> Result<PathBuf, String> {
 const SWISS_STEP_M: f64 = 2.0;
 /// Höchstens so viele Zellen bleiben im Speicher (4 Bytes je Zelle, rund 400 MB).
 const SWISS_BUDGET_CELLS: usize = 100_000_000;
-const SWISS_SOURCE_ID: &str = "swissalti3d";
+/// ID im Daten- und Lizenzregister (swisstopo-Geodaten).
+const SWISS_SOURCE_ID: &str = "swisstopo-geodata";
 
-/// Baut den Kachelindex aus den `.tif`-Dateien des Ordners (nur die Köpfe werden gelesen). `None`, wenn keine
-/// brauchbare Kachel da ist. Die Höhen sind LN02; sie gelten hier als EGM2008 (Näherung, Fehler nicht gemessen, ADR-0056).
-pub fn load_swiss_index(dir: &Path) -> Option<Arc<LazyTiles>> {
-    let mut files: Vec<PathBuf> = std::fs::read_dir(dir)
-        .ok()?
-        .filter_map(Result::ok)
-        .map(|e| e.path())
+/// Alle swissALTI3D-Dateien: eigene im Ordner `dem/swissalti3d` und die der geladenen Pakete (Ebene `swissdem`).
+pub fn swiss_files(app: &tauri::AppHandle) -> Vec<PathBuf> {
+    let mut files: Vec<PathBuf> = swiss_dir(app)
+        .ok()
+        .and_then(|d| std::fs::read_dir(d).ok())
+        .map(|it| it.filter_map(Result::ok).map(|e| e.path()).collect())
+        .unwrap_or_default();
+    let state = app.state::<AppState>();
+    let (list, _) = state.offline.store().list();
+    for p in list
+        .iter()
+        .filter(|p| p.manifest.layers.iter().any(|l| l == "swissdem"))
+    {
+        files.extend(p.manifest.files.iter().map(|f| p.dir.join(&f.path)));
+    }
+    files
+        .into_iter()
         .filter(|p| {
             p.extension()
                 .and_then(|e| e.to_str())
@@ -253,8 +264,25 @@ pub fn load_swiss_index(dir: &Path) -> Option<Arc<LazyTiles>> {
                 .as_deref()
                 == Some("tif")
         })
-        .collect();
+        .collect()
+}
+
+/// Baut den Index neu und setzt ihn (nach dem Start, nach einem Download, nach dem Löschen eines Pakets).
+pub fn reload_swiss(app: &tauri::AppHandle) {
+    let index = load_swiss_index(swiss_files(app));
+    let state = app.state::<AppState>();
+    if let Ok(mut dem) = state.dem.write() {
+        if let Err(e) = dem.set_swiss(index) {
+            eprintln!("swissALTI3D nicht eingebunden: {}", e.message);
+        }
+    };
+}
+
+/// Baut den Kachelindex aus den Dateien (nur die Köpfe werden gelesen). `None`, wenn keine brauchbare Kachel da
+/// ist. Die Höhen sind LN02; sie gelten hier als EGM2008 (Näherung, Fehler nicht gemessen, ADR-0056).
+pub fn load_swiss_index(mut files: Vec<PathBuf>) -> Option<Arc<LazyTiles>> {
     files.sort();
+    files.dedup();
     let mut paths = Vec::new();
     let mut bounds = Vec::new();
     for p in files {
@@ -340,11 +368,8 @@ pub fn load_existing(app: &tauri::AppHandle) {
         }
     }
     crate::offline::load_dem_packages(app);
-    let swiss = swiss_dir(app).ok().and_then(|d| load_swiss_index(&d));
+    reload_swiss(app);
     if let Ok(mut dem) = state.dem.write() {
-        if let Err(e) = dem.set_swiss(swiss) {
-            eprintln!("swissALTI3D nicht eingebunden: {}", e.message);
-        }
         dem.loading = false;
     };
 }
