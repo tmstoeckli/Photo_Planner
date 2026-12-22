@@ -2147,3 +2147,68 @@ summary {
 /* Plugin-Treffer und Plugin-Prognosen (SEC-002, P5 Etappe 4) */
 .plugin-search { margin: 0.4rem 0; }
 .plugin-weather { margin: 0.6rem 0; }
+
+/* Kalender und Vergleich der Suchtreffer (SRCH-003) */
+.search-calendar {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(21rem, 1fr));
+  gap: 0.8rem;
+  margin: 0.4rem 0;
+}
+table.cal-month {
+  border-collapse: collapse;
+  table-layout: fixed;
+  width: 100%;
+  font-size: 0.8rem;
+}
+table.cal-month caption {
+  font-weight: 600;
+  text-align: left;
+  padding-bottom: 0.2rem;
+}
+table.cal-month th {
+  color: var(--muted);
+  font-weight: 400;
+  text-align: center;
+}
+table.cal-month td {
+  border: 1px solid var(--line);
+  height: 3.6rem;
+  vertical-align: top;
+  padding: 0.1rem;
+  overflow: hidden;
+}
+table.cal-month td.has-hits {
+  background: var(--highlight);
+}
+table.cal-month .cal-day {
+  display: block;
+  color: var(--muted);
+  font-size: 0.7rem;
+}
+button.cal-hit {
+  display: block;
+  width: 100%;
+  margin: 0.05rem 0;
+  padding: 0 0.15rem;
+  font-size: 0.72rem;
+  line-height: 1.3;
+  text-align: left;
+  background: var(--accent);
+  color: #fff;
+  border: 1px solid transparent;
+}
+button.cal-hit.current {
+  border-color: var(--fg);
+  outline: 2px solid var(--fg);
+}
+table.search-compare th,
+table.search-compare td {
+  text-align: right;
+}
+table.search-compare th:first-child,
+table.search-compare td:first-child {
+  text-align: left;
+  font-weight: 400;
+  color: var(--muted);
+}

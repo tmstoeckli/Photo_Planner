@@ -10,6 +10,8 @@ import { utcToLocalSeconds } from "./timeline.ts";
 import { ExportButtons } from "./ExchangePanel.tsx";
 import { searchCalendar, searchTable } from "./exchange.ts";
 import { AiWish } from "./AiWish.tsx";
+import { CandidateCalendar, CandidateCompare } from "./SearchViews.tsx";
+import { keepPicked, MAX_COMPARE, togglePicked } from "./searchViews.ts";
 
 const fmt = (v: number, d = 2) => v.toLocaleString("de-CH", { minimumFractionDigits: d, maximumFractionDigits: d });
 const local = (utc: string) => {
@@ -88,6 +90,9 @@ export function SearchPanel(p: Props) {
   const set = (patch: Partial<SearchForm>) => p.onChange({ ...f, ...patch });
   const r = p.result?.value;
   const [open, setOpen] = useState<number | null>(null);
+  const [view, setView] = useState<"list" | "calendar" | "compare">("list");
+  const [pickedRanks, setPicked] = useState<number[]>([]);
+  const picked = keepPicked(pickedRanks, r?.candidates ?? []);
 
   return (
     <section className="panel search" {...useFold("search")}>
@@ -326,6 +331,31 @@ export function SearchPanel(p: Props) {
             </div>
           )}
           {r.candidates.length > 0 && (
+            <div className="row" role="group" aria-label="Ansicht der Treffer">
+              {(
+                [
+                  ["list", "Liste"],
+                  ["calendar", "Kalender"],
+                  ["compare", `Vergleich (${picked.length})`],
+                ] as const
+              ).map(([id, label]) => (
+                <button key={id} type="button" aria-pressed={view === id} className={view === id ? "current" : ""} onClick={() => setView(id)}>
+                  {label}
+                </button>
+              ))}
+            </div>
+          )}
+          {r.candidates.length > 0 && view === "calendar" && <CandidateCalendar candidates={r.candidates} selectedRank={p.selectedRank} onSelect={p.onSelect} />}
+          {r.candidates.length > 0 && view === "compare" && (
+            <CandidateCompare
+              candidates={r.candidates.filter((c) => picked.includes(c.rank))}
+              criteria={r.criteria}
+              mode={r.mode}
+              body={r.body}
+              onRemove={(rank) => setPicked(picked.filter((x) => x !== rank))}
+            />
+          )}
+          {r.candidates.length > 0 && view === "list" && (
             <table className="compare search-results">
               <thead>
                 <tr>
@@ -339,6 +369,7 @@ export function SearchPanel(p: Props) {
                   <th>{r.body === "moon" ? "Mond" : "Sonne"}</th>
                   <th>Sonne</th>
                   <th>Sicht</th>
+                  <th>Vergleich</th>
                   <th />
                 </tr>
               </thead>
@@ -369,6 +400,15 @@ export function SearchPanel(p: Props) {
                       </td>
                       <td>{fmt(c.sunElevationDeg, 1)}°</td>
                       <td>{c.sight.clearInBand ? "frei (Band)" : "frei (nur Modell)"}</td>
+                      <td onClick={(e) => e.stopPropagation()}>
+                        <input
+                          type="checkbox"
+                          aria-label={`Rang ${c.rank} vergleichen`}
+                          checked={picked.includes(c.rank)}
+                          disabled={!picked.includes(c.rank) && picked.length >= MAX_COMPARE}
+                          onChange={() => setPicked(togglePicked(picked, c.rank))}
+                        />
+                      </td>
                       <td>
                         <button type="button" onClick={() => p.onApply(c)}>
                           Übernehmen
@@ -380,7 +420,7 @@ export function SearchPanel(p: Props) {
                     </tr>
                     {open === c.rank && (
                       <tr className="details">
-                        <td colSpan={r.mode === "LOCATIONS" ? 11 : 10}>
+                        <td colSpan={r.mode === "LOCATIONS" ? 12 : 11}>
                           <ul>
                             {c.scores.map((s) => {
                               const k = r.criteria.find((x) => x.id === s.id);
