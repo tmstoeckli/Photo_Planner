@@ -2274,3 +2274,50 @@ table.search-compare td:first-child {
   font-weight: 400;
   color: var(--muted);
 }
+
+/* Gruppen innerhalb eines Bereichs (Bildgestaltung des Suchers) */
+.settings-group {
+  border: 1px solid var(--border, #3a3f4b);
+  border-radius: 6px;
+  margin: 0.6rem 0;
+  background: var(--panel-alt, transparent);
+}
+.settings-group > summary {
+  cursor: pointer;
+  padding: 0.45rem 0.7rem;
+  font-weight: 600;
+  list-style: none;
+}
+.settings-group > summary::-webkit-details-marker {
+  display: none;
+}
+.settings-group > summary::before {
+  content: "▸";
+  display: inline-block;
+  width: 1.1rem;
+  opacity: 0.7;
+}
+.settings-group[open] > summary::before {
+  content: "▾";
+}
+.settings-group > summary .muted {
+  font-weight: 400;
+}
+.settings-group-body {
+  padding: 0.2rem 0.7rem 0.7rem;
+  border-top: 1px solid var(--border, #3a3f4b);
+}
+.vf-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10.5rem, 1fr));
+  gap: 0.6rem 0.8rem;
+  align-items: end;
+  margin: 0.5rem 0;
+}
+.vf-fields input {
+  width: 100%;
+  box-sizing: border-box;
+}
+.settings-group-body .row {
+  margin: 0.5rem 0;
+}

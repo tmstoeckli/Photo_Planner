@@ -120,6 +120,7 @@ import { CameraPanel } from "./CameraPanel.tsx";
 import { PhotoCalcPanel } from "./PhotoCalcPanel.tsx";
 import { type PhotoCalcReport, sectionValue } from "./photoCalc.ts";
 import { EquipmentManager } from "./EquipmentManager.tsx";
+import { SettingsGroup } from "./SettingsGroup.tsx";
 import { distortionSummary, lookupIn, usedProfiles } from "./equipment.ts";
 import { Profile } from "./Profile.tsx";
 import { ResultDetails } from "./ResultDetails.tsx";
@@ -2166,8 +2167,8 @@ export function App() {
           <>
           <section className="panel" {...fold("viewfinder")}>
               <h2>
-                <FoldToggle id="viewfinder" label="Sucher-Einstellungen" />
-                Sucher: Ausrichtung, Himmel, Komposition und Export
+                <FoldToggle id="viewfinder" label="Bildgestaltung" />
+                Bildgestaltung: Ausrichtung, Himmel, Komposition und Export
               </h2>
               {!dem?.tiles.length && <p className="muted">Für Horizont und Sichtlinie zuerst eine Höhenkachel importieren.</p>}
               {obs && dem && dem.tiles.length > 0 && !dem.loading && !obsTile && (
@@ -2178,6 +2179,70 @@ export function App() {
               )}
               {s && (
                 <>
+                  <SettingsGroup title="Ausrichtung" hint="Blickrichtung, Roll und Folgen">
+                  <div className="vf-fields">
+                    <label>
+                      Schwenk Azimut [°]
+                      <input
+                        type="number"
+                        step={0.1}
+                        value={plan.offset.az}
+                        onChange={(e) => setPlan({ ...plan, offset: { ...plan.offset, az: Number(e.target.value) } })}
+                      />
+                    </label>
+                    <label>
+                      Neigung [°]
+                      <input
+                        type="number"
+                        step={0.1}
+                        value={plan.offset.el}
+                        onChange={(e) => setPlan({ ...plan, offset: { ...plan.offset, el: Number(e.target.value) } })}
+                      />
+                    </label>
+                    <label title="Drehung der Kamera um die optische Achse, von hinten gesehen; positiv = im Uhrzeigersinn (der Horizont erscheint dann rechts höher). −180° bis 180°.">
+                      Drehung (Roll) [°]
+                      <input
+                        type="number"
+                        step={0.5}
+                        min={-180}
+                        max={180}
+                        value={plan.rig.rollDeg}
+                        onChange={(e) => {
+                          const v = Number(e.target.value);
+                          if (Number.isFinite(v) && v >= -180 && v <= 180) setPlan((cur) => ({ ...cur, rig: { ...cur.rig, rollDeg: v } }));
+                        }}
+                      />
+                    </label>
+                  </div>
+                  <div className="row">
+                    <label title="Der Sucher bleibt beim Ändern der Zeit auf den Körper gerichtet. Schwenken von Hand beendet das Folgen.">
+                      Folgen
+                      <select value={follow ?? ""} onChange={(e) => startFollow((e.target.value || null) as FollowId | null)}>
+                        <option value="">aus</option>
+                        <option value="sun">Sonne</option>
+                        <option value="moon">Mond</option>
+                        {skyTarget && <option value="object">{skyTarget.label}</option>}
+                        {planetOptions.show &&
+                          PLANETS.map((b) => (
+                            <option key={b} value={b}>
+                              {BODY_NAMES[b]}
+                            </option>
+                          ))}
+                        {skyObjectOptions.trackSatellite !== null && <option value="satellite">{s.skyObjects?.satellite?.name ?? "Satellit"}</option>}
+                        {skyObjectOptions.comets.map((c) => (
+                          <option key={c} value={`comet:${c}`}>
+                            {c}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    {follow && (followPosition(s, follow)?.elevationDeg ?? 0) < 0 && <span className="muted">unter dem Horizont</span>}
+                  </div>
+                  <p className="muted">
+                    Blick {fmt(s.pointing.azimuthDeg)}° / {fmt(s.pointing.elevationDeg)}°{!s.horizonComplete && " · Horizont unvollständig (Höhendaten fehlen)"}
+                  </p>
+                  </SettingsGroup>
+                  <SettingsGroup title="Komposition und Export" hint="Hilfslinien, Beschnitt, Bericht">
                   <CompositionSection
                     scene={s}
                     rig={plan.rig}
@@ -2195,6 +2260,8 @@ export function App() {
                     crop={shownCrop}
                     report={() => reportInput(s)}
                   />
+                  </SettingsGroup>
+                  <SettingsGroup title="Himmel und Planeten">
                   <SkyControls
                     options={skyOptions}
                     onOptions={changeSkyOptions}
@@ -2239,11 +2306,11 @@ export function App() {
                       </select>
                     </label>
                   </div>
+                  </SettingsGroup>
+                  <SettingsGroup title="Hindernisse" hint="Gebäude, Bewuchs, Oberfläche">
                   <ObstaclePanel options={obstacleOptions} onOptions={changeObstacleOptions} view={s.obstacles ?? null} />
-                  {sceneRes && <ResultDetails result={sceneRes} />}
-                  <p className="muted">
-                    Blick {fmt(s.pointing.azimuthDeg)}° / {fmt(s.pointing.elevationDeg)}°{!s.horizonComplete && " · Horizont unvollständig (Höhendaten fehlen)"}
-                  </p>
+                  </SettingsGroup>
+                  <SettingsGroup title="Objektiv">
                   <div className="row">
                     <label
                       className="check"
@@ -2266,64 +2333,8 @@ export function App() {
                       {plan.rig.distortion && !plan.rig.distortion.enabled ? " · aus (Lochkamera)" : ""}
                     </span>
                   </div>
-                  <div className="row">
-                    <label title="Der Sucher bleibt beim Ändern der Zeit auf den Körper gerichtet. Schwenken von Hand beendet das Folgen.">
-                      Folgen
-                      <select value={follow ?? ""} onChange={(e) => startFollow((e.target.value || null) as FollowId | null)}>
-                        <option value="">aus</option>
-                        <option value="sun">Sonne</option>
-                        <option value="moon">Mond</option>
-                        {skyTarget && <option value="object">{skyTarget.label}</option>}
-                        {planetOptions.show &&
-                          PLANETS.map((b) => (
-                            <option key={b} value={b}>
-                              {BODY_NAMES[b]}
-                            </option>
-                          ))}
-                        {skyObjectOptions.trackSatellite !== null && <option value="satellite">{s.skyObjects?.satellite?.name ?? "Satellit"}</option>}
-                        {skyObjectOptions.comets.map((c) => (
-                          <option key={c} value={`comet:${c}`}>
-                            {c}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                    {follow && (followPosition(s, follow)?.elevationDeg ?? 0) < 0 && <span className="muted">unter dem Horizont</span>}
-                  </div>
-                  <div className="row">
-                    <label>
-                      Schwenk Azimut [°]
-                      <input
-                        type="number"
-                        step={0.1}
-                        value={plan.offset.az}
-                        onChange={(e) => setPlan({ ...plan, offset: { ...plan.offset, az: Number(e.target.value) } })}
-                      />
-                    </label>
-                    <label>
-                      Neigung [°]
-                      <input
-                        type="number"
-                        step={0.1}
-                        value={plan.offset.el}
-                        onChange={(e) => setPlan({ ...plan, offset: { ...plan.offset, el: Number(e.target.value) } })}
-                      />
-                    </label>
-                    <label title="Drehung der Kamera um die optische Achse, von hinten gesehen; positiv = im Uhrzeigersinn (der Horizont erscheint dann rechts höher). −180° bis 180°.">
-                      Drehung (Roll) [°]
-                      <input
-                        type="number"
-                        step={0.5}
-                        min={-180}
-                        max={180}
-                        value={plan.rig.rollDeg}
-                        onChange={(e) => {
-                          const v = Number(e.target.value);
-                          if (Number.isFinite(v) && v >= -180 && v <= 180) setPlan((cur) => ({ ...cur, rig: { ...cur.rig, rollDeg: v } }));
-                        }}
-                      />
-                    </label>
-                  </div>
+                  </SettingsGroup>
+                  <SettingsGroup title="Sonne und Mond: Sichtbarkeit">
                   <table className="bodies">
                     <thead>
                       <tr>
@@ -2352,6 +2363,8 @@ export function App() {
                       ))}
                     </tbody>
                   </table>
+                  {sceneRes && <ResultDetails result={sceneRes} />}
+                  </SettingsGroup>
                 </>
               )}
             </section>
@@ -2864,7 +2877,11 @@ export function App() {
               <p className="muted">«Rotlicht» schont das Nachtsehen; «System» folgt der Einstellung von Windows.</p>
             </section>
             <section className="panel" {...fold("equipment")}>
-              <EquipmentManager list={equipment} projectOnly={projectOnly} onChanged={refreshEquipment} inline />
+              <h2>
+                <FoldToggle id="equipment" label="Kamera- und Objektivprofile" />
+                Kamera- und Objektivprofile
+              </h2>
+              <EquipmentManager list={equipment} projectOnly={projectOnly} onChanged={refreshEquipment} inline heading={false} />
             </section>
             <section className="panel" {...fold("plugins")}>
               <h2>
