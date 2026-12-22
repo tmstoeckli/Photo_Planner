@@ -42,6 +42,14 @@ opt-level = 3
 opt-level = 3
 [profile.dev.package.flate2]
 opt-level = 3
+# GeoTIFF lesen (swissALTI3D, Copernicus): LZW-Entpacken und LV95-Umrechnung; unoptimiert braucht eine 1-km-Kachel
+# rund 200 ms statt 19 ms, die erste Szene mit 166 Kacheln also 34 s statt 3 s.
+[profile.dev.package.tiff]
+opt-level = 3
+[profile.dev.package.weezl]
+opt-level = 3
+[profile.dev.package.pp-core]
+opt-level = 3
 [profile.dev.package.png]
 opt-level = 3
 [profile.dev.package.sha2]

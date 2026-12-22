@@ -53,6 +53,22 @@ Bezug: GEO-005 (P1), Backlog «swisstopo-Höhenmodell», «Umrechnung LN02/LHN95
   Lesen und Umrechnen 236 ms. Gegen Copernicus an 704 Punkten: Mittel −1,14 m, Median −0,58 m, 10 %/90 % −3,57/+1,20 m (enthält den Unterschied
   Oberflächen- gegen Geländemodell, ist also eine obere Grenze für den Fehler der Näherung LN02 ≈ EGM2008).
 
+## Leistung (22.12.2026)
+
+Gemessen mit den 475 geladenen Kacheln des Auftraggebers (Grindelwald, Eiger, 60 km Suchdistanz), im selben Profil wie die Debug-App:
+
+| | Erste Szene | Folgende Szenen |
+|---|---|---|
+| nur Copernicus (vorher) | 0,12 s | 0,12 s |
+| swissALTI3D, wie ausgeliefert | **34 s** | 0,5 s |
+| mit Optimierung der TIFF-Pakete (`tiff`, `weezl`, `pp-core`) | 6,8 s | 0,44 s |
+| zusätzlich Prüfung des Speicherbudgets nur beim Laden | 6,8 s | 0,26 s |
+| zusätzlich Vorladen der 300 nächsten Kacheln auf mehreren Threads | **2,1 s** | **0,26–0,31 s** |
+
+- Ursachen: Bei jedem einzelnen Höhenabruf prüfte die Kachelverwaltung das Speicherbudget (Schreibsperre, Gang durch alle geladenen Kacheln); die TIFF-Pakete liefen im Entwicklungsprofil ohne Optimierung (200 ms statt 19 ms je Kachel); die Kacheln wurden nacheinander geladen.
+- Rest: Folgende Szenen brauchen etwa das Zweifache von Copernicus allein (Kachelsuche je Abruf). Ein Zwischenspeicher der zuletzt benutzten Kachel je Thread würde das weiter senken, ist aber nicht gebaut.
+- **Unlesbare Kacheln:** 8 von 475 Kacheln (rund 2 %) lassen sich nicht lesen («no lzw end code found», je ein Randblock von 128 × 128 Zellen); sie gelten als «keine Daten», dort gilt Copernicus. Die Dateien haben die richtige Prüfsumme (swissALTI3D-Kachel 2646-1163 und andere lesen fehlerfrei). Behebung braucht entweder eine neuere `tiff`-Version oder `weezl` als direkte Abhängigkeit; beides wartet auf Freigabe.
+
 ## Offene Entscheide für den Auftraggeber
 
 - Lizenz: ist die OGD-Nutzung für swissALTI3D für Sie ausreichend geklärt, oder soll ich bei swisstopo rückfragen (nur privater Gebrauch ist bisher

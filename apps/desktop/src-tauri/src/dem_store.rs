@@ -70,6 +70,14 @@ impl DemStore {
         &self.set
     }
 
+    /// Lädt die swissALTI3D-Kacheln um einen Standort vor (auf mehreren Threads, die nächsten zuerst), damit die erste
+    /// Szene dort nicht Kachel für Kachel wartet. Nichts zu tun ohne swissALTI3D oder wenn alles schon geladen ist.
+    pub fn prefetch_swiss(&self, latitude_deg: f64, longitude_deg: f64, radius_m: f64) {
+        if let Some(s) = &self.swiss {
+            s.prefetch(latitude_deg, longitude_deg, radius_m, SWISS_PREFETCH_TILES);
+        }
+    }
+
     /// Setzt die swissALTI3D-Kacheln (oder entfernt sie).
     pub fn set_swiss(&mut self, swiss: Option<Arc<LazyTiles>>) -> Result<(), CommandError> {
         self.swiss = swiss;
@@ -234,6 +242,8 @@ pub fn swiss_dir(app: &tauri::AppHandle) -> Result<PathBuf, String> {
 }
 
 /// Zellgrösse, auf die swissALTI3D beim Laden umgerechnet wird [m].
+/// Höchstzahl der Kacheln, die um einen Standort vorgeladen werden (drei Viertel des Speicherbudgets).
+const SWISS_PREFETCH_TILES: usize = 300;
 const SWISS_STEP_M: f64 = 2.0;
 /// Höchstens so viele Zellen bleiben im Speicher (4 Bytes je Zelle, rund 400 MB).
 const SWISS_BUDGET_CELLS: usize = 100_000_000;

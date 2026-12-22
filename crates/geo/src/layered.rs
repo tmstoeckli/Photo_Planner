@@ -188,6 +188,58 @@ impl LazyTiles {
         self.loads.load(Ordering::Relaxed)
     }
 
+    /// Lädt die noch nicht geladenen Kacheln im Umkreis auf mehreren Threads vor, die nächsten zuerst, höchstens
+    /// `max_tiles`. Eine Szene braucht beim ersten Mal viele Kacheln hintereinander; nacheinander geladen dauert das
+    /// Sekunden (jede Kachel muss entpackt und umgerechnet werden). Gibt die Zahl der neu geladenen Kacheln zurück.
+    pub fn prefetch(&self, latitude_deg: f64, longitude_deg: f64, radius_m: f64, max_tiles: usize) -> usize {
+        const M_PER_DEG: f64 = 111_195.0;
+        let kx = M_PER_DEG * latitude_deg.to_radians().cos().max(0.01);
+        let mut wanted: Vec<(f64, usize)> = self
+            .bounds
+            .iter()
+            .enumerate()
+            .filter_map(|(i, b)| {
+                let dy = ((b.south_deg + b.north_deg) / 2.0 - latitude_deg) * M_PER_DEG;
+                let dx = ((b.west_deg + b.east_deg) / 2.0 - longitude_deg) * kx;
+                let d2 = dx * dx + dy * dy;
+                (d2 <= radius_m * radius_m).then_some((d2, i))
+            })
+            .collect();
+        wanted.sort_by(|a, b| a.0.total_cmp(&b.0));
+        wanted.truncate(max_tiles);
+        let todo: Vec<usize> = {
+            let cache = self.cache.read();
+            wanted
+                .into_iter()
+                .map(|(_, i)| i)
+                .filter(|i| {
+                    !cache
+                        .as_ref()
+                        .is_ok_and(|c| c.get(i).is_some_and(|s| s.tile.get().is_some()))
+                })
+                .collect()
+        };
+        if todo.is_empty() {
+            return 0;
+        }
+        let before = self.loads();
+        let threads = std::thread::available_parallelism()
+            .map_or(2, |n| n.get())
+            .clamp(1, 8)
+            .min(todo.len());
+        let next = AtomicU64::new(0);
+        std::thread::scope(|scope| {
+            for _ in 0..threads {
+                scope.spawn(|| loop {
+                    let k = next.fetch_add(1, Ordering::Relaxed) as usize;
+                    let Some(&i) = todo.get(k) else { break };
+                    let _ = self.tile(i);
+                });
+            }
+        });
+        (self.loads() - before) as usize
+    }
+
     fn slot(&self, i: usize) -> Arc<Slot> {
         let now = self.clock.fetch_add(1, Ordering::Relaxed);
         if let Some(s) = self.cache.read().ok().and_then(|c| c.get(&i).cloned()) {
@@ -216,9 +268,11 @@ impl LazyTiles {
     /// Gitter der Kachel *i*; lädt sie bei Bedarf. Ein Ladefehler gilt wie «keine Daten» (und wird nicht wiederholt).
     fn tile(&self, i: usize) -> Option<Arc<GridDem>> {
         let slot = self.slot(i);
+        let mut just_loaded = false;
         let loaded = slot
             .tile
             .get_or_init(|| {
+                just_loaded = true;
                 self.loads.fetch_add(1, Ordering::Relaxed);
                 match (self.loader)(i) {
                     Ok(g) => Some(Arc::new(g)),
@@ -229,7 +283,9 @@ impl LazyTiles {
                 }
             })
             .clone();
-        if loaded.is_some() {
+        // Das Budget ändert sich nur, wenn eine Kachel dazukam. Jeder Abruf prüfte es früher: Schreibsperre auf den
+        // ganzen Speicher und ein Gang durch alle geladenen Kacheln, hundertausendfach je Szene.
+        if just_loaded && loaded.is_some() {
             self.evict_if_needed(i);
         }
         loaded
@@ -362,6 +418,29 @@ mod tests {
         // Ausserhalb jeder Kachel: keine Ladung.
         assert_eq!(l.elevation_m(47.0, 7.025).expect("ok"), None);
         assert_eq!(l.loads(), 1);
+    }
+
+    #[test]
+    fn prefetch_loads_the_nearest_tiles_once_and_in_parallel() {
+        // Kacheln 0,01° breit (rund 772 m); Mitte von Kachel i bei 7,005 + 0,01·i °O.
+        let l = lazy(5, 10_000);
+        // Umkreis 1500 m um die Mitte von Kachel 0: Kacheln 0 (0 m) und 1 (772 m), Kachel 2 (1543 m) nicht mehr.
+        assert_eq!(l.prefetch(46.005, 7.005, 1_500.0, 10), 2);
+        assert_eq!((l.loads(), l.resident()), (2, 2));
+        // Nochmal: nichts mehr zu laden.
+        assert_eq!(l.prefetch(46.005, 7.005, 1_500.0, 10), 0);
+        // Höchstzahl: von 5 Kacheln im Umkreis nur die 2 nächsten, davon 1 schon da.
+        assert_eq!(
+            l.prefetch(46.005, 7.025, 100_000.0, 3),
+            2,
+            "Mitte bei Kachel 2: die Kacheln 2, 1 und 3 sind die nächsten"
+        );
+        assert_eq!(l.loads(), 4);
+        // Die vorgeladenen Kacheln liefern dieselben Höhen wie beim Einzelabruf.
+        assert_eq!(l.elevation_m(46.005, 7.025).expect("ok"), Some(300.0));
+        assert_eq!(l.loads(), 4);
+        // Ausserhalb des Index: nichts.
+        assert_eq!(l.prefetch(10.0, 10.0, 5_000.0, 10), 0);
     }
 
     #[test]

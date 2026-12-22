@@ -695,6 +695,11 @@ async fn scene(app: tauri::AppHandle, request: SceneRequest) -> CmdResult<Calcul
         let state = app.state::<AppState>();
         let dem = dem_read(&state)?;
         let set = dem.set();
+        dem.prefetch_swiss(
+            request.camera.latitude_deg,
+            request.camera.longitude_deg,
+            request.max_distance_m.unwrap_or(60_000.0),
+        );
         let input = SceneInput {
             camera: on_ground(set, request.camera)?,
             target: request.target.map(|t| on_ground(set, t)).transpose()?,
