@@ -4,7 +4,7 @@
  * (als Ereignis übertragbar), Bedienungen laufen über die Rückrufe.
  */
 import type { BodyView, TileInfo } from "./api.ts";
-import { MapView, MAP_STYLE_URL, type MapMarker, type MapPoint, type MapShape, type PluginMapOverlay, type SearchOverlay, type SightLine } from "./MapView.tsx";
+import { MapView, MAP_STYLE_URL, type MapCone, type MapMarker, type MapPoint, type MapShape, type PluginMapOverlay, type SearchOverlay, type SightLine } from "./MapView.tsx";
 import { offlineStyle, tileBase, type BasemapMode, type BBox, type OfflineStatus } from "./offline.ts";
 import type { OnlineLayerId, OnlineLayerStates } from "./onlineLayers.ts";
 import type { LayerId, MapViewState } from "./project.ts";
@@ -23,6 +23,8 @@ export interface MapAreaState {
   activeObserverId: string | null;
   viewTargetId: string | null;
   sightLines: SightLine[];
+  /** Sichtkegel der Kamera (GEO-004). */
+  cone: MapCone | null;
   bodies: BodyView[];
   tiles: TileInfo[];
   shapes: MapShape[];
@@ -41,7 +43,8 @@ export interface MapAreaActions {
   onLayersChange: (layers: Record<LayerId, boolean>) => void;
   onViewChange: (view: MapViewState) => void;
   onPick: (p: MapPoint) => void;
-  onMove: (kind: "observer" | "target" | "shape", id: string, p: MapPoint) => void;
+  /** `aim`: Griff des Sichtkegels gezogen; `p` liegt in der gewünschten Blickrichtung. */
+  onMove: (kind: "observer" | "target" | "shape" | "aim", id: string, p: MapPoint) => void;
 }
 
 export function MapArea({ state: st, actions }: { state: MapAreaState; actions: MapAreaActions }) {
@@ -68,6 +71,7 @@ export function MapArea({ state: st, actions }: { state: MapAreaState; actions: 
           activeObserverId={st.activeObserverId}
           viewTargetId={st.viewTargetId}
           sightLines={st.sightLines}
+          cone={st.cone}
           bodies={st.bodies}
           tiles={st.tiles}
           shapes={st.shapes}

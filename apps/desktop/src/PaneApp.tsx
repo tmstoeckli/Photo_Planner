@@ -69,7 +69,7 @@ export type PaneAction =
   | { type: "mapLayers"; layers: Record<LayerId, boolean> }
   | { type: "mapView"; view: MapViewState }
   | { type: "mapPick"; point: MapPoint }
-  | { type: "mapMove"; kind: "observer" | "target" | "shape"; id: string; point: MapPoint };
+  | { type: "mapMove"; kind: "observer" | "target" | "shape" | "aim"; id: string; point: MapPoint };
 
 export function PaneApp({ kind }: { kind: PaneKind }) {
   const [state, setState] = useState<unknown>(undefined);

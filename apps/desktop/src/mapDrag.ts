@@ -2,6 +2,8 @@
  * Ziehen gesetzter Standorte, Ziele und Formpunkte auf der Karte (Gestaltungs-Etappe G1, GEO-002): vorläufige Lage während des Ziehens,
  * nur Darstellung. Erst beim Loslassen übernimmt die App die neue Lage (Geländehöhe neu).
  */
+import { bearingDeg, type MapCone } from "./mapGeometry.ts";
+
 /** Lage in Grad (wie `MapPoint` der Karte). */
 export interface MapPoint {
   latitudeDeg: number;
@@ -14,11 +16,13 @@ export interface DragProps {
   targets: (MapPoint & { id: string })[];
   sightLines: { from: MapPoint; to: MapPoint }[];
   shapes?: { points: MapPoint[]; draft: boolean }[];
+  /** Sichtkegel am aktiven Standort; sein Griff lässt sich ziehen (Blickrichtung). */
+  cone?: MapCone | null;
 }
 
 /** Punkt, der gerade gezogen wird. */
 export interface DragState {
-  kind: "observer" | "target" | "shape";
+  kind: "observer" | "target" | "shape" | "aim";
   /** Bei `shape` die Nummer des Punkts im Entwurf. */
   id: string;
   from: MapPoint;
@@ -30,6 +34,8 @@ export const same = (a: MapPoint, b: MapPoint) => a.latitudeDeg === b.latitudeDe
 /** Eigenschaften mit dem gezogenen Punkt an seiner vorläufigen Lage (nur Darstellung). */
 export function withDrag<P extends DragProps>(props: P, d: DragState | null): P {
   if (!d) return props;
+  if (d.kind === "aim")
+    return props.cone ? { ...props, cone: { ...props.cone, azimuthDeg: bearingDeg(props.cone.origin, d.to) } } : props;
   if (d.kind === "shape")
     return {
       ...props,

@@ -39,12 +39,14 @@ import "maplibre-gl/dist/maplibre-gl.css";
 // sonst bleiben Vektorkacheln und eigene Ebenen leer (nur Rasterschummerung sichtbar).
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
 import type { BodyView, PluginMapFeature, TileInfo } from "./api.ts";
+import { coneRing, destination, type MapCone } from "./mapGeometry.ts";
 import type { BBox } from "./offline.ts";
 import { LAYERS, type LayerId, type MapViewState } from "./project.ts";
 
 setWorkerUrl(workerUrl);
 
 export const MAP_STYLE_URL = "https://tiles.openfreemap.org/styles/liberty";
+export type { MapCone };
 const EUROPE_CENTER: [number, number] = [8.2, 46.8];
 
 export interface MapPoint {
@@ -104,6 +106,8 @@ export interface Props {
   activeObserverId: string | null;
   viewTargetId: string | null;
   sightLines: SightLine[];
+  /** Sichtkegel der Kamera; `null` = keiner (kein Standort oder kein Sucher). Gehört zur Ebene «Sichtlinien». */
+  cone?: MapCone | null;
   bodies: BodyView[];
   tiles: TileInfo[];
   /** Eigene Linien und Flächen samt der gerade gezeichneten (GEO-002). */
@@ -126,17 +130,6 @@ export interface Props {
 
 type Feature = GeoFeature<Geometry, Record<string, unknown>>;
 
-/** Punkt in `distanceM` Entfernung entlang `azimuthDeg` (Kugelnäherung, nur für die Kartendarstellung). */
-function destination(p: MapPoint, azimuthDeg: number, distanceM: number): [number, number] {
-  const r = 6_371_000;
-  const d = distanceM / r;
-  const az = (azimuthDeg * Math.PI) / 180;
-  const lat1 = (p.latitudeDeg * Math.PI) / 180;
-  const lon1 = (p.longitudeDeg * Math.PI) / 180;
-  const lat2 = Math.asin(Math.sin(lat1) * Math.cos(d) + Math.cos(lat1) * Math.sin(d) * Math.cos(az));
-  const lon2 = lon1 + Math.atan2(Math.sin(az) * Math.sin(d) * Math.cos(lat1), Math.cos(d) - Math.sin(lat1) * Math.sin(lat2));
-  return [(lon2 * 180) / Math.PI, (lat2 * 180) / Math.PI];
-}
 
 const pt = (p: MapPoint): [number, number] => [p.longitudeDeg, p.latitudeDeg];
 
@@ -165,6 +158,19 @@ function overlay(props: Props): FeatureCollection {
       type: "Feature",
       properties: { kind: "sight", state: l.visible === null ? "unknown" : l.visible ? "visible" : "hidden" },
       geometry: { type: "LineString", coordinates: [pt(l.from), pt(l.to)] },
+    });
+  }
+  if (props.cone && props.cone.radiusM > 0) {
+    features.push({ type: "Feature", properties: { kind: "cone" }, geometry: { type: "Polygon", coordinates: [coneRing(props.cone)] } });
+    features.push({
+      type: "Feature",
+      properties: { kind: "cone-handle" },
+      geometry: { type: "Point", coordinates: destination(props.cone.origin, props.cone.azimuthDeg, props.cone.radiusM) },
+    });
+    features.push({
+      type: "Feature",
+      properties: { kind: "cone-axis" },
+      geometry: { type: "LineString", coordinates: [pt(props.cone.origin), destination(props.cone.origin, props.cone.azimuthDeg, props.cone.radiusM)] },
     });
   }
   const ring = (pts: MapPoint[]) => [...pts.map(pt), pt(pts[0] as MapPoint)];
@@ -240,7 +246,7 @@ function overlay(props: Props): FeatureCollection {
 /** Eigene Ebenen je Schalter. */
 const OWN_LAYERS: Partial<Record<LayerId, string[]>> = {
   demTiles: ["tiles"],
-  sightLines: ["sight"],
+  sightLines: ["sight", "cone-fill", "cone-line", "cone-axis", "cone-handle"],
   bodies: ["bodies"],
   search: ["zone-fill", "zone-line", "zone-excl", "candidates", "candidate-labels"],
   shapes: ["shape-fill", "shape-line", "shape-point", "shape-label"],
@@ -274,6 +280,7 @@ const LEGEND: { swatch: string; dashed?: boolean; dot?: boolean; text: string }[
   { swatch: "#2e7d32", text: "Sichtlinie frei" },
   { swatch: "#c0392b", text: "Sichtlinie verdeckt" },
   { swatch: "#8a8a8a", text: "Sichtlinie ohne Höhendaten" },
+  { swatch: "#1f6feb", dashed: true, text: "Sichtkegel der Kamera (Blickrichtung gestrichelt)" },
   { swatch: "#d98e04", dashed: true, text: "Richtung Sonne" },
   { swatch: "#7a7fb8", dashed: true, text: "Richtung Mond" },
   { swatch: "#6b6b6b", dashed: true, text: "Höhenmodell-Kachel" },
@@ -404,6 +411,27 @@ export function MapView(props: Props) {
         paint: { "text-color": "#7a0f6b", "text-halo-color": "#ffffff", "text-halo-width": 1.5 },
       });
       m.addLayer({
+        id: "pp-cone-fill",
+        type: "fill",
+        source: "plan",
+        filter: ["==", ["get", "kind"], "cone"],
+        paint: { "fill-color": "#1f6feb", "fill-opacity": 0.14 },
+      });
+      m.addLayer({
+        id: "pp-cone-line",
+        type: "line",
+        source: "plan",
+        filter: ["==", ["get", "kind"], "cone"],
+        paint: { "line-color": "#1f6feb", "line-width": 1.5 },
+      });
+      m.addLayer({
+        id: "pp-cone-axis",
+        type: "line",
+        source: "plan",
+        filter: ["==", ["get", "kind"], "cone-axis"],
+        paint: { "line-color": "#1f6feb", "line-width": 1, "line-dasharray": [2, 2] },
+      });
+      m.addLayer({
         id: "pp-sight",
         type: "line",
         source: "plan",
@@ -505,6 +533,14 @@ export function MapView(props: Props) {
         },
         paint: { "text-color": "#0b5d52", "text-halo-color": "#ffffff", "text-halo-width": 1.5 },
       });
+      // Griff am Ende der Blickachse: ziehen richtet den Sucher aus.
+      m.addLayer({
+        id: "pp-cone-handle",
+        type: "circle",
+        source: "plan",
+        filter: ["==", ["get", "kind"], "cone-handle"],
+        paint: { "circle-radius": 7, "circle-color": "#ffffff", "circle-stroke-color": "#1f6feb", "circle-stroke-width": 3 },
+      });
       applyLayers(m, latest.current.layers);
       reportBounds();
       // Standorte und Ziele ziehen (G1): Maustaste auf dem Punkt drücken, ziehen, loslassen.
@@ -520,6 +556,8 @@ export function MapView(props: Props) {
         const d = drag.current;
         drag.current = null;
         canvas.style.cursor = "";
+        // Ein blosser Klick auf den Griff setzt keinen neuen Punkt.
+        if (d?.kind === "aim") lastDragEnd.current = Date.now();
         if (d && !same(d.from, d.to)) {
           lastDragEnd.current = Date.now();
           latest.current.onMove?.(d.kind, d.id, d.to);
@@ -552,6 +590,19 @@ export function MapView(props: Props) {
         if (!point) return;
         e.preventDefault(); // keine Kartenverschiebung
         startDrag("shape", String(index), { latitudeDeg: point.latitudeDeg, longitudeDeg: point.longitudeDeg });
+      });
+      m.on("mouseenter", "pp-cone-handle", () => {
+        if (latest.current.onMove && !drag.current) canvas.style.cursor = "grab";
+      });
+      m.on("mouseleave", "pp-cone-handle", () => {
+        if (!drag.current) canvas.style.cursor = "";
+      });
+      m.on("mousedown", "pp-cone-handle", (e) => {
+        const cone = latest.current.cone;
+        if (!latest.current.onMove || drag.current || e.originalEvent.button !== 0 || !cone) return;
+        e.preventDefault(); // keine Kartenverschiebung
+        const tip = destination(cone.origin, cone.azimuthDeg, cone.radiusM);
+        startDrag("aim", "cone", { latitudeDeg: tip[1], longitudeDeg: tip[0] });
       });
       m.on("mousedown", "pp-points", (e) => {
         const f = e.features?.[0];
@@ -627,6 +678,19 @@ export function MapView(props: Props) {
   return (
     <div className="map-box">
       <div ref={container} className="map" />
+      <div className="map-rotate" role="group" aria-label="Kartendrehung">
+        <button type="button" onClick={() => map.current?.rotateTo(0, { duration: 300 })} title="Karte mit Norden nach oben">
+          Norden oben
+        </button>
+        <button
+          type="button"
+          disabled={!props.cone}
+          onClick={() => props.cone && map.current?.rotateTo(props.cone.azimuthDeg, { duration: 300 })}
+          title="Karte so drehen, dass die Blickrichtung der Kamera nach oben zeigt"
+        >
+          Blickrichtung oben
+        </button>
+      </div>
       <details className="legend">
         <summary>Ebenen und Legende</summary>
         {(Object.keys(LAYERS) as LayerId[]).map((id) => (

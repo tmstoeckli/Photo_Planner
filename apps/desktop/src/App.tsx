@@ -99,6 +99,7 @@ import { BLOCKER_TEXT, parseObstacleOptions } from "./obstacles.ts";
 import { SkyQualityPanel } from "./SkyQualityPanel.tsx";
 import { followPosition, nightDate, offsetFor, trailFromAstro, type FollowId } from "./sky.ts";
 import { MapArea, type MapAreaActions, type MapAreaState } from "./MapArea.tsx";
+import { bearingDeg } from "./mapGeometry.ts";
 import type { MapPoint, PluginMapOverlay, SightLine } from "./MapView.tsx";
 import { SearchPanel } from "./SearchPanel.tsx";
 import { OfflinePanel } from "./OfflinePanel.tsx";
@@ -879,7 +880,13 @@ export function App() {
 
   /** Ort aus der Ortssuche als Standort oder Ziel übernehmen. */
   /** Gesetzten Standort oder gesetztes Ziel auf der Karte verschoben (G1): neue Lage, Geländehöhe neu. */
-  async function movePoint(kind: "observer" | "target" | "shape", id: string, p: MapPoint) {
+  async function movePoint(kind: "observer" | "target" | "shape" | "aim", id: string, p: MapPoint) {
+    // Griff des Sichtkegels: der Sucher richtet sich auf diese Richtung aus (Höhenwinkel bleibt).
+    if (kind === "aim") {
+      const from = activeObserver(plan);
+      if (from) aim(Math.round(bearingDeg(from, p) * 10) / 10);
+      return;
+    }
     if (kind === "shape") return setShapeDraft((d) => (d ? movePointOfShape(d, Number(id), p) : d));
     const r = (v: number) => Math.round(v * 1e6) / 1e6;
     const at = { latitudeDeg: r(p.latitudeDeg), longitudeDeg: r(p.longitudeDeg) };
@@ -1370,6 +1377,10 @@ export function App() {
     activeObserverId: obs?.id ?? null,
     viewTargetId: vt?.id ?? null,
     sightLines: plan.layers.sightLines ? sightLines : [],
+    cone:
+      plan.layers.sightLines && obs && s
+        ? { origin: obs, azimuthDeg: s.pointing.azimuthDeg, horizontalFovDeg: s.fieldOfView.horizontalDeg, radiusM: s.target?.distanceM ?? 10_000 }
+        : null,
     bodies,
     tiles: dem?.tiles ?? [],
     layers: plan.layers,
