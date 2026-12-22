@@ -540,6 +540,14 @@ svg .vf-object-label.vf-object-label {
 .vf-radiant text {
   fill: #ffd2f1;
 }
+/* Verfolgte Körper hinter Gelände oder Hindernissen: blass und gestrichelt, damit man sieht, wo sie stehen. */
+.vf-covered {
+  opacity: 0.5;
+  pointer-events: none;
+}
+.vf-covered circle {
+  stroke-dasharray: 3 3;
+}
 /* Planeten (AST-003): Punkt bzw. Scheibe in warmem Weiss, Name daneben. */
 .vf-planet circle {
   fill: #fff1d6;

@@ -307,6 +307,7 @@ pub async fn satellite_track_points(app: tauri::AppHandle, request: TrackRequest
             UtcInstant::parse_iso8601(&request.from_utc)?,
             UtcInstant::parse_iso8601(&request.to_utc)?,
             request.step_s,
+            -1.0,
         )?;
         if let Some(m) = request.standard_magnitude {
             for p in &mut track {

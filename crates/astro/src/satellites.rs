@@ -914,7 +914,8 @@ pub fn satellite_position(
     point(sat, &Site::new(observer)?, &sun, a, None)
 }
 
-/// Bahn am Himmel in festen Schritten (für Sucher und Horizont), nur Punkte über dem Horizont.
+/// Bahn am Himmel in festen Schritten (für Sucher und Horizont): nur Punkte mit mindestens `min_elevation_deg` (ohne Refraktion);
+/// `-90.0` liefert die ganze Bahn, auch unter dem Horizont.
 pub fn satellite_track(
     ephemeris: &impl Ephemeris,
     sat: &Satellite,
@@ -922,6 +923,7 @@ pub fn satellite_track(
     from: UtcInstant,
     to: UtcInstant,
     step_s: f64,
+    min_elevation_deg: f64,
 ) -> CoreResult<Vec<PassPoint>> {
     let (a, b) = check_window(from, to)?;
     if !(step_s.is_finite() && step_s >= 1.0) || (b - a) / step_s > 5000.0 {
@@ -936,7 +938,7 @@ pub fn satellite_track(
     let mut t = a;
     while t <= b + 1e-9 {
         let p = point(sat, &site, &sun, t, None)?;
-        if p.elevation_airless_deg > -1.0 {
+        if p.elevation_airless_deg >= min_elevation_deg {
             out.push(p);
         }
         t += step_s;

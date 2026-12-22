@@ -132,6 +132,8 @@ pub fn sky_objects_view(input: &SceneInput, scene: &Scene, objects: &SkyObjectsI
                 t0.plus_seconds(-SATELLITE_TRACK_SPAN_S)?,
                 t0.plus_seconds(SATELLITE_TRACK_SPAN_S)?,
                 SATELLITE_TRACK_STEP_S,
+                // Auch unter dem Horizont: Der Sucher zeigt verdeckte Körper blass über dem Gelände.
+                -90.0,
             )?;
             let at = satellite_position(&SofaEphemeris, sat, &input.camera, t0)?;
             let now = Some(SkyDirection {
@@ -140,7 +142,6 @@ pub fn sky_objects_view(input: &SceneInput, scene: &Scene, objects: &SkyObjectsI
             });
             let points = track
                 .into_iter()
-                .filter(|p| p.elevation_airless_deg > -1.0)
                 .filter_map(|p| {
                     let e = atm.apparent_elevation_deg(p.elevation_airless_deg);
                     project(p.azimuth_deg, e).map(|image| SatelliteImagePoint {

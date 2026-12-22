@@ -1,0 +1,88 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+import type { Scene } from "./api.ts";
+import { Viewfinder } from "./Viewfinder.tsx";
+
+const img = (u: number, v: number) => ({ u, v });
+
+/** Kleinste Szene: Bild 36 × 24 mm, Gelände unterhalb der Mitte (v < 0), ein Satellit und zwei Kometen. */
+function scene(over: Record<string, unknown> = {}): Scene {
+  return {
+    fieldOfView: { frame: { widthMm: 36, heightMm: 24 } },
+    pointing: { azimuthDeg: 180, elevationDeg: 10, rollDeg: 0 },
+    horizon: [-1.2, 1.2].map((u) => ({ azimuthDeg: 0, elevationDeg: 0, distanceM: 1000, image: img(u, 0) })),
+    horizonComplete: true,
+    bodies: [],
+    target: null,
+    tracks: [],
+    refraction: "NONE",
+    skyObjects: {
+      satellite: {
+        name: "ISS (ZARYA)",
+        noradId: 25544,
+        elementAgeDays: 1,
+        points: [{ utc: "2026-12-21T04:15:33Z", offsetS: 0, azimuthDeg: 180, elevationDeg: -5, sunlit: true, image: img(0.2, -0.4) }],
+      },
+      comets: [
+        { label: "2P/Encke", azimuthDeg: 180, elevationDeg: 20, detail: "frei", image: img(-0.3, 0.5) },
+        { label: "Verdeckt-Komet", azimuthDeg: 180, elevationDeg: -2, detail: "hinter dem Hang", image: img(-0.5, -0.3) },
+      ],
+      radiants: [],
+    },
+    ...over,
+  } as unknown as Scene;
+}
+
+const render = (s: Scene) => renderToStaticMarkup(createElement(Viewfinder, { scene: s, id: "test-vf" }));
+
+describe("Sucher: verfolgte Körper hinter dem Gelände", () => {
+  it("zeichnet Satellit und Kometen ein zweites Mal blass in einer Gruppe, die auf das Gelände zugeschnitten ist", () => {
+    const html = render(scene());
+    // Ausschnitt mit derselben Fläche wie das Gelände.
+    const terrain = /<path d="([^"]+)" class="vf-terrain"/.exec(html)?.[1];
+    expect(terrain).toBeTruthy();
+    expect(html).toContain(`<clipPath id="test-vf-covered"><path d="${terrain}"></path></clipPath>`);
+    // Blasse Gruppe mit Satellit und beiden Kometen, über dem Gelände (nach dem Geländepfad).
+    const covered = html.slice(html.indexOf('class="vf-covered no-export"'));
+    expect(html.indexOf('class="vf-covered no-export"')).toBeGreaterThan(html.indexOf('class="vf-terrain"'));
+    expect(html).toContain('<g clip-path="url(#test-vf-covered)" class="vf-covered no-export">');
+    expect(covered).toContain("ISS (ZARYA)");
+    expect(covered).toContain("Verdeckt-Komet");
+    expect(covered).toContain("2P/Encke");
+  });
+
+  it("zeichnet die normalen Marken weiter (unter dem Gelände) und nichts doppelt ohne Gelände", () => {
+    const html = render(scene());
+    // Beschriftung normal (unter dem Gelände) und blass (darüber): je zweimal.
+    expect(html.match(/>ISS \(ZARYA\)</g)?.length).toBe(2);
+    expect(html.match(/>Verdeckt-Komet /g)?.length).toBe(2);
+    const normal = html.slice(0, html.indexOf('class="vf-terrain"'));
+    expect(normal).toContain("ISS (ZARYA)");
+    expect(normal).toContain("Verdeckt-Komet");
+    // Ohne Gelände (kein Horizont) und ohne Hindernisse gibt es nichts, was verdeckt: keine blasse Kopie.
+    const flat = render(scene({ horizon: [] }));
+    expect(flat).not.toContain('class="vf-covered no-export"');
+    expect(flat).not.toContain("-covered");
+    expect(flat.match(/>ISS \(ZARYA\)</g)?.length).toBe(1);
+  });
+
+  it("ohne verfolgte Körper keine blasse Gruppe", () => {
+    const html = render(scene({ skyObjects: { comets: [], radiants: [] } }));
+    expect(html).not.toContain("-covered");
+    expect(html).toContain('class="vf-terrain"');
+  });
+
+  it("Hindernisse (Gebäude) verdecken ebenfalls: ihr Umriss gehört zum Ausschnitt", () => {
+    const s = scene({
+      obstacles: {
+        stepDeg: 1,
+        buildings: [0, 1, 2].map((i) => ({ azimuthDeg: 170 + i, elevationDeg: 30, distanceM: 50, image: img(-0.2 + i * 0.1, 0.3) })),
+        vegetation: [],
+      },
+    });
+    const html = render(s);
+    const clip = html.slice(html.indexOf('<clipPath id="test-vf-covered">'), html.indexOf("</clipPath>", html.indexOf('<clipPath id="test-vf-covered">')));
+    expect(clip.match(/<path /g)?.length).toBe(2); // Gelände und ein Gebäudeabschnitt
+  });
+});

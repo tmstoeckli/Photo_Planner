@@ -85,3 +85,37 @@ fn the_direction_of_a_satellite_is_reported_even_behind_the_camera() {
     assert_eq!(towards.now, away.now);
     assert!(away.points.iter().all(|p| p.offset_s != 0.0));
 }
+
+/// Unter dem Horizont bleibt die Bahn im Bild: Der Sucher zeichnet den verdeckten Körper blass über dem Gelände.
+#[test]
+fn a_satellite_below_the_horizon_keeps_its_image_point() {
+    let flat = Ground { wall_m: None };
+    let (sats, _) = parse_tle_text(include_str!("../../../tests/reference/golden/P4-07_sky/stations.tle"));
+    let view = |sat: &pp_astro::satellites::Satellite, pointing: Option<(f64, f64)>| {
+        let i = input(pointing, RefractionModel::Geometric, 50.0);
+        let scene = compose(&i, &flat).unwrap().value;
+        let objects = SkyObjectsInput {
+            satellite: Some((sat, None)),
+            comets: &[],
+            radiants: false,
+        };
+        sky_objects_view(&i, &scene, &objects).unwrap().satellite.unwrap()
+    };
+    // Ein Satellit, der zur eingestellten Zeit deutlich unter dem Horizont steht.
+    let (sat, now) = sats
+        .iter()
+        .filter_map(|s| view(s, Some((0.0, 0.0))).now.map(|n| (s, n)))
+        .find(|(_, n)| n.elevation_deg < -5.0 && n.elevation_deg > -80.0)
+        .expect("mindestens ein Satellit unter dem Horizont");
+    let v = view(sat, Some((now.azimuth_deg, now.elevation_deg)));
+    let p = v
+        .points
+        .iter()
+        .find(|p| p.offset_s == 0.0)
+        .expect("Punkt zur eingestellten Zeit");
+    assert!(p.elevation_deg < -5.0);
+    // Genau in der Bildmitte, weil der Sucher auf ihn zielt.
+    assert!(p.image.u.abs() < 0.02 && p.image.v.abs() < 0.02, "{:?}", p.image);
+    // Die Bahn davor und danach reicht ebenfalls unter den Horizont.
+    assert!(v.points.iter().any(|q| q.elevation_deg < 0.0 && q.offset_s != 0.0));
+}

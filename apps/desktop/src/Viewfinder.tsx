@@ -84,6 +84,87 @@ export function Viewfinder({
       ? `M ${toX(first.image.u).toFixed(1)},${bottom} L ${pts.join(" L ")} L ${toX(last.image.u).toFixed(1)},${bottom} Z`
       : "";
 
+  // Flächen, die den Himmel verdecken: Gelände und Hindernisse. Sie werden gezeichnet und dienen zugleich als Ausschnitt
+  // für die blasse Zweitzeichnung verfolgter Körper (Satellit, Komet, Radiant), die dahinter stehen.
+  const covers: { key: string; d: string; className: string; title?: string }[] = [];
+  if (terrain) covers.push({ key: "terrain", d: terrain, className: "vf-terrain" });
+  if (scene.obstacles)
+    for (const kind of ["vegetation", "buildings"] as const)
+      obstacleRuns(scene.obstacles[kind], scene.obstacles.stepDeg).forEach((run, i) => {
+        const a = run[0]!;
+        const b = run[run.length - 1]!;
+        const d = `M ${toX(a.image.u).toFixed(1)},${bottom} ${run
+          .map((p) => `L ${toX(p.image.u).toFixed(1)},${toY(p.image.v).toFixed(1)}`)
+          .join(" ")} L ${toX(b.image.u).toFixed(1)},${bottom} Z`;
+        covers.push({ key: `${kind}${i}`, d, className: `vf-obstacle vf-obstacle-${kind}`, title: kind === "buildings" ? "Gebäude" : "Bewuchs" });
+      });
+  const coverId = `${id ?? "vf"}-covered`;
+  const satellite = scene.skyObjects?.satellite;
+  const satelliteNow = satellite?.points.find((p) => p.offsetS === 0 && Math.abs(p.image.u) < 1.5 && Math.abs(p.image.v) < 1.5);
+  const satelliteMark =
+    satellite && satelliteNow ? (
+      <g>
+        <circle cx={toX(satelliteNow.image.u)} cy={toY(satelliteNow.image.v)} r={9} className="vf-satellite-now" />
+        <text x={toX(satelliteNow.image.u) + 13} y={toY(satelliteNow.image.v) + 4} className="vf-object-label">
+          {satellite.name}
+          {satelliteNow.magnitude !== undefined ? ` ${satelliteNow.magnitude.toLocaleString("de-CH", { maximumFractionDigits: 1, minimumFractionDigits: 1 })} mag` : ""}
+          {satelliteNow.sunlit ? "" : " (im Erdschatten)"}
+        </text>
+      </g>
+    ) : null;
+  const cometMarks = [...(scene.skyObjects?.comets ?? []), ...(scene.skyObjects?.radiants ?? [])].map((m) =>
+    m.image && Math.abs(m.image.u) < 1.5 && Math.abs(m.image.v) < 1.5 ? (
+      <g key={m.label} className={m.tailPositionAngleDeg !== undefined ? "vf-comet" : "vf-radiant"}>
+        <path d={`M ${toX(m.image.u) - 9},${toY(m.image.v)} h 18 M ${toX(m.image.u)},${toY(m.image.v) - 9} v 18`} />
+        <circle cx={toX(m.image.u)} cy={toY(m.image.v)} r={9} />
+        <text x={toX(m.image.u) + 13} y={toY(m.image.v) - 6} className="vf-object-label">
+          {m.label} {m.detail}
+        </text>
+        <title>
+          {m.label}: Azimut {m.azimuthDeg.toLocaleString("de-CH", { maximumFractionDigits: 1 })}°, Höhe{" "}
+          {m.elevationDeg.toLocaleString("de-CH", { maximumFractionDigits: 1 })}°
+          {m.tailPositionAngleDeg !== undefined ? `, Schweif Richtung PA ${Math.round(m.tailPositionAngleDeg)}°` : ""}
+        </title>
+      </g>
+    ) : null,
+  );
+
+  const satelliteLayer = (() => {
+    const t = scene.skyObjects?.satellite;
+    if (!t) return null;
+    const near = t.points.filter((p) => Math.abs(p.image.u) < 4 && Math.abs(p.image.v) < 4);
+    // Auch der Punkt zur eingestellten Zeit allein zählt: Bei langer Brennweite liegen die Nachbarn weit ausserhalb.
+    if (near.length === 0) return null;
+    const d = near
+      .map((p, i) => {
+        const gap = i > 0 && p.offsetS - near[i - 1]!.offsetS > 15;
+        return `${i === 0 || gap ? "M" : "L"} ${toX(p.image.u).toFixed(1)},${toY(p.image.v).toFixed(1)}`;
+      })
+      .join(" ");
+    const now = near.find((p) => p.offsetS === 0);
+    return (
+      <g className="vf-track vf-track-satellite">
+        <path d={d} />
+        {near
+          .filter((p) => p.offsetS !== 0 && p.offsetS % 60 === 0)
+          .map((p) => (
+            <g key={p.offsetS} className={p.sunlit ? "" : "vf-shadow"}>
+              <circle cx={toX(p.image.u)} cy={toY(p.image.v)} r={2} />
+              <text x={toX(p.image.u) + 4} y={toY(p.image.v) - 4}>
+                {p.offsetS > 0 ? "+" : "−"}
+                {Math.abs(p.offsetS / 60)} min
+              </text>
+            </g>
+          ))}
+        {satelliteMark}
+        <title>
+          {t.name}: Bahn ± 10 min, Punkte jede Minute; Bahnelemente {t.elementAgeDays.toLocaleString("de-CH", { maximumFractionDigits: 1 })} Tage alt
+        </title>
+      </g>
+    );
+  })();
+  const showCovered = covers.length > 0 && (!!satelliteLayer || cometMarks.some(Boolean));
+
   const sky = scene.sky;
   // Finsternisse (VIS-004): nur Darstellung aus den berechneten Lagen.
   const moon = scene.bodies.find((b) => b.body === "moon");
@@ -119,6 +200,13 @@ export function Viewfinder({
       aria-label="Virtueller Sucher: Bildfeld mit Geländehorizont, Sonne, Mond, Sternen und Ziel"
     >
       <defs>
+        {showCovered && (
+          <clipPath id={coverId}>
+            {covers.map((cv) => (
+              <path key={cv.key} d={cv.d} />
+            ))}
+          </clipPath>
+        )}
         <clipPath id="frame">
           <rect x={0} y={0} width={WIDTH} height={height} />
         </clipPath>
@@ -304,65 +392,8 @@ export function Viewfinder({
               </g>
             );
           })()}
-        {scene.skyObjects?.satellite &&
-          (() => {
-            const t = scene.skyObjects.satellite;
-            const near = t.points.filter((p) => Math.abs(p.image.u) < 4 && Math.abs(p.image.v) < 4);
-            // Auch der Punkt zur eingestellten Zeit allein zählt: Bei langer Brennweite liegen die Nachbarn weit ausserhalb.
-            if (near.length === 0) return null;
-            const d = near
-              .map((p, i) => {
-                const gap = i > 0 && p.offsetS - near[i - 1]!.offsetS > 15;
-                return `${i === 0 || gap ? "M" : "L"} ${toX(p.image.u).toFixed(1)},${toY(p.image.v).toFixed(1)}`;
-              })
-              .join(" ");
-            const now = near.find((p) => p.offsetS === 0);
-            return (
-              <g className="vf-track vf-track-satellite">
-                <path d={d} />
-                {near
-                  .filter((p) => p.offsetS !== 0 && p.offsetS % 60 === 0)
-                  .map((p) => (
-                    <g key={p.offsetS} className={p.sunlit ? "" : "vf-shadow"}>
-                      <circle cx={toX(p.image.u)} cy={toY(p.image.v)} r={2} />
-                      <text x={toX(p.image.u) + 4} y={toY(p.image.v) - 4}>
-                        {p.offsetS > 0 ? "+" : "−"}
-                        {Math.abs(p.offsetS / 60)} min
-                      </text>
-                    </g>
-                  ))}
-                {now && Math.abs(now.image.u) < 1.5 && Math.abs(now.image.v) < 1.5 && (
-                  <g>
-                    <circle cx={toX(now.image.u)} cy={toY(now.image.v)} r={9} className="vf-satellite-now" />
-                    <text x={toX(now.image.u) + 13} y={toY(now.image.v) + 4} className="vf-object-label">
-                      {t.name}
-                      {now.magnitude !== undefined ? ` ${now.magnitude.toLocaleString("de-CH", { maximumFractionDigits: 1, minimumFractionDigits: 1 })} mag` : ""}
-                      {now.sunlit ? "" : " (im Erdschatten)"}
-                    </text>
-                  </g>
-                )}
-                <title>
-                  {t.name}: Bahn ± 10 min, Punkte jede Minute; Bahnelemente {t.elementAgeDays.toLocaleString("de-CH", { maximumFractionDigits: 1 })} Tage alt
-                </title>
-              </g>
-            );
-          })()}
-        {[...(scene.skyObjects?.comets ?? []), ...(scene.skyObjects?.radiants ?? [])].map((m) =>
-          m.image && Math.abs(m.image.u) < 1.5 && Math.abs(m.image.v) < 1.5 ? (
-            <g key={m.label} className={m.tailPositionAngleDeg !== undefined ? "vf-comet" : "vf-radiant"}>
-              <path d={`M ${toX(m.image.u) - 9},${toY(m.image.v)} h 18 M ${toX(m.image.u)},${toY(m.image.v) - 9} v 18`} />
-              <circle cx={toX(m.image.u)} cy={toY(m.image.v)} r={9} />
-              <text x={toX(m.image.u) + 13} y={toY(m.image.v) - 6} className="vf-object-label">
-                {m.label} {m.detail}
-              </text>
-              <title>
-                {m.label}: Azimut {m.azimuthDeg.toLocaleString("de-CH", { maximumFractionDigits: 1 })}°, Höhe{" "}
-                {m.elevationDeg.toLocaleString("de-CH", { maximumFractionDigits: 1 })}°
-                {m.tailPositionAngleDeg !== undefined ? `, Schweif Richtung PA ${Math.round(m.tailPositionAngleDeg)}°` : ""}
-              </title>
-            </g>
-          ) : null,
-        )}
+        {satelliteLayer}
+        {cometMarks}
         {scene.planets?.planets.map((p) =>
           p.image && Math.abs(p.image.u) < 1.5 && Math.abs(p.image.v) < 1.5 ? (
             <g key={p.body} className="vf-planet">
@@ -399,22 +430,18 @@ export function Viewfinder({
             <circle cx={toX(shadow.image.u)} cy={toY(shadow.image.v)} r={shadow.umbraRadiusMm * pxPerMm} className="vf-umbra" />
           </g>
         )}
-        {terrain && <path d={terrain} className="vf-terrain" />}
-        {scene.obstacles &&
-          (["vegetation", "buildings"] as const).map((kind) =>
-            obstacleRuns(scene.obstacles![kind], scene.obstacles!.stepDeg).map((run, i) => {
-              const a = run[0]!;
-              const b = run[run.length - 1]!;
-              const d = `M ${toX(a.image.u).toFixed(1)},${bottom} ${run
-                .map((p) => `L ${toX(p.image.u).toFixed(1)},${toY(p.image.v).toFixed(1)}`)
-                .join(" ")} L ${toX(b.image.u).toFixed(1)},${bottom} Z`;
-              return (
-                <path key={`${kind}${i}`} d={d} className={`vf-obstacle vf-obstacle-${kind}`}>
-                  <title>{kind === "buildings" ? "Gebäude" : "Bewuchs"}</title>
-                </path>
-              );
-            }),
-          )}
+        {covers.map((cv) => (
+          <path key={cv.key} d={cv.d} className={cv.className}>
+            {cv.title && <title>{cv.title}</title>}
+          </path>
+        ))}
+        {/* Verfolgte Körper hinter Gelände oder Hindernissen: blass über der verdeckenden Fläche (nur dort sichtbar). */}
+        {showCovered && (
+          <g clipPath={`url(#${coverId})`} className="vf-covered no-export">
+            {satelliteLayer}
+            {cometMarks}
+          </g>
+        )}
         {scene.target?.image && (
           <g className="vf-target" transform={`translate(${toX(scene.target.image.u)},${toY(scene.target.image.v)})`}>
             <line x1={-10} y1={0} x2={10} y2={0} />
