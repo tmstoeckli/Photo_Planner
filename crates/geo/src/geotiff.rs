@@ -1,4 +1,5 @@
-//! Einlesen von GeoTIFF-Höhenkacheln in geografischen Koordinaten (WGS84, Grad).
+//! Einlesen von GeoTIFF-Höhenkacheln in geografischen Koordinaten (WGS84, Grad) und, mit [`read_geotiff_lv95`],
+//! in Schweizer Landeskoordinaten (LV95, swissALTI3D, ADR-0056).
 //!
 //! Unterstützt, was Copernicus DEM GLO-30 liefert (ADR-0010): ein Kanal Float32, gekachelt,
 //! DEFLATE mit Fliesskomma-Prädiktor, `ModelPixelScale` + `ModelTiepoint`, Rastertyp
@@ -22,6 +23,8 @@ const GDAL_NODATA: u16 = 42113;
 const KEY_RASTER_TYPE: u16 = 1025;
 /// GeoKey `GeographicTypeGeoKey`; 4326 = WGS 84.
 const KEY_GEOGRAPHIC_TYPE: u16 = 2048;
+/// GeoKey `ProjectedCSTypeGeoKey`; 2056 = CH1903+ / LV95.
+const KEY_PROJECTED_TYPE: u16 = 3072;
 
 fn invalid(reason: impl Into<String>) -> CoreError {
     CoreError::InvalidContract {
@@ -30,8 +33,19 @@ fn invalid(reason: impl Into<String>) -> CoreError {
     }
 }
 
-/// Georeferenz eines Rasters (Zellmitten, Zeile 0 = Norden).
+/// Koordinatensystem des Rasters.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Crs {
+    /// WGS 84, Grad.
+    Geographic,
+    /// CH1903+ / LV95 (EPSG:2056), Meter.
+    Lv95,
+}
+
+/// Georeferenz eines Rasters (Zellmitten, Zeile 0 = Norden). Bei LV95 sind `west`/`step_lon` Ost- und
+/// `north`/`step_lat` Nordwerte bzw. Zellgrössen in Metern.
 struct Header {
+    crs: Crs,
     cols: usize,
     rows: usize,
     /// Länge der Mitte der westlichsten Spalte [°].
@@ -43,7 +57,7 @@ struct Header {
     nodata: Option<f32>,
 }
 
-fn read_header<R: Read + Seek>(dec: &mut Decoder<R>) -> CoreResult<Header> {
+fn read_header<R: Read + Seek>(dec: &mut Decoder<R>, allow_lv95: bool) -> CoreResult<Header> {
     let (width, height) = dec.dimensions().map_err(|e| invalid(e.to_string()))?;
     let (cols, rows) = (width as usize, height as usize);
 
@@ -70,14 +84,16 @@ fn read_header<R: Read + Seek>(dec: &mut Decoder<R>) -> CoreResult<Header> {
             .find(|k| k[0] == id && k[1] == 0)
             .map(|k| k[3])
     };
-    match geokey(KEY_GEOGRAPHIC_TYPE) {
-        Some(4326) => {}
-        other => {
+    let crs = match (geokey(KEY_GEOGRAPHIC_TYPE), geokey(KEY_PROJECTED_TYPE)) {
+        (Some(4326), _) => Crs::Geographic,
+        (_, Some(2056)) if allow_lv95 => Crs::Lv95,
+        (geo, proj) => {
             return Err(invalid(format!(
-                "nur WGS 84 (EPSG:4326) unterstützt, gefunden: {other:?}"
+                "nur WGS 84 (EPSG:4326){} unterstützt, gefunden: {geo:?}/{proj:?}",
+                if allow_lv95 { " oder LV95 (EPSG:2056)" } else { "" }
             )))
         }
-    }
+    };
     let pixel_is_point = geokey(KEY_RASTER_TYPE) == Some(2);
 
     let nodata: Option<f32> = dec
@@ -93,6 +109,7 @@ fn read_header<R: Read + Seek>(dec: &mut Decoder<R>) -> CoreResult<Header> {
     let (i, j, lon_tie, lat_tie) = (tie[0], tie[1], tie[3], tie[4]);
     let center_offset = if pixel_is_point { 0.0 } else { 0.5 };
     Ok(Header {
+        crs,
         cols,
         rows,
         west: lon_tie + (center_offset - i) * step_lon,
@@ -124,7 +141,7 @@ pub fn read_geotiff<R: Read + Seek>(
     let mut dec = Decoder::new(reader)
         .map_err(|e| invalid(format!("keine lesbare TIFF-Datei: {e}")))?
         .with_limits(Limits::unlimited());
-    let h = read_header(&mut dec)?;
+    let h = read_header(&mut dec, false)?;
     let (rows, cols) = (h.rows, h.cols);
     let south = h.north - (rows as f64 - 1.0) * h.step_lat;
 
@@ -145,6 +162,142 @@ pub fn read_geotiff<R: Read + Seek>(
     }
     GridDem::new(
         south, h.west, h.step_lat, h.step_lon, rows, cols, heights, reference, source,
+    )
+}
+
+/// Abstand der Stützpunkte der Koordinatenumrechnung [Zellen des Ausgabegitters]. Die Projektion ist glatt: über
+/// 64 Zellen zu 2 m (128 m) weicht die lineare Näherung um weniger als 0,001 m ab.
+const LV95_CONTROL_STRIDE: usize = 64;
+/// Meter je Grad Breite (mittlerer Erdradius).
+const M_PER_DEG_LAT: f64 = 111_194.93;
+/// Obergrenze der Zellen des Ausgabegitters (Schutz vor falschen Eingaben).
+const MAX_LV95_CELLS: usize = 40_000_000;
+
+/// Liest eine GeoTIFF-Höhenkachel in LV95 (EPSG:2056, z. B. swissALTI3D) und rechnet sie auf ein
+/// Breiten-/Längengitter mit Zellgrösse `step_m` (Meter, mindestens die Zellgrösse der Quelle sinnvoll) um.
+///
+/// Die Koordinaten werden mit den strengen swisstopo-Formeln umgerechnet (ADR-0004; Unsicherheit der Lage
+/// rund 1 m, weil WGS84 und CHTRS95 gleichgesetzt werden). Die Höhenwerte werden nicht verändert; `reference`
+/// nennt ihren Bezug (swissALTI3D: LN02). Zwischenwerte sind bilinear; Zellen ausserhalb des Rasters oder
+/// neben fehlenden Werten bleiben leer (`NaN`).
+pub fn read_geotiff_lv95<R: Read + Seek>(
+    reader: R,
+    reference: VerticalReference,
+    source: DataSourceRef,
+    step_m: f64,
+) -> CoreResult<GridDem> {
+    use pp_core::coords::lv95::{lv95_to_wgs84, wgs84_to_lv95, Lv95Coordinate};
+    use pp_core::coords::{GeodeticPosition, Height};
+    if !(step_m.is_finite() && step_m > 0.0) {
+        return Err(invalid("Zellgrösse des Ausgabegitters muss positiv sein"));
+    }
+    let mut dec = Decoder::new(reader)
+        .map_err(|e| invalid(format!("keine lesbare TIFF-Datei: {e}")))?
+        .with_limits(Limits::unlimited());
+    let h = read_header(&mut dec, true)?;
+    if h.crs != Crs::Lv95 {
+        return Err(invalid("erwartet wird ein Raster in LV95 (EPSG:2056)"));
+    }
+    let (rows_in, cols_in) = (h.rows, h.cols);
+    let data = to_f32(
+        dec.read_image()
+            .map_err(|e| invalid(format!("Rasterdaten nicht lesbar: {e}")))?,
+    )?;
+    if data.len() != rows_in * cols_in {
+        return Err(invalid("mehrkanalige Raster werden nicht unterstützt"));
+    }
+    let nodata = |v: f32| match h.nodata {
+        Some(nd) if v == nd => f32::NAN,
+        _ => v,
+    };
+    // Ausdehnung des Rasters (Zellmitten) in LV95 und Rahmen in Breite/Länge.
+    let e0 = h.west;
+    let n0 = h.north;
+    let e1 = e0 + (cols_in as f64 - 1.0) * h.step_lon;
+    let n1 = n0 - (rows_in as f64 - 1.0) * h.step_lat;
+    let to_geo = |e: f64, n: f64| -> CoreResult<(f64, f64)> {
+        let c = Lv95Coordinate::new(e, n, Height::new(0.0, VerticalReference::EllipsoidBessel1841)?)?;
+        let p = lv95_to_wgs84(&c)?.value;
+        Ok((p.latitude().degrees(), p.longitude().degrees()))
+    };
+    let mut lat_min = f64::INFINITY;
+    let mut lat_max = f64::NEG_INFINITY;
+    let mut lon_min = f64::INFINITY;
+    let mut lon_max = f64::NEG_INFINITY;
+    for (e, n) in [(e0, n0), (e1, n0), (e0, n1), (e1, n1)] {
+        let (la, lo) = to_geo(e, n)?;
+        lat_min = lat_min.min(la);
+        lat_max = lat_max.max(la);
+        lon_min = lon_min.min(lo);
+        lon_max = lon_max.max(lo);
+    }
+    let step_lat = step_m / M_PER_DEG_LAT;
+    let step_lon = step_m / (M_PER_DEG_LAT * (0.5 * (lat_min + lat_max)).to_radians().cos());
+    let rows = ((lat_max - lat_min) / step_lat).ceil() as usize + 1;
+    let cols = ((lon_max - lon_min) / step_lon).ceil() as usize + 1;
+    if rows.saturating_mul(cols) > MAX_LV95_CELLS {
+        return Err(invalid("Ausgabegitter zu gross (Zellgrösse oder Raster prüfen)"));
+    }
+
+    // Stützpunkte: LV95-Koordinaten an einem groben Netz des Ausgabegitters.
+    let stops = |n: usize| (n - 1).div_ceil(LV95_CONTROL_STRIDE).max(1) + 1;
+    let (cr, cc) = (stops(rows), stops(cols));
+    let mut ctrl = Vec::with_capacity(cr * cc);
+    for i in 0..cr {
+        let r = i as f64 * (rows - 1) as f64 / (cr - 1) as f64;
+        for j in 0..cc {
+            let c = j as f64 * (cols - 1) as f64 / (cc - 1) as f64;
+            let pos = GeodeticPosition::from_degrees(
+                lat_min + r * step_lat,
+                lon_min + c * step_lon,
+                Height::new(0.0, VerticalReference::EllipsoidWgs84)?,
+            )?;
+            let l = wgs84_to_lv95(&pos)?.value;
+            ctrl.push((l.east, l.north));
+        }
+    }
+    let at = |i: usize, j: usize| ctrl[i * cc + j];
+    let frac = |idx: usize, n: usize, stops: usize| -> (usize, f64) {
+        if n < 2 {
+            return (0, 0.0);
+        }
+        let u = idx as f64 * (stops - 1) as f64 / (n - 1) as f64;
+        let i = (u.floor() as usize).min(stops - 2);
+        (i, u - i as f64)
+    };
+
+    let tol = 1e-6;
+    let mut heights = vec![f32::NAN; rows * cols];
+    for r in 0..rows {
+        let (i, fr) = frac(r, rows, cr);
+        for c in 0..cols {
+            let (j, fc) = frac(c, cols, cc);
+            let (a, b, d, f) = (at(i, j), at(i, j + 1), at(i + 1, j), at(i + 1, j + 1));
+            let mix = |p: fn(&(f64, f64)) -> f64| {
+                (1.0 - fr) * ((1.0 - fc) * p(&a) + fc * p(&b)) + fr * ((1.0 - fc) * p(&d) + fc * p(&f))
+            };
+            let (e, n) = (mix(|x| x.0), mix(|x| x.1));
+            // Zell-Koordinaten im Quellraster (Zeile 0 = Norden).
+            let (x, y) = ((e - e0) / h.step_lon, (n0 - n) / h.step_lat);
+            if x < -tol || y < -tol || x > cols_in as f64 - 1.0 + tol || y > rows_in as f64 - 1.0 + tol {
+                continue;
+            }
+            let (x, y) = (x.clamp(0.0, cols_in as f64 - 1.0), y.clamp(0.0, rows_in as f64 - 1.0));
+            let (xi, yi) = (
+                (x.floor() as usize).min(cols_in.saturating_sub(2)),
+                (y.floor() as usize).min(rows_in.saturating_sub(2)),
+            );
+            let (tx, ty) = (x - xi as f64, y - yi as f64);
+            let (xj, yj) = ((xi + 1).min(cols_in - 1), (yi + 1).min(rows_in - 1));
+            let v = |rr: usize, cc2: usize| f64::from(nodata(data[rr * cols_in + cc2]));
+            let val =
+                (1.0 - ty) * ((1.0 - tx) * v(yi, xi) + tx * v(yi, xj)) + ty * ((1.0 - tx) * v(yj, xi) + tx * v(yj, xj));
+            // Ein fehlender Nachbar macht die Zelle leer (NaN steckt an).
+            heights[r * cols + c] = val as f32;
+        }
+    }
+    GridDem::new(
+        lat_min, lon_min, step_lat, step_lon, rows, cols, heights, reference, source,
     )
 }
 
@@ -182,7 +335,7 @@ pub fn read_geotiff_window<R: Read + Seek>(
     let mut dec = Decoder::new(reader)
         .map_err(|e| invalid(format!("keine lesbare TIFF-Datei: {e}")))?
         .with_limits(Limits::unlimited());
-    let h = read_header(&mut dec)?;
+    let h = read_header(&mut dec, false)?;
     // Zeilen (Nord → Süd) und Spalten, deren Zellmitte im Rechteck liegt.
     let r0 = ((h.north - max_lat) / h.step_lat).ceil().max(0.0) as usize;
     let r1 = (((h.north - min_lat) / h.step_lat).floor() as i64).min(h.rows as i64 - 1);
@@ -258,7 +411,7 @@ pub fn window_bytes<R: Read + Seek>(
     let mut dec = Decoder::new(reader)
         .map_err(|e| invalid(format!("keine lesbare TIFF-Datei: {e}")))?
         .with_limits(Limits::unlimited());
-    let h = read_header(&mut dec)?;
+    let h = read_header(&mut dec, false)?;
     let r0 = ((h.north - max_lat) / h.step_lat).ceil().max(0.0) as usize;
     let r1 = (((h.north - min_lat) / h.step_lat).floor() as i64).min(h.rows as i64 - 1);
     let c0 = ((min_lon - h.west) / h.step_lon).ceil().max(0.0) as usize;
@@ -408,6 +561,115 @@ mod tests {
         assert_eq!(full.elevation_m(49.25, 6.25).expect("ok"), None);
         assert!((full.elevation_m(49.75, 5.35).expect("ok").expect("Wert") - 203.0).abs() < 1e-6);
         assert_eq!(g.values[3 * 5 + 1], 611.0);
+    }
+
+    /// LV95-Raster: 100 × 100 Zellen zu 2 m, Mitte der NW-Zelle bei E 2 600 000 / N 1 200 000 (Bern, Nullpunkt), Höhe = Ebene
+    /// 500 + 0,1·(E − E0) + 0,2·(N − N0) [m]; eine Zelle ist NoData (−9999).
+    fn lv95_tiff(with_geo_key: bool) -> Vec<u8> {
+        let (w, hgt) = (100_u32, 100_u32);
+        let mut buf = Cursor::new(Vec::new());
+        {
+            let mut enc = TiffEncoder::new(&mut buf).expect("Encoder");
+            let mut img = enc.new_image::<colortype::Gray32Float>(w, hgt).expect("Bild");
+            img.encoder()
+                .write_tag(Tag::Unknown(MODEL_PIXEL_SCALE), &[2.0_f64, 2.0, 0.0][..])
+                .expect("Tag");
+            // PixelIsPoint: Passpunkt = Mitte der Zelle (0, 0).
+            img.encoder()
+                .write_tag(
+                    Tag::Unknown(MODEL_TIEPOINT),
+                    &[0.0_f64, 0.0, 0.0, 2_600_000.0, 1_200_000.0, 0.0][..],
+                )
+                .expect("Tag");
+            let keys: Vec<u16> = if with_geo_key {
+                vec![1, 1, 0, 3, 1024, 0, 1, 1, 1025, 0, 1, 2, 3072, 0, 1, 2056]
+            } else {
+                vec![1, 1, 0, 2, 1025, 0, 1, 2, 2048, 0, 1, 4326]
+            };
+            img.encoder()
+                .write_tag(Tag::Unknown(GEO_KEY_DIRECTORY), &keys[..])
+                .expect("Tag");
+            img.encoder()
+                .write_tag(Tag::Unknown(GDAL_NODATA), "-9999")
+                .expect("Tag");
+            let data: Vec<f32> = (0..hgt)
+                .flat_map(|r| {
+                    (0..w).map(move |c| {
+                        if r == 40 && c == 60 {
+                            -9999.0
+                        } else {
+                            (500.0 + 0.1 * (2.0 * f64::from(c)) + 0.2 * (-2.0 * f64::from(r))) as f32
+                        }
+                    })
+                })
+                .collect();
+            img.write_data(&data).expect("Daten");
+        }
+        buf.into_inner()
+    }
+
+    fn plane(e: f64, n: f64) -> f64 {
+        500.0 + 0.1 * (e - 2_600_000.0) + 0.2 * (n - 1_200_000.0)
+    }
+
+    #[test]
+    fn lv95_raster_is_resampled_to_geographic_coordinates() {
+        use crate::dem::ElevationModel;
+        use pp_core::coords::lv95::{lv95_to_wgs84, Lv95Coordinate};
+        use pp_core::coords::Height;
+        let g = read_geotiff_lv95(Cursor::new(lv95_tiff(true)), VerticalReference::Ln02, src(), 2.0).expect("lesbar");
+        let (s, w, n, e) = g.bounds();
+        // Nullpunkt Bern: swisstopo-Referenz 46,95108° N / 7,43864° O (WGS84), Lage auf etwa 1 m genau (ADR-0004).
+        assert!(
+            s < 46.95108 && n > 46.95108 - 0.0001 && w < 7.43864 && e > 7.43864,
+            "{:?}",
+            g.bounds()
+        );
+        // Ausdehnung rund 200 m: Zellen zu 2 m, rund 100 Zeilen.
+        assert!((n - s - 198.0 / M_PER_DEG_LAT).abs() < 0.0004, "{s} {n}");
+        // Stichproben: Punkte im Raster über die Umrechnung LV95 → WGS84 erzeugen; Wert muss die Ebene sein.
+        for (de, dn) in [(1.0, -1.0), (50.5, -80.25), (120.0, -150.0), (196.0, -196.0)] {
+            let (e, n) = (2_600_000.0 + de, 1_200_000.0 + dn);
+            let c = Lv95Coordinate::new(
+                e,
+                n,
+                Height::new(0.0, VerticalReference::EllipsoidBessel1841).expect("h"),
+            )
+            .expect("c");
+            let p = lv95_to_wgs84(&c).expect("wgs").value;
+            let h = g
+                .elevation_m(p.latitude().degrees(), p.longitude().degrees())
+                .expect("ok")
+                .expect("Wert");
+            // Fehler: Bilinearität der Ebene exakt; Gitter-Nachbarschaftssuche und Umrechnung < 0,3 m · Steigung 0,22.
+            assert!((h - plane(e, n)).abs() < 0.12, "E {e} N {n}: {h} statt {}", plane(e, n));
+        }
+        // NoData-Zelle (Zeile 40, Spalte 60 → E 2 600 120, N 1 199 920) ist leer; Nachbarn ausserhalb des Einflusses nicht.
+        let c = Lv95Coordinate::new(
+            2_600_120.0,
+            1_199_920.0,
+            Height::new(0.0, VerticalReference::EllipsoidBessel1841).expect("h"),
+        )
+        .expect("c");
+        let p = lv95_to_wgs84(&c).expect("wgs").value;
+        assert_eq!(
+            g.elevation_m(p.latitude().degrees(), p.longitude().degrees())
+                .expect("ok"),
+            None
+        );
+        // Ausserhalb des Rasters nichts.
+        assert_eq!(g.elevation_m(46.96, 7.44).expect("ok"), None);
+        assert_eq!(g.vertical_reference(), VerticalReference::Ln02);
+    }
+
+    #[test]
+    fn lv95_reader_rejects_wgs84_and_wgs84_reader_rejects_lv95() {
+        assert!(read_geotiff_lv95(Cursor::new(lv95_tiff(false)), VerticalReference::Ln02, src(), 2.0).is_err());
+        let e = read_geotiff(Cursor::new(lv95_tiff(true)), VerticalReference::Egm2008, src()).expect_err("LV95");
+        assert!(format!("{e}").contains("WGS 84"), "{e}");
+        assert!(read_geotiff_lv95(Cursor::new(lv95_tiff(true)), VerticalReference::Ln02, src(), 0.0).is_err());
+        // Ein Raster, das über die Landesgrenze hinausreicht, ist kein Fall: zu grosses Ausgabegitter wird abgelehnt.
+        assert!(read_geotiff_lv95(Cursor::new(lv95_tiff(true)), VerticalReference::Ln02, src(), 1e-4).is_err());
     }
 
     #[test]

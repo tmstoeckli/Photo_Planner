@@ -25,7 +25,7 @@ pub mod shapes;
 pub use dem::{ElevationModel, GridDem};
 pub use dem_set::DemSet;
 pub use geodesic::{geodesic_inverse, measure, Geodesic, Measurement};
-pub use geotiff::{read_geotiff, read_geotiff_window, window_bytes, GridWindow};
+pub use geotiff::{read_geotiff, read_geotiff_lv95, read_geotiff_window, window_bytes, GridWindow};
 pub use horizon::{horizon_mask, horizon_profile, HorizonMask, HorizonMaskPoint, HorizonPoint, HorizonProfile};
 pub use line_of_sight::{
     line_of_sight, refraction_variants, LineOfSight, LineOfSightSettings, ProfileSample, RefractionVariant,
