@@ -470,6 +470,14 @@ impl DeepSkyCatalog {
         }
     }
 
+    /// Derselbe Katalog ohne die echten Umrisse (nur Ellipsen); für Vergleiche und Messungen.
+    pub fn without_outlines(&self) -> DeepSkyCatalog {
+        DeepSkyCatalog {
+            outlines: crate::Outlines::default(),
+            ..self.clone()
+        }
+    }
+
     /// Anzahl der Objekte mit echten Umrissen.
     pub fn outlined_objects(&self) -> usize {
         self.objects.iter().filter(|o| !self.contours(o).is_empty()).count()
