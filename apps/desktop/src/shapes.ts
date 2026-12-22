@@ -10,6 +10,8 @@ export interface Shape {
   name: string;
   kind: ShapeKind;
   points: MapPoint[];
+  /** Projekt, dem die Form gehört; ohne Angabe gilt sie für alle Projekte. */
+  projectId?: string | null;
 }
 
 export interface ShapeMeasure {
@@ -25,6 +27,17 @@ export const listShapes = () => invoke<Shape[]>("list_shapes");
 export const saveShape = (shape: Shape) => invoke<Shape>("save_shape", { shape });
 export const deleteShape = (id: string) => invoke<void>("delete_shape", { id });
 export const measureShape = (points: MapPoint[], closed: boolean) => invoke<ShapeMeasure>("measure_shape", { points, closed });
+
+/** Formen, die im geöffneten Projekt gelten: die für alle Projekte und die dieses Projekts. */
+export const shapesOfProject = (shapes: Shape[], projectId: string): Shape[] =>
+  shapes.filter((s) => !s.projectId || s.projectId === projectId);
+
+/** Wem die Form gehört, für die Liste. */
+export function shapeOwner(s: Shape, projectId: string, projects: { id: string; title: string }[]): string {
+  if (!s.projectId) return "Alle Projekte";
+  if (s.projectId === projectId) return "Dieses Projekt";
+  return projects.find((p) => p.id === s.projectId)?.title ?? "Anderes Projekt";
+}
 
 export const minimumPoints = (kind: ShapeKind) => (kind === "area" ? 3 : 2);
 

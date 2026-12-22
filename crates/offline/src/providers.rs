@@ -184,9 +184,9 @@ pub const CATALOG: &[Provider] = &[
     },
     Provider {
         id: "swisstopo-wmts",
-        label: "swisstopo – Luftbild und Schutzgebiete",
+        label: "swisstopo – Landeskarte, Luftbild und Schutzgebiete",
         hosts: &["wmts.geo.admin.ch"],
-        purpose: "Luftbild und Schutzgebiete in der Online-Karte anzeigen (nur mit Zustimmung)",
+        purpose: "Landeskarte, Luftbild und Schutzgebiete in der Online-Karte anzeigen (nur mit Zustimmung)",
         cost: "kostenlos (Fair Use)",
         location: "Kartenausschnitt",
         fallback: "Online-Karte ohne diese Ebenen.",

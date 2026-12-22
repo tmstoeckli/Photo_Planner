@@ -305,12 +305,12 @@
     },
     {
       "id": "swisstopo-wmts",
-      "name": "swisstopo WMTS – Luftbild SWISSIMAGE (ch.swisstopo.swissimage)",
+      "name": "swisstopo WMTS – Luftbild SWISSIMAGE (ch.swisstopo.swissimage) und Landeskarte (ch.swisstopo.pixelkarte-farbe)",
       "kind": "service",
       "origin": "swisstopo (wmts.geo.admin.ch)",
       "version": "laufend (online)",
       "licence": "swisstopo freie Geodaten und Geodienste, Fair Use (https://www.geo.admin.ch/en/general-terms-of-use-fsdi)",
-      "attribution": "© swisstopo (Seeflächen ab 2018: «Includes material © Planet»)",
+      "attribution": "© swisstopo (Luftbild: Seeflächen ab 2018 «Includes material © Planet»)",
       "offlineCaching": "no",
       "redistribution": "no",
       "commercialUse": "yes",
@@ -322,7 +322,7 @@
         "apps/desktop/src-tauri/tauri.conf.json",
         "crates/offline/src/providers.rs"
       ],
-      "notes": "Zugriff vom Auftraggeber am 2026-12-21 freigegeben (P7 Etappe D2, ADR-0045). Aufruf nur nach Zustimmung (SEC-001), keine Speicherung der Kacheln. Ohne Gewähr, Bedingungen jederzeit änderbar."
+      "notes": "Zugriff vom Auftraggeber am 2026-12-21 freigegeben (P7 Etappe D2, ADR-0045). Aufruf nur nach Zustimmung (SEC-001), keine Speicherung der Kacheln. Ohne Gewähr, Bedingungen jederzeit änderbar. Landeskarte (Pixelkarte farbig, Online-Ebene der Karte) am 2026-12-22 vom Auftraggeber gewünscht; gleicher Host und gleiche Bedingungen, eigene Zustimmung je Ebene; Kachel und Capabilities am 2026-12-22 geprüft (Ebene ch.swisstopo.pixelkarte-farbe, JPEG, Gebiet Schweiz, Kacheln bis Stufe 19; die App nutzt bis 18)."
     },
     {
       "id": "nasa-gibs",

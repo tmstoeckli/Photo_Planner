@@ -108,7 +108,7 @@ import { SafetyPanel } from "./SafetyPanel.tsx";
 import { DataPanel, attentionText, type BasemapUpdate } from "./DataPanel.tsx";
 import { PlaceSearch } from "./PlaceSearch.tsx";
 import { ShapesPanel } from "./ShapesPanel.tsx";
-import { addPoint, mapShapes, movePointOfShape, type Shape } from "./shapes.ts";
+import { addPoint, mapShapes, movePointOfShape, shapesOfProject, type Shape } from "./shapes.ts";
 import { alignedRig, type Alignment } from "./photoCalibration.ts";
 import { asSavedPlace, listSavedPlaces, samePlace, savePlace } from "./places.ts";
 import { foldAttrs, FoldToggle, ThemeSelect, useFold, useLayout, WORKSPACES } from "./layout.tsx";
@@ -1375,7 +1375,7 @@ export function App() {
     },
     observers: plan.observers,
     targets: plan.targets,
-    shapes: mapShapes(shapes, shapeDraft),
+    shapes: mapShapes(shapesOfProject(shapes, plan.projectId), shapeDraft),
     activeObserverId: obs?.id ?? null,
     viewTargetId: vt?.id ?? null,
     sightLines: plan.layers.sightLines ? sightLines : [],
@@ -1463,7 +1463,7 @@ export function App() {
       hasDem: !!obsTile,
       texture: { available: basemapMode === "online", consent: onlineLayers.aerial.consent },
       obstacles: obstacleOptions,
-      lines: shapes.filter((x) => x.kind === "line"),
+      lines: shapesOfProject(shapes, plan.projectId).filter((x) => x.kind === "line"),
     },
     photo: {
       camera: obs ? groundPoint(obs, obs.cameraHeightM) : null,
@@ -1892,7 +1892,16 @@ export function App() {
           </button>
         </section>
 
-        <ShapesPanel draft={shapeDraft} onDraft={editShape} saved={shapes} onSaved={setShapes} onShow={showOnMap} version={libraryVersion} />
+        <ShapesPanel
+          draft={shapeDraft}
+          onDraft={editShape}
+          saved={shapes}
+          onSaved={setShapes}
+          onShow={showOnMap}
+          version={libraryVersion}
+          projectId={plan.projectId}
+          projects={projects}
+        />
         <section {...fold("time")}>
           <h2>
             <FoldToggle id="time" label="Zeit" />
@@ -2363,7 +2372,7 @@ export function App() {
                   hasDem={!!obsTile}
                   texture={{ available: basemapMode === "online", consent: onlineLayers.aerial.consent }}
                   obstacles={obstacleOptions}
-                  lines={shapes.filter((x) => x.kind === "line")}
+                  lines={shapesOfProject(shapes, plan.projectId).filter((x) => x.kind === "line")}
                   onTextureConsent={() => setOnlineLayers((cur) => grantConsent(localStorage, cur, "aerial"))}
                 />
               )}

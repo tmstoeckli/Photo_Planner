@@ -227,10 +227,11 @@ export function ExchangePanel(p: Props) {
           name: s.label,
           kind: s.closed ? "area" : "line",
           points: s.points.map(([latitudeDeg, longitudeDeg]) => ({ latitudeDeg, longitudeDeg })),
+          projectId: p.plan.projectId,
         });
       }
       p.onShapesSaved();
-      setMessage(`Übernommen: ${chosen.length} Linie(n) und Fläche(n); sie stehen unter «Linien und Flächen».`);
+      setMessage(`Übernommen: ${chosen.length} Linie(n) und Fläche(n); sie gehören zu diesem Projekt und stehen unter «Linien und Flächen».`);
       setPoints({ ...points, shapes: points.shapes.filter((_, i) => !points.shapeChoices[i]), shapeChoices: points.shapes.filter((_, i) => !points.shapeChoices[i]).map(() => true) });
     });
 

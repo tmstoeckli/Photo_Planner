@@ -241,7 +241,7 @@ fn checklist_templates() {
 #[test]
 fn correction_profiles() {
     let mut store = ProjectStore::open_in_memory().expect("Speicher");
-    assert_eq!(DATABASE_VERSION, 8);
+    assert_eq!(DATABASE_VERSION, 9);
     let doc = std::fs::read_to_string(concat!(
         env!("CARGO_MANIFEST_DIR"),
         "/../../tests/contracts/valid/correction-profile.v1.json"

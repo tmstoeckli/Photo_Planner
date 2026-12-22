@@ -14,6 +14,15 @@ describe("Online-Ebenen", () => {
       expect(new Set(hosts)).toEqual(new Set([l.consent.host]));
     }
     expect(ONLINE_LAYERS.aerial.sources[0]?.bounds).toEqual([5.140242, 45.398181, 11.47757, 48.230651]);
+    // Landeskarte: Pixelkarte farbig als JPEG, nur im Gebiet der Schweiz, flächendeckend, unter dem Luftbild gezeichnet.
+    const land = ONLINE_LAYERS.landmap;
+    expect(land.sources[0]?.tiles[0]).toBe(
+      "https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.pixelkarte-farbe/default/current/3857/{z}/{x}/{y}.jpeg",
+    );
+    expect(land.sources[0]?.bounds).toEqual(ONLINE_LAYERS.aerial.sources[0]?.bounds);
+    expect(land.covers).toBe(true);
+    expect(land.key).not.toBe(ONLINE_LAYERS.aerial.key);
+    expect(ONLINE_LAYER_IDS.indexOf("landmap")).toBeLessThan(ONLINE_LAYER_IDS.indexOf("aerial"));
     expect(ONLINE_LAYERS.nightlights.sources[0]?.tiles[0]).toContain("/{z}/{y}/{x}.png");
     expect(ONLINE_LAYERS.nightlights.sources[0]?.maxzoom).toBe(8);
     expect(ONLINE_LAYERS.protected.sources).toHaveLength(ONLINE_LAYERS.protected.legend?.length ?? 0);

@@ -67,6 +67,7 @@ fn all_kinds_of_entries_travel() {
             name: "Zustieg".to_owned(),
             kind: ShapeKind::Line,
             points: vec![point(46.5, 8.0), point(46.6, 8.1)],
+            project_id: None,
         },
         NOW,
     )

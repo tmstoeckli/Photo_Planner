@@ -150,6 +150,8 @@ const MIGRATIONS: &[&str] = &[
         points     TEXT NOT NULL,
         updated_at TEXT NOT NULL
     ) STRICT;",
+    // 9: Form einem Projekt zuordnen (GEO-002, P9); ohne Eintrag gilt sie für alle Projekte.
+    "ALTER TABLE shapes ADD COLUMN project_id TEXT;",
 ];
 
 /// Aktuelle Datenbankversion.
@@ -424,6 +426,12 @@ impl ProjectStore {
         let id = normalize_id(id)?;
         let tx = self.conn.transaction()?;
         let moved = safety::move_to_trash(&tx, &id, "Gelöscht")?;
+        // Formen dieses Projekts gelten danach für alle Projekte; nichts geht verloren.
+        let sql = format!(
+            "UPDATE shapes SET project_id = NULL, updated_at = {} WHERE project_id = ?1",
+            safety::NOW_SQL
+        );
+        tx.execute(&sql, [&id])?;
         tx.commit()?;
         Ok(moved)
     }

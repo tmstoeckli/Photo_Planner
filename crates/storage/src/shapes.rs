@@ -27,6 +27,10 @@ pub struct Shape {
     pub kind: ShapeKind,
     /// Stützpunkte.
     pub points: Vec<ShapePoint>,
+    /// Projekt, dem die Form gehört; ohne Angabe gilt sie für alle Projekte. Wird nur geschrieben, wenn gesetzt, damit
+    /// Formen für alle Projekte im Sync unverändert bleiben.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub project_id: Option<String>,
 }
 
 fn invalid(reason: &str) -> StorageError {
@@ -38,17 +42,18 @@ impl ProjectStore {
     pub fn shapes(&self) -> StorageResult<Vec<Shape>> {
         let mut stmt = self
             .conn
-            .prepare("SELECT id, name, kind, points FROM shapes ORDER BY name COLLATE NOCASE, id")?;
+            .prepare("SELECT id, name, kind, points, project_id FROM shapes ORDER BY name COLLATE NOCASE, id")?;
         let rows = stmt.query_map([], |r| {
             Ok((
                 r.get::<_, String>(0)?,
                 r.get::<_, String>(1)?,
                 r.get::<_, String>(2)?,
                 r.get::<_, String>(3)?,
+                r.get::<_, Option<String>>(4)?,
             ))
         })?;
         rows.map(|row| {
-            let (id, name, kind, points) = row?;
+            let (id, name, kind, points, project_id) = row?;
             Ok(Shape {
                 id,
                 name,
@@ -58,6 +63,7 @@ impl ProjectStore {
                     ShapeKind::Line
                 },
                 points: serde_json::from_str(&points).map_err(|_| invalid("Form ist beschädigt"))?,
+                project_id,
             })
         })
         .collect()
@@ -80,15 +86,21 @@ impl ProjectStore {
         // Prüft auch den Wertebereich jedes Punkts.
         pp_geo::shapes::measure(&shape.points, shape.kind == ShapeKind::Area)?;
         let points = serde_json::to_string(&shape.points).map_err(|_| invalid("Punkte nicht speicherbar"))?;
+        // Ein leeres Feld heisst «alle Projekte»; sonst muss es eine gültige ID sein.
+        let project_id = match shape.project_id.as_deref().map(str::trim) {
+            None | Some("") => None,
+            Some(p) => Some(normalize_id(p)?),
+        };
         self.conn.execute(
-            "INSERT INTO shapes (id, name, kind, points, updated_at) VALUES (?1, ?2, ?3, ?4, ?5)
+            "INSERT INTO shapes (id, name, kind, points, updated_at, project_id) VALUES (?1, ?2, ?3, ?4, ?5, ?6)
              ON CONFLICT(id) DO UPDATE SET name = excluded.name, kind = excluded.kind, points = excluded.points,
-                 updated_at = excluded.updated_at",
-            params![id, name, kind, points, now],
+                 updated_at = excluded.updated_at, project_id = excluded.project_id",
+            params![id, name, kind, points, now, project_id],
         )?;
         Ok(Shape {
             id,
             name: name.to_owned(),
+            project_id,
             ..shape.clone()
         })
     }

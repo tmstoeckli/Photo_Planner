@@ -466,11 +466,26 @@ impl ProjectStore {
                 report.library_added += tx.execute(&sql, [])? as u32;
             }
             // Gemerkte Orte, Linien und Flächen ebenso nur ergänzen (GEO-002); der Verlauf wird nicht zurückgeholt.
-            for table in ["places", "shapes"] {
-                if has(table)? {
-                    let sql = format!("INSERT OR IGNORE INTO main.{table} SELECT * FROM bk.{table}");
-                    report.library_added += tx.execute(&sql, [])? as u32;
-                }
+            if has("places")? {
+                report.library_added +=
+                    tx.execute("INSERT OR IGNORE INTO main.places SELECT * FROM bk.places", [])? as u32;
+            }
+            if has("shapes")? {
+                // Sicherungen vor Version 9 kennen die Zuordnung zu einem Projekt noch nicht.
+                let assigned: bool = tx
+                    .query_row(
+                        "SELECT 1 FROM pragma_table_info('shapes', 'bk') WHERE name = 'project_id'",
+                        [],
+                        |_| Ok(()),
+                    )
+                    .optional()?
+                    .is_some();
+                let project = if assigned { "project_id" } else { "NULL" };
+                let sql = format!(
+                    "INSERT OR IGNORE INTO main.shapes (id, name, kind, points, updated_at, project_id)
+                     SELECT id, name, kind, points, updated_at, {project} FROM bk.shapes"
+                );
+                report.library_added += tx.execute(&sql, [])? as u32;
             }
             tx.commit()?;
             Ok(report)

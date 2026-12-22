@@ -1,9 +1,9 @@
 /**
- * Zuschaltbare Online-Ebenen der Karte (P7 Etappen D2 bis D4): Luftbild Schweiz (swisstopo), Nachtlichter (NASA) und
- * Schutzgebiete (BAFU über swisstopo).
+ * Zuschaltbare Online-Ebenen der Karte (P7 Etappen D2 bis D4, P9): Landeskarte und Luftbild Schweiz (swisstopo), Nachtlichter
+ * (NASA) und Schutzgebiete (BAFU über swisstopo).
  * Jede Ebene lädt erst nach eigener Zustimmung; die Angaben stammen aus den WMTS-Capabilities (EPSG:3857).
  */
-export type OnlineLayerId = "aerial" | "nightlights" | "protected";
+export type OnlineLayerId = "landmap" | "aerial" | "nightlights" | "protected";
 
 export interface RasterSource {
   type: "raster";
@@ -45,8 +45,27 @@ const bafu = (layer: string): RasterSource => ({
   attribution: "© BAFU, Kantone",
 });
 
-/** Reihenfolge = Zeichenreihenfolge: Nachtlichter über dem Luftbild, Schutzgebiete zuoberst. */
+/** Reihenfolge = Zeichenreihenfolge: Landeskarte zuunterst, Nachtlichter über dem Luftbild, Schutzgebiete zuoberst. */
 export const ONLINE_LAYERS: Record<OnlineLayerId, OnlineLayer> = {
+  landmap: {
+    key: "photoplanner.landmap",
+    label: "Landeskarte Schweiz (swisstopo, online)",
+    consent: { provider: "swisstopo", host: "wmts.geo.admin.ch" },
+    activate: "Landeskarte aktivieren",
+    note: "Landeskarte: Pixelkarte farbig © swisstopo. Sie verdeckt Flächen und Wege der Grundkarte.",
+    opacity: 1,
+    covers: true,
+    sources: [
+      {
+        type: "raster",
+        tiles: ["https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.pixelkarte-farbe/default/current/3857/{z}/{x}/{y}.jpeg"],
+        tileSize: 256,
+        maxzoom: 18,
+        bounds: SWISS_BOUNDS,
+        attribution: "© swisstopo",
+      },
+    ],
+  },
   aerial: {
     key: "photoplanner.aerial",
     label: "Luftbild Schweiz (swisstopo, online)",
@@ -131,7 +150,7 @@ export function loadOnlineLayers(storage: Pick<Storage, "getItem">): OnlineLayer
     on: storage.getItem(ONLINE_LAYERS[id].key) === "yes",
     consent: storage.getItem(`${ONLINE_LAYERS[id].key}Consent`) === "yes",
   });
-  return { aerial: state("aerial"), nightlights: state("nightlights"), protected: state("protected") };
+  return { landmap: state("landmap"), aerial: state("aerial"), nightlights: state("nightlights"), protected: state("protected") };
 }
 
 /** Ein- oder Ausschalten; Einschalten gilt zugleich als Zustimmung. */

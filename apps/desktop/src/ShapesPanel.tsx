@@ -15,7 +15,9 @@ import {
   measureText,
   minimumPoints,
   saveShape,
+  shapeOwner,
   shapesExport,
+  shapesOfProject,
   type Shape,
   type ShapeKind,
   type ShapeMeasure,
@@ -30,9 +32,13 @@ interface Props {
   onShow: (p: MapPoint) => void;
   /** Neu laden, wenn sich die Zahl ändert (Sync). */
   version: number;
+  /** Geöffnetes Projekt; neue Formen gehören ihm. */
+  projectId: string;
+  /** Alle Projekte, für die Namen in der Liste. */
+  projects: { id: string; title: string }[];
 }
 
-export function ShapesPanel({ draft, onDraft, saved, onSaved, onShow, version }: Props) {
+export function ShapesPanel({ draft, onDraft, saved, onSaved, onShow, version, projectId, projects }: Props) {
   const fold = useFold("shapes");
   const { confirm } = useLayout();
   const [measures, setMeasures] = useState<Record<string, ShapeMeasure>>({});
@@ -77,7 +83,7 @@ export function ShapesPanel({ draft, onDraft, saved, onSaved, onShow, version }:
 
   const start = (kind: ShapeKind) => {
     const n = saved.filter((s) => s.kind === kind).length + 1;
-    onDraft({ id: crypto.randomUUID(), name: `${kind === "line" ? "Linie" : "Fläche"} ${n}`, kind, points: [] });
+    onDraft({ id: crypto.randomUUID(), name: `${kind === "line" ? "Linie" : "Fläche"} ${n}`, kind, points: [], projectId });
   };
 
   const remove = async (s: Shape) => {
@@ -126,6 +132,19 @@ export function ShapesPanel({ draft, onDraft, saved, onSaved, onShow, version }:
             Name
             <input type="text" maxLength={120} value={draft.name} onChange={(e) => onDraft({ ...draft, name: e.target.value })} />
           </label>
+          <label>
+            Gilt für
+            <select
+              value={!draft.projectId ? "all" : draft.projectId === projectId ? "project" : "other"}
+              onChange={(e) => {
+                if (e.target.value !== "other") onDraft({ ...draft, projectId: e.target.value === "all" ? null : projectId });
+              }}
+            >
+              <option value="project">Dieses Projekt</option>
+              <option value="all">Alle Projekte</option>
+              {draft.projectId && draft.projectId !== projectId && <option value="other">{shapeOwner(draft, projectId, projects)}</option>}
+            </select>
+          </label>
           <p aria-live="polite">
             {draft.points.length} {draft.points.length === 1 ? "Punkt" : "Punkte"}{current && draft.points.length >= 2 ? ` · ${measureText(draft.kind, current)}` : ""}
             {last && (
@@ -159,7 +178,11 @@ export function ShapesPanel({ draft, onDraft, saved, onSaved, onShow, version }:
           return (
             <li key={s.id}>
               <strong>{s.name}</strong>
-              <div className="muted">{m ? measureText(s.kind, m) : ""}</div>
+              <div className="muted">
+                {shapeOwner(s, projectId, projects)}
+                {m ? ` · ${measureText(s.kind, m)}` : ""}
+                {s.projectId && s.projectId !== projectId ? " · auf der Karte nur im eigenen Projekt" : ""}
+              </div>
               <span className="row">
                 {first && (
                   <button type="button" className="link" onClick={() => onShow(first)}>
@@ -168,6 +191,14 @@ export function ShapesPanel({ draft, onDraft, saved, onSaved, onShow, version }:
                 )}
                 <button type="button" className="link" disabled={draft !== null} onClick={() => onDraft(s)}>
                   Bearbeiten
+                </button>
+                <button
+                  type="button"
+                  className="link"
+                  disabled={draft !== null}
+                  onClick={() => void change(() => saveShape({ ...s, projectId: s.projectId === projectId ? null : projectId }))}
+                >
+                  {s.projectId === projectId ? "Für alle Projekte" : "Diesem Projekt zuordnen"}
                 </button>
                 <button type="button" className="link" onClick={() => void exportShapes([s], "KML")}>
                   KML …
@@ -183,13 +214,13 @@ export function ShapesPanel({ draft, onDraft, saved, onSaved, onShow, version }:
           );
         })}
       </ul>
-      {saved.length > 1 && (
+      {shapesOfProject(saved, projectId).length > 1 && (
         <p className="row">
-          <button type="button" onClick={() => void exportShapes(saved, "KML")}>
-            Alle als KML …
+          <button type="button" onClick={() => void exportShapes(shapesOfProject(saved, projectId), "KML")}>
+            Alle dieses Projekts als KML …
           </button>
-          <button type="button" onClick={() => void exportShapes(saved, "GPX")}>
-            Alle als GPX …
+          <button type="button" onClick={() => void exportShapes(shapesOfProject(saved, projectId), "GPX")}>
+            Alle dieses Projekts als GPX …
           </button>
         </p>
       )}
