@@ -9,11 +9,11 @@ use pp_core::atmosphere::RefractionModel;
 use pp_core::coords::GeodeticPosition;
 use pp_core::provenance::CalculationResult;
 use pp_geo::obstacles::{
-    obstacle_horizon as compute, obstacles_on_line, BuildingLayer, CanopyGrid, ObstacleHorizon, SightObstacles,
-    BUILDING_RADIUS_M,
+    obstacle_horizon_with_surface as compute, obstacles_on_line, BuildingLayer, CanopyGrid, ObstacleHorizon,
+    SightObstacles, BUILDING_RADIUS_M, SURFACE_RADIUS_M,
 };
 use pp_geo::ElevationModel;
-use pp_offline::canopy;
+use pp_offline::{canopy, swisssurface};
 use serde::Deserialize;
 use std::sync::{Arc, Mutex};
 use tauri::Manager;
@@ -31,6 +31,9 @@ pub struct ObstacleOptions {
     /// Bewuchs-Ebene.
     #[serde(default = "yes")]
     pub vegetation: bool,
+    /// Oberfläche (swissSURFACE3D, nur mit geladenen Paketen).
+    #[serde(default = "yes")]
+    pub surface: bool,
 }
 
 fn yes() -> bool {
@@ -41,16 +44,23 @@ fn yes() -> bool {
 pub(crate) struct Data {
     pub(crate) buildings: Option<BuildingLayer>,
     pub(crate) canopy: Option<Arc<CanopyGrid>>,
+    /// Kacheln der Oberfläche um den Ort (Mosaik).
+    pub(crate) surface: Vec<Arc<CanopyGrid>>,
 }
 
 type DataKey = (i64, i64, String);
-type HorizonKey = (i64, i64, i64, String, String, bool, bool);
+type HorizonKey = (i64, i64, i64, String, String, bool, bool, bool);
+
+/// Höchstzahl gelesener Oberflächenkacheln im Zwischenspeicher (rund 0,25 MB je Kachel).
+const SURFACE_CACHE_TILES: usize = 64;
 
 /// Zwischenspeicher (je ein Eintrag: der Sucher fragt beim Zeitschieben immer denselben Ort ab).
 #[derive(Default)]
 pub struct ObstacleCache {
     data: Mutex<Option<(DataKey, Arc<Data>)>>,
     canopy: Mutex<Option<(String, Arc<CanopyGrid>)>>,
+    /// Gelesene Kacheln der Oberfläche (Paket-ID und Prüfsumme → Raster); begrenzt auf [`SURFACE_CACHE_TILES`].
+    surface: Mutex<std::collections::HashMap<String, Arc<CanopyGrid>>>,
     horizon: Mutex<Option<(HorizonKey, Arc<CalculationResult<ObstacleHorizon>>)>>,
 }
 
@@ -63,7 +73,12 @@ fn packages_key(state: &AppState) -> String {
     let (list, _) = state.offline.store().list();
     let mut ids: Vec<String> = list
         .iter()
-        .filter(|p| p.manifest.layers.iter().any(|l| l == "basemap" || l == canopy::LAYER))
+        .filter(|p| {
+            p.manifest
+                .layers
+                .iter()
+                .any(|l| l == "basemap" || l == canopy::LAYER || l == swisssurface::LAYER)
+        })
         .map(|p| format!("{}:{}", p.manifest.id, p.manifest.checksum.value))
         .collect();
     ids.sort();
@@ -102,14 +117,43 @@ pub(crate) fn load_data(state: &AppState, lat: f64, lon: f64) -> Arc<Data> {
             Err(e) => eprintln!("Vegetationspaket {} nicht lesbar: {}", p.manifest.id, e.message),
         }
     }
+    let surface = load_surface(state, lat, lon);
     let d = Arc::new(Data {
         buildings,
         canopy: grid,
+        surface,
     });
     if let Ok(mut g) = state.obstacles.data.lock() {
         *g = Some((key, d.clone()));
     }
     d
+}
+
+/// Kacheln der Oberfläche im Umkreis (aus dem Zwischenspeicher oder von der Platte); unlesbare werden gemeldet.
+fn load_surface(state: &AppState, lat: f64, lon: f64) -> Vec<Arc<CanopyGrid>> {
+    let mut out = Vec::new();
+    for p in swisssurface::near(state.offline.store(), lat, lon, SURFACE_RADIUS_M) {
+        let key = format!("{}:{}", p.manifest.id, p.manifest.checksum.value);
+        let cached = state.obstacles.surface.lock().ok().and_then(|m| m.get(&key).cloned());
+        if let Some(g) = cached {
+            out.push(g);
+            continue;
+        }
+        match swisssurface::load(&p) {
+            Ok(g) => {
+                let g = Arc::new(g);
+                if let Ok(mut m) = state.obstacles.surface.lock() {
+                    if m.len() >= SURFACE_CACHE_TILES {
+                        m.clear();
+                    }
+                    m.insert(key, g.clone());
+                }
+                out.push(g);
+            }
+            Err(e) => eprintln!("Oberflächenpaket {} nicht lesbar: {}", p.manifest.id, e.message),
+        }
+    }
+    out
 }
 
 /// Silhouetten am Standort (zwischengespeichert).
@@ -130,17 +174,24 @@ pub fn horizon_at(
         packages_key(state),
         options.buildings,
         options.vegetation,
+        options.surface,
     );
     if let Some((k, h)) = state.obstacles.horizon.lock().ok().and_then(|g| g.clone()) {
         if k == key {
             return Ok(h);
         }
     }
+    let surface: Vec<&CanopyGrid> = if options.surface {
+        data.surface.iter().map(|g| g.as_ref()).collect()
+    } else {
+        Vec::new()
+    };
     let h = Arc::new(compute(
         camera,
         dem,
         data.buildings.as_ref().filter(|_| options.buildings),
         data.canopy.as_deref().filter(|_| options.vegetation),
+        &surface,
         STEP_DEG,
         model,
     )?);

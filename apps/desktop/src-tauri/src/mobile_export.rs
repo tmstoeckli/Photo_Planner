@@ -79,6 +79,7 @@ pub async fn export_mobile_project(
             let options = ObstacleOptions {
                 buildings: true,
                 vegetation: true,
+                surface: true,
             };
             let h = horizon_at(&state, &camera, set, options, request.refraction)?;
             let v = &h.value;
@@ -87,6 +88,7 @@ pub async fn export_mobile_project(
                     .points
                     .iter()
                     .chain(&v.vegetation.points)
+                    .chain(&v.surface.points)
                     .map(|p| (p.azimuth_deg, p.elevation_deg)),
             );
             report.push(ExportedObserver {

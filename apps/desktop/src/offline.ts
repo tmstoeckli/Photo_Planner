@@ -66,9 +66,11 @@ export interface DownloadRequest {
   canopy: boolean;
   /** swissALTI3D (swisstopo, 2 m) für das Gebiet, nur Schweiz (ADR-0056). */
   swissDem: boolean;
+  /** swissSURFACE3D (swisstopo) als Höhe über Grund; verlangt `swissDem` im selben Auftrag. */
+  swissSurface?: boolean;
 }
 
-export type ItemKind = "DEM" | "BASEMAP" | "GLYPHS" | "STARS" | "CANOPY" | "SWISS_DEM";
+export type ItemKind = "DEM" | "BASEMAP" | "GLYPHS" | "STARS" | "CANOPY" | "SWISS_DEM" | "SWISS_SURFACE";
 export type ItemAction = "NEW" | "REPLACE" | "INSTALLED" | "MISSING";
 
 export interface PlanItem {
@@ -114,7 +116,8 @@ export const offlineCancel = () => invoke<void>("offline_cancel");
 export const offlineVerify = (id: string) => invoke<VerifyReport>("offline_verify", { id });
 export const offlineDelete = (id: string) => invoke<OfflineStatus>("offline_delete", { id });
 /** Entfernt alle swissALTI3D-Kacheln auf einmal (ein Index-Neuaufbau statt je Kachel). */
-export const swissDeleteAll = () => invoke<OfflineStatus>("swiss_delete_all");
+/** Löscht alle swissALTI3D-Pakete, mit `surface` alle der Oberfläche (swissSURFACE3D). */
+export const swissDeleteAll = (surface = false) => invoke<OfflineStatus>("swiss_delete_all", { surface });
 export const offlineCleanup = () => invoke<number>("offline_cleanup");
 export const offlineSetQuota = (bytes: number) => invoke<Usage>("offline_set_quota", { bytes });
 

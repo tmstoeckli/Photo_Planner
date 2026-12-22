@@ -14,7 +14,7 @@
 //! `atan2(Δh − d²/(2R), d) + k·d/(2R)` – bis 2 km Entfernung weicht das um weniger als 0,001° von der
 //! exakten Ellipsoid-Rechnung ab (Test gegen ECEF/ENU).
 
-use crate::dem::ElevationModel;
+use crate::dem::{ElevationModel, GridDem};
 use crate::geotiff::GridWindow;
 use crate::IMPLEMENTATION_VERSION;
 use pp_core::atmosphere::RefractionModel;
@@ -42,6 +42,14 @@ pub const NEAR_EXCLUSION_M: f64 = 15.0;
 pub const NEAR_UNCERTAIN_M: f64 = 50.0;
 /// Angenommene Gebäudehöhe, wenn die Daten keine Höhe haben [m].
 pub const DEFAULT_BUILDING_HEIGHT_M: f64 = 10.0;
+/// Reichweite der Ebene «Oberfläche» (swissSURFACE3D, 2-m-Raster) [m]. Vor einer Messung im Entwicklungsbau gewählt.
+pub const SURFACE_RADIUS_M: f64 = 1_500.0;
+/// Oberfläche unter dieser Höhe über Grund zählt nicht als Hindernis [m] (Mauern, Fahrzeuge, Gebüsch).
+pub const SURFACE_MIN_HEIGHT_M: f64 = 3.0;
+/// Zellen der Oberfläche näher als diese Entfernung bleiben unberücksichtigt [m] (Standort selbst).
+pub const SURFACE_NEAR_EXCLUSION_M: f64 = 5.0;
+/// Innerhalb dieser Entfernung ist die Lage einer Oberflächenzelle unsicher [m] (2-m-Raster, Lagefehler).
+pub const SURFACE_NEAR_UNCERTAIN_M: f64 = 20.0;
 /// Anteil bekannter Rasterzellen, ab dem die Bewuchs-Ebene als vollständig gilt.
 pub const COMPLETE_FRACTION: f64 = 0.98;
 /// Kennung «keine Daten» im Bewuchsraster.
@@ -57,6 +65,8 @@ pub enum ObstacleKind {
     Building,
     /// Bewuchs (Bäume, Wald).
     Vegetation,
+    /// Oberfläche (swissSURFACE3D: Gebäude, Bäume, Brücken in einem Raster).
+    Surface,
 }
 
 /// Abdeckung einer Ebene im Umkreis.
@@ -147,6 +157,43 @@ impl CanopyGrid {
             step_lon_deg: w.step_lon_deg,
             rows: w.rows,
             cols: w.cols,
+            heights,
+            source,
+        })
+    }
+
+    /// Höhe über Grund auf dem Gitter des Geländemodells `ground` (z. B. swissALTI3D, 2 m): Das Oberflächenmodell
+    /// `surface` (z. B. swissSURFACE3D) wird an den Zellmitten abgelesen (bilinear) und das Gelände abgezogen. Beide
+    /// brauchen denselben Höhenbezug. Negative Unterschiede (Rauschen, Gewässer) werden 0 m; Zellen ohne Wert in
+    /// einem der beiden Modelle (oder ausserhalb des Oberflächenmodells) bleiben ohne Daten, ebenso Höhen über 254 m.
+    pub fn above_ground(surface: &GridDem, ground: &GridDem, source: DataSourceRef) -> CoreResult<CanopyGrid> {
+        if surface.vertical_reference() != ground.vertical_reference() {
+            return Err(invalid("Oberflächen- und Geländemodell haben verschiedene Höhenbezüge"));
+        }
+        let (rows, cols) = ground.shape();
+        let (sl, so) = ground.steps_deg();
+        let (south, west, _, _) = ground.bounds();
+        let mut heights = Vec::with_capacity(rows * cols);
+        for r in 0..rows {
+            let lat = south + r as f64 * sl;
+            for c in 0..cols {
+                let lon = west + c as f64 * so;
+                let g = f64::from(ground.values()[r * cols + c]);
+                // 0,01 Zelle Toleranz: Zellen auf dem Rand fallen sonst durch Rundung hinaus
+                let h = match surface.elevation_clamped(lat, lon, 0.01) {
+                    Some(s) if g.is_finite() && s - g < 254.5 => (s - g).max(0.0).round() as u8,
+                    _ => CANOPY_NO_DATA,
+                };
+                heights.push(h);
+            }
+        }
+        Ok(CanopyGrid {
+            south_deg: south,
+            west_deg: west,
+            step_lat_deg: sl,
+            step_lon_deg: so,
+            rows,
+            cols,
             heights,
             source,
         })
@@ -310,8 +357,26 @@ pub struct ObstacleHorizon {
     pub buildings: ObstacleLayer,
     /// Bewuchs.
     pub vegetation: ObstacleLayer,
+    /// Oberfläche (swisstopo); ohne Paket «keine Daten».
+    #[serde(default = "no_surface_layer")]
+    pub surface: ObstacleLayer,
     /// Aussage zur freien Sicht (deutsch); behauptet nie eine garantiert freie Sicht.
     pub statement: String,
+}
+
+/// Ebene «Oberfläche» ohne Daten (auch Vorgabe beim Lesen älterer Ergebnisse).
+pub fn no_surface_layer() -> ObstacleLayer {
+    ObstacleLayer {
+        kind: ObstacleKind::Surface,
+        coverage: Coverage::None,
+        covered_fraction: 0.0,
+        radius_m: SURFACE_RADIUS_M,
+        points: Vec::new(),
+        objects: 0,
+        estimated: 0,
+        source: None,
+        note: "Kein Paket «Oberfläche (swisstopo)» für diesen Ort.".into(),
+    }
 }
 
 impl ObstacleHorizon {
@@ -322,15 +387,19 @@ impl ObstacleHorizon {
             return None;
         }
         let i = ((azimuth_deg.rem_euclid(360.0) / self.step_deg).round() as usize) % n;
-        let b = self.buildings.points[i];
-        let v = self.vegetation.points.get(i).copied();
-        match v {
-            Some(v) if v.elevation_deg > b.elevation_deg && v.elevation_deg > -89.0 => {
-                Some((ObstacleKind::Vegetation, v))
+        let mut best: Option<(ObstacleKind, ObstaclePoint)> = None;
+        for (kind, points) in [
+            (ObstacleKind::Building, &self.buildings.points),
+            (ObstacleKind::Vegetation, &self.vegetation.points),
+            (ObstacleKind::Surface, &self.surface.points),
+        ] {
+            if let Some(p) = points.get(i) {
+                if p.elevation_deg > -89.0 && best.is_none_or(|(_, b)| p.elevation_deg > b.elevation_deg) {
+                    best = Some((kind, *p));
+                }
             }
-            _ if b.elevation_deg > -89.0 => Some((ObstacleKind::Building, b)),
-            _ => None,
         }
+        best
     }
 }
 
@@ -611,48 +680,96 @@ fn vegetation_layer(
     step: f64,
     k: f64,
 ) -> CoreResult<ObstacleLayer> {
+    let grids: Vec<&CanopyGrid> = grid.into_iter().collect();
+    raster_layer(
+        ObstacleKind::Vegetation,
+        plane,
+        camera_h,
+        &grids,
+        dem,
+        step,
+        k,
+        &RasterParams {
+            radius_m: VEGETATION_RADIUS_M,
+            min_height_m: VEGETATION_MIN_HEIGHT_M,
+            near_exclusion_m: NEAR_EXCLUSION_M,
+            near_uncertain_m: NEAR_UNCERTAIN_M,
+        },
+    )
+}
+
+/// Kenngrössen einer Rasterebene.
+struct RasterParams {
+    radius_m: f64,
+    min_height_m: f64,
+    near_exclusion_m: f64,
+    near_uncertain_m: f64,
+}
+
+/// Rasterebene aus einer oder mehreren Kacheln (Mosaik): Bewuchs (ETH, ein Paket) oder Oberfläche (swisstopo, viele
+/// Kacheln). Jede Zelle über der Mindesthöhe schiebt die Kante ihres Azimutbereichs nach oben; Zellen ohne Wert zählen
+/// nicht als bekannt. Liegen Kacheln überlappend, zählen sie doppelt, was die Kanten nicht verändert.
+#[allow(clippy::too_many_arguments)]
+fn raster_layer(
+    kind: ObstacleKind,
+    plane: &Plane,
+    camera_h: f64,
+    grids: &[&CanopyGrid],
+    dem: &dyn ElevationModel,
+    step: f64,
+    k: f64,
+    p: &RasterParams,
+) -> CoreResult<ObstacleLayer> {
     let mut bins = Bins::new(step);
-    let Some(g) = grid else {
+    let surface = kind == ObstacleKind::Surface;
+    let Some(first) = grids.first() else {
         return Ok(ObstacleLayer {
-            kind: ObstacleKind::Vegetation,
+            kind,
             coverage: Coverage::None,
             covered_fraction: 0.0,
-            radius_m: VEGETATION_RADIUS_M,
+            radius_m: p.radius_m,
             points: bins.points,
             objects: 0,
             estimated: 0,
             source: None,
-            note: "Kein Paket mit Vegetationshöhe für diesen Ort.".into(),
+            note: if surface {
+                "Kein Paket «Oberfläche (swisstopo)» für diesen Ort.".into()
+            } else {
+                "Kein Paket mit Vegetationshöhe für diesen Ort.".into()
+            },
         });
     };
-    let r = VEGETATION_RADIUS_M;
+    let r = p.radius_m;
     let dlat = r / plane.m_lat;
     let dlon = r / plane.m_lon;
-    let row0 = (((plane.lat0 - dlat) - g.south_deg) / g.step_lat_deg).floor().max(0.0) as usize;
-    let row1 = ((((plane.lat0 + dlat) - g.south_deg) / g.step_lat_deg).ceil() as i64).min(g.rows as i64 - 1);
-    let col0 = (((plane.lon0 - dlon) - g.west_deg) / g.step_lon_deg).floor().max(0.0) as usize;
-    let col1 = ((((plane.lon0 + dlon) - g.west_deg) / g.step_lon_deg).ceil() as i64).min(g.cols as i64 - 1);
-    let cell_area = g.step_lat_deg * plane.m_lat * g.step_lon_deg * plane.m_lon;
-    let half_cell = (g.step_lat_deg * plane.m_lat).max(g.step_lon_deg * plane.m_lon) / 2.0;
-    let disc_cells = (std::f64::consts::PI * (r * r - NEAR_EXCLUSION_M * NEAR_EXCLUSION_M) / cell_area).max(1.0);
+    let cell_area = first.step_lat_deg * plane.m_lat * first.step_lon_deg * plane.m_lon;
+    let disc_cells = (std::f64::consts::PI * (r * r - p.near_exclusion_m * p.near_exclusion_m) / cell_area).max(1.0);
     let (mut known, mut objects, mut no_ground, mut near) = (0usize, 0usize, 0usize, 0usize);
-    if row1 >= row0 as i64 && col1 >= col0 as i64 {
+    for g in grids {
+        let row0 = (((plane.lat0 - dlat) - g.south_deg) / g.step_lat_deg).floor().max(0.0) as usize;
+        let row1 = ((((plane.lat0 + dlat) - g.south_deg) / g.step_lat_deg).ceil() as i64).min(g.rows as i64 - 1);
+        let col0 = (((plane.lon0 - dlon) - g.west_deg) / g.step_lon_deg).floor().max(0.0) as usize;
+        let col1 = ((((plane.lon0 + dlon) - g.west_deg) / g.step_lon_deg).ceil() as i64).min(g.cols as i64 - 1);
+        let half_cell = (g.step_lat_deg * plane.m_lat).max(g.step_lon_deg * plane.m_lon) / 2.0;
+        if row1 < row0 as i64 || col1 < col0 as i64 {
+            continue;
+        }
         for row in row0..=row1 as usize {
             let lat = g.south_deg + row as f64 * g.step_lat_deg;
             for col in col0..=col1 as usize {
-                let lon = g.west_deg + col as f64 * g.step_lon_deg;
-                let (x, y) = plane.xy(lat, lon);
-                let d = x.hypot(y);
-                if !(NEAR_EXCLUSION_M..=r).contains(&d) {
-                    continue;
-                }
                 let v = g.heights[row * g.cols + col];
                 if v == CANOPY_NO_DATA {
                     continue;
                 }
+                let lon = g.west_deg + col as f64 * g.step_lon_deg;
+                let (x, y) = plane.xy(lat, lon);
+                let d = x.hypot(y);
+                if !(p.near_exclusion_m..=r).contains(&d) {
+                    continue;
+                }
                 known += 1;
                 let h = f64::from(v);
-                if h < VEGETATION_MIN_HEIGHT_M {
+                if h < p.min_height_m {
                     continue;
                 }
                 let Some(ground) = dem.elevation_m(lat, lon)? else {
@@ -660,7 +777,7 @@ fn vegetation_layer(
                     continue;
                 };
                 objects += 1;
-                let unsure = d < NEAR_UNCERTAIN_M;
+                let unsure = d < p.near_uncertain_m;
                 near += usize::from(unsure);
                 let el = plane.elevation_deg(d, ground + h - camera_h, k);
                 let az = azimuth_deg(x, y);
@@ -675,32 +792,50 @@ fn vegetation_layer(
     let fraction = (known as f64 / disc_cells).min(1.0);
     let mut note = String::new();
     if fraction < COMPLETE_FRACTION {
-        note.push_str(&format!(
-            "{:.0} % der Zellen im Umkreis ohne Wert (in den ETH-Daten u. a. Seen und Ortskerne) oder ausserhalb \
-             des Pakets. ",
-            (1.0 - fraction) * 100.0
-        ));
+        note.push_str(&if surface {
+            format!(
+                "{:.0} % der Zellen im Umkreis ohne Wert oder ausserhalb der geladenen Kacheln. ",
+                (1.0 - fraction) * 100.0
+            )
+        } else {
+            format!(
+                "{:.0} % der Zellen im Umkreis ohne Wert (in den ETH-Daten u. a. Seen und Ortskerne) oder ausserhalb \
+                 des Pakets. ",
+                (1.0 - fraction) * 100.0
+            )
+        });
     }
-    note.push_str(&format!(
-        "{objects} Rasterzellen mit Bewuchs ab {:.0} m im Umkreis von {:.0} km, davon {near} näher als {:.0} m \
-         (Lage unsicher); Zellen näher als {:.0} m ausgelassen.",
-        VEGETATION_MIN_HEIGHT_M,
-        r / 1000.0,
-        NEAR_UNCERTAIN_M,
-        NEAR_EXCLUSION_M
-    ));
+    note.push_str(&if surface {
+        format!(
+            "{objects} Rasterzellen (2 m) ab {:.0} m über Grund im Umkreis von {:.1} km, davon {near} näher als {:.0} m \
+             (Lage unsicher); Zellen näher als {:.0} m ausgelassen. Gebäude, Bäume und Brücken sind nicht getrennt.",
+            p.min_height_m,
+            r / 1000.0,
+            p.near_uncertain_m,
+            p.near_exclusion_m
+        )
+    } else {
+        format!(
+            "{objects} Rasterzellen mit Bewuchs ab {:.0} m im Umkreis von {:.0} km, davon {near} näher als {:.0} m \
+             (Lage unsicher); Zellen näher als {:.0} m ausgelassen.",
+            p.min_height_m,
+            r / 1000.0,
+            p.near_uncertain_m,
+            p.near_exclusion_m
+        )
+    });
     if no_ground > 0 {
         note.push_str(&format!(" {no_ground} Zellen ohne Geländehöhe ausgelassen."));
     }
     Ok(ObstacleLayer {
-        kind: ObstacleKind::Vegetation,
+        kind,
         coverage: coverage_of(fraction),
         covered_fraction: fraction,
         radius_m: r,
         points: bins.points,
         objects,
         estimated: near,
-        source: Some(g.source.clone()),
+        source: Some(first.source.clone()),
         note,
     })
 }
@@ -727,6 +862,20 @@ pub fn obstacle_horizon(
     step_deg: f64,
     model: RefractionModel,
 ) -> CoreResult<CalculationResult<ObstacleHorizon>> {
+    obstacle_horizon_with_surface(camera, dem, buildings, canopy, &[], step_deg, model)
+}
+
+/// Wie [`obstacle_horizon`], zusätzlich mit der Ebene «Oberfläche» (swissSURFACE3D) aus mehreren Kacheln (Mosaik;
+/// leer = keine Daten).
+pub fn obstacle_horizon_with_surface(
+    camera: &GeodeticPosition,
+    dem: &dyn ElevationModel,
+    buildings: Option<&BuildingLayer>,
+    canopy: Option<&CanopyGrid>,
+    surface: &[&CanopyGrid],
+    step_deg: f64,
+    model: RefractionModel,
+) -> CoreResult<CalculationResult<ObstacleHorizon>> {
     let model = model.validate()?;
     check_step(step_deg)?;
     if camera.height.reference != dem.vertical_reference() {
@@ -740,7 +889,37 @@ pub fn obstacle_horizon(
     let h = camera.height.meters;
     let b = building_layer(&plane, h, buildings, dem, step_deg, k)?;
     let v = vegetation_layer(&plane, h, canopy, dem, step_deg, k)?;
-    let statement = view_statement(b.coverage, v.coverage);
+    let sf = if surface.is_empty() {
+        no_surface_layer()
+    } else {
+        raster_layer(
+            ObstacleKind::Surface,
+            &plane,
+            h,
+            surface,
+            dem,
+            step_deg,
+            k,
+            &RasterParams {
+                radius_m: SURFACE_RADIUS_M,
+                min_height_m: SURFACE_MIN_HEIGHT_M,
+                near_exclusion_m: SURFACE_NEAR_EXCLUSION_M,
+                near_uncertain_m: SURFACE_NEAR_UNCERTAIN_M,
+            },
+        )?
+    };
+    let mut statement = view_statement(b.coverage, v.coverage);
+    if !surface.is_empty() {
+        statement.push_str(&format!(
+            " Oberfläche (swisstopo, {:.1} km): {}.",
+            SURFACE_RADIUS_M / 1000.0,
+            match sf.coverage {
+                Coverage::Complete => "im Umkreis erfasst, Gebäude und Bäume nicht getrennt",
+                Coverage::Partial => "nur teilweise erfasst",
+                Coverage::None => "keine Daten",
+            }
+        ));
+    }
     let mut warnings = Vec::new();
     if b.coverage != Coverage::Complete || v.coverage != Coverage::Complete {
         warnings.push(Warning::new(WarningCode::IncompleteData, statement.clone()));
@@ -757,12 +936,14 @@ pub fn obstacle_horizon(
     let mut sources = vec![dem.source()];
     sources.extend(b.source.clone());
     sources.extend(v.source.clone());
+    sources.extend(sf.source.clone());
     Ok(CalculationResult {
         schema_version: CALCULATION_RESULT_SCHEMA_VERSION,
         value: ObstacleHorizon {
             step_deg: 360.0 / b.points.len() as f64,
             buildings: b,
             vegetation: v,
+            surface: sf,
             statement,
         },
         units: units_map(&[
@@ -970,6 +1151,7 @@ pub fn obstacles_on_line(
                     let (name, unsure) = match c.kind {
                         ObstacleKind::Building => ("Gebäude", ", Höhe geschätzt"),
                         ObstacleKind::Vegetation => ("Bewuchs", ", Lage unsicher"),
+                        ObstacleKind::Surface => ("Oberfläche", ", Lage unsicher"),
                     };
                     format!(
                         "{name} in {:.0} m Entfernung ({:.0} m über der Sichtlinie{})",
@@ -994,6 +1176,77 @@ pub fn obstacles_on_line(
 
 #[cfg(test)]
 mod tests {
+
+    fn grid(values: Vec<f32>, reference: pp_core::coords::VerticalReference) -> GridDem {
+        GridDem::new(
+            46.0,
+            8.0,
+            2.0 / 111_000.0,
+            2.0 / 77_000.0,
+            2,
+            3,
+            values,
+            reference,
+            DataSourceRef {
+                id: "swisstopo-geodata".into(),
+                version: "1".into(),
+            },
+        )
+        .expect("Gitter")
+    }
+
+    #[test]
+    fn above_ground_is_surface_minus_ground_with_clear_limits() {
+        use pp_core::coords::VerticalReference::Ln02;
+        let src = || DataSourceRef {
+            id: "swisstopo-geodata".into(),
+            version: "1".into(),
+        };
+        let ground = grid(vec![1000.0, 1000.0, 1000.0, 1000.0, 1000.0, 1000.0], Ln02);
+        // Gebäude 12,4 m; Rauschen -0,8 m → 0; Wert fehlt; 300 m (unsinnig) → keine Daten; 0 m; 25,6 m
+        let surface = grid(vec![1012.4, 999.2, f32::NAN, 1300.0, 1000.0, 1025.6], Ln02);
+        let g = CanopyGrid::above_ground(&surface, &ground, src()).expect("Höhe über Grund");
+        // Die Ablesung ist bilinear: ein fehlender Wert nimmt auch Nachbarzellen die Daten (hier Zelle 1, 2)
+        assert_eq!(
+            g.heights,
+            vec![12, 0, CANOPY_NO_DATA, CANOPY_NO_DATA, 0, CANOPY_NO_DATA]
+        );
+        assert_eq!((g.rows, g.cols), (2, 3));
+        assert!((g.south_deg - 46.0).abs() < 1e-12 && (g.west_deg - 8.0).abs() < 1e-12);
+        assert_eq!(g.height_at(46.0, 8.0), Some(Some(12.0)));
+        // fehlendes Gelände → keine Daten
+        let hole = grid(vec![1000.0, f32::NAN, 1000.0, 1000.0, 1000.0, 1000.0], Ln02);
+        let g2 = CanopyGrid::above_ground(&surface, &hole, src()).expect("mit Loch");
+        assert_eq!(g2.heights[1], CANOPY_NO_DATA);
+    }
+
+    #[test]
+    fn above_ground_reads_the_surface_between_cells_and_refuses_other_references() {
+        use pp_core::coords::VerticalReference::{EllipsoidWgs84, Ln02};
+        let src = || DataSourceRef {
+            id: "swisstopo-geodata".into(),
+            version: "1".into(),
+        };
+        let ground = grid(vec![1000.0; 6], Ln02);
+        // Oberfläche um eine halbe Zelle (in Länge) versetzt: 1010 | 1030 → Mitte 1020 → 20 m
+        let surface = GridDem::new(
+            46.0,
+            8.0 + 1.0 / 77_000.0,
+            2.0 / 111_000.0,
+            2.0 / 77_000.0,
+            2,
+            3,
+            vec![1010.0, 1030.0, 1030.0, 1010.0, 1030.0, 1030.0],
+            Ln02,
+            src(),
+        )
+        .expect("Gitter");
+        let g = CanopyGrid::above_ground(&surface, &ground, src()).expect("versetzt");
+        // Westrand der Oberfläche liegt eine halbe Zelle östlich → dort keine Daten
+        assert_eq!(g.heights, vec![CANOPY_NO_DATA, 20, 30, CANOPY_NO_DATA, 20, 30]);
+        let other_ref = grid(vec![0.0; 6], EllipsoidWgs84);
+        assert!(CanopyGrid::above_ground(&other_ref, &ground, src()).is_err());
+    }
     use super::*;
 
     #[test]

@@ -228,6 +228,10 @@ button.danger {
   fill: #2c4a2a;
   stroke: #8fc27f;
 }
+.vf-obstacle-surface {
+  fill: #3a3550;
+  stroke: #b7a9e8;
+}
 .vf-moon {
   fill: #eeeadf;
 }
@@ -742,6 +746,10 @@ svg .vf-object-label.vf-object-label {
 .pn-obstacle-vegetation {
   fill: #4f7a3f;
   stroke: #2d4a23;
+}
+.pn-obstacle-surface {
+  fill: #6d6592;
+  stroke: #3b3558;
 }
 .obstacle-layers {
   display: flex;

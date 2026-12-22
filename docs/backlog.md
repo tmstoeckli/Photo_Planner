@@ -26,7 +26,7 @@ Stand: 2026-12-21, nach Abschluss P7. Alle Phasen P1 bis P7 sind abgenommen; in 
 | Punkt | Herkunft | Hinweis |
 |---|---|---|
 | Höhenbezug LN02 genau (CHGeo2004), automatische Regionalwahl | GEO-005 (P1) | swissALTI3D 2 m ist seit P9 H1–H3 da (ADR-0056 Entwurf); offen: Lizenz von swissALTI3D ausdrücklich bestätigen, Umrechnung LN02/LHN95 (Geoid-Datei nicht gefunden). Die Landeskarte ist seit P9 als Online-Ebene da. Das Luftbild ist seit P7 D2 online vorhanden |
-| swisstopo-Gebäude und Oberflächenmodell | TER-004 (P3) | OSM-Gebäudehöhen meist geschätzt (10 m); eigene Download-Freigabe |
+| swisstopo-Oberfläche (swissSURFACE3D), Rest | TER-004 (P3) | Ebene «Oberfläche» in Silhouette, Sucher und Panorama sowie Download in der App stehen (ADR-0056, Nachtrag). Es fehlen: Sichtlinienprüfung (`obstacles_on_line`) und 3D-Ansicht gegen die Oberfläche, Rechenzeit im Entwicklungsbau mit vielen Kacheln messen (Umkreis 1,5 km vorläufig), echter Download über den Katalog (Handtest), Lizenzbestätigung |
 | Umrechnung LN02/LHN95 (CHGeo2004) | ADR-0004 | EGM2008 ist mit P7 D1 umgesetzt; Schweizer Höhenbezüge bleiben unumgerechnet |
 | Gaia-Auszug (Sterne schwächer als Hipparcos) | AST-005 (P3) | Zurückgestellt 2026-12-21 (P7 D5); Lizenz CC BY-NC 3.0 IGO |
 | Kartenebenen: Schutzgebiete ausserhalb der Schweiz und Angaben per Klick; Luftbild ausserhalb der Schweiz | GEO-001 (P1/P2) | neue Anbieter, Lizenzprüfung. Luftbild Schweiz, NASA-Nachtlichter und Schutzgebiete Schweiz sind mit P7 D2–D4 vorhanden |

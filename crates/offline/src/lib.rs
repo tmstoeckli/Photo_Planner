@@ -32,6 +32,7 @@ pub mod relief;
 pub mod stars;
 pub mod store;
 pub mod swissalti;
+pub mod swisssurface;
 pub mod walking;
 pub mod weather;
 

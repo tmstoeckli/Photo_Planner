@@ -89,14 +89,14 @@ export function Viewfinder({
   const covers: { key: string; d: string; className: string; title?: string }[] = [];
   if (terrain) covers.push({ key: "terrain", d: terrain, className: "vf-terrain" });
   if (scene.obstacles)
-    for (const kind of ["vegetation", "buildings"] as const)
-      obstacleRuns(scene.obstacles[kind], scene.obstacles.stepDeg).forEach((run, i) => {
+    for (const kind of ["surface", "vegetation", "buildings"] as const)
+      obstacleRuns(scene.obstacles[kind] ?? [], scene.obstacles.stepDeg).forEach((run, i) => {
         const a = run[0]!;
         const b = run[run.length - 1]!;
         const d = `M ${toX(a.image.u).toFixed(1)},${bottom} ${run
           .map((p) => `L ${toX(p.image.u).toFixed(1)},${toY(p.image.v).toFixed(1)}`)
           .join(" ")} L ${toX(b.image.u).toFixed(1)},${bottom} Z`;
-        covers.push({ key: `${kind}${i}`, d, className: `vf-obstacle vf-obstacle-${kind}`, title: kind === "buildings" ? "Gebäude" : "Bewuchs" });
+        covers.push({ key: `${kind}${i}`, d, className: `vf-obstacle vf-obstacle-${kind}`, title: kind === "buildings" ? "Gebäude" : kind === "surface" ? "Oberfläche (swisstopo)" : "Bewuchs" });
       });
   const coverId = `${id ?? "vf"}-covered`;
   const satellite = scene.skyObjects?.satellite;

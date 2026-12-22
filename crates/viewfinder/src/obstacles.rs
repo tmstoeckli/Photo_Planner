@@ -20,6 +20,8 @@ pub enum Blocker {
     Building,
     /// Bewuchs.
     Vegetation,
+    /// Oberfläche (swisstopo: Gebäude und Bäume nicht getrennt).
+    Surface,
 }
 
 /// Sonne oder Mond gegenüber Gelände und Hindernissen.
@@ -46,16 +48,25 @@ pub struct ObstacleSceneView {
     pub buildings: Vec<HorizonImagePoint>,
     /// Bewuchskante im Bild.
     pub vegetation: Vec<HorizonImagePoint>,
+    /// Kante der Oberfläche (swisstopo) im Bild.
+    #[serde(default)]
+    pub surface: Vec<HorizonImagePoint>,
     /// Azimutschritt der Kanten [°] (Lücken grösser als ein Schritt trennen Linienzüge).
     pub step_deg: f64,
     /// Abdeckung der Gebäude-Ebene.
     pub buildings_coverage: Coverage,
     /// Abdeckung der Bewuchs-Ebene.
     pub vegetation_coverage: Coverage,
+    /// Abdeckung der Ebene «Oberfläche».
+    #[serde(default = "no_coverage")]
+    pub surface_coverage: Coverage,
     /// Hinweise der Ebenen.
     pub buildings_note: String,
     /// Hinweis der Bewuchs-Ebene.
     pub vegetation_note: String,
+    /// Hinweis der Ebene «Oberfläche».
+    #[serde(default)]
+    pub surface_note: String,
     /// Aussage zur freien Sicht (nie «garantiert frei»).
     pub statement: String,
     /// Sonne und Mond.
@@ -113,6 +124,10 @@ fn layer_points(
         .collect()
 }
 
+fn no_coverage() -> Coverage {
+    Coverage::None
+}
+
 /// Setzt die Hindernis-Ansicht der Szene zusammen. `target` ist die Prüfung der Sichtlinie zum Ziel.
 pub fn obstacle_view(scene: &Scene, h: &ObstacleHorizon, target: Option<SightObstacles>) -> ObstacleSceneView {
     let pointing = CameraPointing {
@@ -136,6 +151,7 @@ pub fn obstacle_view(scene: &Scene, h: &ObstacleHorizon, target: Option<SightObs
                 if obstacle_el > b.terrain_elevation_deg {
                     match kind {
                         Some(ObstacleKind::Building) => Blocker::Building,
+                        Some(ObstacleKind::Surface) => Blocker::Surface,
                         _ => Blocker::Vegetation,
                     }
                 } else {
@@ -154,11 +170,14 @@ pub fn obstacle_view(scene: &Scene, h: &ObstacleHorizon, target: Option<SightObs
     ObstacleSceneView {
         buildings: layer_points(scene, &pointing, &h.buildings.points, h.step_deg),
         vegetation: layer_points(scene, &pointing, &h.vegetation.points, h.step_deg),
+        surface: layer_points(scene, &pointing, &h.surface.points, h.step_deg),
         step_deg: h.step_deg,
         buildings_coverage: h.buildings.coverage,
         vegetation_coverage: h.vegetation.coverage,
+        surface_coverage: h.surface.coverage,
         buildings_note: h.buildings.note.clone(),
         vegetation_note: h.vegetation.note.clone(),
+        surface_note: h.surface.note.clone(),
         statement: h.statement.clone(),
         bodies,
         target,

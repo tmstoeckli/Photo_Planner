@@ -159,9 +159,11 @@ export interface LineOfSightReport extends LineOfSight {
 export interface ObstacleOptions {
   buildings: boolean;
   vegetation: boolean;
+  /** Oberfläche (swissSURFACE3D), nur mit geladenen Paketen wirksam. */
+  surface: boolean;
 }
 
-export const DEFAULT_OBSTACLE_OPTIONS: ObstacleOptions = { buildings: true, vegetation: true };
+export const DEFAULT_OBSTACLE_OPTIONS: ObstacleOptions = { buildings: true, vegetation: true, surface: true };
 
 export type Coverage = "NONE" | "PARTIAL" | "COMPLETE";
 export type ObstacleKind = "BUILDING" | "VEGETATION";
@@ -191,6 +193,8 @@ export interface ObstacleHorizon {
   stepDeg: number;
   buildings: ObstacleLayer;
   vegetation: ObstacleLayer;
+  /** Oberfläche (swisstopo); fehlt in älteren Ergebnissen. */
+  surface?: ObstacleLayer;
   statement: string;
 }
 
@@ -216,7 +220,7 @@ export interface SightObstacles {
   statement: string;
 }
 
-export type Blocker = "TERRAIN" | "BUILDING" | "VEGETATION";
+export type Blocker = "TERRAIN" | "BUILDING" | "VEGETATION" | "SURFACE";
 
 export interface ObstacleSceneView {
   buildings: { azimuthDeg: number; elevationDeg: number; distanceM: number; image: ImagePoint }[];
@@ -226,6 +230,10 @@ export interface ObstacleSceneView {
   vegetationCoverage: Coverage;
   buildingsNote: string;
   vegetationNote: string;
+  /** Kante der Oberfläche (swisstopo) im Bild; fehlt in älteren Ergebnissen. */
+  surface?: { azimuthDeg: number; elevationDeg: number; distanceM: number; image: ImagePoint }[];
+  surfaceCoverage?: Coverage;
+  surfaceNote?: string;
   statement: string;
   bodies: {
     body: "sun" | "moon";

@@ -94,6 +94,10 @@ pub struct DownloadRequest {
     /// swissALTI3D (swisstopo, 2 m) für das Gebiet laden (seit P9 H3, ADR-0056; nur Schweiz).
     #[serde(default)]
     pub swiss_dem: bool,
+    /// swissSURFACE3D (Gebäude und Bäume, nur als Höhe über Grund) für das Gebiet laden (nur Schweiz; verlangt
+    /// `swiss_dem`, weil die Höhe über Grund das Gelände braucht).
+    #[serde(default)]
+    pub swiss_surface: bool,
 }
 
 /// Art eines Plan-Eintrags.
@@ -112,6 +116,8 @@ pub enum ItemKind {
     Canopy,
     /// swissALTI3D-Kacheln (ein Eintrag für das ganze Gebiet).
     SwissDem,
+    /// swissSURFACE3D-Kacheln als Höhe über Grund (ein Eintrag für das ganze Gebiet).
+    SwissSurface,
 }
 
 /// Was mit einem Eintrag geschieht.
@@ -182,6 +188,9 @@ pub struct DownloadPlan {
     /// Kacheln von swissALTI3D mit Adresse und Prüfsumme laut Katalog (intern).
     #[serde(skip)]
     pub swiss_tiles: Vec<crate::swissalti::SwissTile>,
+    /// Kacheln von swissSURFACE3D mit Adresse und Prüfsumme laut Katalog (intern).
+    #[serde(skip)]
+    pub surface_tiles: Vec<crate::swisssurface::SurfaceTile>,
 }
 
 /// Ergebnis eines Laufs.
@@ -249,7 +258,13 @@ pub fn plan_with_imports(
     imported: &[String],
 ) -> OfflineResult<DownloadPlan> {
     request.bbox.validate(MAX_EXTENT_DEG)?;
-    if !request.dem && !request.basemap && !request.stars && !request.canopy && !request.swiss_dem {
+    if !request.dem
+        && !request.basemap
+        && !request.stars
+        && !request.canopy
+        && !request.swiss_dem
+        && !request.swiss_surface
+    {
         return Err(OfflineError::new(
             "E_OUT_OF_RANGE",
             "nichts gewählt (Höhenmodell, Grundkarte, Sternkatalog oder Vegetationshöhe)",
@@ -257,6 +272,12 @@ pub fn plan_with_imports(
     }
     if request.canopy {
         crate::canopy::check_extent(&request.bbox)?;
+    }
+    if request.swiss_surface && !request.swiss_dem {
+        return Err(OfflineError::new(
+            "E_OUT_OF_RANGE",
+            "Oberfläche (swissSURFACE3D) braucht das Höhenmodell swissALTI3D im selben Auftrag",
+        ));
     }
     if !(10..=15).contains(&request.max_zoom) {
         return Err(OfflineError::new("E_OUT_OF_RANGE", "Zoomstufe 10 bis 15"));
@@ -269,6 +290,7 @@ pub fn plan_with_imports(
     let mut basemap_plan = None;
     let mut canopy_tiles = Vec::new();
     let mut swiss_tiles = Vec::new();
+    let mut surface_tiles = Vec::new();
     if request.swiss_dem {
         hosts.push(crate::swissalti::HOST.to_string());
         let b = &request.bbox;
@@ -336,6 +358,79 @@ pub fn plan_with_imports(
             action,
             download_bytes: bytes,
             disk_bytes: bytes,
+            url: first_url,
+        });
+    }
+    if request.swiss_surface {
+        let b = &request.bbox;
+        let mut url = Some(crate::swisssurface::items_url(
+            b.min_longitude_deg,
+            b.min_latitude_deg,
+            b.max_longitude_deg,
+            b.max_latitude_deg,
+        ));
+        let mut all = Vec::new();
+        let mut pages = 0;
+        while let Some(u) = url.take() {
+            pages += 1;
+            if pages > 50 {
+                return Err(OfflineError::new(
+                    "E_STAC",
+                    "Katalog liefert zu viele Seiten – Gebiet verkleinern",
+                ));
+            }
+            let (tiles, next) = crate::swisssurface::parse_items(&net.get(&u)?)?;
+            all.extend(tiles);
+            if all.len() > crate::swisssurface::MAX_TILES * 2 {
+                return Err(OfflineError::new(
+                    "E_OUT_OF_RANGE",
+                    format!(
+                        "Gebiet zu gross für swissSURFACE3D (mehr als {} Kacheln)",
+                        crate::swisssurface::MAX_TILES
+                    ),
+                ));
+            }
+            url = next.filter(|n| n.starts_with(&format!("https://{}/", crate::swisssurface::HOST)));
+        }
+        surface_tiles = crate::swisssurface::newest_per_tile(all);
+        if surface_tiles.len() > crate::swisssurface::MAX_TILES {
+            return Err(OfflineError::new(
+                "E_OUT_OF_RANGE",
+                format!(
+                    "{} Kacheln: Gebiet zu gross für swissSURFACE3D (höchstens {})",
+                    surface_tiles.len(),
+                    crate::swisssurface::MAX_TILES
+                ),
+            ));
+        }
+        let missing = surface_tiles
+            .iter()
+            .filter(|t| store.get(&t.package_id()).is_none())
+            .count() as u64;
+        let label = format!(
+            "swissSURFACE3D (Höhe über Grund, 2 m), {} Kacheln ({} schon vorhanden), Download geschätzt",
+            surface_tiles.len(),
+            surface_tiles.len() as u64 - missing
+        );
+        let first_url = surface_tiles.first().map(|t| t.url.clone()).unwrap_or_default();
+        let (action, bytes, disk) = if surface_tiles.is_empty() {
+            (Action::Missing, 0, 0)
+        } else if missing == 0 {
+            (Action::Installed, 0, 0)
+        } else {
+            (
+                Action::New,
+                missing * crate::swisssurface::TILE_BYTES_ESTIMATE,
+                missing * crate::swisssurface::DISK_BYTES_ESTIMATE,
+            )
+        };
+        items.push(PlanItem {
+            id: "swisssurface.gebiet".into(),
+            label,
+            kind: ItemKind::SwissSurface,
+            action,
+            download_bytes: bytes,
+            disk_bytes: disk,
             url: first_url,
         });
     }
@@ -549,6 +644,7 @@ pub fn plan_with_imports(
         dem_info,
         canopy_tiles,
         swiss_tiles,
+        surface_tiles,
     })
 }
 
@@ -611,6 +707,7 @@ pub fn run(store: &PackageStore, net: &dyn Net, plan: &DownloadPlan, progress: P
             ItemKind::Stars => run_stars(store, net, plan, item, done, total, progress),
             ItemKind::Canopy => run_canopy(store, net, plan, item, done, total, progress),
             ItemKind::SwissDem => run_swiss(store, net, plan, item, done, total, progress),
+            ItemKind::SwissSurface => run_surface(store, net, plan, item, done, total, progress),
         };
         match r {
             Ok(()) => {
@@ -807,6 +904,106 @@ fn run_swiss(
         let _ = progress(have, total.max(have), "übernommen");
     }
     Ok(())
+}
+
+/// Lädt die Kacheln der Oberfläche einzeln (0,5 m, Prüfsumme gegen den Katalog), rechnet sie mit der Geländekachel
+/// swissALTI3D (2 m) zur Höhe über Grund um und übernimmt je Kachel ein kleines Paket; die grosse Datei wird
+/// danach gelöscht. Kacheln ohne Geländekachel werden übersprungen und am Ende gemeldet.
+fn run_surface(
+    store: &PackageStore,
+    net: &dyn Net,
+    plan: &DownloadPlan,
+    _item: &PlanItem,
+    done: u64,
+    total: u64,
+    progress: Progress,
+) -> OfflineResult<()> {
+    use pp_core::coords::VerticalReference::Ln02;
+    let mut have = done;
+    let mut skipped = Vec::new();
+    for tile in &plan.surface_tiles {
+        let id = tile.package_id();
+        if store.get(&id).is_some() {
+            continue;
+        }
+        let Some(ground_pkg) = store.get(&tile.ground_id()) else {
+            skipped.push(tile.name.clone());
+            continue;
+        };
+        let ground_file = std::fs::read_dir(&ground_pkg.dir)?
+            .filter_map(Result::ok)
+            .map(|e| e.path())
+            .find(|p| p.extension().is_some_and(|x| x == "tif"))
+            .ok_or_else(|| OfflineError::new("E_DOWNLOAD", format!("Geländekachel {} ohne Datei", tile.name)))?;
+        let info = net
+            .head(&tile.url)?
+            .ok_or_else(|| OfflineError::new("E_DOWNLOAD", format!("Kachel {} nicht gefunden", tile.name)))?;
+        let work = store.work_dir(&id)?;
+        let staging = work.join("pkg");
+        std::fs::create_dir_all(&staging)?;
+        let file = work.join("dsm.tif");
+        net.download(
+            &tile.url,
+            &file,
+            &info,
+            have,
+            total.max(have + info.size_bytes),
+            progress,
+        )?;
+        if fetch::sha256_file(&file)? != tile.sha256 {
+            let _ = std::fs::remove_dir_all(&work);
+            return Err(OfflineError::new(
+                "E_CHECKSUM",
+                format!(
+                    "Prüfsumme der Kachel {} stimmt nicht mit dem Katalog überein – Datei verworfen",
+                    tile.name
+                ),
+            ));
+        }
+        let read = |path: &std::path::Path| -> OfflineResult<pp_geo::GridDem> {
+            let f = std::io::BufReader::new(std::fs::File::open(path)?);
+            pp_geo::read_geotiff_lv95(f, Ln02, crate::swisssurface::source_ref(), 2.0)
+                .map_err(|e| OfflineError::new("E_DOWNLOAD", format!("Kachel {} nicht lesbar: {e}", tile.name)))
+        };
+        let (dsm, ground) = (read(&file)?, read(&ground_file)?);
+        let grid = pp_geo::obstacles::CanopyGrid::above_ground(&dsm, &ground, crate::swisssurface::source_ref())?;
+        std::fs::write(staging.join(crate::swisssurface::PACKAGE_FILE), grid.to_bytes())?;
+        let bounds = grid.bounds();
+        let bbox = BBox {
+            min_latitude_deg: bounds[0],
+            min_longitude_deg: bounds[1],
+            max_latitude_deg: bounds[2],
+            max_longitude_deg: bounds[3],
+        };
+        let mut m = base_manifest(
+            &id,
+            format!("swissSURFACE3D {} (Höhe über Grund)", tile.name),
+            bbox,
+            region_text(&bbox),
+        );
+        m.crs = "EPSG:4326".into();
+        m.resolution_m = Some(2.0);
+        m.layers = vec![crate::swisssurface::LAYER.into()];
+        m.licence_register_id = crate::swisssurface::REGISTER_ID.into();
+        m.data_date = format!("{}-01-01T00:00:00Z", tile.year);
+        m.source_url = Some(tile.url.clone());
+        store.install(&staging, m)?;
+        let _ = std::fs::remove_dir_all(&work);
+        have += info.size_bytes;
+        let _ = progress(have, total.max(have), "übernommen");
+    }
+    if skipped.is_empty() {
+        Ok(())
+    } else {
+        Err(OfflineError::new(
+            "E_PARTIAL",
+            format!(
+                "{} Kacheln ohne Geländekachel swissALTI3D übersprungen (zuerst das Höhenmodell laden): {}",
+                skipped.len(),
+                skipped.join(", ")
+            ),
+        ))
+    }
 }
 
 fn run_basemap(

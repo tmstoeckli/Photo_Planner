@@ -218,7 +218,7 @@
       "name": "swisstopo Höhenmodelle und Karten (z. B. swissALTI3D, Landeskarten, SWISSIMAGE)",
       "kind": "dataset",
       "origin": "swisstopo",
-      "version": "swissALTI3D 2 m (Ausgabe laut Katalog, z. B. 2019), Kacheln von data.geo.admin.ch",
+      "version": "swissALTI3D 2 m und swissSURFACE3D Raster 0,5 m (Ausgabe laut Katalog, z. B. 2019 bzw. 2022), Kacheln von data.geo.admin.ch",
       "licence": "swisstopo – freie Geodaten (Nutzungsbedingungen swisstopo): Nutzung, Weitergabe und kommerzielle Nutzung erlaubt, Quellenangabe Pflicht",
       "attribution": "© swisstopo",
       "offlineCaching": "yes",

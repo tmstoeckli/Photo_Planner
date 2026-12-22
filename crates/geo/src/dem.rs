@@ -107,6 +107,11 @@ impl GridDem {
         f64::from(self.heights[row * self.cols + col])
     }
 
+    /// Höhen zeilenweise von Süd nach Nord (`NaN` = keine Daten).
+    pub fn values(&self) -> &[f32] {
+        &self.heights
+    }
+
     /// Gitterabstand (Breite, Länge) in Grad.
     pub fn steps_deg(&self) -> (f64, f64) {
         (self.step_lat_deg, self.step_lon_deg)

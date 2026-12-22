@@ -149,6 +149,7 @@ fn request() -> DownloadRequest {
         stars: false,
         canopy: false,
         swiss_dem: true,
+        swiss_surface: false,
     }
 }
 

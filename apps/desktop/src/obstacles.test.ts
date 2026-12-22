@@ -12,10 +12,11 @@ const pt = (azimuthDeg: number, elevationDeg: number): ObstaclePoint => ({
 
 describe("Hindernis-Ebenen (TER-004)", () => {
   it("Optionen: Vorgabe beide Ebenen, ungültige Werte fallen zurück", () => {
-    expect(parseObstacleOptions(null)).toEqual({ buildings: true, vegetation: true });
-    expect(parseObstacleOptions('{"buildings":false}')).toEqual({ buildings: false, vegetation: true });
-    expect(parseObstacleOptions('{"vegetation":"ja"}')).toEqual({ buildings: true, vegetation: true });
-    expect(parseObstacleOptions("kaputt")).toEqual({ buildings: true, vegetation: true });
+    expect(parseObstacleOptions(null)).toEqual({ buildings: true, vegetation: true, surface: true });
+    expect(parseObstacleOptions('{"buildings":false}')).toEqual({ buildings: false, vegetation: true, surface: true });
+    expect(parseObstacleOptions('{"vegetation":"ja"}')).toEqual({ buildings: true, vegetation: true, surface: true });
+    expect(parseObstacleOptions('{"surface":false}')).toEqual({ buildings: true, vegetation: true, surface: false });
+    expect(parseObstacleOptions("kaputt")).toEqual({ buildings: true, vegetation: true, surface: true });
   });
 
   it("Linienzüge: Lücken ohne Hindernis und Azimutsprünge trennen", () => {

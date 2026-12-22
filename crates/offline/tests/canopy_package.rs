@@ -104,6 +104,7 @@ fn request(b: BBox) -> DownloadRequest {
         stars: false,
         canopy: true,
         swiss_dem: false,
+        swiss_surface: false,
     }
 }
 

@@ -108,7 +108,7 @@ export function HorizonPanorama({ mask, obstacles = null, events, bodies, target
   const pts = mask.points.filter((p) => p.elevationDeg > -89 && (!z.zoomed || inView(p.azimuthDeg)));
   // Nahe Hindernisse können sehr hoch stehen; die Skala reicht für sie höchstens bis 45°.
   const obstacleMax = obstacles
-    ? Math.min(45, Math.max(-90, ...obstacles.buildings.points.map((p) => p.elevationDeg), ...obstacles.vegetation.points.map((p) => p.elevationDeg)))
+    ? Math.min(45, Math.max(-90, ...obstacles.buildings.points.map((p) => p.elevationDeg), ...obstacles.vegetation.points.map((p) => p.elevationDeg), ...(obstacles.surface?.points ?? []).map((p) => p.elevationDeg)))
     : -90;
   const maxH = Math.max(
     0,
@@ -224,8 +224,8 @@ export function HorizonPanorama({ mask, obstacles = null, events, bodies, target
         {band && <path className="pn-band" d={band} />}
         <path className="pn-terrain" d={terrain} />
         {obstacles &&
-          (["vegetation", "buildings"] as const).map((kind) =>
-            obstacleRuns(obstacles[kind].points, obstacles.stepDeg).map((run, i) => {
+          (["surface", "vegetation", "buildings"] as const).map((kind) =>
+            obstacleRuns(obstacles[kind]?.points ?? [], obstacles.stepDeg).map((run, i) => {
               const a = run[0]!;
               const b = run[run.length - 1]!;
               const d = `M${x(a.azimuthDeg).toFixed(1)},${BOTTOM} ${run
@@ -356,7 +356,8 @@ export function HorizonPanorama({ mask, obstacles = null, events, bodies, target
             {hoverPoint.elevationBandDeg && ` · Band ${fmt(hoverPoint.elevationBandDeg[0], 2)}° … ${fmt(hoverPoint.elevationBandDeg[1], 2)}°`}
             {hoverPoint.coverageM < mask.maxDistanceM && ` · Höhendaten nur bis ${fmt(hoverPoint.coverageM / 1000)} km`}
             {obstacles && ` · ${edgeText("Gebäude", obstacleAt(obstacles.buildings.points, obstacles.stepDeg, hover))}`}
-            {obstacles && ` · ${edgeText("Bewuchs", obstacleAt(obstacles.vegetation.points, obstacles.stepDeg, hover), "Lage unsicher")}`} · Klick richtet
+            {obstacles && ` · ${edgeText("Bewuchs", obstacleAt(obstacles.vegetation.points, obstacles.stepDeg, hover), "Lage unsicher")}`}
+            {obstacles?.surface && obstacles.surface.points.length > 0 && ` · ${edgeText("Oberfläche", obstacleAt(obstacles.surface.points, obstacles.stepDeg, hover), "Lage unsicher")}`} · Klick richtet
             den Sucher aus
           </>
         ) : (

@@ -240,6 +240,7 @@ fn interrupted_download_leaves_existing_packages_unchanged_and_resumes() {
         stars: false,
         canopy: false,
         swiss_dem: false,
+        swiss_surface: false,
     };
     let p = plan(&store, &net, req(west, false)).expect("Plan");
     let r = run(&store, &net, &p, &|_, _, _| true);

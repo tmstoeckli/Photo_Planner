@@ -15,6 +15,7 @@ export const BLOCKER_TEXT: Record<Blocker, string> = {
   TERRAIN: "Gelände",
   BUILDING: "Gebäude",
   VEGETATION: "Bewuchs",
+  SURFACE: "Oberfläche (Gebäude oder Bäume)",
 };
 
 /** Optionen aus gespeichertem JSON; Unbekanntes fällt auf die Vorgabe (beide Ebenen ein) zurück. */
@@ -24,6 +25,7 @@ export function parseObstacleOptions(raw: string | null): ObstacleOptions {
     return {
       buildings: typeof o.buildings === "boolean" ? o.buildings : DEFAULT_OBSTACLE_OPTIONS.buildings,
       vegetation: typeof o.vegetation === "boolean" ? o.vegetation : DEFAULT_OBSTACLE_OPTIONS.vegetation,
+      surface: typeof o.surface === "boolean" ? o.surface : DEFAULT_OBSTACLE_OPTIONS.surface,
     };
   } catch {
     return { ...DEFAULT_OBSTACLE_OPTIONS };

@@ -30,10 +30,21 @@ export function ObstaclePanel({ options, onOptions, view }: Props) {
           />{" "}
           Bewuchs (ETH 2020, 1 km)
         </label>
+        <label>
+          <input type="checkbox" checked={options.surface} onChange={(e) => onOptions({ ...options, surface: e.target.checked })} />{" "}
+          Oberfläche (swisstopo, 1,5 km)
+        </label>
         {view && (
           <span>
             Gebäude: <span className={cls(view.buildingsCoverage)}>{COVERAGE_TEXT[view.buildingsCoverage]}</span> · Bewuchs:{" "}
             <span className={cls(view.vegetationCoverage)}>{COVERAGE_TEXT[view.vegetationCoverage]}</span>
+            {options.surface && (
+              <>
+                {" "}
+                · Oberfläche:{" "}
+                <span className={cls(view.surfaceCoverage ?? "NONE")}>{COVERAGE_TEXT[view.surfaceCoverage ?? "NONE"]}</span>
+              </>
+            )}
           </span>
         )}
       </div>
@@ -49,6 +60,10 @@ export function ObstaclePanel({ options, onOptions, view }: Props) {
             {options.vegetation &&
               view.vegetationCoverage === "NONE" &&
               " Vegetationshöhe unter «Offline-Pakete» für ein Gebiet bis 0,5° × 0,5° laden."}
+            {options.surface && view.surfaceNote && ` ${view.surfaceNote}`}
+            {options.surface &&
+              (view.surfaceCoverage ?? "NONE") === "NONE" &&
+              " Oberfläche swissSURFACE3D unter «Offline-Pakete» laden (nur Schweiz, braucht swissALTI3D)."}
           </p>
         </>
       )}

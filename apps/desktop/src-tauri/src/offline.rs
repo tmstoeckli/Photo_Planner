@@ -372,16 +372,25 @@ pub fn offline_delete(
     Ok(offline_status(state))
 }
 
-/// Löscht alle swissALTI3D-Kachelpakete und baut den Index einmal neu.
+/// Löscht alle swissALTI3D-Kachelpakete und baut den Index einmal neu; mit `surface` stattdessen alle Pakete der
+/// Oberfläche (swissSURFACE3D, werden beim nächsten Zugriff nicht mehr gefunden, kein Index nötig).
 #[tauri::command]
-pub fn swiss_delete_all(app: tauri::AppHandle, state: tauri::State<'_, AppState>) -> CmdResult<OfflineStatus> {
+pub fn swiss_delete_all(
+    app: tauri::AppHandle,
+    state: tauri::State<'_, AppState>,
+    surface: Option<bool>,
+) -> CmdResult<OfflineStatus> {
     let o = offline(&state);
     busy(o)?;
+    let surface = surface.unwrap_or(false);
+    let prefix = if surface { "swisssurface." } else { "swissalti3d." };
     let (list, _) = o.store.list();
-    for p in list.iter().filter(|p| p.manifest.id.starts_with("swissalti3d.")) {
+    for p in list.iter().filter(|p| p.manifest.id.starts_with(prefix)) {
         o.store.delete(&p.manifest.id)?;
     }
-    crate::dem_store::reload_swiss(&app);
+    if !surface {
+        crate::dem_store::reload_swiss(&app);
+    }
     Ok(offline_status(state))
 }
 

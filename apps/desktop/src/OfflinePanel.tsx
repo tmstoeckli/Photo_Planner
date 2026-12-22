@@ -57,9 +57,11 @@ const KIND_TEXT: Record<string, string> = {
   lightpollution: "Lichtverschmutzung",
   canopy: "Vegetationshöhe",
   swissdem: "Höhenmodell swissALTI3D",
+  surface: "Oberfläche swissSURFACE3D (Höhe über Grund)",
 };
 
 const isSwiss = (id: string) => id.startsWith("swissalti3d.");
+const isSurface = (id: string) => id.startsWith("swisssurface.");
 
 export function OfflinePanel(p: Props) {
   const { confirm } = useLayout();
@@ -75,6 +77,7 @@ export function OfflinePanel(p: Props) {
   const [stars, setStars] = useState(false);
   const [canopy, setCanopy] = useState(false);
   const [swissDem, setSwissDem] = useState(false);
+  const [swissSurface, setSwissSurface] = useState(false);
   const [starImport, setStarImport] = useState<string | null>(null);
   const [lightImport, setLightImport] = useState<string | null>(null);
   const [plan, setPlan] = useState<DownloadPlan | null>(null);
@@ -131,7 +134,7 @@ export function OfflinePanel(p: Props) {
     setPlan(null);
     setPlanning(true);
     try {
-      setPlan(await offlinePlan({ bbox, regionName: regionName.trim() || "Gebiet", dem, basemap, maxZoom, stars, canopy, swissDem }));
+      setPlan(await offlinePlan({ bbox, regionName: regionName.trim() || "Gebiet", dem, basemap, maxZoom, stars, canopy, swissDem, swissSurface: swissDem && swissSurface }));
     } catch (e) {
       setError(errText(e));
     } finally {
@@ -195,22 +198,26 @@ export function OfflinePanel(p: Props) {
   };
 
   const swissPkgs = status?.packages.filter((x) => isSwiss(x.id)) ?? [];
-  const removeSwiss = async () => {
+  const surfacePkgs = status?.packages.filter((x) => isSurface(x.id)) ?? [];
+  const removeSwiss = async (surface = false) => {
+    const n = surface ? surfacePkgs.length : swissPkgs.length;
     const ok = await confirm({
-      title: "swissALTI3D löschen?",
+      title: surface ? "Oberfläche swissSURFACE3D löschen?" : "swissALTI3D löschen?",
       ok: "Löschen",
       danger: true,
       body: (
         <p>
-          Alle {swissPkgs.length} Kacheln werden entfernt; Projekte bleiben unverändert. Das Gelände fällt danach auf Copernicus (30 m) zurück,
-          bis du die Kacheln wieder lädst.
+          Alle {n} Kacheln werden entfernt; Projekte bleiben unverändert.{" "}
+          {surface
+            ? "Gebäude und Bäume aus swisstopo fehlen danach in der Sichtprüfung, bis du die Kacheln wieder lädst."
+            : "Das Gelände fällt danach auf Copernicus (30 m) zurück, bis du die Kacheln wieder lädst."}
         </p>
       ),
     });
     if (!ok) return;
     setError(null);
     try {
-      const s = await swissDeleteAll();
+      const s = await swissDeleteAll(surface);
       setStatus(s);
       p.onChanged(s);
     } catch (e) {
@@ -313,7 +320,21 @@ export function OfflinePanel(p: Props) {
                 </td>
               </tr>
             )}
-            {status.packages.filter((x) => !isSwiss(x.id)).map((pkg) => {
+            {surfacePkgs.length > 0 && (
+              <tr key="surface-group">
+                <td>swissSURFACE3D (Höhe über Grund), {surfacePkgs.length} Kacheln</td>
+                <td>Oberfläche swissSURFACE3D</td>
+                <td>{surfacePkgs.length === 1 ? (surfacePkgs[0]?.region.name ?? "") : "mehrere Kacheln"}</td>
+                <td>{date(surfacePkgs.map((x) => x.dataDate).sort().slice(-1)[0] ?? "")}</td>
+                <td>{formatBytes(surfacePkgs.reduce((a, x) => a + x.sizeBytes, 0))}</td>
+                <td>
+                  <button type="button" disabled={running} onClick={() => void removeSwiss(true)}>
+                    Alle löschen
+                  </button>
+                </td>
+              </tr>
+            )}
+            {status.packages.filter((x) => !isSwiss(x.id) && !isSurface(x.id)).map((pkg) => {
               const v = verify[pkg.id];
               return (
                 <tr key={pkg.id}>
@@ -457,6 +478,27 @@ export function OfflinePanel(p: Props) {
           <input type="checkbox" checked={swissDem} onChange={(e) => setSwissDem(e.target.checked)} />
           Höhenmodell swissALTI3D (swisstopo, 2 m, nur Schweiz; rund 1,2 MB je km², höchstens 1500 Kacheln; © swisstopo)
         </label>
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={swissDem && swissSurface}
+            disabled={!swissDem}
+            onChange={(e) => setSwissSurface(e.target.checked)}
+          />
+          Oberfläche swissSURFACE3D (swisstopo, Gebäude und Bäume als Höhe über Grund; rund 15 MB Download je km², danach rund 0,3 MB;
+          braucht swissALTI3D; höchstens 600 Kacheln; © swisstopo)
+        </label>
+        {swissDem && swissSurface && (
+          <button
+            type="button"
+            onClick={() => {
+              setBbox(bboxAround(p.center?.latitudeDeg ?? 46.62, p.center?.longitudeDeg ?? 7.95, 10));
+              setPlan(null);
+            }}
+          >
+            Gebiet auf 10 km um den Standort setzen
+          </button>
+        )}
       </div>
       {problem && <p className="warn">{problem}</p>}
       <p className="muted">
@@ -465,7 +507,7 @@ export function OfflinePanel(p: Props) {
         {basemap && " build-metadata.protomaps.dev, build.protomaps.com"}
         {stars && " vizier.cfa.harvard.edu"}
         {canopy && " libdrive.ethz.ch"}
-        {swissDem && " data.geo.admin.ch"}. Heruntergeladen wird erst nach deiner Bestätigung.
+        {(swissDem || swissSurface) && " data.geo.admin.ch"}. Heruntergeladen wird erst nach deiner Bestätigung.
       </p>
       <button type="button" disabled={!!problem || planning || running || (!dem && !basemap && !stars && !canopy && !swissDem)} onClick={() => void makePlan()}>
         {planning ? "Prognose läuft …" : "Prognose abrufen"} <span className="badge online">online</span>
