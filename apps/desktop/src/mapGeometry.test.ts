@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bearingDeg, coneRing, destination, type MapCone } from "./mapGeometry.ts";
+import { aimedAzimuthDeg, bearingDeg, coneRing, destination, type MapCone } from "./mapGeometry.ts";
 import { withDrag, type DragProps } from "./mapDrag.ts";
 
 const R = 6_371_000;
@@ -73,10 +73,21 @@ describe("Sichtkegel auf der Karte", () => {
   it("beim Ziehen des Griffs dreht der Kegel auf die Richtung des Mauszeigers, sonst nichts", () => {
     const props: DragProps & { cone: MapCone } = { observers: [], targets: [], sightLines: [], cone };
     const to = { latitudeDeg: 46.7, longitudeDeg: 8.0 };
-    const moved = withDrag(props, { kind: "aim", id: "cone", from: { latitudeDeg: 46.6, longitudeDeg: 8.1 }, to });
-    expect(moved.cone?.azimuthDeg).toBeCloseTo(0, 6);
+    const [tipLon, tipLat] = destination(cone.origin, cone.azimuthDeg, cone.radiusM);
+    const moved = withDrag(props, { kind: "aim", id: "cone", from: { latitudeDeg: tipLat, longitudeDeg: tipLon }, to });
+    expect(((moved.cone?.azimuthDeg ?? 0) + 180) % 360 - 180).toBeCloseTo(0, 6); // 0° und 360° sind dieselbe Richtung
     expect(moved.cone?.horizontalFovDeg).toBe(40);
     expect(moved.cone?.radiusM).toBe(10_000);
+    // Gefasst in der Fläche des Kegels: der Kegel dreht um den Winkel, den der Zeiger zurücklegt (nicht auf den Zeiger).
+    const inside = destination(cone.origin, 80, 4_000); // 10° neben der Achse
+    const grabbed = { latitudeDeg: inside[1], longitudeDeg: inside[0] };
+    const swung = destination(cone.origin, 50, 4_000); // Zeiger um 30° nach links gewandert
+    const turned = withDrag(props, { kind: "aim", id: "cone", from: grabbed, to: { latitudeDeg: swung[1], longitudeDeg: swung[0] } });
+    expect(turned.cone?.azimuthDeg).toBeCloseTo(60, 6);
+    expect(aimedAzimuthDeg(cone, grabbed, grabbed)).toBeCloseTo(90, 6);
+    // über Nord hinweg
+    const west = destination(cone.origin, 350, 4_000);
+    expect(aimedAzimuthDeg({ ...cone, azimuthDeg: 10 }, { latitudeDeg: swung[1], longitudeDeg: swung[0] }, { latitudeDeg: west[1], longitudeDeg: west[0] })).toBeCloseTo(310, 6);
     expect(withDrag({ ...props, cone: undefined as never }, { kind: "aim", id: "cone", from: to, to }).cone).toBeUndefined();
   });
 });

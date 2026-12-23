@@ -32,6 +32,15 @@ export function bearingDeg(from: MapPoint, to: MapPoint): number {
   return (((b * 180) / Math.PI) % 360 + 360) % 360;
 }
 
+/**
+ * Blickrichtung nach dem Ziehen des Sichtkegels: die Richtung dreht sich um den Winkel, um den der Zeiger um den Standort
+ * gewandert ist (`from` = Greifpunkt, `to` = Zeigerlage). Am Griff am Ende der Achse ist das die Richtung zum Zeiger selbst.
+ */
+export function aimedAzimuthDeg(cone: MapCone, from: MapPoint, to: MapPoint): number {
+  const turn = bearingDeg(cone.origin, to) - bearingDeg(cone.origin, from);
+  return (((cone.azimuthDeg + turn) % 360) + 360) % 360;
+}
+
 /** Punkt in `distanceM` Entfernung entlang `azimuthDeg` (Kugelnäherung, nur für die Kartendarstellung). */
 export function destination(p: MapPoint, azimuthDeg: number, distanceM: number): [number, number] {
   const r = 6_371_000;

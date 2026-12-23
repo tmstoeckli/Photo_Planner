@@ -39,7 +39,7 @@ import "maplibre-gl/dist/maplibre-gl.css";
 // sonst bleiben Vektorkacheln und eigene Ebenen leer (nur Rasterschummerung sichtbar).
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
 import type { BodyView, PluginMapFeature, TileInfo } from "./api.ts";
-import { coneRing, destination, type MapCone } from "./mapGeometry.ts";
+import { aimedAzimuthDeg, coneRing, destination, type MapCone } from "./mapGeometry.ts";
 import type { BBox } from "./offline.ts";
 import { LAYERS, type LayerId, type MapViewState } from "./project.ts";
 
@@ -302,6 +302,8 @@ export function MapView(props: Props) {
   latest.current = props;
   const drag = useRef<DragState | null>(null);
   const lastDragEnd = useRef(0);
+  /** Ziehen aus der Fläche des Kegels: Startpunkt in Pixeln und ob schon bewegt wurde (sonst gilt es als Klick). */
+  const softAim = useRef<{ x: number; y: number; moved: boolean } | null>(null);
 
   useEffect(() => {
     if (!container.current) return;
@@ -548,19 +550,30 @@ export function MapView(props: Props) {
       const redraw = () => (m.getSource("plan") as GeoJSONSource | undefined)?.setData(overlay(withDrag(latest.current, drag.current)));
       const onDragMove = (e: MapMouseEvent) => {
         if (!drag.current) return;
+        // Fassen in der Fläche des Kegels: erst ab einigen Pixeln Bewegung gilt es als Ziehen (ein Klick setzt weiter einen Punkt).
+        const s = softAim.current;
+        if (s && !s.moved) {
+          if (Math.hypot(e.point.x - s.x, e.point.y - s.y) < 5) return;
+          s.moved = true;
+        }
         drag.current = { ...drag.current, to: { latitudeDeg: e.lngLat.lat, longitudeDeg: e.lngLat.wrap().lng } };
         redraw();
       };
       const onDragEnd = () => {
         m.off("mousemove", onDragMove);
         const d = drag.current;
+        const soft = softAim.current;
         drag.current = null;
+        softAim.current = null;
         canvas.style.cursor = "";
-        // Ein blosser Klick auf den Griff setzt keinen neuen Punkt.
-        if (d?.kind === "aim") lastDragEnd.current = Date.now();
+        // Ein blosser Klick auf den Griff setzt keinen neuen Punkt; ein Klick in der Fläche des Kegels schon.
+        if (d?.kind === "aim" && (!soft || soft.moved)) lastDragEnd.current = Date.now();
         if (d && !same(d.from, d.to)) {
           lastDragEnd.current = Date.now();
-          latest.current.onMove?.(d.kind, d.id, d.to);
+          const cone = latest.current.cone;
+          // Der Kegel meldet die neue Blickrichtung als Punkt auf der Achse (die App rechnet daraus die Richtung).
+          const at = d.kind === "aim" && cone ? destination(cone.origin, aimedAzimuthDeg(cone, d.from, d.to), cone.radiusM) : null;
+          latest.current.onMove?.(d.kind, d.id, at ? { latitudeDeg: at[1], longitudeDeg: at[0] } : d.to);
         }
         redraw();
       };
@@ -603,6 +616,21 @@ export function MapView(props: Props) {
         e.preventDefault(); // keine Kartenverschiebung
         const tip = destination(cone.origin, cone.azimuthDeg, cone.radiusM);
         startDrag("aim", "cone", { latitudeDeg: tip[1], longitudeDeg: tip[0] });
+      });
+      // Fläche des Kegels: überall darin lässt sich die Blickrichtung ziehen, nicht nur am Griff. Punkte, Formpunkte und Griff haben Vorrang.
+      m.on("mouseenter", "pp-cone-fill", () => {
+        if (latest.current.onMove && !drag.current) canvas.style.cursor = "grab";
+      });
+      m.on("mouseleave", "pp-cone-fill", () => {
+        if (!drag.current) canvas.style.cursor = "";
+      });
+      m.on("mousedown", "pp-cone-fill", (e) => {
+        const cone = latest.current.cone;
+        if (!latest.current.onMove || drag.current || e.originalEvent.button !== 0 || !cone) return;
+        if (m.queryRenderedFeatures(e.point, { layers: ["pp-points", "pp-shape-point", "pp-cone-handle"] }).length > 0) return;
+        e.preventDefault(); // keine Kartenverschiebung
+        softAim.current = { x: e.point.x, y: e.point.y, moved: false };
+        startDrag("aim", "cone", { latitudeDeg: e.lngLat.lat, longitudeDeg: e.lngLat.wrap().lng });
       });
       m.on("mousedown", "pp-points", (e) => {
         const f = e.features?.[0];
