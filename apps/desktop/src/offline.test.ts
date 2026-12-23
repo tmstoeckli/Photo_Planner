@@ -1,5 +1,38 @@
 import { describe, expect, it } from "vitest";
-import { bboxAround, bboxFromText, bboxProblem, bboxToText, formatBytes, offlineStyle, parseDecimal, tileBase } from "./offline.ts";
+import { bboxAround, bboxFromText, bboxProblem, bboxToText, coverageAreas, formatBytes, offlineStyle, parseDecimal, tileBase, type PackageManifest } from "./offline.ts";
+
+function pkg(id: string, layers: string[], bbox: [number, number, number, number]): PackageManifest {
+  return {
+    id,
+    label: id,
+    region: { name: "t", bbox: { minLatitudeDeg: bbox[0], minLongitudeDeg: bbox[1], maxLatitudeDeg: bbox[2], maxLongitudeDeg: bbox[3] } },
+    crs: "EPSG:4326",
+    verticalReference: "none",
+    resolutionM: null,
+    layers,
+    licenceRegisterId: "x",
+    checksum: { algorithm: "SHA-256", value: "0".repeat(64) },
+    sizeBytes: 1,
+    dataDate: "2026-12-23",
+    expiresAt: null,
+  };
+}
+
+describe("Geladene Gebiete (Kartenebene)", () => {
+  it("ordnet Pakete nach Art, lässt Punkte und weltweite Pakete weg", () => {
+    const areas = coverageAreas([
+      pkg("swissalti3d.2600-1200", ["dem"], [46.5, 7.7, 46.51, 7.72]),
+      pkg("swisssurface.2600-1200", ["dem"], [46.5, 7.7, 46.51, 7.72]),
+      pkg("protomaps.basemap.a", ["basemap"], [46.4, 7.7, 46.7, 8.1]),
+      pkg("eth.canopy.b", ["canopy"], [46.5, 7.7, 46.8, 8.0]),
+      pkg("eth.canopy.punkt", ["canopy"], [46.95, 7.48, 46.95, 7.48]),
+      pkg("celestrak.tle", ["tle"], [-90, -180, 90, 180]),
+      pkg("mpc.comets", ["comets"], [-90, -180, 90, 180]),
+      pkg("falchi.lightpollution.c", ["lightpollution"], [46.4, 7.7, 46.7, 8.1]),
+    ]);
+    expect(areas.map((a) => a.kind)).toEqual(["swissDem", "swissSurface", "basemap", "canopy"]);
+  });
+});
 
 describe("Offline-Pakete", () => {
   it("wählt die Protokoll-URL je Plattform", () => {

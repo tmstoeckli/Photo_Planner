@@ -113,7 +113,7 @@ import { alignedRig, type Alignment } from "./photoCalibration.ts";
 import { asSavedPlace, listSavedPlaces, samePlace, savePlace } from "./places.ts";
 import { foldAttrs, FoldToggle, ThemeSelect, useFold, useLayout, WORKSPACES } from "./layout.tsx";
 import { grantConsent, loadOnlineLayers, setOnlineLayer } from "./onlineLayers.ts";
-import { BASEMAP_MODE_KEY, loadBasemapMode, offlineStyle, tileBase, type BasemapMode, type BBox, type OfflineStatus } from "./offline.ts";
+import { BASEMAP_MODE_KEY, coverageAreas, loadBasemapMode, offlineStyle, tileBase, type BasemapMode, type BBox, type OfflineStatus } from "./offline.ts";
 import { buildQuery, defaultForm, formFromQuery, toSearchJob, type SearchForm } from "./search.ts";
 import { HorizonPanorama, type PanoramaTarget } from "./HorizonPanorama.tsx";
 import { CameraPanel } from "./CameraPanel.tsx";
@@ -1362,7 +1362,9 @@ export function App() {
   );
 
   // Karte (Hauptfenster und gelöstes Kartenfenster gleich): Zustand zum Anzeigen, Rückrufe zum Bedienen.
+  const coverage = useMemo(() => coverageAreas(offStatus?.packages ?? []), [offStatus]);
   const mapState: MapAreaState = {
+    coverage,
     basemapMode,
     consent: mapConsent,
     onlineLayers,

@@ -55,6 +55,7 @@ export const LAYERS = {
   shapes: { label: "Linien und Flächen", default: true },
   relief: { label: "Schummerung (lokal)", default: false },
   contours: { label: "Höhenlinien (lokal)", default: false },
+  coverage: { label: "Geladene Gebiete", default: false },
 } as const;
 export type LayerId = keyof typeof LAYERS;
 

@@ -40,7 +40,7 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
 import type { BodyView, PluginMapFeature, TileInfo } from "./api.ts";
 import { aimedAzimuthDeg, coneRing, destination, type MapCone } from "./mapGeometry.ts";
-import type { BBox } from "./offline.ts";
+import type { BBox, CoverageArea, CoverageKind } from "./offline.ts";
 import { LAYERS, type LayerId, type MapViewState } from "./project.ts";
 
 setWorkerUrl(workerUrl);
@@ -112,6 +112,8 @@ export interface Props {
   tiles: TileInfo[];
   /** Eigene Linien und Flächen samt der gerade gezeichneten (GEO-002). */
   shapes: MapShape[];
+  /** Gebiete der installierten Pakete (Ebene «Geladene Gebiete»). */
+  coverage: CoverageArea[];
   layers: Record<LayerId, boolean>;
   onLayersChange: (layers: Record<LayerId, boolean>) => void;
   /** Ansicht, auf die gesprungen wird, wenn sich `restore.key` ändert (Projekt geöffnet). */
@@ -252,7 +254,40 @@ const OWN_LAYERS: Partial<Record<LayerId, string[]>> = {
   shapes: ["shape-fill", "shape-line", "shape-point", "shape-label"],
   relief: ["relief"],
   contours: ["contours"],
+  coverage: ["coverage-fill", "coverage-line"],
 };
+
+const COVERAGE_COLOR: Record<CoverageKind, string> = {
+  swissDem: "#2e8b57",
+  swissSurface: "#e67e22",
+  basemap: "#1f6feb",
+  canopy: "#a67c00",
+};
+
+function coverageCollection(areas: CoverageArea[]): FeatureCollection {
+  return {
+    type: "FeatureCollection",
+    features: areas.map((a) => {
+      const b = a.bbox;
+      return {
+        type: "Feature",
+        properties: { cov: a.kind },
+        geometry: {
+          type: "Polygon",
+          coordinates: [
+            [
+              [b.minLongitudeDeg, b.minLatitudeDeg],
+              [b.maxLongitudeDeg, b.minLatitudeDeg],
+              [b.maxLongitudeDeg, b.maxLatitudeDeg],
+              [b.minLongitudeDeg, b.maxLatitudeDeg],
+              [b.minLongitudeDeg, b.minLatitudeDeg],
+            ],
+          ],
+        },
+      } satisfies Feature;
+    }),
+  };
+}
 
 /** Ordnet die Ebenen des Grundkartenstils einem Schalter zu (über `source-layer` und Typ). */
 function baseGroup(layer: { type: string; "source-layer"?: string }): LayerId | null {
@@ -289,6 +324,14 @@ const LEGEND: { swatch: string; dashed?: boolean; dot?: boolean; text: string }[
   { swatch: "#8e44ad", dot: true, text: "Treffer der Suche (Rang)" },
   { swatch: "#b5179e", text: "Eigene Linien und Flächen" },
   { swatch: "#0f9d8a", dot: true, text: "Objekte aus Plugins" },
+];
+
+/** Legende der Ebene «Geladene Gebiete» (nur sichtbar, solange die Ebene eingeschaltet ist). */
+const COVERAGE_LEGEND: { kind: CoverageKind; text: string }[] = [
+  { kind: "swissDem", text: "Gelände swissALTI3D (je 1-km-Kachel)" },
+  { kind: "swissSurface", text: "Oberfläche swissSURFACE3D (je 1-km-Kachel)" },
+  { kind: "basemap", text: "Offline-Grundkarte" },
+  { kind: "canopy", text: "Vegetation (ETH)" },
 ];
 
 export function MapView(props: Props) {
@@ -354,6 +397,28 @@ export function MapView(props: Props) {
       m.addSource("pp-contours", { type: "raster", tiles: [`${base}/contours/{z}/{x}/{y}.png`], tileSize: 256, minzoom: 11, maxzoom: 15 });
       m.addLayer({ id: "pp-relief", type: "raster", source: "pp-relief", minzoom: 8, paint: { "raster-opacity": 0.9 } }, firstSymbol);
       m.addLayer({ id: "pp-contours", type: "raster", source: "pp-contours", minzoom: 11, paint: { "raster-opacity": 0.7 } }, firstSymbol);
+      // Geladene Gebiete: eigene Quelle, nur bei Änderung der Pakete neu gesetzt; unter allen Plan-Ebenen.
+      m.addSource("pp-coverage", { type: "geojson", data: coverageCollection(latest.current.coverage) });
+      m.addLayer({
+        id: "pp-coverage-fill",
+        type: "fill",
+        source: "pp-coverage",
+        paint: {
+          "fill-color": ["match", ["get", "cov"], "swissDem", COVERAGE_COLOR.swissDem, "swissSurface", COVERAGE_COLOR.swissSurface, "basemap", COVERAGE_COLOR.basemap, COVERAGE_COLOR.canopy],
+          "fill-opacity": 0.2,
+        },
+      });
+      m.addLayer({
+        id: "pp-coverage-line",
+        type: "line",
+        source: "pp-coverage",
+        filter: ["in", ["get", "cov"], ["literal", ["basemap", "canopy"]]],
+        paint: {
+          "line-color": ["match", ["get", "cov"], "basemap", COVERAGE_COLOR.basemap, COVERAGE_COLOR.canopy],
+          "line-width": 1.5,
+          "line-dasharray": [3, 2],
+        },
+      });
       m.addSource("plan", { type: "geojson", data: overlay(latest.current) });
       m.addLayer({
         id: "pp-tiles",
@@ -666,6 +731,13 @@ export function MapView(props: Props) {
     (m.getSource("plan") as GeoJSONSource | undefined)?.setData(overlay(withDrag(props, drag.current)));
   });
 
+  // Geladene Gebiete: nur bei geänderten Paketen neu setzen (nicht bei jeder Bewegung).
+  useEffect(() => {
+    const m = map.current;
+    if (!m || !ready) return;
+    (m.getSource("pp-coverage") as GeoJSONSource | undefined)?.setData(coverageCollection(props.coverage));
+  }, [props.coverage, ready]);
+
   const shown = ONLINE_LAYER_IDS.filter((id) => props.onlineLayers !== null && isShown(props.onlineLayers[id]));
   const shownKey = shown.join(",");
   useEffect(() => {
@@ -785,6 +857,23 @@ export function MapView(props: Props) {
             </li>
           ))}
         </ul>
+        {props.layers.coverage && (
+          <>
+            <ul>
+              {COVERAGE_LEGEND.map((l) => (
+                <li key={l.kind}>
+                  <span className="swatch" style={{ borderTop: `3px solid ${COVERAGE_COLOR[l.kind]}` }} />
+                  {l.text}
+                </li>
+              ))}
+            </ul>
+            <p className="muted">
+              {props.coverage.length === 0
+                ? "Noch keine Gebiete geladen. Das Gelände von Copernicus erscheint als gestrichelte Kachel unter «Höhenmodell-Kacheln»."
+                : `${props.coverage.length} geladene Gebiete. Das Gelände von Copernicus erscheint als gestrichelte Kachel unter «Höhenmodell-Kacheln».`}
+            </p>
+          </>
+        )}
         <p className="muted">{props.basemapNote}</p>
         <p className="muted">Schummerung und Höhenlinien: lokal aus dem Höhenmodell (Copernicus GLO-30) gerechnet, nur wo Kacheln geladen sind.</p>
       </details>

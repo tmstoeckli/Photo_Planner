@@ -5,7 +5,7 @@
  */
 import type { BodyView, TileInfo } from "./api.ts";
 import { MapView, MAP_STYLE_URL, type MapCone, type MapMarker, type MapPoint, type MapShape, type PluginMapOverlay, type SearchOverlay, type SightLine } from "./MapView.tsx";
-import { offlineStyle, tileBase, type BasemapMode, type BBox, type OfflineStatus } from "./offline.ts";
+import { offlineStyle, tileBase, type BasemapMode, type BBox, type CoverageArea, type OfflineStatus } from "./offline.ts";
 import type { OnlineLayerId, OnlineLayerStates } from "./onlineLayers.ts";
 import type { LayerId, MapViewState } from "./project.ts";
 
@@ -17,6 +17,8 @@ export interface MapAreaState {
   /** Online-Ebenen: Wahl und Zustimmung je Anbieter. */
   onlineLayers: OnlineLayerStates;
   basemap: Pick<OfflineStatus, "basemapBounds" | "basemapMaxZoom" | "glyphs"> | null;
+  /** Gebiete der installierten Pakete (Ebene «Geladene Gebiete»). */
+  coverage: CoverageArea[];
   search: SearchOverlay;
   observers: MapMarker[];
   targets: MapMarker[];
@@ -75,6 +77,7 @@ export function MapArea({ state: st, actions }: { state: MapAreaState; actions: 
           bodies={st.bodies}
           tiles={st.tiles}
           shapes={st.shapes}
+          coverage={st.coverage}
           layers={st.layers}
           onLayersChange={actions.onLayersChange}
           restore={st.restore}

@@ -31,6 +31,39 @@ export interface PackageManifest {
   maxZoom?: number;
 }
 
+/** Art eines geladenen Gebiets, wie die Karte es zeigt. */
+export type CoverageKind = "swissDem" | "swissSurface" | "basemap" | "canopy";
+
+export interface CoverageArea {
+  kind: CoverageKind;
+  label: string;
+  bbox: BBox;
+}
+
+/**
+ * Gebiete der installierten Pakete für die Kartenebene «Geladene Gebiete»: Gelände und Oberfläche der swisstopo
+ * (je Kachel), Offline-Grundkarte und Vegetation. Pakete ohne Fläche (ein Punkt) und weltweite Pakete fehlen.
+ */
+export function coverageAreas(packages: PackageManifest[]): CoverageArea[] {
+  const out: CoverageArea[] = [];
+  for (const p of packages) {
+    const b = p.region.bbox;
+    if (!(b.maxLatitudeDeg > b.minLatitudeDeg && b.maxLongitudeDeg > b.minLongitudeDeg)) continue;
+    if (b.maxLatitudeDeg - b.minLatitudeDeg >= 90) continue;
+    const kind: CoverageKind | null = p.id.startsWith("swissalti3d.")
+      ? "swissDem"
+      : p.id.startsWith("swisssurface.")
+        ? "swissSurface"
+        : p.layers.includes("basemap")
+          ? "basemap"
+          : p.layers.includes("canopy")
+            ? "canopy"
+            : null;
+    if (kind) out.push({ kind, label: p.label, bbox: b });
+  }
+  return out;
+}
+
 export interface Usage {
   packagesBytes: number;
   workBytes: number;
