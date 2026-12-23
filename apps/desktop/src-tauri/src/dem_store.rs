@@ -78,6 +78,11 @@ impl DemStore {
         }
     }
 
+    /// Zähler der swissALTI3D-Kacheln für die Zeitmessung: (insgesamt geladen, jetzt im Speicher, im Index).
+    pub fn swiss_stats(&self) -> Option<(u64, usize, usize)> {
+        self.swiss.as_ref().map(|s| (s.loads(), s.resident(), s.tile_count()))
+    }
+
     /// Setzt die swissALTI3D-Kacheln (oder entfernt sie).
     pub fn set_swiss(&mut self, swiss: Option<Arc<LazyTiles>>) -> Result<(), CommandError> {
         self.swiss = swiss;
@@ -241,12 +246,16 @@ pub fn swiss_dir(app: &tauri::AppHandle) -> Result<PathBuf, String> {
     Ok(dem_dir(app)?.join("swissalti3d"))
 }
 
+/// Höchstzahl der Kacheln, die um einen Standort vorgeladen werden (rund neun Zehntel des Speicherbudgets: eine
+/// Kachel hat rund 254 000 Zellen). Passt das Gelände nicht in den Speicher, verdrängen sich die Kacheln innerhalb
+/// einer Szene gegenseitig und werden immer wieder neu geladen (gemessen: 687 Kacheln bei 400 MB, 2 500 Ladevorgänge,
+/// bis 28 s je Szene).
+const SWISS_PREFETCH_TILES: usize = 700;
 /// Zellgrösse, auf die swissALTI3D beim Laden umgerechnet wird [m].
-/// Höchstzahl der Kacheln, die um einen Standort vorgeladen werden (drei Viertel des Speicherbudgets).
-const SWISS_PREFETCH_TILES: usize = 300;
 const SWISS_STEP_M: f64 = 2.0;
-/// Höchstens so viele Zellen bleiben im Speicher (4 Bytes je Zelle, rund 400 MB).
-const SWISS_BUDGET_CELLS: usize = 100_000_000;
+/// Höchstens so viele Zellen bleiben im Speicher (4 Bytes je Zelle, rund 800 MB; reicht für etwa 780 Kacheln,
+/// also rund 780 km² Gelände).
+const SWISS_BUDGET_CELLS: usize = 200_000_000;
 /// ID im Daten- und Lizenzregister (swisstopo-Geodaten).
 const SWISS_SOURCE_ID: &str = "swisstopo-geodata";
 

@@ -272,16 +272,17 @@ pub fn load(p: &Installed) -> OfflineResult<CanopyGrid> {
 
 /// Pakete mit Vegetationshöhe, deren Gebiet den Ort enthält (kleinstes Gebiet zuerst).
 pub fn covering(store: &PackageStore, lat: f64, lon: f64) -> Vec<Installed> {
-    let mut out: Vec<Installed> = store
-        .list()
-        .0
-        .into_iter()
+    let snapshot = store.snapshot();
+    let mut out: Vec<Installed> = snapshot
+        .installed
+        .iter()
         .filter(|p| p.manifest.layers.iter().any(|l| l == LAYER))
         .filter(|p| {
             let b = &p.manifest.region.bbox;
             (b.min_latitude_deg..=b.max_latitude_deg).contains(&lat)
                 && (b.min_longitude_deg..=b.max_longitude_deg).contains(&lon)
         })
+        .cloned()
         .collect();
     let area = |p: &Installed| {
         let b = &p.manifest.region.bbox;

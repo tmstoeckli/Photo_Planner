@@ -9,8 +9,8 @@ use pp_core::atmosphere::RefractionModel;
 use pp_core::coords::GeodeticPosition;
 use pp_core::provenance::CalculationResult;
 use pp_geo::obstacles::{
-    obstacle_horizon_with_surface as compute, obstacles_on_line, BuildingLayer, CanopyGrid, ObstacleHorizon,
-    SightObstacles, BUILDING_RADIUS_M, SURFACE_RADIUS_M,
+    obstacle_horizon_with_surface as compute, obstacles_on_line_with_surface, BuildingLayer, CanopyGrid,
+    ObstacleHorizon, SightObstacles, BUILDING_RADIUS_M, SURFACE_RADIUS_M,
 };
 use pp_geo::ElevationModel;
 use pp_offline::{canopy, swisssurface};
@@ -70,8 +70,9 @@ fn round(v: f64) -> i64 {
 
 /// Kennung des Paketstands (Grundkarten und Vegetationspakete): ändert sich bei Download oder Löschen.
 fn packages_key(state: &AppState) -> String {
-    let (list, _) = state.offline.store().list();
-    let mut ids: Vec<String> = list
+    let snapshot = state.offline.store().snapshot();
+    let mut ids: Vec<String> = snapshot
+        .installed
         .iter()
         .filter(|p| {
             p.manifest
@@ -211,12 +212,18 @@ pub fn line_check(
     model: RefractionModel,
 ) -> CmdResult<SightObstacles> {
     let data = load_data(state, camera.latitude().degrees(), camera.longitude().degrees());
-    Ok(obstacles_on_line(
+    let surface: Vec<&CanopyGrid> = if options.surface {
+        data.surface.iter().map(|g| g.as_ref()).collect()
+    } else {
+        Vec::new()
+    };
+    Ok(obstacles_on_line_with_surface(
         camera,
         target,
         dem,
         data.buildings.as_ref().filter(|_| options.buildings),
         data.canopy.as_deref().filter(|_| options.vegetation),
+        &surface,
         model,
     )?)
 }

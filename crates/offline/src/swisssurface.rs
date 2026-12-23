@@ -150,10 +150,10 @@ pub fn load(p: &Installed) -> OfflineResult<CanopyGrid> {
 pub fn near(store: &PackageStore, lat: f64, lon: f64, radius_m: f64) -> Vec<Installed> {
     let dlat = radius_m / 111_000.0;
     let dlon = radius_m / (111_320.0 * lat.to_radians().cos().max(0.01));
-    let mut out: Vec<(f64, Installed)> = store
-        .list()
-        .0
-        .into_iter()
+    let snapshot = store.snapshot();
+    let mut out: Vec<(f64, Installed)> = snapshot
+        .installed
+        .iter()
         .filter(|p| p.manifest.layers.iter().any(|l| l == LAYER))
         .filter_map(|p| {
             let b = p.manifest.region.bbox;
@@ -163,7 +163,7 @@ pub fn near(store: &PackageStore, lat: f64, lon: f64, radius_m: f64) -> Vec<Inst
                 && b.min_longitude_deg <= lon + dlon;
             let d = ((b.min_latitude_deg + b.max_latitude_deg) / 2.0 - lat)
                 .hypot(((b.min_longitude_deg + b.max_longitude_deg) / 2.0 - lon) * lat.to_radians().cos());
-            overlaps.then_some((d, p))
+            overlaps.then(|| (d, p.clone()))
         })
         .collect();
     out.sort_by(|a, b| a.0.total_cmp(&b.0));

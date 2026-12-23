@@ -9,6 +9,8 @@ use crate::{BBox, OfflineError, OfflineResult};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
+use std::time::SystemTime;
 
 /// Schemaversion des Manifests (Vertrag `DataPackage`).
 pub const DATA_PACKAGE_SCHEMA_VERSION: u32 = 1;
@@ -138,10 +140,24 @@ pub struct Usage {
     pub quota_bytes: u64,
 }
 
-/// Paketspeicher.
+/// Stand der installierten Pakete (aus dem Zwischenspeicher, nicht ändern).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Snapshot {
+    /// Installierte Pakete (nach ID).
+    pub installed: Vec<Installed>,
+    /// Unlesbare Manifeste (Meldungen).
+    pub broken: Vec<String>,
+}
+
+/// Zwischenspeicher der Paketliste: gültig, solange der Wurzelordner seine Änderungszeit behält.
+type ListCache = Arc<Mutex<Option<(SystemTime, Arc<Snapshot>)>>>;
+
+/// Paketspeicher. Die Paketliste wird zwischengespeichert (bei über tausend Paketen kostet das Lesen aller
+/// Manifeste einen halben bis ganzen Sekundenbruchteil je Aufruf); Klone teilen den Zwischenspeicher.
 #[derive(Debug, Clone)]
 pub struct PackageStore {
     root: PathBuf,
+    cache: ListCache,
 }
 
 fn dir_size(p: &Path) -> u64 {
@@ -186,7 +202,10 @@ impl PackageStore {
     pub fn open(root: impl Into<PathBuf>) -> OfflineResult<Self> {
         let root = root.into();
         std::fs::create_dir_all(root.join(".work"))?;
-        Ok(PackageStore { root })
+        Ok(PackageStore {
+            root,
+            cache: ListCache::default(),
+        })
     }
 
     /// Wurzelordner.
@@ -204,12 +223,42 @@ impl PackageStore {
         Ok(d)
     }
 
+    /// Verwirft den Zwischenspeicher (nach jeder Änderung im Paketordner).
+    fn invalidate(&self) {
+        if let Ok(mut c) = self.cache.lock() {
+            *c = None;
+        }
+    }
+
+    /// Stand der installierten Pakete. Wird nur neu gelesen, wenn sich der Wurzelordner geändert hat (Paket
+    /// hinzugefügt, ersetzt oder gelöscht, auch von aussen); die Rückgabe ist billig (`Arc`).
+    pub fn snapshot(&self) -> Arc<Snapshot> {
+        let stamp = std::fs::metadata(&self.root).and_then(|m| m.modified()).ok();
+        if let (Some(stamp), Ok(c)) = (stamp, self.cache.lock()) {
+            if let Some((at, snap)) = c.as_ref() {
+                if *at == stamp {
+                    return snap.clone();
+                }
+            }
+        }
+        let snap = Arc::new(self.read_all());
+        if let (Some(stamp), Ok(mut c)) = (stamp, self.cache.lock()) {
+            *c = Some((stamp, snap.clone()));
+        }
+        snap
+    }
+
     /// Alle installierten Pakete (nach ID). Unlesbare Manifeste werden übersprungen und gemeldet.
     pub fn list(&self) -> (Vec<Installed>, Vec<String>) {
+        let s = self.snapshot();
+        (s.installed.clone(), s.broken.clone())
+    }
+
+    fn read_all(&self) -> Snapshot {
         let mut out = Vec::new();
         let mut broken = Vec::new();
         let Ok(rd) = std::fs::read_dir(&self.root) else {
-            return (out, broken);
+            return Snapshot { installed: out, broken };
         };
         for e in rd.filter_map(Result::ok) {
             let dir = e.path();
@@ -228,12 +277,12 @@ impl PackageStore {
         }
         out.sort_by(|a, b| a.manifest.id.cmp(&b.manifest.id));
         broken.sort();
-        (out, broken)
+        Snapshot { installed: out, broken }
     }
 
     /// Paket nach ID.
     pub fn get(&self, id: &str) -> Option<Installed> {
-        self.list().0.into_iter().find(|p| p.manifest.id == id)
+        self.snapshot().installed.iter().find(|p| p.manifest.id == id).cloned()
     }
 
     /// Übernimmt einen vorbereiteten Ordner als Paket: Dateien prüfen, Manifest ergänzen, atomar tauschen.
@@ -305,6 +354,7 @@ impl PackageStore {
                 format!("Datenstand {}", day(&manifest.data_date)),
             ),
         };
+        self.invalidate();
         crate::datalog::append(&self.root, action, &manifest.id, &manifest.label, &detail);
         Ok(Installed { manifest, dir: target })
     }
@@ -358,6 +408,7 @@ impl PackageStore {
         let old = trash.join(format!("{id}-{}", now_suffix()));
         std::fs::rename(&target, &old)?;
         let _ = std::fs::remove_dir_all(&old);
+        self.invalidate();
         crate::datalog::append(&self.root, crate::datalog::Action::Delete, id, &label, "gelöscht");
         Ok(())
     }
@@ -419,6 +470,7 @@ impl PackageStore {
             }
         }
         std::fs::create_dir_all(self.root.join(".work"))?;
+        self.invalidate();
         Ok(freed)
     }
 }

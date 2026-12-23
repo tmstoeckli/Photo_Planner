@@ -694,14 +694,28 @@ struct SceneSky {
 #[tauri::command]
 async fn scene(app: tauri::AppHandle, request: SceneRequest) -> CmdResult<CalculationResult<Scene>> {
     tauri::async_runtime::spawn_blocking(move || {
+        // Zeitmessung je Schritt: mit der Umgebungsvariable PP_TRACE=1 gestartet, schreibt die App die
+        // aufgelaufene Zeit nach jedem Schritt der Szene auf die Fehlerausgabe (sonst nichts).
+        let started = std::time::Instant::now();
+        let trace = std::env::var_os("PP_TRACE").is_some();
         let state = app.state::<AppState>();
         let dem = dem_read(&state)?;
         let set = dem.set();
+        let lap = |step: &str| {
+            if trace {
+                let tiles = dem.swiss_stats().map_or(String::new(), |(l, r, n)| {
+                    format!("; Kacheln geladen {l}, im Speicher {r} von {n}")
+                });
+                eprintln!("Szene {step}: {} ms{tiles}", started.elapsed().as_millis());
+            }
+        };
+        lap("Höhenmodell gelesen");
         dem.prefetch_swiss(
             request.camera.latitude_deg,
             request.camera.longitude_deg,
             request.max_distance_m.unwrap_or(60_000.0),
         );
+        lap("Gelände vorgeladen");
         let input = SceneInput {
             camera: on_ground(set, request.camera)?,
             target: request.target.map(|t| on_ground(set, t)).transpose()?,
@@ -712,6 +726,7 @@ async fn scene(app: tauri::AppHandle, request: SceneRequest) -> CmdResult<Calcul
             refraction: request.refraction,
         };
         let mut result = compose(&input, set)?;
+        lap("Horizont und Sucher berechnet");
         if let Some(sky) = request.sky {
             let cat = sky::catalog(&state);
             let view = pp_viewfinder::sky::compose_sky(
@@ -746,6 +761,7 @@ async fn scene(app: tauri::AppHandle, request: SceneRequest) -> CmdResult<Calcul
                 });
             }
             result.value.sky = Some(view);
+            lap("Himmel berechnet");
         }
         if let Some(p) = request.planets {
             result.value.planets = Some(pp_viewfinder::planets::planet_view(
@@ -755,11 +771,14 @@ async fn scene(app: tauri::AppHandle, request: SceneRequest) -> CmdResult<Calcul
                 p.track,
             )?);
         }
+        lap("Planeten berechnet");
         if let Some(o) = request.sky_objects {
             result.value.sky_objects = Some(skyobjects::scene_layer(&state, &input, &result.value, o)?);
         }
+        lap("Satelliten und Kometen berechnet");
         if let Some(options) = request.obstacles {
             let h = obstacles::horizon_at(&state, &input.camera, set, options, input.refraction)?;
+            lap("Hindernisse berechnet");
             let target = match &input.target {
                 Some(t) => Some(obstacles::line_check(
                     &state,
@@ -782,6 +801,7 @@ async fn scene(app: tauri::AppHandle, request: SceneRequest) -> CmdResult<Calcul
                 }
             }
             result.value.obstacles = Some(pp_viewfinder::obstacles::obstacle_view(&result.value, &h.value, target));
+            lap("Hindernisse in den Sucher projiziert");
         }
         Ok(stamp(result))
     })
