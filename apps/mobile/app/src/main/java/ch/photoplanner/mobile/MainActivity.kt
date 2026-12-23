@@ -82,6 +82,12 @@ class MainActivity : Activity() {
     private var correction: JSONObject? = null
     private var calibratedAt = 0L
     private var calibratedPlace: Location? = null
+
+    /** Zeitpunkt (Uhrzeit) der gespeicherten Nachkalibrierung, 0 = keine. Der Versatz bleibt über das Beenden der App erhalten. */
+    private var savedAtMs = 0L
+    private var calibrationDialog: AlertDialog? = null
+    private var calibrationText: TextView? = null
+    private var calibrationDone = false
     private var aligning = false
     private var fine = false
     private var anchor: DoubleArray? = null
@@ -165,6 +171,7 @@ class MainActivity : Activity() {
             missing += Manifest.permission.ACCESS_COARSE_LOCATION
         }
         if (missing.isNotEmpty()) requestPermissions(missing.toTypedArray(), 1)
+        restoreCorrection()
     }
 
     /** Zwei Knopfreihen: Ausrichten (mit «Fein» und «Zurücksetzen») und Gelände. */
@@ -186,6 +193,7 @@ class MainActivity : Activity() {
         val reset = button("Zurücksetzen") {
             correction = null
             calibratedPlace = null
+            forgetCorrection()
             drawnAt = 0
             writtenAt = 0
             refresh()
@@ -198,6 +206,7 @@ class MainActivity : Activity() {
                 addView(reset)
             })
             addView(LinearLayout(context).apply {
+                addView(button("Kompass …") { calibrateCompass() })
                 addView(button("Gelände laden …") { chooseTerrain() })
                 addView(button("Gelände verwalten …") { manageTerrain() })
                 addView(button("Projekt …") { chooseProject() })
@@ -442,6 +451,7 @@ class MainActivity : Activity() {
     }
 
     private fun refresh() {
+        updateCalibration()
         val now = SystemClock.elapsedRealtime()
         if (now - drawnAt < 33) return
         drawnAt = now
@@ -576,6 +586,7 @@ class MainActivity : Activity() {
             correction = pose.getJSONObject("correction")
             calibratedAt = now
             calibratedPlace = sensors.location
+            saveCorrection()
             writtenAt = 0
         }
         val marks = pose.getJSONArray("targets")
@@ -660,9 +671,12 @@ class MainActivity : Activity() {
         text.appendLine(fmt("Missweisung %.1f°", declination))
         if (sensors.hasRotationSensor) text.appendLine(accuracyText())
         correction?.let {
+            val from = if (savedAtMs > 0) java.text.SimpleDateFormat(" (vom dd.MM. HH:mm)", Locale.GERMAN).format(java.util.Date(savedAtMs)) else ""
             text.appendLine(
-                fmt("Nachkalibriert: %+.1f° seitlich, %+.1f° Höhe", it.getDouble("azimuthDeg"), it.getDouble("elevationDeg")),
+                fmt("Nachkalibriert: %+.1f° seitlich, %+.1f° Höhe", it.getDouble("azimuthDeg"), it.getDouble("elevationDeg")) + from,
             )
+            if (Math.abs(it.getDouble("azimuthDeg")) > BIG_OFFSET_DEG)
+                text.appendLine("Grosser seitlicher Versatz: Kompass gestört? Mit «Kompass …» neu kalibrieren, dann «Zurücksetzen».")
         }
         pose.optJSONObject("trust")?.getJSONArray("reasons")?.let { reasons ->
             for (i in 0 until reasons.length()) text.appendLine("• ${reasons.getString(i)}")
@@ -726,12 +740,94 @@ class MainActivity : Activity() {
             SensorManager.SENSOR_STATUS_UNRELIABLE -> "unbrauchbar (Telefon in Achten bewegen)"
             else -> "unbekannt"
         }
-        return "$heading\nKompass-Kalibrierung: $compass"
+        return "$heading\nKompass-Kalibrierung: $compass\n${fieldText()}"
+    }
+
+    /** Gemessene gegen erwartete Feldstärke; ab 25 % Abweichung (wie im Kern, `DISTURBED_FIELD`) gilt das Feld als gestört. */
+    private fun fieldText(): String {
+        val measured = sensors.fieldUt ?: return "Magnetfeld: keine Messung"
+        if (expectedFieldUt <= 0.0) return fmt("Magnetfeld %.0f µT", measured)
+        val deviation = (measured - expectedFieldUt) / expectedFieldUt
+        val base = fmt("Magnetfeld %.0f µT (erwartet %.0f µT, %+.0f %%)", measured, expectedFieldUt, deviation * 100)
+        return if (Math.abs(deviation) >= 0.25) "$base: gestört (Metall, Magnet, Auto, Hülle?)" else base
+    }
+
+    private fun saveCorrection() {
+        val now = System.currentTimeMillis()
+        savedAtMs = now
+        val place = calibratedPlace
+        getSharedPreferences("calibration", MODE_PRIVATE).edit()
+            .putString("correction", correction?.toString())
+            .putLong("savedAtMs", now)
+            .putString("place", place?.let { "${it.latitude},${it.longitude}" })
+            .apply()
+    }
+
+    private fun forgetCorrection() {
+        savedAtMs = 0L
+        getSharedPreferences("calibration", MODE_PRIVATE).edit().clear().apply()
+    }
+
+    /** Stellt den Versatz der letzten Nachkalibrierung wieder her; der Kern wertet ihn nach seinem Alter und Ort als veraltet. */
+    private fun restoreCorrection() {
+        val prefs = getSharedPreferences("calibration", MODE_PRIVATE)
+        val saved = prefs.getString("correction", null) ?: return
+        try {
+            correction = JSONObject(saved)
+            savedAtMs = prefs.getLong("savedAtMs", 0L)
+            val age = (System.currentTimeMillis() - savedAtMs).coerceAtLeast(0L)
+            calibratedAt = SystemClock.elapsedRealtime() - age
+            calibratedPlace = prefs.getString("place", null)?.split(",")?.takeIf { it.size == 2 }?.let {
+                Location("saved").apply {
+                    latitude = it[0].toDouble()
+                    longitude = it[1].toDouble()
+                }
+            }
+        } catch (e: Exception) {
+            Log.w("PhotoPlanner", "Gespeicherter Versatz nicht lesbar", e)
+            correction = null
+            forgetCorrection()
+        }
+    }
+
+    /** Kompass kalibrieren: Anleitung mit Anzeige, die sich laufend nachführt, bis Android «gut» meldet. */
+    private fun calibrateCompass() {
+        val pad = (16 * resources.displayMetrics.density).toInt()
+        val view = TextView(this).apply {
+            textSize = 15f
+            setPadding(pad, pad, pad, pad)
+        }
+        calibrationText = view
+        calibrationDone = false
+        calibrationDialog = AlertDialog.Builder(this)
+            .setTitle("Kompass kalibrieren")
+            .setView(view)
+            .setNegativeButton("Schliessen", null)
+            .setOnDismissListener {
+                calibrationDialog = null
+                calibrationText = null
+            }
+            .show()
+        updateCalibration()
+    }
+
+    private fun updateCalibration() {
+        val view = calibrationText ?: return
+        val status = sensors.magnetometerStatus
+        val good = status == SensorManager.SENSOR_STATUS_ACCURACY_HIGH
+        if (good && !calibrationDone) toast("Kompass kalibriert.")
+        calibrationDone = good
+        view.text = (if (good) "Fertig: Android meldet den Kompass als gut.\n\n" else
+            "Bewegen Sie das Telefon langsam in einer liegenden Acht (∞) und drehen Sie es dabei um alle Achsen. " +
+                "Weg von Metall, Magneten, Autos, Lautsprechern und Stahlbeton.\n\n") + accuracyText()
     }
 
     private companion object {
         const val PICK_PROJECT = 2
         const val EYE_HEIGHT_M = 1.6
+
+        /** Ab diesem seitlichen Versatz [°] der Nachkalibrierung wird auf eine mögliche Störung hingewiesen. */
+        const val BIG_OFFSET_DEG = 10.0
 
         /** Aufrecht, Blick nach Süden (Welt = R · Gerät), für Geräte ohne Lagesensor. */
         val MANUAL_ROTATION = floatArrayOf(-1f, 0f, 0f, 0f, 0f, 1f, 0f, 1f, 0f)
