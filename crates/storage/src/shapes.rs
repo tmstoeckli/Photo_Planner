@@ -1,5 +1,6 @@
 //! Gezeichnete Linien und Flächen (GEO-002). Wie die gemerkten Orte in den Sicherungen und im Ordner-Sync.
 
+use crate::sync::library::Kind;
 use crate::{normalize_id, ProjectStore, StorageError, StorageResult};
 use pp_geo::shapes::{ShapePoint, MAX_SHAPE_POINTS};
 use rusqlite::params;
@@ -91,12 +92,14 @@ impl ProjectStore {
             None | Some("") => None,
             Some(p) => Some(normalize_id(p)?),
         };
+        let before = self.library_doc(Kind::Shape, &id)?;
         self.conn.execute(
             "INSERT INTO shapes (id, name, kind, points, updated_at, project_id) VALUES (?1, ?2, ?3, ?4, ?5, ?6)
              ON CONFLICT(id) DO UPDATE SET name = excluded.name, kind = excluded.kind, points = excluded.points,
                  updated_at = excluded.updated_at, project_id = excluded.project_id",
             params![id, name, kind, points, now, project_id],
         )?;
+        self.keep_library_version(Kind::Shape, &id, before)?;
         Ok(Shape {
             id,
             name: name.to_owned(),
@@ -108,7 +111,11 @@ impl ProjectStore {
     /// Entfernt eine Form.
     pub fn delete_shape(&mut self, id: &str) -> StorageResult<()> {
         let id = normalize_id(id)?;
-        self.conn.execute("DELETE FROM shapes WHERE id = ?1", [id])?;
+        let before = self.library_doc(Kind::Shape, &id)?;
+        let gone = self.conn.execute("DELETE FROM shapes WHERE id = ?1", [&id])? > 0;
+        if let Some(doc) = before.filter(|_| gone) {
+            self.trash_library_entry(Kind::Shape, &id, &doc)?;
+        }
         Ok(())
     }
 }

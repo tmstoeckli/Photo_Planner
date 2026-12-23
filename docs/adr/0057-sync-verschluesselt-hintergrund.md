@@ -38,4 +38,4 @@ Status: **Akzeptiert** (22.12.2026, Handtest i.O.). Bezug: [ADR-0036](0036-siche
   geöffnetes, ungespeichertes Projekt wird nicht verändert (gespeichert wird nur auf Wunsch).
 - **Nicht geprüft:** Der Referenzwert der Schlüsselableitung stammt aus der verwendeten Bibliothek und ist nicht mit einer zweiten Implementierung
   gegengerechnet. Die Bibliothek bringt eigene Testvektoren nach RFC 9106 mit; die Sicherheit der Verfahren selbst ist nicht Gegenstand dieser Prüfung.
-- **Offen:** Schlüsselwechsel (neue Passphrase) ohne Ausschalten und Wieder-Einschalten; Versionen für Einträge der Sammlung.
+- **Nachgeführt in [ADR-0058](0058-sammlung-versionen-schluesselwechsel.md):** Schlüsselwechsel (neue Passphrase) ohne Ausschalten und Wieder-Einschalten; Versionen und Papierkorb für Einträge der Sammlung.

@@ -93,7 +93,8 @@ fn files_are_unreadable_envelopes_after_enabling() {
         a.sync_encryption(dir.path()).unwrap(),
         FolderEncryption {
             encrypted: true,
-            unlocked: true
+            unlocked: true,
+            changing: false
         }
     );
     // Der nächste Abgleich ändert nichts: die Hashes gelten für den Klartext.
@@ -114,7 +115,8 @@ fn a_second_device_needs_the_passphrase_and_nothing_changes_without_it() {
         b.sync_encryption(dir.path()).unwrap(),
         FolderEncryption {
             encrypted: true,
-            unlocked: false
+            unlocked: false,
+            changing: false
         }
     );
     assert!(b.unlock_sync_folder(dir.path(), "eine andere Passphrase!").is_err());
@@ -208,7 +210,8 @@ fn disabling_returns_the_folder_to_plain_text() {
         a.sync_encryption(dir.path()).unwrap(),
         FolderEncryption {
             encrypted: false,
-            unlocked: false
+            unlocked: false,
+            changing: false
         }
     );
     // Ohne geladenen Schlüssel lässt sich ein verschlüsselter Ordner nicht umstellen.
@@ -229,4 +232,78 @@ fn short_passphrases_are_refused_before_anything_is_written() {
     assert!(a.enable_sync_encryption(dir.path(), "kurz").is_err());
     assert!(!dir.path().join(MARKER).exists());
     assert!(all_text(dir.path()).contains("Eiger"));
+}
+
+const NEW_PASS: &str = "eine ganz andere Passphrase";
+
+#[test]
+fn changing_the_passphrase_re_encrypts_every_file_and_locks_out_the_old_one() {
+    let (mut a, dir) = encrypted_folder();
+    let old_salt = pp_storage::sync::read_marker(dir.path()).unwrap().unwrap().salt;
+    assert_eq!(a.change_sync_passphrase(dir.path(), PASS, NEW_PASS).unwrap(), 2);
+    let marker = pp_storage::sync::read_marker(dir.path()).unwrap().unwrap();
+    assert_ne!(marker.salt, old_salt);
+    assert!(marker.next.is_none());
+    assert_eq!(
+        a.sync_encryption(dir.path()).unwrap(),
+        FolderEncryption {
+            encrypted: true,
+            unlocked: true,
+            changing: false
+        }
+    );
+    assert!(!all_text(dir.path()).contains("Eiger Nordwand"));
+    // Dieses Gerät gleicht mit dem neuen Schlüssel weiter ab; die alte Passphrase öffnet nichts mehr.
+    assert!(a.sync_with(dir.path()).is_ok());
+    let mut b = store();
+    assert!(b.unlock_sync_folder(dir.path(), PASS).is_err());
+    b.unlock_sync_folder(dir.path(), NEW_PASS).unwrap();
+    assert_eq!(b.sync_with(dir.path()).unwrap().pulled.len(), 2);
+    assert_eq!(titles(&b), titles(&a));
+}
+
+#[test]
+fn a_wrong_old_passphrase_or_a_short_new_one_changes_nothing() {
+    let (mut a, dir) = encrypted_folder();
+    let before = std::fs::read_to_string(dir.path().join(MARKER)).unwrap();
+    assert!(a
+        .change_sync_passphrase(dir.path(), "falsche Passphrase!!", NEW_PASS)
+        .is_err());
+    assert!(a.change_sync_passphrase(dir.path(), PASS, "kurz").is_err());
+    assert!(a.change_sync_passphrase(dir.path(), PASS, PASS).is_err());
+    assert_eq!(std::fs::read_to_string(dir.path().join(MARKER)).unwrap(), before);
+    assert!(a.sync_with(dir.path()).is_ok());
+}
+
+#[test]
+fn an_interrupted_change_can_be_repeated_and_nothing_becomes_unreadable() {
+    let (mut a, dir) = encrypted_folder();
+    // Abbruch simulieren: Eine beschädigte Datei bricht den ersten Versuch ab, nachdem die Markierung beide Schlüssel nennt.
+    let broken = project_file(dir.path(), ID);
+    let good = std::fs::read_to_string(&broken).unwrap();
+    std::fs::write(&broken, good.replace("\"data\":\"", "\"data\":\"00")).unwrap();
+    assert!(a.change_sync_passphrase(dir.path(), PASS, NEW_PASS).is_err());
+    let marker = pp_storage::sync::read_marker(dir.path()).unwrap().unwrap();
+    assert!(marker.next.is_some());
+    assert_eq!(
+        a.sync_encryption(dir.path()).unwrap(),
+        FolderEncryption {
+            encrypted: true,
+            unlocked: true,
+            changing: true
+        }
+    );
+    // Während des Wechsels ruht der Abgleich mit einer deutlichen Meldung.
+    let err = a.sync_with(dir.path()).unwrap_err().to_string();
+    assert!(err.contains("Schlüsselwechsel"), "{err}");
+    // Die zweite neue Passphrase passt nicht zum begonnenen Wechsel.
+    assert!(a
+        .change_sync_passphrase(dir.path(), PASS, "noch eine andere Passphrase")
+        .is_err());
+    // Die beschädigte Datei wird wiederhergestellt, dann klappt die Wiederholung mit denselben Angaben.
+    std::fs::write(&broken, good).unwrap();
+    assert_eq!(a.change_sync_passphrase(dir.path(), PASS, NEW_PASS).unwrap(), 2);
+    let mut b = store();
+    b.unlock_sync_folder(dir.path(), NEW_PASS).unwrap();
+    assert_eq!(b.sync_with(dir.path()).unwrap().pulled.len(), 2);
 }

@@ -14,6 +14,7 @@
 //! Seit P3 Etappe 9 (Datenbankversion 4, CAM-003): eigene Korrekturprofile für Fotos (Zeitversatz der Kamera,
 //! Richtungskorrektur).
 
+use crate::sync::library::Kind;
 use pp_photo::equipment::{is_builtin, EquipmentLibrary, EquipmentProfile, SourceKind};
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
@@ -21,6 +22,8 @@ use std::path::Path;
 use thiserror::Error;
 use uuid::Uuid;
 
+mod history;
+pub use history::{LibraryTrashItem, LibraryVersion, VERSIONS_KEEP};
 pub mod places;
 pub mod safety;
 pub mod search_jobs;
@@ -152,6 +155,26 @@ const MIGRATIONS: &[&str] = &[
     ) STRICT;",
     // 9: Form einem Projekt zuordnen (GEO-002, P9); ohne Eintrag gilt sie für alle Projekte.
     "ALTER TABLE shapes ADD COLUMN project_id TEXT;",
+    // 10: Versionen und Papierkorb für Einträge der Sammlung (PRJ-003, ADR-0058).
+    "CREATE TABLE library_versions (
+        kind       TEXT NOT NULL,
+        entry_id   TEXT NOT NULL,
+        version_no INTEGER NOT NULL,
+        saved_at   TEXT NOT NULL,
+        title      TEXT NOT NULL,
+        reason     TEXT NOT NULL,
+        document   TEXT NOT NULL,
+        PRIMARY KEY (kind, entry_id, version_no)
+    ) STRICT;
+    CREATE TABLE library_trash (
+        kind       TEXT NOT NULL,
+        entry_id   TEXT NOT NULL,
+        title      TEXT NOT NULL,
+        deleted_at TEXT NOT NULL,
+        reason     TEXT NOT NULL,
+        document   TEXT NOT NULL,
+        PRIMARY KEY (kind, entry_id)
+    ) STRICT;",
 ];
 
 /// Aktuelle Datenbankversion.
@@ -312,6 +335,8 @@ pub struct ProjectStore {
     conn: Connection,
     /// Schlüssel des verschlüsselten Sync-Ordners, solange er entsperrt ist (nur im Arbeitsspeicher).
     sync_cipher: Option<std::sync::Arc<sync::SyncCipher>>,
+    /// Anlass für die Version oder den Papierkorbeintrag, den die laufende Änderung der Sammlung hinterlässt (sonst «Geändert»).
+    history_reason: Option<&'static str>,
 }
 
 impl ProjectStore {
@@ -345,6 +370,7 @@ impl ProjectStore {
         Ok(ProjectStore {
             conn,
             sync_cipher: None,
+            history_reason: None,
         })
     }
 
@@ -456,7 +482,10 @@ impl ProjectStore {
         if is_builtin(profile.id()) || profile.source().kind == SourceKind::Builtin {
             return Err(StorageError::BuiltinProfile(profile.label().to_owned()));
         }
+        let id = profile.id().hyphenated().to_string();
+        let before = self.library_doc(Kind::Equipment, &id)?;
         upsert_equipment(&self.conn, &profile)?;
+        self.keep_library_version(Kind::Equipment, &id, before)?;
         Ok(profile)
     }
 
@@ -479,16 +508,27 @@ impl ProjectStore {
         if is_builtin(uuid) {
             return Err(StorageError::BuiltinProfile(id.to_owned()));
         }
-        Ok(self
-            .conn
-            .execute("DELETE FROM equipment WHERE id = ?1", [uuid.hyphenated().to_string()])?
-            > 0)
+        let id = uuid.hyphenated().to_string();
+        let before = self.library_doc(Kind::Equipment, &id)?;
+        let gone = self.conn.execute("DELETE FROM equipment WHERE id = ?1", [&id])? > 0;
+        if let Some(doc) = before.filter(|_| gone) {
+            self.trash_library_entry(Kind::Equipment, &id, &doc)?;
+        }
+        Ok(gone)
     }
 
     /// Übernimmt eine Austauschdatei (alles oder nichts). Profile mit IDs mitgelieferter Profile
     /// werden übersprungen; alle übernommenen erhalten die Herkunft `IMPORTED`.
     pub fn import_equipment(&mut self, json: &str) -> StorageResult<ImportReport> {
         let lib = EquipmentLibrary::from_json(json)?;
+        let mut replaced: Vec<(String, Option<String>)> = Vec::new();
+        for p in &lib.profiles {
+            if !is_builtin(p.id()) {
+                let id = p.id().hyphenated().to_string();
+                let before = self.library_doc(Kind::Equipment, &id)?;
+                replaced.push((id, before));
+            }
+        }
         let tx = self.conn.transaction()?;
         let mut report = ImportReport::default();
         for mut p in lib.profiles {
@@ -510,6 +550,9 @@ impl ProjectStore {
             }
         }
         tx.commit()?;
+        for (id, before) in replaced {
+            self.keep_library_version(Kind::Equipment, &id, before)?;
+        }
         Ok(report)
     }
 }
@@ -601,11 +644,13 @@ impl ProjectStore {
     /// Speichert ein Korrekturprofil (neu oder Überschreiben derselben ID).
     pub fn save_correction_profile(&mut self, json: &str) -> StorageResult<ChecklistTemplateInfo> {
         let (id, label) = inspect_correction(json)?;
+        let before = self.library_doc(Kind::Correction, &id)?;
         self.conn.execute(
             "INSERT INTO correction_profiles (id, label, document) VALUES (?1, ?2, ?3)
              ON CONFLICT(id) DO UPDATE SET label = excluded.label, document = excluded.document",
             params![id, label, json],
         )?;
+        self.keep_library_version(Kind::Correction, &id, before)?;
         Ok(ChecklistTemplateInfo {
             id,
             label,
@@ -631,20 +676,27 @@ impl ProjectStore {
     /// Löscht ein Korrekturprofil. `true`, wenn es es gab.
     pub fn delete_correction_profile(&mut self, id: &str) -> StorageResult<bool> {
         let id = normalize_id(id)?;
-        Ok(self
+        let before = self.library_doc(Kind::Correction, &id)?;
+        let gone = self
             .conn
-            .execute("DELETE FROM correction_profiles WHERE id = ?1", [id])?
-            > 0)
+            .execute("DELETE FROM correction_profiles WHERE id = ?1", [&id])?
+            > 0;
+        if let Some(doc) = before.filter(|_| gone) {
+            self.trash_library_entry(Kind::Correction, &id, &doc)?;
+        }
+        Ok(gone)
     }
 
     /// Speichert eine Checklisten-Vorlage (neu oder Überschreiben derselben ID).
     pub fn save_checklist_template(&mut self, json: &str) -> StorageResult<ChecklistTemplateInfo> {
         let (id, label) = inspect_template(json)?;
+        let before = self.library_doc(Kind::Checklist, &id)?;
         self.conn.execute(
             "INSERT INTO checklist_templates (id, label, document) VALUES (?1, ?2, ?3)
              ON CONFLICT(id) DO UPDATE SET label = excluded.label, document = excluded.document",
             params![id, label, json],
         )?;
+        self.keep_library_version(Kind::Checklist, &id, before)?;
         Ok(ChecklistTemplateInfo {
             id,
             label,
@@ -670,10 +722,15 @@ impl ProjectStore {
     /// Löscht eine Checklisten-Vorlage. `true`, wenn es sie gab.
     pub fn delete_checklist_template(&mut self, id: &str) -> StorageResult<bool> {
         let id = normalize_id(id)?;
-        Ok(self
+        let before = self.library_doc(Kind::Checklist, &id)?;
+        let gone = self
             .conn
-            .execute("DELETE FROM checklist_templates WHERE id = ?1", [id])?
-            > 0)
+            .execute("DELETE FROM checklist_templates WHERE id = ?1", [&id])?
+            > 0;
+        if let Some(doc) = before.filter(|_| gone) {
+            self.trash_library_entry(Kind::Checklist, &id, &doc)?;
+        }
+        Ok(gone)
     }
 }
 

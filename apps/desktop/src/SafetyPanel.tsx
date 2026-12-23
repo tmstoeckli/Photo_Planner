@@ -9,10 +9,15 @@ import {
   backupNow,
   backupRestore,
   describeError,
+  libraryTrash,
+  libraryTrashRestore,
+  libraryVersionRestore,
+  libraryVersions,
   projectRestoreVersion,
   projectVersions,
   safetySetSettings,
   safetyStatus,
+  syncEncryptionChange,
   syncEncryptionDisable,
   syncEncryptionEnable,
   syncEncryptionUnlock,
@@ -23,6 +28,8 @@ import {
   syncSetFolder,
   trashDelete,
   trashRestore,
+  type LibraryTrashItem,
+  type LibraryVersion,
   type ProjectSummary,
   type SafetySettings,
   type SafetyStatus,
@@ -31,7 +38,21 @@ import {
 } from "./api.ts";
 import { FoldToggle, useFold, useLayout } from "./layout.tsx";
 import { formatBytes } from "./offline.ts";
-import { autoSummary, conflictChoices, CONFLICT_TEXT, conflictSides, passphraseProblem, restoreSummary, stamp, syncSummary } from "./safety.ts";
+import {
+  autoSummary,
+  changedText,
+  changePassphraseProblem,
+  conflictChoices,
+  CONFLICT_TEXT,
+  conflictSides,
+  passphraseProblem,
+  restoreSummary,
+  stamp,
+  syncSummary,
+} from "./safety.ts";
+
+/** Zeilen der früheren Fassungen der Sammlung, die zuerst gezeigt werden. */
+const LIBRARY_ROWS = 30;
 
 interface Props {
   projects: ProjectSummary[];
@@ -55,6 +76,14 @@ export function SafetyPanel({ projects, onProjectsChanged, onLibraryChanged }: P
   const [pass, setPass] = useState("");
   const [pass2, setPass2] = useState("");
   const [encForm, setEncForm] = useState(false);
+  const [chgForm, setChgForm] = useState(false);
+  const [oldPass, setOldPass] = useState("");
+  const [newPass, setNewPass] = useState("");
+  const [newPass2, setNewPass2] = useState("");
+  const [libOpen, setLibOpen] = useState(false);
+  const [libMore, setLibMore] = useState(false);
+  const [libVersions, setLibVersions] = useState<LibraryVersion[]>([]);
+  const [libTrash, setLibTrash] = useState<LibraryTrashItem[]>([]);
   /** Zuletzt gesehener Zähler der Läufe im Hintergrund (nur bei Änderung die Listen neu laden). */
   const seenAuto = useRef<number | null>(null);
 
@@ -94,6 +123,17 @@ export function SafetyPanel({ projects, onProjectsChanged, onLibraryChanged }: P
       .catch((e: unknown) => setError(describeError(e)));
   }, [versionsFor, projects]);
 
+  // Frühere Fassungen und gelöschte Einträge der Sammlung nur laden, solange der Abschnitt offen ist (die Texte können gross sein).
+  useEffect(() => {
+    if (!libOpen) return;
+    Promise.all([libraryVersions(), libraryTrash()])
+      .then(([v, t]) => {
+        setLibVersions(v);
+        setLibTrash(t);
+      })
+      .catch((e: unknown) => setError(describeError(e)));
+  }, [libOpen, status]);
+
   const run = async (f: () => Promise<string | null>) => {
     setBusy(true);
     setError(null);
@@ -124,6 +164,16 @@ export function SafetyPanel({ projects, onProjectsChanged, onLibraryChanged }: P
       setPass2("");
       setEncForm(false);
       return `Sync-Ordner verschlüsselt (${n} Datei(en) umgestellt). Die Passphrase ist in der Anmeldeinformationsverwaltung von Windows gemerkt.`;
+    });
+
+  const changePassphrase = () =>
+    run(async () => {
+      const n = await syncEncryptionChange(oldPass, newPass);
+      setOldPass("");
+      setNewPass("");
+      setNewPass2("");
+      setChgForm(false);
+      return `Passphrase gewechselt (${n} Datei(en) umgestellt). Andere Geräte fragen einmal nach der neuen Passphrase; die neue ist hier in der Anmeldeinformationsverwaltung von Windows gemerkt.`;
     });
 
   const unlockFolder = () =>
@@ -299,6 +349,56 @@ export function SafetyPanel({ projects, onProjectsChanged, onLibraryChanged }: P
                   </button>
                 </p>
               )}
+              {status.syncEncryption?.encrypted && status.syncEncryption.unlocked && status.syncEncryption.changing && (
+                <p className="warn-text">
+                  Ein Schlüsselwechsel ist nicht abgeschlossen; der Abgleich ruht, bis er beendet ist. Wiederholen Sie «Passphrase ändern» mit denselben
+                  Angaben wie beim ersten Versuch. Sollte eine Datei als beschädigt gemeldet werden, stellen Sie sie wieder her oder entfernen Sie sie aus dem
+                  Ordner.
+                </p>
+              )}
+              {status.syncEncryption?.encrypted && status.syncEncryption.unlocked && (chgForm || status.syncEncryption.changing) && (
+                <>
+                  <p>
+                    <label>
+                      Alte Passphrase{" "}
+                      <input type="password" autoComplete="current-password" value={oldPass} onChange={(e) => setOldPass(e.target.value)} />
+                    </label>{" "}
+                    <label>
+                      Neue Passphrase{" "}
+                      <input type="password" autoComplete="new-password" value={newPass} onChange={(e) => setNewPass(e.target.value)} />
+                    </label>{" "}
+                    <label>
+                      Wiederholen{" "}
+                      <input type="password" autoComplete="new-password" value={newPass2} onChange={(e) => setNewPass2(e.target.value)} />
+                    </label>{" "}
+                    <button
+                      type="button"
+                      disabled={busy || changePassphraseProblem(oldPass, newPass, newPass2) !== null}
+                      onClick={() => void changePassphrase()}
+                    >
+                      Passphrase ändern
+                    </button>{" "}
+                    {!status.syncEncryption.changing && (
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => {
+                          setChgForm(false);
+                          setOldPass("");
+                          setNewPass("");
+                          setNewPass2("");
+                        }}
+                      >
+                        Abbrechen
+                      </button>
+                    )}
+                  </p>
+                  <p className={changePassphraseProblem(oldPass, newPass, newPass2) && newPass ? "warn-text" : "muted"}>
+                    {(newPass && changePassphraseProblem(oldPass, newPass, newPass2)) ||
+                      "Alle Dateien im Ordner werden mit der neuen Passphrase neu verschlüsselt; bricht es ab, lässt es sich mit denselben Angaben wiederholen und nichts wird unlesbar. Es gibt weiterhin keine Wiederherstellung."}
+                  </p>
+                </>
+              )}
               {status.syncEncryption?.encrypted && status.syncEncryption.unlocked && (
                 <p>
                   <span className="ok">Verschlüsselt und entsperrt</span>{" "}
@@ -306,6 +406,11 @@ export function SafetyPanel({ projects, onProjectsChanged, onLibraryChanged }: P
                   {status.syncPassphraseStored && (
                     <button type="button" disabled={busy} onClick={() => void run(async () => (await syncPassphraseForget(), "Passphrase auf diesem Gerät vergessen."))}>
                       Passphrase hier vergessen
+                    </button>
+                  )}{" "}
+                  {!chgForm && !status.syncEncryption.changing && (
+                    <button type="button" disabled={busy} onClick={() => setChgForm(true)}>
+                      Passphrase ändern …
                     </button>
                   )}{" "}
                   <button type="button" disabled={busy} onClick={() => void disableEncryption()}>
@@ -486,6 +591,111 @@ export function SafetyPanel({ projects, onProjectsChanged, onLibraryChanged }: P
                 ))}
               </tbody>
             </table>
+          )}
+
+          <h3>Sammlung</h3>
+          <p>
+            <button type="button" onClick={() => setLibOpen((o) => !o)} aria-expanded={libOpen}>
+              {libOpen ? "Frühere Fassungen ausblenden" : "Frühere Fassungen und gelöschte Einträge anzeigen"}
+            </button>{" "}
+            <span className="muted">
+              Ausrüstung, Checklistenvorlagen, Korrekturprofile, gemerkte Orte sowie Linien und Flächen: je Eintrag bleiben die letzten 10 Fassungen erhalten,
+              gelöschte Einträge {status.settings.trashDays} Tage.
+            </span>
+          </p>
+          {libOpen && (
+            <>
+              {libVersions.length === 0 ? (
+                <p className="muted">Noch keine früheren Fassungen.</p>
+              ) : (
+                <table className="bodies" aria-label="Frühere Fassungen der Sammlung">
+                  <thead>
+                    <tr>
+                      <th>Art</th>
+                      <th>Name</th>
+                      <th>Abgelegt</th>
+                      <th>Anlass</th>
+                      <th>Unterschied zu heute</th>
+                      <th />
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {(libMore ? libVersions : libVersions.slice(0, LIBRARY_ROWS)).map((v) => (
+                      <tr key={`${v.kind}:${v.entryId}:${v.versionNo}`}>
+                        <td>{v.kindLabel}</td>
+                        <td>{v.title}</td>
+                        <td>{stamp(v.savedAt)}</td>
+                        <td>{v.reason}</td>
+                        <td>{v.exists ? changedText(v.changed) || "gleich" : "gelöscht"}</td>
+                        <td>
+                          <button
+                            type="button"
+                            disabled={busy}
+                            title="Die aktuelle Fassung bleibt als Version erhalten"
+                            onClick={() =>
+                              void run(async () => {
+                                await libraryVersionRestore(v.kind, v.entryId, v.versionNo);
+                                onLibraryChanged();
+                                return `«${v.title}» auf die Fassung vom ${stamp(v.savedAt)} gesetzt; die bisherige bleibt als Version erhalten.`;
+                              })
+                            }
+                          >
+                            Wiederherstellen
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+              {libVersions.length > LIBRARY_ROWS && !libMore && (
+                <p>
+                  <button type="button" onClick={() => setLibMore(true)}>
+                    Alle {libVersions.length} anzeigen
+                  </button>
+                </p>
+              )}
+              {libTrash.length === 0 ? (
+                <p className="muted">Keine gelöschten Einträge.</p>
+              ) : (
+                <table className="bodies" aria-label="Gelöschte Einträge der Sammlung">
+                  <thead>
+                    <tr>
+                      <th>Art</th>
+                      <th>Name</th>
+                      <th>Gelöscht</th>
+                      <th>Anlass</th>
+                      <th />
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {libTrash.map((t) => (
+                      <tr key={`${t.kind}:${t.entryId}`}>
+                        <td>{t.kindLabel}</td>
+                        <td>{t.title}</td>
+                        <td>{stamp(t.deletedAt)}</td>
+                        <td>{t.reason}</td>
+                        <td>
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() =>
+                              void run(async () => {
+                                await libraryTrashRestore(t.kind, t.entryId);
+                                onLibraryChanged();
+                                return `«${t.title}» zurückgeholt.`;
+                              })
+                            }
+                          >
+                            Zurückholen
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </>
           )}
 
           {draft && (

@@ -5,7 +5,7 @@ use crate::{lock, AppState, CmdResult, CommandError};
 use pp_core::time::UtcInstant;
 use pp_storage::safety::{RestoreReport, SafetySettings, TrashItem, VersionInfo};
 use pp_storage::sync::{Choice, ConflictInfo, FolderEncryption, ResolveReport, SyncReport};
-use pp_storage::{ProjectStore, ProjectSummary};
+use pp_storage::{LibraryTrashItem, LibraryVersion, ProjectStore, ProjectSummary};
 use serde::Serialize;
 use std::path::{Path, PathBuf};
 
@@ -111,6 +111,9 @@ pub fn startup(store: &mut ProjectStore, database_path: &Path) {
     let cutoff = iso(now_s() - f64::from(settings.trash_days) * 86_400.0);
     if let Err(e) = store.purge_trash(&cutoff) {
         eprintln!("Papierkorb: {e}");
+    }
+    if let Err(e) = store.purge_library_trash(&cutoff) {
+        eprintln!("Papierkorb der Sammlung: {e}");
     }
 }
 
@@ -267,6 +270,46 @@ pub fn sync_encryption_enable(state: tauri::State<'_, AppState>, passphrase: Str
     let n = store.enable_sync_encryption(&target, &passphrase)?;
     pp_keystore::set_secret(SYNC_SECRET, &passphrase)?;
     Ok(n)
+}
+
+/// Wechselt die Passphrase des verschlüsselten Sync-Ordners und merkt die neue im Anmeldeinformationstresor. Nach einem Abbruch
+/// wiederholt man den Aufruf mit denselben Angaben. Liefert die Zahl der umgestellten Dateien.
+#[tauri::command]
+pub fn sync_encryption_change(state: tauri::State<'_, AppState>, old: String, new: String) -> CmdResult<u32> {
+    let mut store = lock(&state)?;
+    let target = folder(&store)?;
+    let n = store.change_sync_passphrase(&target, &old, &new)?;
+    pp_keystore::set_secret(SYNC_SECRET, &new)?;
+    Ok(n)
+}
+
+/// Frühere Fassungen der Einträge der Sammlung (Ausrüstung, Vorlagen, Korrekturprofile, Orte, Linien und Flächen), neueste zuerst.
+#[tauri::command]
+pub fn library_versions(state: tauri::State<'_, AppState>) -> CmdResult<Vec<LibraryVersion>> {
+    Ok(lock(&state)?.list_library_versions(300)?)
+}
+
+/// Stellt eine frühere Fassung eines Eintrags der Sammlung her; die bisherige bleibt als Version erhalten.
+#[tauri::command]
+pub fn library_version_restore(
+    state: tauri::State<'_, AppState>,
+    kind: String,
+    id: String,
+    version_no: u32,
+) -> CmdResult<()> {
+    Ok(lock(&state)?.restore_library_version(&kind, &id, version_no)?)
+}
+
+/// Gelöschte Einträge der Sammlung.
+#[tauri::command]
+pub fn library_trash(state: tauri::State<'_, AppState>) -> CmdResult<Vec<LibraryTrashItem>> {
+    Ok(lock(&state)?.list_library_trash()?)
+}
+
+/// Holt einen gelöschten Eintrag der Sammlung zurück.
+#[tauri::command]
+pub fn library_trash_restore(state: tauri::State<'_, AppState>, kind: String, id: String) -> CmdResult<()> {
+    Ok(lock(&state)?.restore_library_trash(&kind, &id)?)
 }
 
 /// Gibt auf diesem Gerät die Passphrase eines schon verschlüsselten Ordners ein und merkt sie im Tresor.

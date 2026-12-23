@@ -64,6 +64,10 @@ pub struct Marker {
     pub salt: String,
     /// Prüfprobe: verschlüsselter bekannter Text.
     pub check: Envelope,
+    /// Nur während eines Schlüsselwechsels: Salz, Parameter und Prüfprobe des neuen Schlüssels. Solange sie fehlt, ist der
+    /// Wechsel nicht begonnen; sobald die Markierung ganz ersetzt ist, ist er abgeschlossen.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub next: Option<Box<Marker>>,
 }
 
 /// Schlüssel eines verschlüsselten Sync-Ordners.
@@ -147,6 +151,7 @@ impl SyncCipher {
             parallelism: KDF_PARALLELISM,
             salt: cipher.salt.clone(),
             check,
+            next: None,
         };
         Ok((cipher, marker))
     }

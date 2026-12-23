@@ -31,7 +31,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use uuid::Uuid;
 
-mod library;
+pub(crate) mod library;
 pub use library::LIBRARY_DIR;
 
 mod crypt;
@@ -260,6 +260,8 @@ pub struct FolderEncryption {
     pub encrypted: bool,
     /// Der passende Schlüssel ist in diesem Programm geladen; ohne ihn ist ein Abgleich nicht möglich.
     pub unlocked: bool,
+    /// Ein Schlüsselwechsel ist begonnen, aber nicht abgeschlossen; der Abgleich ruht, bis er wiederholt und beendet ist.
+    pub changing: bool,
 }
 
 /// Dateien des Ordners, die zum Abgleich gehören: `*.json` im Ordner und im Unterordner der Sammlung.
@@ -305,6 +307,34 @@ fn convert_files(dir: &Path, from: Option<&SyncCipher>, to: Option<&SyncCipher>)
     Ok(done)
 }
 
+/// Stellt alle Dateien vom alten auf den neuen Schlüssel um. Eine Datei, die schon mit dem neuen Schlüssel lesbar ist, bleibt
+/// unberührt (Wiederholung nach einem Abbruch); Klartext in einem verschlüsselten Ordner wird mit dem neuen Schlüssel
+/// verschlüsselt. Eine Datei, die mit keinem der beiden Schlüssel lesbar ist, bricht den Wechsel ab, bevor die Markierung
+/// ersetzt wird; sie lässt sich entfernen oder wiederherstellen, danach wiederholt man den Wechsel.
+fn convert_between(dir: &Path, old: &SyncCipher, new: &SyncCipher) -> StorageResult<u32> {
+    let mut done = 0;
+    for path in synced_files(dir)? {
+        let name = file_name(&path);
+        let raw = std::fs::read_to_string(&path).map_err(|e| safety(format!("{name}: nicht lesbar ({e})")))?;
+        let text = if is_envelope(&raw) {
+            match old.decrypt(&name, &raw) {
+                Ok(plain) => plain,
+                Err(_) if new.decrypt(&name, &raw).is_ok() => continue,
+                Err(_) => {
+                    return Err(safety(format!(
+                        "{name}: mit keinem der beiden Schlüssel lesbar (beschädigt oder vertauscht); der Wechsel wurde nicht abgeschlossen"
+                    )))
+                }
+            }
+        } else {
+            raw
+        };
+        write_raw(&path, &new.encrypt(&name, &text)?)?;
+        done += 1;
+    }
+    Ok(done)
+}
+
 impl ProjectStore {
     /// Ob der Ordner verschlüsselt ist und ob der Schlüssel dafür geladen ist.
     pub fn sync_encryption(&self, dir: &Path) -> StorageResult<FolderEncryption> {
@@ -312,10 +342,12 @@ impl ProjectStore {
             None => FolderEncryption {
                 encrypted: false,
                 unlocked: false,
+                changing: false,
             },
             Some(m) => FolderEncryption {
                 encrypted: true,
                 unlocked: self.sync_cipher.as_ref().is_some_and(|c| c.salt() == m.salt),
+                changing: m.next.is_some(),
             },
         })
     }
@@ -352,6 +384,44 @@ impl ProjectStore {
         Ok(n)
     }
 
+    /// Wechselt die Passphrase eines verschlüsselten Sync-Ordners (Schlüsselwechsel), ohne ihn auszuschalten.
+    ///
+    /// Ablauf, jeder Schritt wiederholbar: 1. Die alte Passphrase wird geprüft. 2. Die Markierung nennt zusätzlich den neuen
+    /// Schlüssel (`next`); ein Abbruch macht nichts unlesbar, weil beide Schlüssel bekannt sind. 3. Jede Datei wird einzeln
+    /// entschlüsselt, neu verschlüsselt und atomar ersetzt; bereits umgestellte Dateien bleiben unberührt. 4. Zuletzt ersetzt die
+    /// neue Markierung die alte. Nach einem Abbruch wiederholt man den Wechsel mit denselben Angaben. Gibt die Zahl der
+    /// umgestellten Dateien zurück.
+    pub fn change_sync_passphrase(&mut self, dir: &Path, old: &str, new: &str) -> StorageResult<u32> {
+        if !dir.is_dir() {
+            return Err(safety("Der Sync-Ordner ist nicht erreichbar"));
+        }
+        let marker = read_marker(dir)?.ok_or_else(|| safety("Der Sync-Ordner ist nicht verschlüsselt"))?;
+        let old_cipher = SyncCipher::unlock(old, &marker)?;
+        if new == old {
+            return Err(safety("Die neue Passphrase muss sich von der alten unterscheiden"));
+        }
+        let (new_cipher, new_marker) = match &marker.next {
+            // Begonnener Wechsel: die neue Passphrase muss zu dem schon eingetragenen neuen Schlüssel passen.
+            Some(next) => {
+                let c = SyncCipher::unlock(new, next).map_err(|_| {
+                    safety("Ein Schlüsselwechsel ist begonnen; bitte dieselbe neue Passphrase wie beim ersten Versuch eingeben")
+                })?;
+                (c, (**next).clone())
+            }
+            None => {
+                let (c, m) = SyncCipher::create(new)?;
+                let mut both = marker.clone();
+                both.next = Some(Box::new(m.clone()));
+                crypt::write_marker(dir, &both)?;
+                (c, m)
+            }
+        };
+        let n = convert_between(dir, &old_cipher, &new_cipher)?;
+        crypt::write_marker(dir, &new_marker)?;
+        self.sync_cipher = Some(std::sync::Arc::new(new_cipher));
+        Ok(n)
+    }
+
     /// Stellt den Sync-Ordner wieder auf Klartext um (nur mit geladenem Schlüssel). Die Markierung wird zuletzt entfernt.
     pub fn disable_sync_encryption(&mut self, dir: &Path) -> StorageResult<u32> {
         let Some(cipher) = self.cipher_for(dir)? else {
@@ -369,6 +439,9 @@ impl ProjectStore {
     fn cipher_for(&self, dir: &Path) -> StorageResult<Option<std::sync::Arc<SyncCipher>>> {
         match read_marker(dir)? {
             None => Ok(None),
+            Some(m) if m.next.is_some() => Err(safety(
+                "Der Schlüsselwechsel des Sync-Ordners ist nicht abgeschlossen; bitte «Passphrase ändern» mit denselben Angaben wiederholen",
+            )),
             Some(m) => match &self.sync_cipher {
                 Some(c) if c.salt() == m.salt => Ok(Some(c.clone())),
                 _ => Err(StorageError::SyncLocked),

@@ -42,7 +42,7 @@ Stand: 2026-12-21, nach Abschluss P7. Alle Phasen P1 bis P7 sind abgenommen; in 
 | Punkt | Herkunft | Hinweis |
 |---|---|---|
 | GPS auf dem Desktop | GEO-002 (P2) | auf Android mit P6 vorhanden |
-| Versionen für Einträge der Sammlung; Schlüsselwechsel des verschlüsselten Sync-Ordners | PRJ-003 (P7 C4, P9) | Sync verschlüsselt und im Hintergrund sind umgesetzt (ADR-0057); neue Passphrase heisst heute: ausschalten und neu einschalten |
+| Versionen und Papierkorb für Einträge der Sammlung; Schlüsselwechsel des verschlüsselten Sync-Ordners | PRJ-003 (P9) | Umgesetzt und abgenommen (ADR-0058) |
 | Satellitenblitze/-züge, Kometen mit Störungsrechnung und Schweiflänge, Mondrand nicht kugelförmig | AST-007 (P4) | Genauigkeit der Quellen |
 | PDF/A mit eingebetteten Schriften; KML-Höhen beim Import | PRJ-002 (P4) | |
 | Wetter: Klimatologie, Export, Wetterbild im Sucher, Geländehöhe statt Modellgelände | MET-001/004 (P4) | Entscheid 2026-12-18: nur Hinweis |

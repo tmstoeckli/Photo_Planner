@@ -93,6 +93,36 @@ export function passphraseProblem(first: string, second: string): string | null 
   return null;
 }
 
+/** Ob die Angaben für einen Schlüsselwechsel brauchbar sind (alte Passphrase, neue mit mindestens 12 Zeichen, zweimal gleich, anders). */
+export function changePassphraseProblem(old: string, next: string, repeat: string): string | null {
+  if (old.length === 0) return "Bitte die alte Passphrase eingeben.";
+  const problem = passphraseProblem(next, repeat);
+  if (problem) return problem.replace("Die Passphrase", "Die neue Passphrase");
+  if (next === old) return "Die neue Passphrase muss sich von der alten unterscheiden.";
+  return null;
+}
+
+const FIELD_NAMES: Record<string, string> = {
+  label: "Name",
+  name: "Name",
+  note: "Notiz",
+  point: "Ort",
+  points: "Punkte",
+  items: "Punkte der Liste",
+  kind: "Art",
+  projectId: "Projekt",
+  clockOffsetS: "Uhrversatz",
+  compassOffsetDeg: "Kompassversatz",
+  magneticToTrue: "Missweisung",
+};
+
+/** «Geändert: Name, Notiz» aus den Feldnamen einer Version; leer, wenn nichts bekannt ist. */
+export function changedText(fields: readonly string[]): string {
+  if (fields.length === 0) return "";
+  const names = [...new Set(fields.map((f) => FIELD_NAMES[f] ?? f))];
+  return `Geändert: ${names.join(", ")}`;
+}
+
 /** Zusammenfassung einer Wiederherstellung aus einer Sicherung. */
 export function restoreSummary(r: RestoreReport): string {
   const parts = [`${r.projects} Projekte übernommen`];

@@ -22,8 +22,8 @@ use std::path::{Path, PathBuf};
 /// Unterordner im Sync-Ordner.
 pub const LIBRARY_DIR: &str = "bibliothek";
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Kind {
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) enum Kind {
     Equipment,
     Checklist,
     Correction,
@@ -31,7 +31,7 @@ enum Kind {
     Shape,
 }
 
-const KINDS: [Kind; 5] = [
+pub(crate) const KINDS: [Kind; 5] = [
     Kind::Equipment,
     Kind::Checklist,
     Kind::Correction,
@@ -40,8 +40,13 @@ const KINDS: [Kind; 5] = [
 ];
 
 impl Kind {
+    /// Die Art zu einem Teil des Dateinamens.
+    pub(crate) fn from_prefix(prefix: &str) -> Option<Kind> {
+        KINDS.into_iter().find(|k| k.prefix() == prefix)
+    }
+
     /// Teil des Dateinamens und des Schlüssels.
-    fn prefix(self) -> &'static str {
+    pub(crate) fn prefix(self) -> &'static str {
         match self {
             Kind::Equipment => "equipment",
             Kind::Checklist => "checklist",
@@ -52,7 +57,7 @@ impl Kind {
     }
 
     /// Bezeichnung in Meldungen.
-    fn label(self) -> &'static str {
+    pub(crate) fn label(self) -> &'static str {
         match self {
             Kind::Equipment => "Ausrüstung",
             Kind::Checklist => "Checklistenvorlage",
@@ -101,7 +106,7 @@ fn parse_key(key: &str) -> Option<(Kind, String)> {
 }
 
 /// Kurzer Titel eines Eintrags: «Ort: Niederhorn».
-fn title(kind: Kind, doc: &str) -> String {
+pub(crate) fn title(kind: Kind, doc: &str) -> String {
     let name = serde_json::from_str::<Value>(doc)
         .ok()
         .and_then(|v| v.get(kind.name_field()).and_then(Value::as_str).map(str::to_owned));
@@ -155,7 +160,7 @@ fn remove_file(path: &Path) -> StorageResult<()> {
 
 impl ProjectStore {
     /// Eigene Einträge einer Art als Text, so wie er in den Ordner geschrieben wird.
-    fn library_docs(&self, kind: Kind) -> StorageResult<BTreeMap<String, String>> {
+    pub(crate) fn library_docs(&self, kind: Kind) -> StorageResult<BTreeMap<String, String>> {
         let json = |v: serde_json::Result<String>| v.map_err(|e| safety(e.to_string()));
         match kind {
             Kind::Place => self
@@ -178,12 +183,22 @@ impl ProjectStore {
         }
     }
 
-    fn library_doc(&self, kind: Kind, id: &str) -> StorageResult<Option<String>> {
-        Ok(self.library_docs(kind)?.remove(id))
+    pub(crate) fn library_doc(&self, kind: Kind, id: &str) -> StorageResult<Option<String>> {
+        match kind {
+            Kind::Equipment | Kind::Checklist | Kind::Correction => Ok(self
+                .conn
+                .query_row(
+                    &format!("SELECT document FROM {} WHERE id = ?1", kind.table()),
+                    [id],
+                    |r| r.get(0),
+                )
+                .optional()?),
+            _ => Ok(self.library_docs(kind)?.remove(id)),
+        }
     }
 
     /// Prüft ein Dokument und speichert es (neu oder ersetzt).
-    fn apply_library(&mut self, kind: Kind, doc: &str) -> StorageResult<()> {
+    pub(crate) fn apply_library(&mut self, kind: Kind, doc: &str) -> StorageResult<()> {
         let bad = |e: serde_json::Error| safety(format!("Eintrag nicht lesbar: {e}"));
         match kind {
             Kind::Equipment => {
@@ -213,8 +228,15 @@ impl ProjectStore {
     }
 
     fn remove_library(&mut self, kind: Kind, id: &str) -> StorageResult<()> {
+        let before = self.library_doc(kind, id)?;
         let sql = format!("DELETE FROM {} WHERE id = ?1", kind.table());
         self.conn.execute(&sql, [id])?;
+        if let Some(doc) = before {
+            self.history_reason = Some("Im Sync-Ordner gelöscht");
+            let result = self.trash_library_entry(kind, id, &doc);
+            self.history_reason = None;
+            result?;
+        }
         Ok(())
     }
 
@@ -228,7 +250,10 @@ impl ProjectStore {
         doc: &str,
         cipher: Option<&SyncCipher>,
     ) -> StorageResult<()> {
-        self.apply_library(kind, doc)?;
+        self.history_reason = Some("Beim Abgleich ersetzt");
+        let applied = self.apply_library(kind, doc);
+        self.history_reason = None;
+        applied?;
         let stored = self
             .library_doc(kind, id)?
             .ok_or_else(|| safety("Eintrag wurde nicht gespeichert"))?;

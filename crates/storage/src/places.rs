@@ -1,6 +1,7 @@
 //! Gemerkte Orte und Verlauf der Ortssuche (GEO-002). Bleibt nur in der lokalen Datenbank: in den Sicherungen
 //! enthalten; die gemerkten Orte (nicht der Verlauf) gleicht auch der Ordner-Sync ab.
 
+use crate::sync::library::Kind;
 use crate::{normalize_id, ProjectStore, StorageError, StorageResult};
 use rusqlite::{params, Row};
 use serde::{Deserialize, Serialize};
@@ -95,6 +96,7 @@ impl ProjectStore {
             return Err(invalid("Notiz ist länger als 2000 Zeichen"));
         }
         let id = normalize_id(&place.id)?;
+        let before = self.library_doc(Kind::Place, &id)?;
         self.conn.execute(
             "INSERT INTO places (id, name, latitude, longitude, elevation_m, note, updated_at)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
@@ -111,13 +113,18 @@ impl ProjectStore {
                 now
             ],
         )?;
+        self.keep_library_version(Kind::Place, &id, before)?;
         Ok(SavedPlace { id, point, note })
     }
 
     /// Entfernt einen gemerkten Ort.
     pub fn delete_place(&mut self, id: &str) -> StorageResult<()> {
         let id = normalize_id(id)?;
-        self.conn.execute("DELETE FROM places WHERE id = ?1", [id])?;
+        let before = self.library_doc(Kind::Place, &id)?;
+        let gone = self.conn.execute("DELETE FROM places WHERE id = ?1", [&id])? > 0;
+        if let Some(doc) = before.filter(|_| gone) {
+            self.trash_library_entry(Kind::Place, &id, &doc)?;
+        }
         Ok(())
     }
 

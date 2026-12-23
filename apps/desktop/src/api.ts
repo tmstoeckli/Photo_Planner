@@ -2344,6 +2344,8 @@ export interface SafetyStatus {
 export interface FolderEncryption {
   encrypted: boolean;
   unlocked: boolean;
+  /** Ein Schlüsselwechsel ist begonnen, aber nicht abgeschlossen; der Abgleich ruht, bis er wiederholt wurde. */
+  changing: boolean;
 }
 export interface AutoSyncOutcome {
   at: string;
@@ -2403,6 +2405,39 @@ export const syncRun = () => invoke<SyncReport>("sync_run");
 export const syncEncryptionEnable = (passphrase: string) => invoke<number>("sync_encryption_enable", { passphrase });
 export const syncEncryptionUnlock = (passphrase: string) => invoke<void>("sync_encryption_unlock", { passphrase });
 export const syncEncryptionDisable = () => invoke<number>("sync_encryption_disable");
+export const syncEncryptionChange = (old: string, next: string) =>
+  invoke<number>("sync_encryption_change", { old, new: next });
+
+/** Art eines Eintrags der Sammlung. */
+export type LibraryKind = "equipment" | "checklist" | "correction" | "place" | "shape";
+/** Frühere Fassung eines Eintrags der Sammlung (ADR-0058). */
+export interface LibraryVersion {
+  kind: LibraryKind;
+  kindLabel: string;
+  entryId: string;
+  versionNo: number;
+  savedAt: string;
+  title: string;
+  reason: string;
+  /** Felder, die sich gegenüber dem aktuellen Eintrag unterscheiden. */
+  changed: string[];
+  /** Der Eintrag existiert noch (sonst liegt er im Papierkorb der Sammlung). */
+  exists: boolean;
+}
+/** Gelöschter Eintrag der Sammlung. */
+export interface LibraryTrashItem {
+  kind: LibraryKind;
+  kindLabel: string;
+  entryId: string;
+  title: string;
+  deletedAt: string;
+  reason: string;
+}
+export const libraryVersions = () => invoke<LibraryVersion[]>("library_versions");
+export const libraryVersionRestore = (kind: LibraryKind, id: string, versionNo: number) =>
+  invoke<void>("library_version_restore", { kind, id, versionNo });
+export const libraryTrash = () => invoke<LibraryTrashItem[]>("library_trash");
+export const libraryTrashRestore = (kind: LibraryKind, id: string) => invoke<void>("library_trash_restore", { kind, id });
 export const syncPassphraseForget = () => invoke<void>("sync_passphrase_forget");
 export const syncSetAuto = (on: boolean) => invoke<boolean>("sync_set_auto", { on });
 /** Meldet, dass ein Projekt gespeichert wurde (der Abgleich im Hintergrund folgt nach kurzer Ruhe). */

@@ -1,6 +1,16 @@
 import { describe, expect, it } from "vitest";
 import type { ConflictInfo, SyncReport } from "./api.ts";
-import { autoSummary, conflictChoices, conflictSides, passphraseProblem, restoreSummary, stamp, syncSummary } from "./safety.ts";
+import {
+  autoSummary,
+  changedText,
+  changePassphraseProblem,
+  conflictChoices,
+  conflictSides,
+  passphraseProblem,
+  restoreSummary,
+  stamp,
+  syncSummary,
+} from "./safety.ts";
 
 const report = (p: Partial<SyncReport>): SyncReport => ({
   pushed: [],
@@ -79,5 +89,22 @@ describe("Verschlüsselter Sync und Abgleich im Hintergrund (ADR-0057)", () => {
     expect(locked).toContain("Passphrase");
     const failed = autoSummary({ at: "2026-12-22T12:15:00Z", report: null, errorCode: "E_SAFETY", error: "Ordner nicht erreichbar", localChanged: false });
     expect(failed).toContain("fehlgeschlagen: Ordner nicht erreichbar");
+  });
+});
+
+describe("Schlüsselwechsel und Versionen der Sammlung (ADR-0058)", () => {
+  it("prüft die Angaben für die neue Passphrase", () => {
+    expect(changePassphraseProblem("", "eine ganz neue Passphrase", "eine ganz neue Passphrase")).toContain("alte Passphrase");
+    expect(changePassphraseProblem("alt", "kurz", "kurz")).toContain("neue Passphrase braucht mindestens 12");
+    expect(changePassphraseProblem("alt", "eine ganz neue Passphrase", "eine andere Eingabe!!")).toContain("stimmen nicht überein");
+    expect(changePassphraseProblem("eine ganz neue Passphrase", "eine ganz neue Passphrase", "eine ganz neue Passphrase")).toContain("unterscheiden");
+    expect(changePassphraseProblem("alt", "eine ganz neue Passphrase", "eine ganz neue Passphrase")).toBeNull();
+  });
+
+  it("nennt die geänderten Felder auf Deutsch, ohne Doppelte", () => {
+    expect(changedText([])).toBe("");
+    expect(changedText(["note", "point"])).toBe("Geändert: Notiz, Ort");
+    expect(changedText(["label", "name"])).toBe("Geändert: Name");
+    expect(changedText(["unbekannt"])).toBe("Geändert: unbekannt");
   });
 });
