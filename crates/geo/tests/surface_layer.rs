@@ -9,7 +9,10 @@ use pp_core::coords::ellipsoid::WGS84;
 use pp_core::coords::{GeodeticPosition, Height, VerticalReference};
 use pp_core::provenance::DataSourceRef;
 use pp_core::CoreResult;
-use pp_geo::obstacles::{obstacle_horizon, obstacle_horizon_with_surface, CanopyGrid, Coverage, ObstacleKind};
+use pp_geo::obstacles::{
+    obstacle_horizon, obstacle_horizon_with_surface, obstacles_on_line, obstacles_on_line_with_surface, CanopyGrid,
+    Coverage, ObstacleKind,
+};
 use pp_geo::ElevationModel;
 
 const LAT0: f64 = 46.5;
@@ -145,4 +148,58 @@ fn without_surface_tiles_the_layer_has_no_data_and_the_old_call_is_unchanged() {
     assert!(r.value.surface.note.contains("Oberfläche"));
     assert!(!r.value.statement.contains("Oberfläche"));
     assert!(r.value.edge_at(0.0).is_none());
+}
+
+fn target(north: f64, height_above_ground: f64) -> GeodeticPosition {
+    let (m, _) = radii();
+    let lat = LAT0 + (north / m).to_degrees();
+    GeodeticPosition::from_degrees(
+        lat,
+        LON0,
+        Height::new(GROUND + height_above_ground, VerticalReference::EllipsoidWgs84).expect("Höhe"),
+    )
+    .expect("Ziel")
+}
+
+#[test]
+fn line_of_sight_is_blocked_by_the_surface_wall_and_clear_above_it() {
+    let (west, east) = (tile(-300.0, 0.0), tile(0.0, 300.0));
+    let model = RefractionModel::Geometric;
+    // Ziel 600 m nördlich, 5 m über Grund: die 30 m hohe Mauer bei 300 m verdeckt
+    let low = obstacles_on_line_with_surface(
+        &camera(),
+        &target(600.0, 5.0),
+        &Flat,
+        None,
+        None,
+        &[&west, &east],
+        model,
+    )
+    .expect("Prüfung");
+    let hit = low.surface.blocked.expect("verdeckt");
+    assert!((hit.distance_m - 300.0).abs() < 4.0, "{}", hit.distance_m);
+    assert!((hit.height_m - 30.0).abs() < 1e-9);
+    assert!(low.blocked);
+    assert!(low.statement.contains("Oberfläche"), "{}", low.statement);
+    assert_ne!(low.surface.coverage, Coverage::None);
+    // Ziel 100 m über Grund: frei, aber knapp, mit kleinstem Abstand über der Mauer
+    let high = obstacles_on_line_with_surface(
+        &camera(),
+        &target(600.0, 100.0),
+        &Flat,
+        None,
+        None,
+        &[&west, &east],
+        model,
+    )
+    .expect("Prüfung");
+    assert!(high.surface.blocked.is_none());
+    assert!(high.surface.min_clearance_m.expect("Abstand") > 10.0);
+    assert!(!high.blocked);
+    // ohne Kacheln: keine Daten und der alte Aufruf bleibt gleich
+    let none = obstacles_on_line(&camera(), &target(600.0, 5.0), &Flat, None, None, model).expect("Prüfung");
+    assert_eq!(none.surface.coverage, Coverage::None);
+    assert!(none.surface.blocked.is_none());
+    assert!(!none.blocked);
+    assert!(!none.statement.contains("Oberfläche"));
 }

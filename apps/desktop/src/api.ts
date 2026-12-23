@@ -216,6 +216,8 @@ export interface LineCheck {
 export interface SightObstacles {
   buildings: LineCheck;
   vegetation: LineCheck;
+  /** Oberfläche (swisstopo); fehlt in älteren Ergebnissen. */
+  surface?: LineCheck;
   blocked: boolean;
   statement: string;
 }

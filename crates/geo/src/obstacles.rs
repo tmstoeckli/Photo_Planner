@@ -1002,7 +1002,18 @@ pub struct LineCheck {
     pub min_clearance_m: Option<f64>,
 }
 
-/// Prüfung der Sichtlinie gegen beide Ebenen.
+/// Prüfung der Sichtlinie gegen die Ebene «Oberfläche» ohne Daten (auch Vorgabe beim Lesen älterer Ergebnisse).
+pub fn no_surface_check() -> LineCheck {
+    LineCheck {
+        kind: ObstacleKind::Surface,
+        coverage: Coverage::None,
+        checked_to_m: 0.0,
+        blocked: None,
+        min_clearance_m: None,
+    }
+}
+
+/// Prüfung der Sichtlinie gegen die Ebenen Gebäude, Bewuchs und Oberfläche.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SightObstacles {
@@ -1010,6 +1021,9 @@ pub struct SightObstacles {
     pub buildings: LineCheck,
     /// Bewuchs.
     pub vegetation: LineCheck,
+    /// Oberfläche (swisstopo); ohne Kacheln «keine Daten».
+    #[serde(default = "no_surface_check")]
+    pub surface: LineCheck,
     /// `true`, wenn eine Ebene ein Hindernis über der Sichtlinie meldet.
     pub blocked: bool,
     /// Aussage (deutsch); behauptet nie eine garantiert freie Sicht.
@@ -1025,6 +1039,20 @@ pub fn obstacles_on_line(
     dem: &dyn ElevationModel,
     buildings: Option<&BuildingLayer>,
     canopy: Option<&CanopyGrid>,
+    model: RefractionModel,
+) -> CoreResult<SightObstacles> {
+    obstacles_on_line_with_surface(camera, target, dem, buildings, canopy, &[], model)
+}
+
+/// Wie [`obstacles_on_line`], zusätzlich gegen die Ebene «Oberfläche» (swissSURFACE3D, Kacheln als Mosaik; leer =
+/// keine Daten).
+pub fn obstacles_on_line_with_surface(
+    camera: &GeodeticPosition,
+    target: &GeodeticPosition,
+    dem: &dyn ElevationModel,
+    buildings: Option<&BuildingLayer>,
+    canopy: Option<&CanopyGrid>,
+    surface: &[&CanopyGrid],
     model: RefractionModel,
 ) -> CoreResult<SightObstacles> {
     let model = model.validate()?;
@@ -1142,9 +1170,48 @@ pub fn obstacles_on_line(
         }
         check
     };
-    let blocked = b_check.blocked.is_some() || v_check.blocked.is_some();
+    let s_check = {
+        let to = SURFACE_RADIUS_M.min((total - end_margin).max(0.0));
+        let mut check = no_surface_check();
+        check.checked_to_m = to;
+        if !surface.is_empty() {
+            let (mut samples, mut known) = (0usize, 0usize);
+            let mut s = SURFACE_NEAR_EXCLUSION_M;
+            while s <= to {
+                samples += 1;
+                let (lat, lon) = plane.latlon(sa * s, ca * s);
+                // Mosaik: die erste Kachel, die den Punkt enthält
+                if let Some(Some(h)) = surface.iter().find_map(|g| g.height_at(lat, lon)) {
+                    known += 1;
+                    if h >= SURFACE_MIN_HEIGHT_M {
+                        if let Some(ground) = dem.elevation_m(lat, lon)? {
+                            let el = plane.elevation_deg(s, ground + h - h0, k);
+                            let above = (el - target_el).to_radians() * s;
+                            check.min_clearance_m = Some(check.min_clearance_m.map_or(-above, |c: f64| c.min(-above)));
+                            if above > 0.0 && check.blocked.is_none() {
+                                check.blocked = Some(ObstacleHit {
+                                    distance_m: s,
+                                    height_m: h,
+                                    above_line_m: above,
+                                    estimated: s < SURFACE_NEAR_UNCERTAIN_M,
+                                });
+                            }
+                        }
+                    }
+                }
+                s += LINE_STEP_M;
+            }
+            check.coverage = if samples == 0 {
+                Coverage::Complete
+            } else {
+                coverage_of(known as f64 / samples as f64)
+            };
+        }
+        check
+    };
+    let blocked = b_check.blocked.is_some() || v_check.blocked.is_some() || s_check.blocked.is_some();
     let statement = if blocked {
-        let what: Vec<String> = [&b_check, &v_check]
+        let what: Vec<String> = [&b_check, &v_check, &s_check]
             .iter()
             .filter_map(|c| {
                 c.blocked.map(|h| {
@@ -1164,11 +1231,24 @@ pub fn obstacles_on_line(
             .collect();
         format!("Verdeckt durch {}.", what.join(" und "))
     } else {
-        view_statement(b_check.coverage, v_check.coverage)
+        let mut t = view_statement(b_check.coverage, v_check.coverage);
+        if !surface.is_empty() {
+            t.push_str(&format!(
+                " Oberfläche (swisstopo, {:.1} km): {}.",
+                SURFACE_RADIUS_M / 1000.0,
+                match s_check.coverage {
+                    Coverage::Complete => "entlang der Sichtlinie erfasst, Gebäude und Bäume nicht getrennt",
+                    Coverage::Partial => "nur teilweise erfasst",
+                    Coverage::None => "keine Daten",
+                }
+            ));
+        }
+        t
     };
     Ok(SightObstacles {
         buildings: b_check,
         vegetation: v_check,
+        surface: s_check,
         blocked,
         statement,
     })

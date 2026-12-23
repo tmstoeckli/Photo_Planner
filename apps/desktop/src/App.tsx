@@ -2400,7 +2400,7 @@ export function App() {
                 <>
                   {los.value.obstacles && (
                     <p className={los.value.obstacles.blocked ? "error" : "notice"}>
-                      Gebäude/Bewuchs: {los.value.obstacles.statement}
+                      Gebäude, Bewuchs, Oberfläche: {los.value.obstacles.statement}
                     </p>
                   )}
                   <p className="muted">
