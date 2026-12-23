@@ -4,6 +4,7 @@
 //! kein `unsafe` und keine Android-Kenntnis; die Brücke zur Java-Maschine liegt allein in `pp-mobile-jni`.
 //! Die Oberfläche der App rechnet nichts Astronomisches selbst (ADR-0001).
 
+pub mod lens;
 pub mod pose;
 pub mod project;
 pub mod terrain;

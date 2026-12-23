@@ -4,6 +4,7 @@
 
 use pp_core::units::Angle;
 use pp_mobile::camera_pose;
+use pp_mobile::lens::Lens;
 use pp_mobile::pose::{pose, Correction, Drag, Line, PoseRequest, Target, View};
 
 /// Matrix (zeilenweise, Welt = R · Gerät) eines Telefons im Hochformat, dessen Rückkamera nach (magnetischem)
@@ -133,6 +134,7 @@ const VIEW: View = View {
     sensor_short_mm: 6.0,
     focal_mm: 4.0,
     landscape: false,
+    distortion: None,
 };
 
 #[test]
@@ -210,6 +212,7 @@ fn a_wide_sensor_is_cropped_to_four_by_three() {
         sensor_short_mm: 9.0,
         focal_mm: 6.0,
         landscape: false,
+        distortion: None,
     });
     let [w, h] = pose(&r).unwrap().field_of_view_deg.unwrap();
     assert!((w - 2.0 * (4.5f64 / 6.0).atan().to_degrees()).abs() < 1e-9);
@@ -219,6 +222,7 @@ fn a_wide_sensor_is_cropped_to_four_by_three() {
         sensor_short_mm: 6.0,
         focal_mm: 4.0,
         landscape: false,
+        distortion: None,
     });
     assert_eq!(pose(&r).unwrap_err().code, "E_MOBILE_REQUEST");
 }
@@ -428,4 +432,160 @@ fn buildings_and_trees_hide_in_addition_to_the_terrain() {
         line.points.iter().map(Option::is_some).collect::<Vec<_>>(),
         [false, false, true, true, false, false]
     );
+}
+
+fn lens_view(lens: Option<Lens>) -> View {
+    View {
+        distortion: lens,
+        ..VIEW
+    }
+}
+
+fn image_of(az: f64, el: f64, lens: Option<Lens>) -> Option<[f64; 2]> {
+    let mut r = request(
+        matrix(0.0, 0.0, 0.0),
+        0.0,
+        vec![Target {
+            name: "z".into(),
+            azimuth_deg: az,
+            elevation_deg: el,
+        }],
+    );
+    r.view = Some(lens_view(lens));
+    pose(&r).unwrap().targets[0].image
+}
+
+#[test]
+fn the_lens_model_equals_the_desktop_model() {
+    for (k1, k2, k3) in [
+        (-0.08, 0.01, 0.0),
+        (0.05, -0.01, 0.002),
+        (-0.2, 0.05, -0.01),
+        (0.0, 0.0, 0.0),
+    ] {
+        let mobile = Lens { k1, k2, k3 }.checked().unwrap();
+        let desktop = pp_photo::distortion::FrameDistortion {
+            k1,
+            k2,
+            k3,
+            norm_radius_mm: 5.0,
+        };
+        for r in [0.0, 0.1, 0.5, 1.0, 1.4, 2.0, 3.0] {
+            assert!(
+                (mobile.distort_radius(r) - desktop.distort_radius(r)).abs() < 1e-12,
+                "{k1} {r}"
+            );
+        }
+        for r in [0.0, 0.2, 0.9, 1.1, 2.5] {
+            assert!(
+                (mobile.undistort_radius(r) - desktop.undistort_radius(r)).abs() < 1e-9,
+                "{k1} {r}"
+            );
+        }
+        for r in [0.3, 1.0, 1.2] {
+            assert!((mobile.undistort_radius(mobile.distort_radius(r)) - r).abs() < 1e-9);
+        }
+    }
+}
+
+#[test]
+fn barrel_distortion_pulls_points_towards_the_centre_and_pincushion_pushes_them_out() {
+    let plain = image_of(8.0, 6.0, None).unwrap();
+    let barrel = image_of(
+        8.0,
+        6.0,
+        Some(Lens {
+            k1: -0.1,
+            k2: 0.0,
+            k3: 0.0,
+        }),
+    )
+    .unwrap();
+    let pincushion = image_of(
+        8.0,
+        6.0,
+        Some(Lens {
+            k1: 0.1,
+            k2: 0.0,
+            k3: 0.0,
+        }),
+    )
+    .unwrap();
+    let r = |p: [f64; 2]| p[0].hypot(p[1]);
+    assert!(
+        r(barrel) < r(plain) && r(plain) < r(pincushion),
+        "{barrel:?} {plain:?} {pincushion:?}"
+    );
+    // Richtung zur Mitte bleibt (rein radial).
+    assert!((barrel[1] / barrel[0] - plain[1] / plain[0]).abs() < 1e-9);
+    // Bildmitte bleibt.
+    let centre = image_of(
+        0.0,
+        0.0,
+        Some(Lens {
+            k1: -0.1,
+            k2: 0.0,
+            k3: 0.0,
+        }),
+    )
+    .unwrap();
+    assert!(centre[0].abs() < 1e-12 && centre[1].abs() < 1e-12);
+}
+
+#[test]
+fn dragging_with_a_lens_lands_the_point_under_the_finger() {
+    let lens = Some(Lens {
+        k1: -0.12,
+        k2: 0.02,
+        k3: 0.0,
+    });
+    let from = image_of(9.0, 5.0, lens).unwrap();
+    let to = [from[0] * 0.6 - 0.1, from[1] * 0.6 + 0.2];
+    let mut r = request(
+        matrix(0.0, 0.0, 0.0),
+        0.0,
+        vec![Target {
+            name: "z".into(),
+            azimuth_deg: 9.0,
+            elevation_deg: 5.0,
+        }],
+    );
+    r.view = Some(lens_view(lens));
+    r.drag = Some(Drag { from, to });
+    let moved = pose(&r).unwrap();
+    // Mit der neuen Nachkalibrierung erscheint das Ziel dort, wohin es gezogen wurde.
+    r.drag = None;
+    r.correction = moved.correction;
+    let at = pose(&r).unwrap().targets[0].image.unwrap();
+    assert!(
+        (at[0] - to[0]).abs() < 1e-6 && (at[1] - to[1]).abs() < 1e-6,
+        "{at:?} {to:?}"
+    );
+}
+
+#[test]
+fn unusable_lens_values_are_refused() {
+    for bad in [
+        Lens {
+            k1: 5.0,
+            k2: 0.0,
+            k3: 0.0,
+        },
+        Lens {
+            k1: f64::NAN,
+            k2: 0.0,
+            k3: 0.0,
+        },
+        Lens {
+            k1: -0.9,
+            k2: 0.0,
+            k3: 0.0,
+        }, // Kurve kippt vor der Bildecke
+    ] {
+        let mut r = request(matrix(0.0, 0.0, 0.0), 0.0, vec![]);
+        r.view = Some(lens_view(Some(bad)));
+        assert_eq!(pose(&r).unwrap_err().code, "E_MOBILE_REQUEST", "{bad:?}");
+    }
+    let json = r#"{"rotation":[1,0,0,0,0,-1,0,1,0],"declinationDeg":0,"view":{"sensorLongMm":8,"sensorShortMm":6,"focalMm":4,"distortion":{"k1":-0.05}}}"#;
+    assert!(camera_pose(json).is_ok());
 }

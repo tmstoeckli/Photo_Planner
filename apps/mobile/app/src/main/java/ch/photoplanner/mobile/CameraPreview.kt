@@ -10,6 +10,7 @@ import android.hardware.camera2.CameraDevice
 import android.hardware.camera2.CameraManager
 import android.hardware.camera2.CameraMetadata
 import android.hardware.camera2.CaptureRequest
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
@@ -37,6 +38,13 @@ class CameraPreview(
 
     /** Sensorfläche und Brennweite für die Abbildung im Kern, `null` ohne Rückkamera oder Angaben. */
     val view: JSONObject? = cameraId?.let { describe(it) }
+
+    /** Entzerrt die Kamera das Vorschaubild selbst (Android 9 und neuer, `DISTORTION_CORRECTION_MODE`)? */
+    private val correctionMode: Int? = cameraId?.let { findCorrectionMode(it) }
+    val deviceCorrects: Boolean get() = correctionMode != null
+
+    /** Koeffizienten, die das Gerät für sein unentzerrtes Bild angibt (Kern-Form `k1`, `k2`, `k3`), sonst `null`. */
+    val deviceLens: JSONObject? = cameraId?.let { findDeviceLens(it) }
 
     init {
         surfaceTextureListener = this
@@ -66,6 +74,37 @@ class CameraPreview(
             .put("sensorLongMm", maxOf(width, height))
             .put("sensorShortMm", minOf(width, height))
             .put("focalMm", focal.toDouble())
+    }
+
+    private fun findCorrectionMode(id: String): Int? {
+        if (Build.VERSION.SDK_INT < 28) return null
+        val modes = manager.getCameraCharacteristics(id).get(CameraCharacteristics.DISTORTION_CORRECTION_AVAILABLE_MODES)
+            ?: return null
+        return when {
+            CameraMetadata.DISTORTION_CORRECTION_MODE_FAST in modes -> CameraMetadata.DISTORTION_CORRECTION_MODE_FAST
+            CameraMetadata.DISTORTION_CORRECTION_MODE_HIGH_QUALITY in modes -> CameraMetadata.DISTORTION_CORRECTION_MODE_HIGH_QUALITY
+            else -> null
+        }
+    }
+
+    /**
+     * Android nennt `κ0…κ4` in Einheiten der Brennweite: `r_d = r_u·(κ0 + κ1·r² + κ2·r⁴ + κ3·r⁶)`. Der Kern rechnet
+     * mit dem Radius in halben Bilddiagonalen: `kᵢ = (κᵢ/κ0)·Rⁿ²ⁱ` mit `Rⁿ` = halbe Bilddiagonale in Brennweiten.
+     * Der tangentiale Anteil (κ3, κ4 bei Android) bleibt unberücksichtigt.
+     */
+    private fun findDeviceLens(id: String): JSONObject? {
+        if (Build.VERSION.SDK_INT < 28) return null
+        val c = manager.getCameraCharacteristics(id)
+        val kappa = c.get(CameraCharacteristics.LENS_DISTORTION) ?: return null
+        val intrinsic = c.get(CameraCharacteristics.LENS_INTRINSIC_CALIBRATION) ?: return null
+        val used = c.get(CameraCharacteristics.SENSOR_INFO_ACTIVE_ARRAY_SIZE) ?: return null
+        if (kappa.size < 4 || intrinsic.size < 2 || kappa[0] == 0f) return null
+        val focalPx = (intrinsic[0] + intrinsic[1]) / 2.0
+        if (focalPx <= 0.0) return null
+        val norm = Math.hypot(used.width() / 2.0, used.height() / 2.0) / focalPx
+        val k = DoubleArray(3) { (kappa[it + 1] / kappa[0]).toDouble() * Math.pow(norm, 2.0 * (it + 1)) }
+        if (k.all { Math.abs(it) < 1e-9 }) return null
+        return JSONObject().put("k1", k[0]).put("k2", k[1]).put("k3", k[2])
     }
 
     /** Grösste 4:3-Vorschaugrösse bis 1600 Pixel Breite (der Sensor liegt quer). */
@@ -131,6 +170,8 @@ class CameraPreview(
                 addTarget(surface)
                 // Bildstabilisierung würde den Ausschnitt verändern und die Überlagerung verschieben.
                 set(CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE, CameraMetadata.CONTROL_VIDEO_STABILIZATION_MODE_OFF)
+                // Entzerrung ausdrücklich verlangen, wo das Gerät sie kann; dann gilt das Bild als lochkameragenau.
+                if (Build.VERSION.SDK_INT >= 28) correctionMode?.let { set(CaptureRequest.DISTORTION_CORRECTION_MODE, it) }
             }
             camera.createCaptureSession(listOf(surface), object : CameraCaptureSession.StateCallback() {
                 override fun onConfigured(session: CameraCaptureSession) {

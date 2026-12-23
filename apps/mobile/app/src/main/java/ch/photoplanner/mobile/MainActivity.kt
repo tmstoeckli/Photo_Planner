@@ -88,6 +88,9 @@ class MainActivity : Activity() {
     private var calibrationDialog: AlertDialog? = null
     private var calibrationText: TextView? = null
     private var calibrationDone = false
+
+    /** Von Hand eingestellter Wert k1 für die Verzeichnung (`NaN` = keiner; es gelten die Angaben des Geräts). */
+    private var manualK1 = Double.NaN
     private var aligning = false
     private var fine = false
     private var anchor: DoubleArray? = null
@@ -172,6 +175,7 @@ class MainActivity : Activity() {
         }
         if (missing.isNotEmpty()) requestPermissions(missing.toTypedArray(), 1)
         restoreCorrection()
+        manualK1 = getSharedPreferences("lens", MODE_PRIVATE).getFloat("k1", Float.NaN).toDouble()
     }
 
     /** Zwei Knopfreihen: Ausrichten (mit «Fein» und «Zurücksetzen») und Gelände. */
@@ -207,6 +211,7 @@ class MainActivity : Activity() {
             })
             addView(LinearLayout(context).apply {
                 addView(button("Kompass …") { calibrateCompass() })
+                addView(button("Verzeichnung …") { chooseDistortion() })
                 addView(button("Gelände laden …") { chooseTerrain() })
                 addView(button("Gelände verwalten …") { manageTerrain() })
                 addView(button("Projekt …") { chooseProject() })
@@ -562,7 +567,11 @@ class MainActivity : Activity() {
             .put("lines", lines)
         // Die Geräteachsen der Matrix in Bildschirmachsen drehen; ohne Lagesensor gilt die Matrix schon dafür.
         request.put("screenRotationDeg", if (sensors.hasRotationSensor) screenRotation() * 90 else 0)
-        camera.view?.let { request.put("view", it.put("landscape", picture.width > picture.height)) }
+        camera.view?.let {
+            it.put("landscape", picture.width > picture.height)
+            lens()?.let { l -> it.put("distortion", l) } ?: it.remove("distortion")
+            request.put("view", it)
+        }
         terrain.skyline?.let { request.put("skyline", it) }
         projectView?.optJSONArray("obstacles")?.let { if (it.length() > 0) request.put("obstacles", it) }
         correction?.let { request.put("correction", it) }
@@ -669,6 +678,7 @@ class MainActivity : Activity() {
             text.appendLine(fmt("Bildwinkel %.0f° × %.0f°", it.getDouble(0), it.getDouble(1)))
         }
         text.appendLine(fmt("Missweisung %.1f°", declination))
+        text.appendLine("Verzeichnung: ${distortionStatus()}")
         if (sensors.hasRotationSensor) text.appendLine(accuracyText())
         correction?.let {
             val from = if (savedAtMs > 0) java.text.SimpleDateFormat(" (vom dd.MM. HH:mm)", Locale.GERMAN).format(java.util.Date(savedAtMs)) else ""
@@ -750,6 +760,67 @@ class MainActivity : Activity() {
         val deviation = (measured - expectedFieldUt) / expectedFieldUt
         val base = fmt("Magnetfeld %.0f µT (erwartet %.0f µT, %+.0f %%)", measured, expectedFieldUt, deviation * 100)
         return if (Math.abs(deviation) >= 0.25) "$base: gestört (Metall, Magnet, Auto, Hülle?)" else base
+    }
+
+    /**
+     * Verzeichnung des Kamerabilds für den Kern: ein von Hand gesetzter Wert gilt immer; sonst die Angaben des Geräts,
+     * aber nur wenn es das Bild nicht schon selbst entzerrt (dann ist es lochkameragenau).
+     */
+    private fun lens(): JSONObject? {
+        if (!manualK1.isNaN()) return JSONObject().put("k1", manualK1)
+        return if (camera.deviceCorrects) null else camera.deviceLens
+    }
+
+    private fun distortionStatus(): String = when {
+        !manualK1.isNaN() -> fmt("Eigener Wert k1 = %+.3f (%+.1f %% in der Bildecke)", manualK1, manualK1 * 100)
+        camera.deviceCorrects -> "Das Gerät entzerrt das Kamerabild selbst; es wird nichts nachgerechnet."
+        camera.deviceLens != null -> "Das Gerät entzerrt nicht; seine Koeffizienten werden angewendet."
+        else -> "Das Gerät entzerrt nicht und nennt keine Koeffizienten: Bild gilt als verzeichnungsfrei."
+    }
+
+    /** Verzeichnung einstellen: Regler k1 von −0,10 (Tonne) bis +0,10 (Kissen), Wirkung sofort im Overlay. */
+    private fun chooseDistortion() {
+        val pad = (16 * resources.displayMetrics.density).toInt()
+        val text = TextView(this).apply { textSize = 14f }
+        val bar = android.widget.SeekBar(this).apply {
+            max = 200
+            progress = if (manualK1.isNaN()) 100 else Math.round(manualK1 * 1000 + 100).toInt().coerceIn(0, 200)
+        }
+        fun show() {
+            text.text = distortionStatus() + "\n\nRegler: Linien am Bildrand müssen auf dem Bild gerade bleiben. " +
+                "Links = Tonne (Mitte wölbt sich), rechts = Kissen. Mitte = kein eigener Wert."
+        }
+        bar.setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seekBar: android.widget.SeekBar, value: Int, fromUser: Boolean) {
+                if (!fromUser) return
+                manualK1 = if (value == 100) Double.NaN else (value - 100) / 1000.0
+                getSharedPreferences("lens", MODE_PRIVATE).edit().putFloat("k1", manualK1.toFloat()).apply()
+                drawnAt = 0
+                refresh()
+                show()
+            }
+
+            override fun onStartTrackingTouch(seekBar: android.widget.SeekBar) {}
+
+            override fun onStopTrackingTouch(seekBar: android.widget.SeekBar) {}
+        })
+        show()
+        AlertDialog.Builder(this)
+            .setTitle("Verzeichnung")
+            .setView(LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(pad, pad, pad, pad)
+                addView(text)
+                addView(bar)
+            })
+            .setNeutralButton("Gerätewerte") { _, _ ->
+                manualK1 = Double.NaN
+                getSharedPreferences("lens", MODE_PRIVATE).edit().putFloat("k1", Float.NaN).apply()
+                drawnAt = 0
+                refresh()
+            }
+            .setNegativeButton("Schliessen", null)
+            .show()
     }
 
     private fun saveCorrection() {

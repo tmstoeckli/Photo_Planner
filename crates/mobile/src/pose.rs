@@ -7,6 +7,7 @@
 //! blickt entlang −Z des Geräts. Azimut wird auf geografisch Nord bezogen (magnetisch + Missweisung, Ost positiv).
 //! Roll wie am Desktop (`pp_photo::CameraPointing`): positiv, wenn die Oberkante nach rechts kippt.
 
+use crate::lens::Lens;
 use crate::trust::{assess, Quality, Trust};
 use crate::{MobileError, INTERFACE_VERSION};
 use serde::{Deserialize, Serialize};
@@ -41,6 +42,9 @@ pub struct View {
     /// Bild im Querformat (lange Sensorseite waagrecht).
     #[serde(default)]
     pub landscape: bool,
+    /// Radiale Verzeichnung des Kamerabilds; ohne Angabe gilt das Bild als entzerrt (Lochkamera).
+    #[serde(default)]
+    pub distortion: Option<Lens>,
 }
 
 /// Linienzug am Himmel (z. B. Horizont, Milchstrasse): Punkte `[Azimut, Elevation]` [°].
@@ -177,7 +181,7 @@ pub struct PoseResponse {
     pub lines: Vec<ProjectedLine>,
 }
 
-fn invalid(message: impl Into<String>) -> MobileError {
+pub(crate) fn invalid(message: impl Into<String>) -> MobileError {
     MobileError {
         code: "E_MOBILE_REQUEST",
         message: message.into(),
@@ -245,6 +249,38 @@ fn half_tangents(view: &View) -> Result<(f64, f64), MobileError> {
     Ok((width / 2.0 / view.focal_mm, height / 2.0 / view.focal_mm))
 }
 
+/// Bildfeld: halbe Breite und Höhe als Tangens und die Verzeichnung. Bildkoordinaten: ±1 sind die Ränder.
+#[derive(Clone, Copy)]
+struct Frame {
+    half: (f64, f64),
+    lens: Option<Lens>,
+}
+
+impl Frame {
+    fn new(view: &View) -> Result<Self, MobileError> {
+        Ok(Self {
+            half: half_tangents(view)?,
+            lens: view.distortion.map(Lens::checked).transpose()?,
+        })
+    }
+
+    fn norm(&self) -> f64 {
+        self.half.0.hypot(self.half.1)
+    }
+
+    /// Punkt der Tangensebene (rechts, oben) → Bildkoordinaten, mit Verzeichnung.
+    fn to_image(self, x: f64, y: f64) -> [f64; 2] {
+        let (x, y) = self.lens.map_or((x, y), |l| l.distort(x, y, self.norm()));
+        [x / self.half.0, y / self.half.1]
+    }
+
+    /// Bildkoordinaten → Punkt der Tangensebene, ohne Verzeichnung.
+    fn to_plane(self, point: [f64; 2]) -> (f64, f64) {
+        let (x, y) = (point[0] * self.half.0, point[1] * self.half.1);
+        self.lens.map_or((x, y), |l| l.undistort(x, y, self.norm()))
+    }
+}
+
 /// Kameraachsen (vorne, rechts, oben) im System (Ost, Nord, oben) zu Azimut, Höhe und Roll [°].
 fn axes(azimuth_deg: f64, elevation_deg: f64, roll_deg: f64) -> [[f64; 3]; 3] {
     let (sa, ca) = azimuth_deg.to_radians().sin_cos();
@@ -274,9 +310,10 @@ impl Measured {
     }
 
     /// Himmelsrichtung `(Azimut, Höhe)` unter einem Bildpunkt.
-    fn unproject(&self, c: Correction, point: [f64; 2], half: (f64, f64)) -> (f64, f64) {
+    fn unproject(&self, c: Correction, point: [f64; 2], frame: Frame) -> (f64, f64) {
         let [f, r, u] = self.corrected_axes(c);
-        let v: [f64; 3] = std::array::from_fn(|i| f[i] + r[i] * point[0] * half.0 + u[i] * point[1] * half.1);
+        let (x, y) = frame.to_plane(point);
+        let v: [f64; 3] = std::array::from_fn(|i| f[i] + r[i] * x + u[i] * y);
         let length = dot(v, v).sqrt();
         (
             (v[0].atan2(v[1])).to_degrees(),
@@ -285,12 +322,12 @@ impl Measured {
     }
 
     /// Nachkalibrierung, mit der die Richtung unter `drag.from` unter `drag.to` erscheint.
-    fn dragged(&self, c: Correction, drag: Drag, half: (f64, f64)) -> Correction {
-        let (azimuth, elevation) = self.unproject(c, drag.from, half);
+    fn dragged(&self, c: Correction, drag: Drag, frame: Frame) -> Correction {
+        let (azimuth, elevation) = self.unproject(c, drag.from, frame);
         let mut next = c;
         // Azimut und Höhe sind bei gekippter Kamera gekoppelt; wenige Schritte genügen.
         for _ in 0..20 {
-            let (a, e) = self.unproject(next, drag.to, half);
+            let (a, e) = self.unproject(next, drag.to, frame);
             next.azimuth_deg = wrap180(next.azimuth_deg + wrap180(azimuth - a));
             next.elevation_deg = (next.elevation_deg + elevation - e).clamp(
                 -MAX_CORRECTED_ELEVATION_DEG - self.elevation_deg,
@@ -341,7 +378,7 @@ pub fn pose(request: &PoseRequest) -> Result<PoseResponse, MobileError> {
     let up0 = cross(right0, forward);
     let roll_deg = dot(up, right0).atan2(dot(up, up0)).to_degrees();
 
-    let half = request.view.as_ref().map(half_tangents).transpose()?;
+    let frame = request.view.as_ref().map(Frame::new).transpose()?;
     let measured = Measured {
         azimuth_deg: (magnetic_deg + request.declination_deg).rem_euclid(360.0),
         elevation_deg: measured_elevation,
@@ -356,8 +393,8 @@ pub fn pose(request: &PoseRequest) -> Result<PoseResponse, MobileError> {
     {
         return Err(invalid("Nachkalibrierung enthält ungültige Zahlen"));
     }
-    if let (Some(drag), Some(half)) = (request.drag, half) {
-        correction = measured.dragged(correction, drag, half);
+    if let (Some(drag), Some(frame)) = (request.drag, frame) {
+        correction = measured.dragged(correction, drag, frame);
     }
     // Ohne Nachkalibrierung gilt die Messung unverändert (auch senkrecht nach unten oder oben).
     let (azimuth_deg, elevation_deg, [forward, device_right, up]) = if correction == Correction::default() {
@@ -393,10 +430,10 @@ pub fn pose(request: &PoseRequest) -> Result<PoseResponse, MobileError> {
     };
     // Abbildung einer Richtung (geografischer Azimut) ins Kamerabild.
     let image = |azimuth: f64, elevation: f64| -> Option<[f64; 2]> {
-        let (tan_w, tan_h) = half?;
+        let frame = frame?;
         let d = direction(azimuth - offset, elevation);
         let z = dot(d, forward);
-        (z > MIN_FORWARD).then(|| [dot(d, device_right) / z / tan_w, dot(d, up) / z / tan_h])
+        (z > MIN_FORWARD).then(|| frame.to_image(dot(d, device_right) / z, dot(d, up) / z))
     };
     let targets = request
         .targets
@@ -468,7 +505,7 @@ pub fn pose(request: &PoseRequest) -> Result<PoseResponse, MobileError> {
             .as_ref()
             .map(|q| assess(q, elevation_deg.abs() > NEAR_VERTICAL_DEG)),
         targets,
-        field_of_view_deg: half.map(|(w, h)| [2.0 * w.atan().to_degrees(), 2.0 * h.atan().to_degrees()]),
+        field_of_view_deg: frame.map(|f| [2.0 * f.half.0.atan().to_degrees(), 2.0 * f.half.1.atan().to_degrees()]),
         lines,
     })
 }
