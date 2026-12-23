@@ -34,7 +34,7 @@ Stand: 2026-12-21, nach Abschluss P7. Alle Phasen P1 bis P7 sind abgenommen; in 
 | Sony-Profilwerte gegen Datenblatt prüfen | CAM-001 (P2) | vor einem Release |
 | Open-Meteo bei kommerzieller Nutzung | MET-001 (P4) | Abonnement nötig |
 | Protomaps-Grundkarte und -Schriften | P2 Etappe 4/5 | im P2-Bericht als offen geführt; Register-Stand vor Release prüfen |
-| Meteorstromliste erneuern | AST-007 (P4) | Tabelle gilt für 2027 |
+| Meteorstromliste erneuern | AST-007 (P4) | Tabelle ist der IMO-Kalender 2027 und gilt damit bis Ende 2027 (geprüft 23.12.2026: nichts fällig). Fällig, sobald die IMO den Kalender 2028 veröffentlicht (Herbst 2027); die Maxima hängen an der Sonnenlänge und bleiben auch in anderen Jahren gültig |
 | Datensatzeigene Bedingungen der BAFU-Schutzgebiete auf geocat.ch prüfen | P7 D4, ADR-0047 | vor einem Release; bisher nur die allgemeinen Bedingungen der Geodienste gelesen |
 
 ## 4. Funktionsumfang, bewusst zurückgestellt
@@ -60,7 +60,7 @@ Stand: 2026-12-21, nach Abschluss P7. Alle Phasen P1 bis P7 sind abgenommen; in 
 | Schwellen des Vertrauensindikators (Mobile) am Gerät prüfen | VIS-006 (P6) | heute gesetzt, nicht gemessen |
 | Geoid-Umrechnung in der Android-App am Gerät prüfen | P7 D1 | bisher nur durch Tests im Kern und in der Desktop-App geprüft |
 | LV95 gegen amtliche Kontrollpunkte (mm-Niveau) | HANDOVER | bisher ≈ 1 m gegen Näherungsformeln |
-| Schaltsekundentabelle erneuern | Kern | gültig bis 2027-06-28 (geprüft) |
+| Schaltsekundentabelle erneuern | Kern | Eingebaut ist IERS Bulletin C 72 (2026-07), gültig bis 2027-06-28 (geprüft 23.12.2026: nichts fällig). Fällig mit dem nächsten Bulletin C im Januar 2027 oder spätestens Juni 2027; die App aktualisiert sie auf Wunsch online (Daten, «Schaltsekunden aktualisieren») |
 | Zeitplan für die Datensicherung (FreeFileSync) | HANDOVER | läuft nur von Hand |
 | Eigener Abschlussbericht P2 | – | nur Etappenberichte vorhanden (geprüft) |
 
