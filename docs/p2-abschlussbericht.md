@@ -17,7 +17,7 @@ Die Spalte «Bei der Abnahme» zeigt den Stand am 2026-12-15, die Spalte «Heute
 |---|---|---|---|
 | TER-003 | Tatsächlicher Geländehorizont | umgesetzt (Etappe 1): 360°-Horizontmaske, Sonnen- und Mondbahn, Kontakte; Winkel gegen synthetische Profile und Referenzgipfel | erfüllt; seither zusätzlich Gebäude, Bewuchs und swisstopo-Oberfläche als Hindernisse ([P3](p3-abschlussbericht.md), [P9](p9-h3-bericht.md)) |
 | TER-005 | Refraktion und Höhenbezug | umgesetzt (Etappe 1): geometrisch, Standardatmosphäre, eigene Werte, Unsicherheitsband ([ADR-0013](adr/0013-refraktionsmodell.md)); **ohne** Geoid (Warnung `HEIGHT_NOT_TRANSFORMED`) | erfüllt; Geoid EGM2008 seit P7 D1, LN02 und LHN95 mit CHGeo2004 seit 23.12.2026 ([ADR-0059](adr/0059-chgeo2004-ln02-lhn95.md)) |
-| CAM-001 | Kamera- und Objektivdatenbank | umgesetzt (Etappe 2): Profile, Import und Export, 10 mitgelieferte Profile ([ADR-0014](adr/0014-kamera-objektivprofile.md)); **Bildkreis offen**; Sony-Werte ungeprüft | Bildkreis weiterhin nicht erfasst; Sony-Profilwerte weiterhin ungeprüft (vor Release) |
+| CAM-001 | Kamera- und Objektivdatenbank | umgesetzt (Etappe 2): Profile, Import und Export, 10 mitgelieferte Profile ([ADR-0014](adr/0014-kamera-objektivprofile.md)); **Bildkreis offen**; Sony-Werte ungeprüft | Bildkreis seit 23.12.2026 als optionales Objektivfeld mit Warnung in der Kameraauswahl; Sony-Profilwerte am 23.12.2026 vom Auftraggeber als korrekt bestätigt (Profile «geprüft») |
 | SRCH-001 | Rückwärtssuche | umgesetzt (Etappe 3): Termin- und Standortsuche ([ADR-0015](adr/0015-rueckwaertssuche.md)) | erfüllt |
 | SRCH-002 | Geometrische Nebenbedingungen | umgesetzt (Etappe 3); Erreichbarkeit nicht verfügbar | Erreichbarkeit zu Fuss seit P9 über das Wegnetz der Offline-Karte ([Bericht](p9-erreichbarkeit-bericht.md)) |
 | SRCH-003 | Ranking und Alternativen | umgesetzt (Etappe 3): Score mit Aufschlüsselung, Rangliste, Karte; **Kalender und Vergleich offen** | Kalender und Vergleich seit P9 ([Bericht](p9-ranking-bericht.md)) |
@@ -62,9 +62,9 @@ Die vollständige Tabelle steht in [p2-uebersicht.md](p2-uebersicht.md), Abschni
 
 ## 5. Grenzen und offene Punkte aus P2
 
-- **Sony-Profilwerte (Etappe 2)** sind «ungeprüft», nicht für einen Release freigegeben; Prüfung gegen das Datenblatt steht aus (Backlog CAM-001).
+- **Sony-Profilwerte (Etappe 2):** am 23.12.2026 vom Auftraggeber als korrekt bestätigt und als «geprüft» gekennzeichnet; Sonys Seiten lassen keinen automatischen Abruf zu (HTTP 403), ein maschineller Abgleich fehlt. Die Weitergabe in einem Release bleibt offen (EXT-002).
 - **Bandbreite des Refraktionsbands** (k ± 0,1, astronomisch ± 20 %) ist eine Annahme, keine Messung (ADR-0013).
-- **Bildkreis** und die Verzeichnung wurden nur erfasst bzw. gespeichert; die Verzeichnung wird in der Android-App seit P9 angewendet (VIS-006), im Desktop-Sucher nur aus eigenen Profilwerten.
+- Die **Verzeichnung** wurde in P2 nur erfasst bzw. gespeichert; die Verzeichnung wird in der Android-App seit P9 angewendet (VIS-006), im Desktop-Sucher nur aus eigenen Profilwerten.
 - **Windows-Dateidialoge** liessen sich im Nachtmodus nicht umfärben (dokumentierte Grenze, Etappe 5).
 - **Zweite Karte**, **GPS auf dem Desktop** und **Favoriten/Notizen** blieben aus P2 offen; GPS und Favoriten stehen im Backlog, die zweite Karte nur als «zweites Fenster» vorgemerkt.
 

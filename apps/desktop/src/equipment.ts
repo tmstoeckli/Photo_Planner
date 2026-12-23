@@ -139,6 +139,17 @@ export function composeRig(prev: CameraRig, c: RigChoice): { rig: CameraRig; not
     aspectRatio = "NATIVE";
   }
 
+  // Bildkreis kleiner als die genutzte Sensordiagonale: Abdunklung oder Vignettierung an den Rändern.
+  if (lens?.imageCircleMm !== undefined) {
+    const sw = body ? body.sensorWidthMm : c.sensorWidthMm;
+    const sh = body ? body.sensorHeightMm : c.sensorHeightMm;
+    const used = Math.hypot(sw, sh) / (body && c.crop && body.cropModeFactor !== undefined ? body.cropModeFactor : 1);
+    if (lens.imageCircleMm < used)
+      notes.push(
+        `Bildkreis ${num(lens.imageCircleMm)} mm kleiner als die Sensordiagonale ${num(used)} mm: Abdunklung oder Vignettierung an den Rändern.`,
+      );
+  }
+
   let focus = c.focusDistanceM;
   if (focus !== null) {
     const nearest = Math.max(lens?.minFocusDistanceM ?? 0, (1.06 * focal) / 1000);

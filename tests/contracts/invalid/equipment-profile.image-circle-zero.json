@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "kind": "LENS",
+  "id": "6b1f2c3d-0000-4000-8000-0000000000b4",
+  "label": "Bildkreis null",
+  "focalLengthMinMm": 24,
+  "focalLengthMaxMm": 70,
+  "imageCircleMm": 0,
+  "teleconverterCompatible": false,
+  "source": { "kind": "USER", "note": "ungültig", "verified": false }
+}

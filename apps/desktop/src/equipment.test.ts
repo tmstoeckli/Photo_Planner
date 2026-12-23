@@ -68,6 +68,20 @@ describe("composeRig (CAM-001)", () => {
     expect(CameraRig.safeParse(rig).success).toBe(true);
   });
 
+  it("Bildkreis kleiner als die Sensordiagonale wird gemeldet, mit Crop-Modus nicht mehr", () => {
+    // Vollformat: Diagonale √(35,7² + 23,8²) = 42,9 mm; im Crop-Modus 1,5: 28,6 mm.
+    const apsLens: LensProfile = { ...sel200600, id: crypto.randomUUID(), imageCircleMm: 30 };
+    const full = composeRig(prev, { ...base, body: a7rv, lens: apsLens, tc: null, lensFocalMm: 300, crop: false });
+    expect(full.notes).toHaveLength(1);
+    expect(full.notes[0]).toContain("Bildkreis 30 mm kleiner als die Sensordiagonale 42.9 mm");
+    const cropped = composeRig(prev, { ...base, body: a7rv, lens: apsLens, tc: null, lensFocalMm: 300, crop: true });
+    expect(cropped.notes).toEqual([]);
+    // Vollformatobjektiv und Objektiv ohne Angabe: keine Meldung.
+    const ff: LensProfile = { ...apsLens, imageCircleMm: 43.3 };
+    expect(composeRig(prev, { ...base, body: a7rv, lens: ff, tc: null, lensFocalMm: 300, crop: false }).notes).toEqual([]);
+    expect(composeRig(prev, { ...base, body: a7rv, lens: sel200600, tc: null, lensFocalMm: 300, crop: false }).notes).toEqual([]);
+  });
+
   it("Crop-Faktor ≠ 1,5 wird CUSTOM, Breathing wird mitkopiert", () => {
     const body: CameraBodyProfile = { ...apsc16, id: crypto.randomUUID(), cropModeFactor: 1.3 };
     const lens: LensProfile = { ...sel200600, focusBreathing: { kind: "THIN_LENS" } };

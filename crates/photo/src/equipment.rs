@@ -132,6 +132,9 @@ pub struct LensProfile {
     /// Naheinstellgrenze [m].
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub min_focus_distance_m: Option<f64>,
+    /// Bildkreis [mm]; `None` = keine Angabe.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub image_circle_mm: Option<f64>,
     /// Fokus-Breathing (`None` = unbekannt).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub focus_breathing: Option<FocusBreathing>,
@@ -657,6 +660,9 @@ impl EquipmentProfile {
                 if let Some(d) = l.min_focus_distance_m {
                     range(d, "minFocusDistanceM", 0.01, 100.0, false)?;
                 }
+                if let Some(d) = l.image_circle_mm {
+                    range(d, "imageCircleMm", 0.0, 300.0, true)?;
+                }
                 if let Some(b) = l.focus_breathing {
                     b.validate()?;
                 }
@@ -817,7 +823,9 @@ impl EquipmentLibrary {
 }
 
 const NOMINAL: &str = "Nennformat der Sensorklasse; reale Sensoren weichen um einige Zehntelmillimeter ab.";
-const SONY: &str = "Herstellerangabe (Sony-Datenblatt), ungeprüft.";
+/// Sony-Beispielprofile: Die Werte hat der Auftraggeber am 23.12.2026 als korrekt bestätigt (Sonys Seiten lassen keinen
+/// automatischen Abruf zu); `builtin_source` kennzeichnet sie deshalb als geprüft.
+const SONY: &str = "Herstellerangabe (Sony-Datenblatt), vom Auftraggeber am 2026-12-23 als korrekt bestätigt.";
 
 fn id(n: u32) -> Uuid {
     // Feste IDs der mitgelieferten Profile; nie ändern (Projekte verweisen darauf).
@@ -828,7 +836,8 @@ fn builtin_source(note: &str) -> ProfileSource {
     ProfileSource {
         kind: SourceKind::Builtin,
         note: note.into(),
-        verified: false,
+        // Nur die bestätigten Sony-Beispielprofile gelten als geprüft; generische Profile sind Richtwerte.
+        verified: note.starts_with(SONY),
     }
 }
 
@@ -942,6 +951,7 @@ pub fn builtin_profiles() -> Vec<EquipmentProfile> {
             focal_length_max_mm: 5000.0,
             max_aperture_f: None,
             min_focus_distance_m: None,
+            image_circle_mm: None,
             focus_breathing: None,
             distortion: None,
             teleconverter_compatible: true,
@@ -957,12 +967,13 @@ pub fn builtin_profiles() -> Vec<EquipmentProfile> {
             focal_length_max_mm: 600.0,
             max_aperture_f: Some(5.6),
             min_focus_distance_m: Some(2.4),
+            image_circle_mm: None,
             focus_breathing: None,
             distortion: None,
             teleconverter_compatible: true,
             weight_kg: None,
             source: builtin_source(
-                "Herstellerangabe (Sony-Datenblatt), ungeprüft. Fokus-Breathing nicht veröffentlicht: \
+                "Herstellerangabe (Sony-Datenblatt), vom Auftraggeber am 2026-12-23 als korrekt bestätigt. Fokus-Breathing nicht veröffentlicht: \
                  Bildwinkel gilt für Fokus auf Unendlich.",
             ),
         }),

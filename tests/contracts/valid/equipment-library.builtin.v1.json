@@ -118,8 +118,8 @@
       ],
       "source": {
         "kind": "BUILTIN",
-        "note": "Herstellerangabe (Sony-Datenblatt), ungeprüft.",
-        "verified": false
+        "note": "Herstellerangabe (Sony-Datenblatt), vom Auftraggeber am 2026-12-23 als korrekt bestätigt.",
+        "verified": true
       }
     },
     {
@@ -149,8 +149,8 @@
       "teleconverterCompatible": true,
       "source": {
         "kind": "BUILTIN",
-        "note": "Herstellerangabe (Sony-Datenblatt), ungeprüft. Fokus-Breathing nicht veröffentlicht: Bildwinkel gilt für Fokus auf Unendlich.",
-        "verified": false
+        "note": "Herstellerangabe (Sony-Datenblatt), vom Auftraggeber am 2026-12-23 als korrekt bestätigt. Fokus-Breathing nicht veröffentlicht: Bildwinkel gilt für Fokus auf Unendlich.",
+        "verified": true
       }
     },
     {
@@ -162,8 +162,8 @@
       "factor": 1.4,
       "source": {
         "kind": "BUILTIN",
-        "note": "Herstellerangabe (Sony-Datenblatt), ungeprüft.",
-        "verified": false
+        "note": "Herstellerangabe (Sony-Datenblatt), vom Auftraggeber am 2026-12-23 als korrekt bestätigt.",
+        "verified": true
       }
     },
     {
@@ -175,8 +175,8 @@
       "factor": 2.0,
       "source": {
         "kind": "BUILTIN",
-        "note": "Herstellerangabe (Sony-Datenblatt), ungeprüft.",
-        "verified": false
+        "note": "Herstellerangabe (Sony-Datenblatt), vom Auftraggeber am 2026-12-23 als korrekt bestätigt.",
+        "verified": true
       }
     },
     {

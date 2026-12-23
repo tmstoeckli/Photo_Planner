@@ -54,7 +54,7 @@ function summary(p: EquipmentProfile): string {
     case "LENS":
       return `${p.focalLengthMinMm === p.focalLengthMaxMm ? f(p.focalLengthMinMm) : `${f(p.focalLengthMinMm)}–${f(p.focalLengthMaxMm)}`} mm${
         p.focusBreathing ? ", Breathing" : ""
-      }${p.teleconverterCompatible ? ", Konverter" : ""}`;
+      }${p.imageCircleMm ? `, Bildkreis ${f(p.imageCircleMm)} mm` : ""}${p.teleconverterCompatible ? ", Konverter" : ""}`;
     case "TELECONVERTER":
       return `${f(p.factor)}×`;
     case "FILTER":
@@ -242,7 +242,7 @@ export function EquipmentManager({
               );
             })}
             <p className="muted">
-              Mitgelieferte Profile sind schreibgeschützt; zum Anpassen duplizieren. Herstellerangaben sind ungeprüft. Ein Projekt
+              Mitgelieferte Profile sind schreibgeschützt; zum Anpassen duplizieren. Die Sony-Beispielprofile sind geprüft, generische Profile sind Richtwerte. Ein Projekt
               speichert Kopien der verwendeten Profile und bleibt so auch ohne Bibliothek vollständig.
             </p>
           </>
@@ -384,7 +384,10 @@ function ProfileForm({
             {number("maxApertureF", "Lichtstärke f/ (optional)")}
             {number("minFocusDistanceM", "Naheinstellgrenze [m] (optional)")}
           </div>
-          {number("weightKg", "Gewicht [kg] (optional)")}
+          <div className="row">
+            {number("imageCircleMm", "Bildkreis [mm] (optional, Vollformat 43,3)")}
+            {number("weightKg", "Gewicht [kg] (optional)")}
+          </div>
           <label className="check">
             <input
               type="checkbox"

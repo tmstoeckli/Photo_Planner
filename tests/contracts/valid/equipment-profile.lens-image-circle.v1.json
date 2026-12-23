@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "kind": "LENS",
+  "id": "6b1f2c3d-0000-4000-8000-0000000000b3",
+  "label": "Standardzoom Vollformat (Beispiel)",
+  "focalLengthMinMm": 24,
+  "focalLengthMaxMm": 70,
+  "imageCircleMm": 43.3,
+  "teleconverterCompatible": false,
+  "source": { "kind": "USER", "note": "Eigene Werte, Beispiel", "verified": false }
+}

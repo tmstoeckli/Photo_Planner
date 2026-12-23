@@ -208,6 +208,11 @@
                 "minimum": 0.01,
                 "maximum": 100
               },
+              "imageCircleMm": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 300
+              },
               "focusBreathing": {
                 "oneOf": [
                   {

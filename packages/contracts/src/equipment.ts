@@ -160,6 +160,8 @@ export const LensProfile = z
     maxApertureF: z.number().min(0.5).max(64).optional(),
     /** Naheinstellgrenze [m]. */
     minFocusDistanceM: z.number().min(0.01).max(100).optional(),
+    /** Bildkreis [mm]: Durchmesser des vom Objektiv ausgeleuchteten Kreises (Vollformat rund 43,3 mm); fehlt = keine Angabe. */
+    imageCircleMm: z.number().gt(0).max(300).optional(),
     /** Fokus-Breathing; fehlt = unbekannt (Bildwinkel für Fokus auf Unendlich). */
     focusBreathing: FocusBreathing.optional(),
     /** Verzeichnung je Brennweite (eigene Werte, VIS-002); fehlt = keine Angabe. */
