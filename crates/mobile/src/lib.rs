@@ -5,11 +5,13 @@
 //! Die Oberfläche der App rechnet nichts Astronomisches selbst (ADR-0001).
 
 pub mod lens;
+pub mod measure;
 pub mod pose;
 pub mod project;
 pub mod terrain;
 pub mod trust;
 
+pub use measure::measure;
 pub use pose::camera_pose;
 pub use project::project;
 pub use terrain::terrain;

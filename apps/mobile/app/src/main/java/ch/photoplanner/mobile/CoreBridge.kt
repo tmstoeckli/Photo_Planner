@@ -22,6 +22,10 @@ object CoreBridge {
     @JvmStatic
     external fun terrain(request: String): String
 
+    /** Auswertung des Messmodus: `{"samples":[…]}` (Messpunkte, siehe Kern `measure`). */
+    @JvmStatic
+    external fun measure(request: String): String
+
     /** Projektdatei vom Desktop: `{"file":…,"latitudeDeg":…,"longitudeDeg":…,"accuracyM":…,"heightM":…}`. */
     @JvmStatic
     external fun project(request: String): String

@@ -37,6 +37,7 @@ fn request(rotation: [f64; 9], declination_deg: f64, targets: Vec<Target>) -> Po
         drag: None,
         quality: None,
         screen_rotation_deg: 0,
+        probe: None,
     }
 }
 
@@ -588,4 +589,73 @@ fn unusable_lens_values_are_refused() {
     }
     let json = r#"{"rotation":[1,0,0,0,0,-1,0,1,0],"declinationDeg":0,"view":{"sensorLongMm":8,"sensorShortMm":6,"focalMm":4,"distortion":{"k1":-0.05}}}"#;
     assert!(camera_pose(json).is_ok());
+}
+
+fn wrap180(d: f64) -> f64 {
+    let x = d.rem_euclid(360.0);
+    if x > 180.0 {
+        x - 360.0
+    } else {
+        x
+    }
+}
+
+#[test]
+fn the_probe_in_the_centre_is_the_optical_axis() {
+    let mut r = request(matrix(70.0, 12.0, 0.0), 3.0, vec![]);
+    r.view = Some(lens_view(None));
+    r.probe = Some([0.0, 0.0]);
+    let p = pose(&r).unwrap();
+    let probe = p.probe.unwrap();
+    assert!(wrap180(probe.raw[0] - p.azimuth_deg).abs() < 1e-9 && (probe.raw[1] - p.elevation_deg).abs() < 1e-9);
+    assert_eq!(probe.raw, probe.corrected); // ohne Nachkalibrierung
+    r.view = None;
+    assert!(pose(&r).unwrap().probe.is_none());
+}
+
+#[test]
+fn the_probe_at_a_targets_pixel_finds_the_target_even_with_a_lens() {
+    for lens in [
+        None,
+        Some(Lens {
+            k1: -0.1,
+            k2: 0.01,
+            k3: 0.0,
+        }),
+    ] {
+        let (az, el) = (9.0, 5.0);
+        let mut r = request(
+            matrix(0.0, 0.0, 0.0),
+            0.0,
+            vec![Target {
+                name: "z".into(),
+                azimuth_deg: az,
+                elevation_deg: el,
+            }],
+        );
+        r.view = Some(lens_view(lens));
+        let at = pose(&r).unwrap().targets[0].image.unwrap();
+        r.probe = Some(at);
+        let probe = pose(&r).unwrap().probe.unwrap();
+        assert!(
+            wrap180(probe.raw[0] - az).abs() < 1e-6 && (probe.raw[1] - el).abs() < 1e-6,
+            "{probe:?} {lens:?}"
+        );
+    }
+}
+
+#[test]
+fn the_probe_separates_the_raw_sensor_direction_from_the_corrected_one() {
+    let mut r = request(matrix(0.0, 0.0, 0.0), 0.0, vec![]);
+    r.view = Some(lens_view(None));
+    r.correction = Correction {
+        azimuth_deg: 4.0,
+        elevation_deg: -1.0,
+    };
+    r.probe = Some([0.0, 0.0]);
+    let probe = pose(&r).unwrap().probe.unwrap();
+    assert!(wrap180(probe.corrected[0] - probe.raw[0] - 4.0).abs() < 1e-9);
+    assert!((probe.corrected[1] - probe.raw[1] + 1.0).abs() < 1e-9);
+    r.probe = Some([f64::NAN, 0.0]);
+    assert_eq!(pose(&r).unwrap_err().code, "E_MOBILE_REQUEST");
 }

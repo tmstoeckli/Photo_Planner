@@ -99,3 +99,14 @@ pub extern "system" fn Java_ch_photoplanner_mobile_CoreBridge_project<'caller>(
 ) -> JString<'caller> {
     answer(unowned_env, request, pp_mobile::project)
 }
+
+/// `static native String measure(String request)` der Klasse `ch.photoplanner.mobile.CoreBridge`.
+#[allow(unsafe_code)] // ungemangeltes Exportsymbol der nativen Methode
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_ch_photoplanner_mobile_CoreBridge_measure<'caller>(
+    unowned_env: EnvUnowned<'caller>,
+    _class: JClass<'caller>,
+    request: JString<'caller>,
+) -> JString<'caller> {
+    answer(unowned_env, request, pp_mobile::measure)
+}

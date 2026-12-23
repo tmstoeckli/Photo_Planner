@@ -135,6 +135,9 @@ pub struct PoseRequest {
     /// (Android `Display.getRotation`). Die Matrix bezieht sich auf das Gerät, Bild und Roll auf den Bildschirm.
     #[serde(default)]
     pub screen_rotation_deg: u16,
+    /// Messpunkt (Messmodus): Bildpunkt `[x, y]` (±1 = Ränder); die Antwort nennt die Himmelsrichtung darunter.
+    #[serde(default)]
+    pub probe: Option<[f64; 2]>,
 }
 
 /// Lage eines Ziels relativ zur Blickrichtung.
@@ -179,6 +182,18 @@ pub struct PoseResponse {
     pub field_of_view_deg: Option<[f64; 2]>,
     /// Projizierte Linienzüge.
     pub lines: Vec<ProjectedLine>,
+    /// Himmelsrichtung unter dem Messpunkt, falls `probe` und `view` angegeben waren.
+    pub probe: Option<Probe>,
+}
+
+/// Himmelsrichtung unter einem Bildpunkt, ohne und mit Nachkalibrierung (`[Azimut geografisch, Höhe]` [°]).
+#[derive(Debug, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct Probe {
+    /// Nur nach den Sensoren und der Missweisung.
+    pub raw: [f64; 2],
+    /// Mit der angewandten Nachkalibrierung.
+    pub corrected: [f64; 2],
 }
 
 pub(crate) fn invalid(message: impl Into<String>) -> MobileError {
@@ -396,6 +411,19 @@ pub fn pose(request: &PoseRequest) -> Result<PoseResponse, MobileError> {
     if let (Some(drag), Some(frame)) = (request.drag, frame) {
         correction = measured.dragged(correction, drag, frame);
     }
+    let probe = match (request.probe, frame) {
+        (Some(p), Some(frame)) => {
+            if !p.iter().all(|v| v.is_finite() && v.abs() <= 2.0) {
+                return Err(invalid("Messpunkt ungültig"));
+            }
+            let direction = |c: Correction| {
+                let (azimuth, elevation) = measured.unproject(c, p, frame);
+                [azimuth.rem_euclid(360.0), elevation]
+            };
+            Some((direction(Correction::default()), direction(correction)))
+        }
+        _ => None,
+    };
     // Ohne Nachkalibrierung gilt die Messung unverändert (auch senkrecht nach unten oder oben).
     let (azimuth_deg, elevation_deg, [forward, device_right, up]) = if correction == Correction::default() {
         (
@@ -507,6 +535,7 @@ pub fn pose(request: &PoseRequest) -> Result<PoseResponse, MobileError> {
         targets,
         field_of_view_deg: frame.map(|f| [2.0 * f.half.0.atan().to_degrees(), 2.0 * f.half.1.atan().to_degrees()]),
         lines,
+        probe: probe.map(|(raw, corrected)| Probe { raw, corrected }),
     })
 }
 

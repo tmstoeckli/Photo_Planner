@@ -91,6 +91,11 @@ class MainActivity : Activity() {
 
     /** Von Hand eingestellter Wert k1 für die Verzeichnung (`NaN` = keiner; es gelten die Angaben des Geräts). */
     private var manualK1 = Double.NaN
+
+    // Messmodus (Genauigkeit am Gerät): Ziel, das gerade angetippt werden soll, und der Messpunkt, der noch gerechnet wird.
+    private var measuringName: String? = null
+    private var probePoint: DoubleArray? = null
+    private val measurementsFile by lazy { File(filesDir, "measurements.json") }
     private var aligning = false
     private var fine = false
     private var anchor: DoubleArray? = null
@@ -212,6 +217,7 @@ class MainActivity : Activity() {
             addView(LinearLayout(context).apply {
                 addView(button("Kompass …") { calibrateCompass() })
                 addView(button("Verzeichnung …") { chooseDistortion() })
+                addView(button("Messen …") { measureMenu() })
                 addView(button("Gelände laden …") { chooseTerrain() })
                 addView(button("Gelände verwalten …") { manageTerrain() })
                 addView(button("Projekt …") { chooseProject() })
@@ -221,6 +227,15 @@ class MainActivity : Activity() {
 
     /** Verschieben im Ausrichtmodus; die Umrechnung in Winkel macht der Kern. */
     private fun drag(event: MotionEvent): Boolean {
+        if (measuringName != null && !aligning) {
+            // Messmodus: ein Tippen setzt den Messpunkt; die Richtung unter dem Pixel rechnet der Kern.
+            if (event.actionMasked == MotionEvent.ACTION_UP) {
+                probePoint = doubleArrayOf(event.x / skyOverlay.width * 2.0 - 1.0, 1.0 - event.y / skyOverlay.height * 2.0)
+                drawnAt = 0
+                refresh()
+            }
+            return true
+        }
         if (!aligning) return false
         val point = doubleArrayOf(
             event.x / skyOverlay.width * 2.0 - 1.0,
@@ -590,7 +605,13 @@ class MainActivity : Activity() {
             dragged = true
         }
         request.put("quality", quality(now))
+        val probe = probePoint
+        if (probe != null && camera.view != null) request.put("probe", JSONArray().put(probe[0]).put(probe[1]))
         val pose = JSONObject(CoreBridge.cameraPose(request.toString()))
+        if (probe != null) {
+            probePoint = null
+            pose.optJSONObject("probe")?.let { recordSample(it, probe) }
+        }
         if (dragged) {
             correction = pose.getJSONObject("correction")
             calibratedAt = now
@@ -818,6 +839,152 @@ class MainActivity : Activity() {
                 getSharedPreferences("lens", MODE_PRIVATE).edit().putFloat("k1", Float.NaN).apply()
                 drawnAt = 0
                 refresh()
+            }
+            .setNegativeButton("Schliessen", null)
+            .show()
+    }
+
+    /** Das Ziel mit diesem Namen: wahre Richtung (aus dem Kern) und, bei Projektzielen, die Entfernung. */
+    private fun expectedOf(name: String): Triple<Double, Double, Double?>? {
+        for (i in 0 until targets.length()) {
+            val t = targets.getJSONObject(i)
+            if (t.getString("name").removePrefix(Overlay.PROJECT_MARK) != name) continue
+            val project = projectView?.optJSONArray("targets")
+            var distance: Double? = null
+            if (project != null && t.getString("name").startsWith(Overlay.PROJECT_MARK))
+                for (j in 0 until project.length()) project.getJSONObject(j).let {
+                    if (it.getString("name") == name) distance = it.optDouble("distanceM").takeIf { d -> !d.isNaN() }
+                }
+            return Triple(t.getDouble("azimuthDeg"), t.getDouble("elevationDeg"), distance)
+        }
+        return null
+    }
+
+    private fun samples(): JSONArray = try {
+        if (measurementsFile.exists()) JSONArray(measurementsFile.readText()) else JSONArray()
+    } catch (e: Exception) {
+        JSONArray()
+    }
+
+    private fun recordSample(probe: JSONObject, image: DoubleArray) {
+        val name = measuringName ?: return
+        val (azimuth, elevation, distance) = expectedOf(name) ?: return toast("Ziel «$name» ist gerade nicht verfügbar.")
+        val fix = sensors.location
+        val sample = JSONObject()
+            .put("label", name)
+            .put("expectedAzimuthDeg", azimuth)
+            .put("expectedElevationDeg", elevation)
+            .put("raw", probe.getJSONArray("raw"))
+            .put("corrected", probe.getJSONArray("corrected"))
+            .put("image", JSONArray().put(image[0]).put(image[1]))
+            .put("hasCorrection", correction != null)
+        distance?.let { sample.put("distanceM", it) }
+        fix?.let { sample.put("locationAccuracyM", it.accuracy.toDouble()) }
+        sensors.magnetometerStatus?.let { sample.put("compassStatus", it) }
+        val all = samples().put(sample)
+        measurementsFile.writeText(all.toString())
+        // Den Fehler dieses Punkts nennt der Kern.
+        val last = JSONObject(CoreBridge.measure(JSONObject().put("samples", JSONArray().put(sample)).toString()))
+            .getJSONArray("points").getJSONObject(0)
+        toast(
+            fmt(
+                "Punkt %d: seitlich %+.2f°, Höhe %+.2f°", all.length(), last.getDouble("rawAzimuthDeg"),
+                last.getDouble("rawElevationDeg"),
+            ),
+        )
+    }
+
+    private fun measureMenu() {
+        val count = samples().length()
+        val items = mutableListOf("Ziel wählen und messen", "Auswertung ($count Punkte)", "Messreihe löschen")
+        if (measuringName != null) items += "Messmodus beenden"
+        AlertDialog.Builder(this)
+            .setTitle(measuringName?.let { "Messen: $it" } ?: "Messen")
+            .setItems(items.toTypedArray()) { _, i ->
+                when (i) {
+                    0 -> chooseMeasureTarget()
+                    1 -> showMeasurements()
+                    2 -> AlertDialog.Builder(this)
+                        .setTitle("Messreihe löschen?")
+                        .setMessage("$count Messpunkte werden gelöscht.")
+                        .setPositiveButton("Löschen") { _, _ -> measurementsFile.delete() }
+                        .setNegativeButton("Abbrechen", null)
+                        .show()
+                    else -> stopMeasuring()
+                }
+            }
+            .setNegativeButton("Schliessen", null)
+            .show()
+    }
+
+    private fun stopMeasuring() {
+        measuringName = null
+        skyOverlay.hint = null
+    }
+
+    /** Ziele, deren wahre Richtung bekannt ist: Sonne, Mond, Planeten und die Ziele des Projekts. */
+    private fun chooseMeasureTarget() {
+        val names = (0 until targets.length()).map { targets.getJSONObject(it).getString("name") }
+            .filter { it !in listOf("N", "O", "S", "W", "Galaktisches Zentrum") }
+        if (names.isEmpty()) return toast("Keine Ziele verfügbar.")
+        AlertDialog.Builder(this)
+            .setTitle("Welches Ziel messen?")
+            .setItems(names.map { it.removePrefix(Overlay.PROJECT_MARK) }.toTypedArray()) { _, i ->
+                aligning = false
+                measuringName = names[i].removePrefix(Overlay.PROJECT_MARK)
+                skyOverlay.hint = "Messen: tippen Sie dorthin, wo «${measuringName}» im Kamerabild liegt"
+            }
+            .setNegativeButton("Abbrechen", null)
+            .show()
+    }
+
+    private fun showMeasurements() {
+        val all = samples()
+        if (all.length() == 0) return toast("Noch keine Messpunkte.")
+        val report = JSONObject(CoreBridge.measure(JSONObject().put("samples", all).toString()))
+        val raw = report.getJSONObject("raw")
+        val text = StringBuilder()
+        text.appendLine("${report.getInt("count")} Messpunkte")
+        text.appendLine(
+            fmt(
+                "Nur Sensoren: Versatz %+.2f° seitlich, %+.2f° Höhe; Streuung %.2f° / %.2f°; Fehler mittel %.2f°, grösster %.2f°",
+                raw.getDouble("meanAzimuthDeg"), raw.getDouble("meanElevationDeg"), raw.getDouble("stdAzimuthDeg"),
+                raw.getDouble("stdElevationDeg"), raw.getDouble("rmsDeg"), raw.getDouble("maxDeg"),
+            ),
+        )
+        report.optJSONObject("corrected")?.let {
+            text.appendLine(
+                fmt(
+                    "Mit Nachkalibrierung: Fehler mittel %.2f°, grösster %.2f°, Versatz %+.2f° / %+.2f°",
+                    it.getDouble("rmsDeg"), it.getDouble("maxDeg"), it.getDouble("meanAzimuthDeg"), it.getDouble("meanElevationDeg"),
+                ),
+            )
+        }
+        if (!report.isNull("centreSpreadDeg")) text.appendLine(fmt("Streuung in der Bildmitte %.2f°", report.getDouble("centreSpreadDeg")))
+        if (!report.isNull("edgeSpreadDeg")) text.appendLine(fmt("Streuung am Bildrand %.2f°", report.getDouble("edgeSpreadDeg")))
+        if (!report.isNull("positionBoundDeg")) text.appendLine(fmt("Standort erklärt bis zu %.2f°", report.getDouble("positionBoundDeg")))
+        val notes = report.getJSONArray("notes")
+        for (i in 0 until notes.length()) text.appendLine("• ${notes.getString(i)}")
+        val view = TextView(this).apply {
+            textSize = 13f
+            setPadding(48, 32, 48, 32)
+            this.text = text.toString()
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Messreihe")
+            .setView(ScrollView(this).apply { addView(view) })
+            .setPositiveButton("Teilen") { _, _ ->
+                val export = JSONObject()
+                    .put("device", "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}, Android ${android.os.Build.VERSION.RELEASE}")
+                    .put("distortion", lens() as Any?)
+                    .put("samples", all)
+                    .put("report", report)
+                startActivity(
+                    Intent.createChooser(
+                        Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, export.toString(2)),
+                        "Messreihe teilen",
+                    ),
+                )
             }
             .setNegativeButton("Schliessen", null)
             .show()
