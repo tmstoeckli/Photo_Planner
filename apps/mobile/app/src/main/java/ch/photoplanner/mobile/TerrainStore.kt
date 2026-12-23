@@ -64,6 +64,47 @@ class TerrainStore(context: Context, private val changed: () -> Unit) {
         }
     }
 
+    /** Kacheln auf dem Gerät. */
+    fun stored(): List<File> = dir.listFiles { f -> f.isFile && f.name.endsWith(".tif") }?.toList() ?: emptyList()
+
+    /**
+     * Kacheln, die für `at` mit der gewählten Sichtweite nicht gebraucht werden (alle, wenn noch keine Sichtweite gewählt
+     * ist). Sie lassen sich ohne Folgen löschen; wer sie wieder braucht, lädt sie neu.
+     */
+    fun unused(at: Location?): List<File> {
+        val needed = if (at == null || radiusM == 0) emptySet() else tiles(at, radiusM).map { file(it.first).name }.toSet()
+        return stored().filter { it.name !in needed }
+    }
+
+    /** `true`, solange geladen oder gerechnet wird (dann wird nichts gelöscht). */
+    fun isBusy() = busy
+
+    /** Löscht Kacheln; wer sie noch braucht, bekommt beim nächsten Rechnen ohne sie einen lückenhaften Horizont. */
+    fun delete(files: List<File>): Int {
+        if (busy) return 0
+        val removed = files.count { it.delete() }
+        if (removed > 0 && stored().isEmpty()) forget()
+        return removed
+    }
+
+    /** Alles Geladene vergessen: Kacheln, Sichtweite und Horizont. */
+    fun deleteAll(): Int {
+        if (busy) return 0
+        val removed = stored().count { it.delete() }
+        forget()
+        return removed
+    }
+
+    private fun forget() {
+        radiusM = 0
+        settings.edit().putInt("radiusM", 0).apply()
+        skyline = null
+        groundHeightM = null
+        computedAt = null
+        status = "Gelände: nicht geladen"
+        changed()
+    }
+
     /** Anzahl der für diese Sichtweite noch fehlenden Kacheln. */
     fun missing(at: Location, radius: Int) = tiles(at, radius).count { !file(it.first).exists() }
 

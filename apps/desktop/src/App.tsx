@@ -124,6 +124,7 @@ import { SettingsGroup } from "./SettingsGroup.tsx";
 import { distortionSummary, lookupIn, usedProfiles } from "./equipment.ts";
 import { Profile } from "./Profile.tsx";
 import { ResultDetails } from "./ResultDetails.tsx";
+import { terrainCredit } from "./credit.ts";
 import { SkyEvents } from "./SkyEvents.tsx";
 import { Timeline } from "./Timeline.tsx";
 import { parseLevels, shiftCalendar, shiftUtc, STEP_SECONDS, utcToLocalSeconds, type Step } from "./timeline.ts";
@@ -1279,6 +1280,7 @@ export function App() {
   const r2 = (v: number) => Math.round(v * 100) / 100;
   const vfState: ViewfinderState = {
     scene: s ?? null,
+    credit: terrainCredit(sceneRes?.sources),
     wide: wideRes,
     sceneOffset,
     planOffset: plan.offset,

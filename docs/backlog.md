@@ -8,7 +8,7 @@ Stand: 2026-12-21, nach Abschluss P7. Alle Phasen P1 bis P7 sind abgenommen; in 
 | ID | Thema | Offen |
 |---|---|---|
 | VIS-003 | 3D-Szenen und Licht | Umgesetzt in [P8](p8-uebersicht.md) (V1 bis V5 abgenommen). Grenzen: Luftbild nur Schweiz; Sichtweite von Hand statt aus der Prognose; Fahrten ohne Videoaufnahme |
-| VIS-006 | Mobile AR (Android) | Genauigkeit am Gerät vermessen; Linsenverzeichnung; Verwaltung der geladenen Kacheln; automatische Tests der Android-Oberfläche |
+| VIS-006 | Mobile AR (Android) | Genauigkeit am Gerät vermessen; Linsenverzeichnung; automatische Tests der Android-Oberfläche. Verwaltung der geladenen Kacheln seit 23.12.2026 («Gelände verwalten …»: Anzeige, nicht gebrauchte oder alle löschen; Handtest steht aus) |
 | SRCH-005, AI-001 | KI-Planung | Online-Anbieter mit Kosten- und Datenschutzkontrolle (Freigabe), Erklärung der Ergebnisse |
 | SEC-002 | Plugins | Signatur und Vertrieb (geprüft: keine Signaturprüfung vorhanden) |
 
@@ -25,7 +25,7 @@ Stand: 2026-12-21, nach Abschluss P7. Alle Phasen P1 bis P7 sind abgenommen; in 
 
 | Punkt | Herkunft | Hinweis |
 |---|---|---|
-| Höhenbezug LN02 genau (CHGeo2004), automatische Regionalwahl | GEO-005 (P1) | swissALTI3D 2 m ist seit P9 H1–H3 da (ADR-0056 Entwurf); offen: Lizenz von swissALTI3D ausdrücklich bestätigen, Umrechnung LN02/LHN95 (Geoid-Datei nicht gefunden). Die Landeskarte ist seit P9 als Online-Ebene da. Das Luftbild ist seit P7 D2 online vorhanden |
+| Höhenbezug LN02 genau (CHGeo2004), automatische Regionalwahl | GEO-005 (P1) | swissALTI3D 2 m ist seit P9 H1–H3 da (ADR-0056 Entwurf); Lizenz von swissALTI3D am 23.12.2026 bestätigt, Quellenangabe «© swisstopo» wird in Sucher und Ergebnisdetails angezeigt; offen: Umrechnung LN02/LHN95 (Geoid-Datei nicht gefunden). Die Landeskarte ist seit P9 als Online-Ebene da. Das Luftbild ist seit P7 D2 online vorhanden |
 | swisstopo-Oberfläche (swissSURFACE3D), Rest | TER-004 (P3) | Ebene «Oberfläche» in Silhouette, Sucher und Panorama sowie Download in der App stehen (ADR-0056, Nachtrag). Sichtlinie zum Ziel prüft sie seit 22.12.2026 ebenfalls. 3D-Ansicht zeigt sie seit 23.12.2026 als Säulen zu 8 m (bis 1 km). Es fehlt: Rechenzeit im Entwicklungsbau mit vielen Kacheln messen (Umkreis 1,5 km vorläufig), echter Download über den Katalog (Handtest), Lizenzbestätigung |
 | Umrechnung LN02/LHN95 (CHGeo2004) | ADR-0004 | EGM2008 ist mit P7 D1 umgesetzt; Schweizer Höhenbezüge bleiben unumgerechnet |
 | Gaia-Auszug (Sterne schwächer als Hipparcos) | AST-005 (P3) | Zurückgestellt 2026-12-21 (P7 D5); Lizenz CC BY-NC 3.0 IGO |

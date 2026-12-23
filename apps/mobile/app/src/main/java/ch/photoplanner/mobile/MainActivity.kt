@@ -26,8 +26,10 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import android.widget.Toast
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.File
 import java.util.Locale
 
 /**
@@ -197,6 +199,7 @@ class MainActivity : Activity() {
             })
             addView(LinearLayout(context).apply {
                 addView(button("Gelände laden …") { chooseTerrain() })
+                addView(button("Gelände verwalten …") { manageTerrain() })
                 addView(button("Projekt …") { chooseProject() })
             })
         }
@@ -230,6 +233,49 @@ class MainActivity : Activity() {
         super.onDestroy()
     }
 
+    private fun toast(text: String) = Toast.makeText(this, text, Toast.LENGTH_SHORT).show()
+
+    /** Gespeicherte Höhenkacheln zeigen und löschen (Speicher des Geräts); gelöscht wird nur nach Bestätigung. */
+    private fun manageTerrain() {
+        val mb = { files: List<File> -> files.sumOf { it.length() } / 1_000_000 }
+        val all = terrain.stored()
+        if (all.isEmpty()) {
+            AlertDialog.Builder(this).setMessage("Auf dem Gerät liegen keine Höhenkacheln.")
+                .setPositiveButton("OK", null).show()
+            return
+        }
+        val unused = try {
+            terrain.unused(sensors.location)
+        } catch (e: Exception) {
+            all // ohne Standort oder Kern: alle gelten als nicht gebraucht, gelöscht wird trotzdem nur nach Bestätigung
+        }
+        val builder = AlertDialog.Builder(this)
+            .setTitle("Gelände auf dem Gerät")
+            .setMessage(
+                "${tileCount(all.size)}, ${mb(all)} MB.\n" +
+                    if (unused.isEmpty()) "Alle werden für den Standort und die gewählte Sichtweite gebraucht."
+                    else "${tileCount(unused.size)} (${mb(unused)} MB) werden für den Standort und die gewählte Sichtweite nicht gebraucht.",
+            )
+            .setNegativeButton("Schliessen", null)
+            .setNeutralButton("Alle löschen …") { _, _ ->
+                AlertDialog.Builder(this)
+                    .setTitle("Alle ${tileCount(all.size)} löschen?")
+                    .setMessage("${mb(all)} MB werden frei. Das Gelände und der Horizont fehlen danach, bis Sie die Kacheln wieder laden (ca. 40 MB je Kachel).")
+                    .setPositiveButton("Löschen") { _, _ ->
+                        val n = terrain.deleteAll()
+                        if (n == 0 && terrain.isBusy()) toast("Es wird gerade geladen.") else toast("$n gelöscht.")
+                    }
+                    .setNegativeButton("Abbrechen", null)
+                    .show()
+            }
+        if (unused.isNotEmpty())
+            builder.setPositiveButton("Nicht gebrauchte löschen") { _, _ ->
+                val n = terrain.delete(unused)
+                if (n == 0 && terrain.isBusy()) toast("Es wird gerade geladen.") else toast("$n gelöscht.")
+            }
+        builder.show()
+    }
+
     /** Sichtweite wählen, dann mit Angabe von Menge und Quelle rückfragen. Ohne Zustimmung wird nichts geladen. */
     private fun chooseTerrain() {
         val at = sensors.location
@@ -253,7 +299,7 @@ class MainActivity : Activity() {
                     AlertDialog.Builder(this)
                         .setTitle("${tileCount(missing[i])} laden?")
                         .setMessage(
-                            "Ca. ${missing[i] * 40} MB, am besten im WLAN. Quelle: Copernicus DEM GLO-30 (AWS Open " +
+                            "Ca. ${missing[i] * 40} MB, am besten im WLAN (auf dem Gerät: ${terrain.stored().sumOf { f -> f.length() } / 1_000_000} MB). Quelle: Copernicus DEM GLO-30 (AWS Open " +
                                 "Data). Der Anbieter sieht Ihre IP-Adresse und die Namen der Kacheln (Gebiete von " +
                                 "1° × 1°), nicht Ihren genauen Standort.\n\n$ATTRIBUTION",
                         )

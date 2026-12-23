@@ -31,6 +31,8 @@ export interface WideScene {
 export interface ViewfinderState {
   /** Szene der gewählten Brennweite. */
   scene: Scene | null;
+  /** Quellenangabe der Höhendaten (swisstopo), sichtbar unter dem Sucher. */
+  credit?: string | null;
   /** Umgebung mit kürzerer Brennweite (nur Anzeige), falls gerechnet. */
   wide: WideScene | null;
   /** Schwenk/Neigung, mit denen `scene` gerechnet wurde. */
@@ -278,6 +280,7 @@ export function ViewfinderPane({ state, actions, headExtra, headBind }: Props) {
           <p className="muted">Standort und Ziel setzen; für das Gelände eine Höhenkachel importieren.</p>
         )}
       </div>
+      {state.credit && <p className="muted credit">{state.credit}</p>}
       <p className="muted viewer-hint">
         {state.cropEditing
           ? "Rahmen ziehen: verschieben · Ecken: Grösse · Mausrad: Lupe"

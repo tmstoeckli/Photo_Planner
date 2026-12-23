@@ -3,6 +3,7 @@
  * Unsicherheit und Hinweise auf Einflussgrössen eines Rechenergebnisses aus dem Kern.
  */
 import type { Result } from "./api.ts";
+import { terrainCredit } from "./credit.ts";
 
 const STATUS: Record<string, string> = {
   bounded: "durch Tests belegte Schranke",
@@ -12,7 +13,10 @@ const STATUS: Record<string, string> = {
 
 export function ResultDetails({ result }: { result: Result<unknown> }) {
   const u = result.uncertainty;
+  const credit = terrainCredit(result.sources);
   return (
+    <>
+    {credit && <p className="muted credit">{credit}</p>}
     <details className="result-details">
       <summary>Ergebnisdetails</summary>
       <dl>
@@ -44,5 +48,6 @@ export function ResultDetails({ result }: { result: Result<unknown> }) {
         )}
       </dl>
     </details>
+    </>
   );
 }

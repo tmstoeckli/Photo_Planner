@@ -805,7 +805,7 @@ export function Terrain3DPanel({ camera, refraction, scene, hasDem, texture, onT
         {mesh && mesh.missing > 0 && `${mesh.missing.toLocaleString("de-CH")} Gitterpunkte ohne Höhendaten bleiben leer. `}
         {solids && solids.buildingCount > 0 && `${solids.buildingCount.toLocaleString("de-CH")} Gebäude bis 2 km (${solids.estimatedCount.toLocaleString("de-CH")} mit angenommener Höhe). `}
         {solids && solids.vegetation.length > 0 && "Bewuchs ab 10 m bis 1 km (Stand 2020). "}
-        {solids && solids.surface.length > 0 && "Oberfläche (swisstopo, violett: Gebäude und Bäume nicht getrennt) ab 3 m bis 1 km in Säulen zu 8 m. "}
+        {solids && solids.surface.length > 0 && "Oberfläche (swissSURFACE3D © swisstopo, violett: Gebäude und Bäume nicht getrennt) ab 3 m bis 1 km in Säulen zu 8 m. "}
         {((!obstacles.buildings && !obstacles.vegetation && !obstacles.surface) ||
           (solids && solids.buildingCount === 0 && solids.vegetation.length === 0 && solids.surface.length === 0)) &&
           "Gebäude, Bewuchs und Oberfläche: keine Daten oder ausgeschaltet. "}
