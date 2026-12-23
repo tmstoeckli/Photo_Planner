@@ -207,21 +207,23 @@ class MainActivity : Activity() {
             writtenAt = 0
             refresh()
         }
+        // Höchstens drei Knöpfe je Reihe, gleich breit: sechs in einer Reihe passen auf einem hohen Telefon nicht auf den Bildschirm.
+        fun row(vararg views: Button) = LinearLayout(this).apply {
+            for (v in views) addView(v, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        }
         return LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            addView(LinearLayout(context).apply {
-                addView(align)
-                addView(fineButton)
-                addView(reset)
-            })
-            addView(LinearLayout(context).apply {
-                addView(button("Kompass …") { calibrateCompass() })
-                addView(button("Verzeichnung …") { chooseDistortion() })
-                addView(button("Messen …") { measureMenu() })
-                addView(button("Gelände laden …") { chooseTerrain() })
-                addView(button("Gelände verwalten …") { manageTerrain() })
-                addView(button("Projekt …") { chooseProject() })
-            })
+            addView(row(align, fineButton, reset))
+            addView(row(
+                button("Kompass …") { calibrateCompass() },
+                button("Verzeichnung …") { chooseDistortion() },
+                button("Messen …") { measureMenu() },
+            ))
+            addView(row(
+                button("Gelände laden …") { chooseTerrain() },
+                button("Gelände verwalten …") { manageTerrain() },
+                button("Projekt …") { chooseProject() },
+            ))
         }
     }
 
@@ -491,9 +493,9 @@ class MainActivity : Activity() {
                 log(pose, millis)
                 frames = 0
             }
-        } catch (e: RuntimeException) {
+        } catch (e: Exception) {
             skyOverlay.pose = null
-            output.text = "Fehler: ${e.message}"
+            output.text = "Fehler: ${e.javaClass.simpleName}: ${e.message}"
             Log.e("PhotoPlanner", "Berechnung fehlgeschlagen", e)
         }
     }
@@ -702,7 +704,7 @@ class MainActivity : Activity() {
         text.appendLine("Verzeichnung: ${distortionStatus()}")
         if (sensors.hasRotationSensor) text.appendLine(accuracyText())
         correction?.let {
-            val from = if (savedAtMs > 0) java.text.SimpleDateFormat(" (vom dd.MM. HH:mm)", Locale.GERMAN).format(java.util.Date(savedAtMs)) else ""
+            val from = if (savedAtMs > 0) java.text.SimpleDateFormat(" ('vom' dd.MM. HH:mm)", Locale.GERMAN).format(java.util.Date(savedAtMs)) else ""
             text.appendLine(
                 fmt("Nachkalibriert: %+.1f° seitlich, %+.1f° Höhe", it.getDouble("azimuthDeg"), it.getDouble("elevationDeg")) + from,
             )
