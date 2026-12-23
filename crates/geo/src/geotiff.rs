@@ -175,7 +175,7 @@ fn read_image_tolerant<R: Read + Seek>(dec: &mut Decoder<R>, h: &Header) -> Core
     Ok(out)
 }
 
-fn read_header<R: Read + Seek>(dec: &mut Decoder<R>, allow_lv95: bool) -> CoreResult<Header> {
+fn read_header<R: Read + Seek>(dec: &mut Decoder<R>, allow_lv95: bool, allow_etrs89: bool) -> CoreResult<Header> {
     let (width, height) = dec.dimensions().map_err(|e| invalid(e.to_string()))?;
     let (cols, rows) = (width as usize, height as usize);
 
@@ -204,10 +204,13 @@ fn read_header<R: Read + Seek>(dec: &mut Decoder<R>, allow_lv95: bool) -> CoreRe
     };
     let crs = match (geokey(KEY_GEOGRAPHIC_TYPE), geokey(KEY_PROJECTED_TYPE)) {
         (Some(4326), _) => Crs::Geographic,
+        // ETRS89 und WGS 84 liegen auf Zentimeter bis Dezimeter übereinander (nur für Gitter, die so wenig Lagegenauigkeit brauchen).
+        (Some(4258 | 4937), _) if allow_etrs89 => Crs::Geographic,
         (_, Some(2056)) if allow_lv95 => Crs::Lv95,
         (geo, proj) => {
             return Err(invalid(format!(
-                "nur WGS 84 (EPSG:4326){} unterstützt, gefunden: {geo:?}/{proj:?}",
+                "nur WGS 84 (EPSG:4326){}{} unterstützt, gefunden: {geo:?}/{proj:?}",
+                if allow_etrs89 { ", ETRS89 (EPSG:4258)" } else { "" },
                 if allow_lv95 { " oder LV95 (EPSG:2056)" } else { "" }
             )))
         }
@@ -259,7 +262,7 @@ pub fn read_geotiff<R: Read + Seek>(
     let mut dec = Decoder::new(reader)
         .map_err(|e| invalid(format!("keine lesbare TIFF-Datei: {e}")))?
         .with_limits(Limits::unlimited());
-    let h = read_header(&mut dec, false)?;
+    let h = read_header(&mut dec, false, false)?;
     let (rows, cols) = (h.rows, h.cols);
     let south = h.north - (rows as f64 - 1.0) * h.step_lat;
 
@@ -318,7 +321,7 @@ pub fn lv95_bounds<R: Read + Seek>(reader: R) -> CoreResult<(f64, f64, f64, f64)
     let mut dec = Decoder::new(reader)
         .map_err(|e| invalid(format!("keine lesbare TIFF-Datei: {e}")))?
         .with_limits(Limits::unlimited());
-    let h = read_header(&mut dec, true)?;
+    let h = read_header(&mut dec, true, false)?;
     if h.crs != Crs::Lv95 {
         return Err(invalid("erwartet wird ein Raster in LV95 (EPSG:2056)"));
     }
@@ -346,7 +349,7 @@ pub fn read_geotiff_lv95<R: Read + Seek>(
     let mut dec = Decoder::new(reader)
         .map_err(|e| invalid(format!("keine lesbare TIFF-Datei: {e}")))?
         .with_limits(Limits::unlimited());
-    let h = read_header(&mut dec, true)?;
+    let h = read_header(&mut dec, true, false)?;
     if h.crs != Crs::Lv95 {
         return Err(invalid("erwartet wird ein Raster in LV95 (EPSG:2056)"));
     }
@@ -459,13 +462,36 @@ pub fn read_geotiff_window<R: Read + Seek>(
     max_lat: f64,
     max_lon: f64,
 ) -> CoreResult<GridWindow> {
+    window(reader, min_lat, min_lon, max_lat, max_lon, false)
+}
+
+/// Wie [`read_geotiff_window`], nimmt aber auch Gitter in ETRS89 (EPSG:4258) an und behandelt sie als WGS 84. Der Unterschied liegt unter
+/// einem Meter und ist für Geoidgitter (Werte ändern sich um Zentimeter je Kilometer) unerheblich; für Höhenmodelle gilt das nicht.
+pub fn read_geotiff_window_etrs89<R: Read + Seek>(
+    reader: R,
+    min_lat: f64,
+    min_lon: f64,
+    max_lat: f64,
+    max_lon: f64,
+) -> CoreResult<GridWindow> {
+    window(reader, min_lat, min_lon, max_lat, max_lon, true)
+}
+
+fn window<R: Read + Seek>(
+    reader: R,
+    min_lat: f64,
+    min_lon: f64,
+    max_lat: f64,
+    max_lon: f64,
+    allow_etrs89: bool,
+) -> CoreResult<GridWindow> {
     if !(min_lat < max_lat && min_lon < max_lon) {
         return Err(invalid("Ausschnitt leer (Süd < Nord und West < Ost nötig)"));
     }
     let mut dec = Decoder::new(reader)
         .map_err(|e| invalid(format!("keine lesbare TIFF-Datei: {e}")))?
         .with_limits(Limits::unlimited());
-    let h = read_header(&mut dec, false)?;
+    let h = read_header(&mut dec, false, allow_etrs89)?;
     // Zeilen (Nord → Süd) und Spalten, deren Zellmitte im Rechteck liegt.
     let r0 = ((h.north - max_lat) / h.step_lat).ceil().max(0.0) as usize;
     let r1 = (((h.north - min_lat) / h.step_lat).floor() as i64).min(h.rows as i64 - 1);
@@ -538,7 +564,7 @@ pub fn window_bytes<R: Read + Seek>(
     let mut dec = Decoder::new(reader)
         .map_err(|e| invalid(format!("keine lesbare TIFF-Datei: {e}")))?
         .with_limits(Limits::unlimited());
-    let h = read_header(&mut dec, false)?;
+    let h = read_header(&mut dec, false, false)?;
     let r0 = ((h.north - max_lat) / h.step_lat).ceil().max(0.0) as usize;
     let r1 = (((h.north - min_lat) / h.step_lat).floor() as i64).min(h.rows as i64 - 1);
     let c0 = ((min_lon - h.west) / h.step_lon).ceil().max(0.0) as usize;

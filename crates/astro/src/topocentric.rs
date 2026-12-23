@@ -484,9 +484,18 @@ mod tests {
     fn height_reference_handling() {
         let t = at("2024-04-08T18:00:00Z");
         let eop = EarthOrientation::default();
+        // LN02 wird in der Schweiz mit CHGeo2004 umgerechnet (ADR-0059): keine Warnung. Ausserhalb des Gitters bleibt sie.
         let ln02 =
             apparent_topocentric(&SofaEphemeris, Body::Moon, &bern(VerticalReference::Ln02), t, eop).expect("ok");
-        assert!(ln02
+        assert!(!ln02
+            .warnings
+            .iter()
+            .any(|w| w.code == WarningCode::HeightNotTransformed));
+        let paris =
+            GeodeticPosition::from_degrees(48.85, 2.35, Height::new(100.0, VerticalReference::Ln02).expect("h"))
+                .expect("pos");
+        let outside = apparent_topocentric(&SofaEphemeris, Body::Moon, &paris, t, eop).expect("ok");
+        assert!(outside
             .warnings
             .iter()
             .any(|w| w.code == WarningCode::HeightNotTransformed));

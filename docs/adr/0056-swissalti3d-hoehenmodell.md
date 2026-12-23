@@ -33,7 +33,7 @@ Bezug: GEO-005 (P1), Backlog «swisstopo-Höhenmodell», «Umrechnung LN02/LHN95
 
 - `pp_geo::LayeredDem`: Ebenen mit Vorrang, alle mit demselben Höhenbezug (sonst Fehler); `pp_geo::LazyTiles`: Index aus den Dateiköpfen, Kacheln werden bei
   der ersten Abfrage geladen und nach Budget (100 Mio. Zellen, rund 400 MB) wieder verdrängt; ein Ladefehler gilt als «keine Daten».
-- **Höhenbezug:** swissALTI3D-Höhen (LN02) werden als EGM2008 genommen (Näherung, Fehler **nicht gemessen**); Quelle und Version in jedem Ergebnis nennen das.
+- **Höhenbezug:** swissALTI3D-Höhen (LN02) werden als EGM2008 genommen (Näherung); der Fehler ist seit dem 23.12.2026 **gemessen: höchstens 0,81 m** ([ADR-0059](0059-chgeo2004-ln02-lhn95.md)). Quelle und Version in jedem Ergebnis nennen das.
 - **Abtastung:** Die Sichtlinie tastet höchstens alle 10 m ab, auch wenn die Ebene 2 m hat (sonst brauchen 30 km Sichtlinie 15 000 Proben).
 - **Ablage:** `dem/swissalti3d/*.tif` im App-Datenordner (LV95-GeoTIFF); die App liest beim Start nur die Köpfe.
 - Grenze: Ein Horizont über 25 km Radius berührt mehr Kacheln als das Budget fasst und kann durch Neuladen langsam werden; mit echten Daten messen.

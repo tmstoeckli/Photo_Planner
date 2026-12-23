@@ -383,6 +383,26 @@
       "notes": "Download vom Auftraggeber am 2026-12-21 freigegeben (P7 Etappe D1, ADR-0044). Ausgeliefert wird nur der Europa-Ausschnitt."
     },
     {
+      "id": "swisstopo-chgeo2004",
+      "name": "Geoidmodell CHGeo2004 (swisstopo) für LN02 und LHN95, Gitter 0,5′ über PROJ-CDN",
+      "kind": "data",
+      "origin": "https://cdn.proj.org/ch_swisstopo_chgeo2004_ETRS89_LN02.tif und https://cdn.proj.org/ch_swisstopo_chgeo2004_ETRS89_LHN95.tif",
+      "version": "Dateistand 2021-03-25, geladen 2026-12-23, SHA-256 LN02 ec9638c152f4519278b3e7a781d1a7c2769bd54de39accec099bd5036f4fd214, LHN95 459e317ba9bf1f744ad920b3fe0d6ee0b1bdfc960cad7d4ea428db7bb229280f",
+      "licence": "Creative Commons CC0 1.0 («License: CC0 1.0 Universal, Credit: (c) swisstopo», https://cdn.proj.org/ch_swisstopo_README.txt)",
+      "attribution": "CHGeo2004: © swisstopo; Gitter über PROJ-data",
+      "offlineCaching": "yes",
+      "redistribution": "yes",
+      "commercialUse": "yes",
+      "status": "cleared",
+      "bundledInRelease": true,
+      "usedIn": [
+        "crates/core/src/geoid.rs",
+        "crates/core/data/chgeo2004-ln02.bin",
+        "crates/core/data/chgeo2004-lhn95.bin"
+      ],
+      "notes": "Download vom Auftraggeber am 2026-12-23 freigegeben (ADR-0059). Die Gitter sind in ETRS89 (EPSG:4258) angegeben und werden als WGS 84 gelesen (Unterschied unter einem Meter, für Geoidgitter unerheblich). Ausgeliefert werden beide Gitter ganz (45,75 bis 47,85 Grad Nord, 5,85 bis 10,5 Grad Ost, auf Zentimeter gerundet, je 283 kB)."
+    },
+    {
       "id": "geographiclib-reference",
       "name": "GeographicLib (C. F. F. Karney), Python-Paket 2.1 – unabhängige Geodäten-Referenz für Tests",
       "kind": "software",

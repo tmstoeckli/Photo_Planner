@@ -25,11 +25,11 @@ Stand: 2026-12-21, nach Abschluss P7. Alle Phasen P1 bis P7 sind abgenommen; in 
 
 | Punkt | Herkunft | Hinweis |
 |---|---|---|
-| Höhenbezug LN02 genau (CHGeo2004), automatische Regionalwahl | GEO-005 (P1) | swissALTI3D 2 m ist seit P9 H1–H3 da (ADR-0056 Entwurf); Lizenz von swissALTI3D am 23.12.2026 bestätigt, Quellenangabe «© swisstopo» wird in Sucher und Ergebnisdetails angezeigt; offen: Umrechnung LN02/LHN95 (Geoid-Datei nicht gefunden). Die Landeskarte ist seit P9 als Online-Ebene da. Das Luftbild ist seit P7 D2 online vorhanden |
+| Höhenbezug LN02 genau (CHGeo2004), automatische Regionalwahl | GEO-005 (P1) | swissALTI3D 2 m ist seit P9 H1–H3 da (ADR-0056 Entwurf); Lizenz von swissALTI3D am 23.12.2026 bestätigt, Quellenangabe «© swisstopo» wird in Sucher und Ergebnisdetails angezeigt; Umrechnung LN02/LHN95 mit CHGeo2004 ist seit dem 23.12.2026 da (ADR-0059); die Kacheln bleiben im Rahmen EGM2008 (Abweichung höchstens 0,81 m gemessen); offen: automatische Regionalwahl. Die Landeskarte ist seit P9 als Online-Ebene da. Das Luftbild ist seit P7 D2 online vorhanden |
 | swisstopo-Oberfläche (swissSURFACE3D), Rest | TER-004 (P3) | Ebene «Oberfläche» in Silhouette, Sucher und Panorama sowie Download in der App stehen (ADR-0056, Nachtrag). Sichtlinie zum Ziel prüft sie seit 22.12.2026 ebenfalls. 3D-Ansicht zeigt sie seit 23.12.2026 als Säulen zu 8 m (bis 1 km). Es fehlt: Rechenzeit im Entwicklungsbau mit vielen Kacheln messen (Umkreis 1,5 km vorläufig), echter Download über den Katalog (Handtest), Lizenzbestätigung |
-| Umrechnung LN02/LHN95 (CHGeo2004) | ADR-0004 | EGM2008 ist mit P7 D1 umgesetzt; Schweizer Höhenbezüge bleiben unumgerechnet |
+| Umrechnung LN02/LHN95 (CHGeo2004) | ADR-0004 | Umgesetzt, Handtest steht aus (ADR-0059); EGM2008 ist mit P7 D1 umgesetzt |
 | Gaia-Auszug (Sterne schwächer als Hipparcos) | AST-005 (P3) | Zurückgestellt 2026-12-21 (P7 D5); Lizenz CC BY-NC 3.0 IGO |
-| Kartenebenen: Schutzgebiete ausserhalb der Schweiz und Angaben per Klick; Luftbild ausserhalb der Schweiz | GEO-001 (P1/P2) | neue Anbieter, Lizenzprüfung. Luftbild Schweiz, NASA-Nachtlichter und Schutzgebiete Schweiz sind mit P7 D2–D4 vorhanden |
+| Kartenebenen: Schutzgebiete ausserhalb der Schweiz und Angaben per Klick; Luftbild ausserhalb der Schweiz | GEO-001 (P1/P2) | zurückgestellt am 23.12.2026, Stand in docs/p9-ausland-bedingungen.md: BD ORTHO (Frankreich) hat die Licence Ouverte 2.0, aber WMTS-Zugang, Host und Quellenangabe sind offen; Natura 2000 (EEA) nur privat nutzbar, Dienst lehnt Abrufe mit 403 ab; Luftbild DE, AT, IT und LI ungeklärt. Neue Anbieter erst nach Freigabe. Luftbild Schweiz, NASA-Nachtlichter und Schutzgebiete Schweiz sind mit P7 D2–D4 vorhanden |
 | Weitergabe (Release) der fünf in P4 bestätigten Quellen | EXT-002 | `celestrak-gp`, `mpc-comet-elements`, `xml-schemas-gpx-kml`, `iers-eop-user-supplied`, `sony-equipment-specs`: bestätigt für private, nichtkommerzielle Nutzung; Weitergabe nicht geklärt, nicht im Release |
 | Sony-Profilwerte gegen Datenblatt prüfen | CAM-001 (P2) | vor einem Release |
 | Open-Meteo bei kommerzieller Nutzung | MET-001 (P4) | Abonnement nötig |
@@ -52,7 +52,8 @@ Stand: 2026-12-21, nach Abschluss P7. Alle Phasen P1 bis P7 sind abgenommen; in 
 
 | Punkt | Herkunft | Hinweis |
 |---|---|---|
-| Secret-Scanning: Git-Vorgeschichte; `chrono`/`chrono-tz` ersetzen | NFR-07 | Mustersuche und `cargo audit` laufen in `npm run verify`; die beiden Bibliotheken gelten als nicht gepflegt |
+| Secret-Scanning: Git-Vorgeschichte | NFR-07 | Mustersuche und `cargo audit` laufen in `npm run verify` |
+| `chrono` und `chrono-tz` (RUSTSEC-2026-0543 und -0555, «nicht mehr gepflegt», keine Sicherheitslücke) | NFR-07 | Bewusst belassen (Entscheid 23.12.2026): `sgp4` 2.4.0 hängt fest von `chrono` ab und zeigt es in seinen Schnittstellen, ein Umbau unseres Codes beseitigt die Warnung also nicht; ein Ersatz von `chrono-tz` allein (z. B. durch `jiff`) brächte zwei Zeitbibliotheken nebeneinander. Neu prüfen, wenn eine `sgp4`-Version ohne `chrono` erscheint, `chrono` einen gepflegten Nachfolger bekommt oder eine Sicherheitslücke gemeldet wird |
 | Performance: schwächere Grafik, Mehrmonitor-Last, Karte mit Linien und Flächen | P5-Messreihe | Suchkern, 3D, Karte und App-Start sind gemessen |
 | Geländespeicher der App (swissALTI3D) | P9, 23.12.2026 | Gelöst durch eine grobe Stufe: fein (2 m) nur bis 5 km um den Vorladeort (Rahmen 240 MB), weiter weg Höchstwerte aus 4 × 4 Zellen (8 m, rund 16 KB je Kachel). Offen: bei sehr vielen Kacheln (über etwa 10 000) wachsen die groben Fassungen auf Hunderte MB; das Gelände jenseits 5 km liegt im Mittel 2,6 m zu hoch (Horizont in der Ferne bis etwa 0,1° zu hoch) |
 | Neue Modelle und Kataloge: Gate-Prüfung vor dem Fixieren der Performancebudgets | NFR-03 | Benchmark vor Fixierung |

@@ -17,8 +17,9 @@
 //! Projektionsformeln selbst im Millimeterbereich exakt sind.
 //!
 //! Höhen: Nur *ellipsoidische* Höhen werden transformiert. Orthometrische Höhen (LHN95)
-//! und Gebrauchshöhen (LN02) erfordern das Geoidmodell CHGeo2004, das in P0 nicht
-//! enthalten ist; sie werden unverändert durchgereicht und mit Warnung versehen.
+//! und Gebrauchshöhen (LN02) werden hier unverändert durchgereicht und mit Warnung versehen
+//! (der Lageeinfluss der Höhe liegt unter 1 cm); für die Geometrie rechnet
+//! [`crate::geoid`] sie mit dem Geoidmodell CHGeo2004 in Höhen über dem Ellipsoid um.
 
 use super::ecef::{ecef_to_geodetic, geodetic_to_ecef, Ecef};
 use super::ellipsoid::{BESSEL_1841, WGS84};
