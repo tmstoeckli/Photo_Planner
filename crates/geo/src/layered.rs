@@ -11,7 +11,7 @@ use pp_core::coords::VerticalReference;
 use pp_core::provenance::DataSourceRef;
 use pp_core::{CoreError, CoreResult};
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicU64, AtomicU8, Ordering};
 use std::sync::{Arc, OnceLock, RwLock};
 
 /// Kleinste Abtastweite der Sichtlinie [m]: feinere Ebenen werden trotzdem mit dieser Weite abgetastet, damit eine
@@ -111,6 +111,9 @@ const INDEX_MARGIN_DEG: f64 = 0.0002;
 /// Kantenlänge der Indexzellen [°].
 const INDEX_CELL_DEG: f64 = 0.01;
 
+/// Grobe Fassung einer Kachel (wird einmal gebaut; `None` = Kachel nicht lesbar).
+type CoarseSlot = OnceLock<Option<Arc<GridDem>>>;
+
 struct Slot {
     tile: OnceLock<Option<Arc<GridDem>>>,
     last_used: AtomicU64,
@@ -131,6 +134,14 @@ pub struct LazyTiles {
     source: DataSourceRef,
     spacing_m: f64,
     loads: AtomicU64,
+    /// Grobe Stufe (siehe [`LazyTiles::with_coarse`]): Blockgrösse, 0 = aus.
+    coarse_factor: usize,
+    /// Kacheln näher als dieser Abstand zum Vorladeort werden fein gelesen [m].
+    near_m: f64,
+    /// Stufe je Kachel nach dem letzten Vorladen: 0 fein, 1 grob.
+    tier: Vec<AtomicU8>,
+    /// Grobe Fassungen; bleiben im Speicher (je Kachel rund 1/64 der Zellen bei Faktor 8).
+    coarse: RwLock<HashMap<usize, Arc<CoarseSlot>>>,
 }
 
 fn cell_of(v: f64) -> i32 {
@@ -156,6 +167,7 @@ impl LazyTiles {
                 }
             }
         }
+        let tier = (0..bounds.len()).map(|_| AtomicU8::new(0)).collect();
         LazyTiles {
             bounds,
             index,
@@ -167,7 +179,29 @@ impl LazyTiles {
             source,
             spacing_m,
             loads: AtomicU64::new(0),
+            coarse_factor: 0,
+            near_m: f64::INFINITY,
+            tier,
+            coarse: RwLock::new(HashMap::new()),
         }
+    }
+
+    /// Schaltet die grobe Stufe ein: Nach jedem [`LazyTiles::prefetch`] werden Kacheln, deren Mitte weiter als
+    /// `near_m` vom Vorladeort liegt, nur noch als Höchstwert-Gitter mit `factor`-facher Zellgrösse gelesen. Die
+    /// groben Fassungen bleiben im Speicher, die feinen Kacheln der Ferne sind nicht mehr nötig; so passt auch ein
+    /// grosses Gebiet in ein kleines Budget. Ohne Vorladen gilt überall die feine Stufe.
+    pub fn with_coarse(mut self, factor: usize, near_m: f64) -> Self {
+        self.coarse_factor = factor;
+        self.near_m = near_m;
+        self
+    }
+
+    /// Anzahl grober Fassungen im Speicher.
+    pub fn coarse_resident(&self) -> usize {
+        self.coarse
+            .read()
+            .map(|c| c.values().filter(|s| matches!(s.get(), Some(Some(_)))).count())
+            .unwrap_or(0)
     }
 
     /// Anzahl Kacheln im Index.
@@ -194,31 +228,48 @@ impl LazyTiles {
     pub fn prefetch(&self, latitude_deg: f64, longitude_deg: f64, radius_m: f64, max_tiles: usize) -> usize {
         const M_PER_DEG: f64 = 111_195.0;
         let kx = M_PER_DEG * latitude_deg.to_radians().cos().max(0.01);
-        let mut wanted: Vec<(f64, usize)> = self
-            .bounds
-            .iter()
-            .enumerate()
-            .filter_map(|(i, b)| {
-                let dy = ((b.south_deg + b.north_deg) / 2.0 - latitude_deg) * M_PER_DEG;
-                let dx = ((b.west_deg + b.east_deg) / 2.0 - longitude_deg) * kx;
-                let d2 = dx * dx + dy * dy;
-                (d2 <= radius_m * radius_m).then_some((d2, i))
-            })
-            .collect();
-        wanted.sort_by(|a, b| a.0.total_cmp(&b.0));
-        wanted.truncate(max_tiles);
-        let todo: Vec<usize> = {
-            let cache = self.cache.read();
-            wanted
-                .into_iter()
-                .map(|(_, i)| i)
-                .filter(|i| {
-                    !cache
-                        .as_ref()
-                        .is_ok_and(|c| c.get(i).is_some_and(|s| s.tile.get().is_some()))
-                })
-                .collect()
+        let coarse_on = self.coarse_factor >= 2;
+        let mut near: Vec<(f64, usize)> = Vec::new();
+        let mut far: Vec<usize> = Vec::new();
+        for (i, b) in self.bounds.iter().enumerate() {
+            let dy = ((b.south_deg + b.north_deg) / 2.0 - latitude_deg) * M_PER_DEG;
+            let dx = ((b.west_deg + b.east_deg) / 2.0 - longitude_deg) * kx;
+            let d = dx.hypot(dy);
+            let is_far = coarse_on && d > self.near_m;
+            self.tier[i].store(u8::from(is_far), Ordering::Relaxed);
+            if d <= radius_m {
+                if is_far {
+                    far.push(i);
+                } else {
+                    near.push((d * d, i));
+                }
+            }
+        }
+        near.sort_by(|a, b| a.0.total_cmp(&b.0));
+        near.truncate(max_tiles);
+        let resident = |i: &usize| {
+            self.cache
+                .read()
+                .ok()
+                .is_some_and(|c| c.get(i).is_some_and(|s| s.tile.get().is_some()))
         };
+        let mut todo: Vec<(usize, bool)> = near
+            .into_iter()
+            .map(|(_, i)| i)
+            .filter(|i| !resident(i))
+            .map(|i| (i, false))
+            .collect();
+        todo.extend(
+            far.into_iter()
+                .filter(|i| {
+                    !self
+                        .coarse
+                        .read()
+                        .ok()
+                        .is_some_and(|c| c.get(i).is_some_and(|s| s.get().is_some()))
+                })
+                .map(|i| (i, true)),
+        );
         if todo.is_empty() {
             return 0;
         }
@@ -232,12 +283,63 @@ impl LazyTiles {
             for _ in 0..threads {
                 scope.spawn(|| loop {
                     let k = next.fetch_add(1, Ordering::Relaxed) as usize;
-                    let Some(&i) = todo.get(k) else { break };
-                    let _ = self.tile(i);
+                    let Some(&(i, coarse)) = todo.get(k) else { break };
+                    if coarse {
+                        let _ = self.coarse_tile(i);
+                    } else {
+                        let _ = self.tile(i);
+                    }
                 });
             }
         });
         (self.loads() - before) as usize
+    }
+
+    /// Grobe Fassung der Kachel *i*; baut sie bei Bedarf aus der feinen (liegt diese nicht im Speicher, wird sie
+    /// geladen und gleich wieder vergessen).
+    fn coarse_tile(&self, i: usize) -> Option<Arc<GridDem>> {
+        let slot = {
+            let cached = self.coarse.read().ok().and_then(|c| c.get(&i).cloned());
+            match cached {
+                Some(s) => s,
+                None => {
+                    let Ok(mut c) = self.coarse.write() else { return None };
+                    c.entry(i).or_default().clone()
+                }
+            }
+        };
+        slot.get_or_init(|| {
+            let resident = self
+                .cache
+                .read()
+                .ok()
+                .and_then(|c| c.get(&i).and_then(|s| s.tile.get().cloned()))
+                .flatten();
+            let fine = match resident {
+                Some(t) => t,
+                None => {
+                    self.loads.fetch_add(1, Ordering::Relaxed);
+                    match (self.loader)(i) {
+                        Ok(g) => Arc::new(g),
+                        Err(e) => {
+                            eprintln!("Höhenkachel {i} nicht lesbar: {e}");
+                            return None;
+                        }
+                    }
+                }
+            };
+            fine.coarsened(self.coarse_factor).ok().map(Arc::new)
+        })
+        .clone()
+    }
+
+    /// Kachel für eine Abfrage in der aktuellen Stufe (fein oder grob).
+    fn lookup_tile(&self, i: usize) -> Option<Arc<GridDem>> {
+        if self.coarse_factor >= 2 && self.tier[i].load(Ordering::Relaxed) == 1 {
+            self.coarse_tile(i)
+        } else {
+            self.tile(i)
+        }
     }
 
     fn slot(&self, i: usize) -> Arc<Slot> {
@@ -337,7 +439,7 @@ impl ElevationModel for LazyTiles {
             {
                 continue;
             }
-            if let Some(t) = self.tile(i as usize) {
+            if let Some(t) = self.lookup_tile(i as usize) {
                 if let Some(h) = t.elevation_m(latitude_deg, longitude_deg)? {
                     return Ok(Some(h));
                 }
@@ -441,6 +543,65 @@ mod tests {
         assert_eq!(l.loads(), 4);
         // Ausserhalb des Index: nichts.
         assert_eq!(l.prefetch(10.0, 10.0, 5_000.0, 10), 0);
+    }
+
+    #[test]
+    fn the_far_range_is_read_coarse_and_kept_small() {
+        // Kacheln 0 und 1 liegen näher als 1000 m an der Mitte von Kachel 0 (0 m, 772 m), 2 bis 4 weiter weg.
+        let l = lazy(5, 10_000).with_coarse(4, 1_000.0);
+        assert_eq!(l.prefetch(46.005, 7.005, 100_000.0, 10), 5);
+        assert_eq!((l.resident(), l.coarse_resident(), l.loads()), (2, 3, 5));
+        // Die Ferne liefert die Höhe aus der groben Fassung, ohne die feine Kachel zu laden.
+        assert_eq!(l.elevation_m(46.005, 7.045).expect("ok"), Some(500.0));
+        assert_eq!((l.resident(), l.loads()), (2, 5));
+        // Die Nähe bleibt fein.
+        assert_eq!(l.elevation_m(46.005, 7.005).expect("ok"), Some(100.0));
+        // Ortswechsel: jetzt ist Kachel 4 nah und wird fein geladen, die groben Fassungen bleiben.
+        l.prefetch(46.005, 7.045, 100_000.0, 10);
+        assert_eq!(
+            l.resident(),
+            4,
+            "0, 1 und 3, 4 (Kachel 2 liegt 1543 m entfernt, also grob)"
+        );
+        assert_eq!(
+            l.coarse_resident(),
+            5,
+            "Kacheln 0 und 1 sind jetzt fern und kamen grob dazu"
+        );
+        assert_eq!(l.elevation_m(46.005, 7.045).expect("ok"), Some(500.0));
+    }
+
+    #[test]
+    fn the_coarse_grid_keeps_the_ridge_and_the_gaps() {
+        let mut v = vec![100.0_f32; 121];
+        v[5 * 11 + 5] = 500.0;
+        v[0] = f32::NAN;
+        v[1] = f32::NAN;
+        v[11] = f32::NAN;
+        v[12] = f32::NAN;
+        let fine = GridDem::new(
+            46.0,
+            7.0,
+            0.001,
+            0.001,
+            11,
+            11,
+            v,
+            VerticalReference::Egm2008,
+            src("synthetic-test-data"),
+        )
+        .expect("Gitter");
+        let coarse = fine.coarsened(5).expect("grob");
+        assert_eq!(coarse.shape(), (3, 3));
+        assert!(coarse.values().contains(&500.0), "der Kamm bleibt als Höchstwert");
+        // Block (0, 0) hat noch gültige Zellen (nur vier von 25 fehlen)
+        assert_eq!(coarse.values()[0], 100.0);
+        // Faktor 1 ändert nichts (NaN ist nie gleich, daher Form und Werte einzeln)
+        let same = fine.coarsened(1).expect("gleich");
+        assert_eq!(same.shape(), fine.shape());
+        assert_eq!(same.values().iter().filter(|v| v.is_nan()).count(), 4);
+        // Mitte des ersten Blocks: 2 Zellen vom Rand, 0,002° von Süd und West
+        assert!((coarse.bounds().0 - 46.002).abs() < 1e-9);
     }
 
     #[test]

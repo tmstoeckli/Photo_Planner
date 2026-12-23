@@ -107,6 +107,49 @@ impl GridDem {
         f64::from(self.heights[row * self.cols + col])
     }
 
+    /// Gröberes Gitter: je `factor` × `factor` Zellen der höchste Wert (`NaN`, wenn alle Zellen ohne Daten sind). Die
+    /// Gitterpunkte liegen in der Mitte ihres Blocks; Randblöcke dürfen kleiner sein. Für Horizontstrahlen in der Ferne:
+    /// der Höchstwert behält die Kämme, die den Horizont bilden (Fehler nach oben, nie nach unten).
+    pub fn coarsened(&self, factor: usize) -> CoreResult<GridDem> {
+        if factor < 2 {
+            return Ok(self.clone());
+        }
+        let (rows, cols) = (self.rows.div_ceil(factor), self.cols.div_ceil(factor));
+        let mut out = vec![f32::NAN; rows * cols];
+        for r in 0..self.rows {
+            for c in 0..self.cols {
+                let v = self.heights[r * self.cols + c];
+                if v.is_nan() {
+                    continue;
+                }
+                let o = &mut out[(r / factor) * cols + c / factor];
+                if o.is_nan() || v > *o {
+                    *o = v;
+                }
+            }
+        }
+        let half = (factor as f64 - 1.0) / 2.0;
+        GridDem::new(
+            self.south_deg + half * self.step_lat_deg,
+            self.west_deg + half * self.step_lon_deg,
+            self.step_lat_deg * factor as f64,
+            self.step_lon_deg * factor as f64,
+            rows.max(2),
+            cols.max(2),
+            if rows < 2 || cols < 2 {
+                // Zu klein für ein Gitter: auf 2 × 2 Punkte auffüllen (letzte Zeile und Spalte wiederholen).
+                let (nr, nc) = (rows.max(2), cols.max(2));
+                (0..nr * nc)
+                    .map(|i| out[(i / nc).min(rows - 1) * cols + (i % nc).min(cols - 1)])
+                    .collect()
+            } else {
+                out
+            },
+            self.reference,
+            self.source.clone(),
+        )
+    }
+
     /// Höhen zeilenweise von Süd nach Nord (`NaN` = keine Daten).
     pub fn values(&self) -> &[f32] {
         &self.heights

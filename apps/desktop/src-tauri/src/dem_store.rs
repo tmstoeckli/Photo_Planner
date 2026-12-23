@@ -246,16 +246,21 @@ pub fn swiss_dir(app: &tauri::AppHandle) -> Result<PathBuf, String> {
     Ok(dem_dir(app)?.join("swissalti3d"))
 }
 
-/// Höchstzahl der Kacheln, die um einen Standort vorgeladen werden (rund neun Zehntel des Speicherbudgets: eine
-/// Kachel hat rund 254 000 Zellen). Passt das Gelände nicht in den Speicher, verdrängen sich die Kacheln innerhalb
-/// einer Szene gegenseitig und werden immer wieder neu geladen (gemessen: 687 Kacheln bei 400 MB, 2 500 Ladevorgänge,
-/// bis 28 s je Szene).
-const SWISS_PREFETCH_TILES: usize = 700;
+/// Höchstzahl der feinen Kacheln, die um einen Standort vorgeladen werden (eine Kachel hat rund 254 000 Zellen; im
+/// Umkreis von [`SWISS_NEAR_M`] liegen rund 80). Passt das feine Gelände nicht ins Budget, verdrängen sich die Kacheln
+/// innerhalb einer Szene gegenseitig und werden immer wieder neu geladen (gemessen: 687 Kacheln bei 400 MB, 2 500
+/// Ladevorgänge, bis 28 s je Szene).
+const SWISS_PREFETCH_TILES: usize = 200;
+/// Bis zu diesem Abstand vom Vorladeort wird swissALTI3D fein (2 m) gelesen, weiter weg nur grob [m].
+const SWISS_NEAR_M: f64 = 5_000.0;
+/// Blockgrösse der groben Stufe: Höchstwert aus 4 × 4 Zellen, also 8 m. Gemessen an 15 000 Punkten in 5 bis 40 km
+/// Abstand: im Mittel 2,6 m über der feinen Höhe, nie mehr als 0,7 m darunter; Speicher je Kachel 1/16.
+const SWISS_COARSE_FACTOR: usize = 4;
 /// Zellgrösse, auf die swissALTI3D beim Laden umgerechnet wird [m].
 const SWISS_STEP_M: f64 = 2.0;
-/// Höchstens so viele Zellen bleiben im Speicher (4 Bytes je Zelle, rund 800 MB; reicht für etwa 780 Kacheln,
-/// also rund 780 km² Gelände).
-const SWISS_BUDGET_CELLS: usize = 200_000_000;
+/// Höchstens so viele feine Zellen bleiben im Speicher (4 Bytes je Zelle, rund 240 MB, etwa 230 Kacheln). Die
+/// groben Fassungen aller Kacheln kommen dazu (rund 16 KB je Kachel, 687 Kacheln: 44 MB).
+const SWISS_BUDGET_CELLS: usize = 60_000_000;
 /// ID im Daten- und Lizenzregister (swisstopo-Geodaten).
 const SWISS_SOURCE_ID: &str = "swisstopo-geodata";
 
@@ -340,17 +345,20 @@ pub fn load_swiss_index(mut files: Vec<PathBuf>) -> Option<Arc<LazyTiles>> {
             SWISS_STEP_M,
         )
     };
-    Some(Arc::new(LazyTiles::new(
-        bounds,
-        Box::new(loader),
-        SWISS_BUDGET_CELLS,
-        VerticalReference::Egm2008,
-        DataSourceRef {
-            id: SWISS_SOURCE_ID.into(),
-            version: "swissALTI3D 2 m, ©swisstopo; Höhen LN02, als EGM2008 genähert (Fehler nicht gemessen)".into(),
-        },
-        SWISS_STEP_M,
-    )))
+    Some(Arc::new(
+        LazyTiles::new(
+            bounds,
+            Box::new(loader),
+            SWISS_BUDGET_CELLS,
+            VerticalReference::Egm2008,
+            DataSourceRef {
+                id: SWISS_SOURCE_ID.into(),
+                version: "swissALTI3D 2 m, ©swisstopo; Höhen LN02, als EGM2008 genähert (Fehler nicht gemessen)".into(),
+            },
+            SWISS_STEP_M,
+        )
+        .with_coarse(SWISS_COARSE_FACTOR, SWISS_NEAR_M),
+    ))
 }
 
 /// Lädt alle bereits importierten Kacheln (beim Start, im Hintergrund).

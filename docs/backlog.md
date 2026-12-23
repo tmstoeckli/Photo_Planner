@@ -54,7 +54,7 @@ Stand: 2026-12-21, nach Abschluss P7. Alle Phasen P1 bis P7 sind abgenommen; in 
 |---|---|---|
 | Secret-Scanning: Git-Vorgeschichte; `chrono`/`chrono-tz` ersetzen | NFR-07 | Mustersuche und `cargo audit` laufen in `npm run verify`; die beiden Bibliotheken gelten als nicht gepflegt |
 | Performance: schwächere Grafik, Mehrmonitor-Last, Karte mit Linien und Flächen | P5-Messreihe | Suchkern, 3D, Karte und App-Start sind gemessen |
-| Geländespeicher der App (swissALTI3D) | P9, 23.12.2026 | Rahmen 800 MB (rund 780 Kacheln zu 1 km²); ein grösseres Gebiet verdrängt Kacheln und macht jede Szene wieder langsam (gemessen: 687 Kacheln bei 400 MB, 2 500 Ladevorgänge, bis 28 s). Mehr Speicher ist keine Lösung; gebraucht wird ein gröberer Fernbereich (Kacheln über 5 km nur in 16 m halten) |
+| Geländespeicher der App (swissALTI3D) | P9, 23.12.2026 | Gelöst durch eine grobe Stufe: fein (2 m) nur bis 5 km um den Vorladeort (Rahmen 240 MB), weiter weg Höchstwerte aus 4 × 4 Zellen (8 m, rund 16 KB je Kachel). Offen: bei sehr vielen Kacheln (über etwa 10 000) wachsen die groben Fassungen auf Hunderte MB; das Gelände jenseits 5 km liegt im Mittel 2,6 m zu hoch (Horizont in der Ferne bis etwa 0,1° zu hoch) |
 | Neue Modelle und Kataloge: Gate-Prüfung vor dem Fixieren der Performancebudgets | NFR-03 | Benchmark vor Fixierung |
 | Schwellen der fotografischen Chancen, Höhenwind, Transparenz mit eigenen Beobachtungen kalibrieren | MET-002/003 (P4) | heute Annahmen |
 | Schwellen des Vertrauensindikators (Mobile) am Gerät prüfen | VIS-006 (P6) | heute gesetzt, nicht gemessen |
