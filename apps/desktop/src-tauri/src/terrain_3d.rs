@@ -70,8 +70,9 @@ pub struct ObstacleMeshRequest {
     options: ObstacleOptions,
 }
 
-/// Gebäude und Bewuchs als Binärantwort (little-endian): `u32` Gebäude, `u32` Bewuchs-Ecken; je Gebäude `u32` Ecken,
-/// `u32` Höhe angenommen, Ecken × 3 `f32` Fuss und ebenso Dach; dann die Bewuchs-Dreiecke. Lagen wie beim Gelände.
+/// Gebäude, Bewuchs und Oberfläche als Binärantwort (little-endian): `u32` Gebäude, `u32` Bewuchs-Ecken, `u32`
+/// Oberflächen-Ecken; je Gebäude `u32` Ecken, `u32` Höhe angenommen, Ecken × 3 `f32` Fuss und ebenso Dach; dann die
+/// Bewuchs-Dreiecke und die Oberflächen-Dreiecke. Lagen wie beim Gelände.
 #[tauri::command]
 pub async fn obstacle_mesh_3d(app: tauri::AppHandle, request: ObstacleMeshRequest) -> CmdResult<tauri::ipc::Response> {
     tauri::async_runtime::spawn_blocking(move || {
@@ -86,11 +87,17 @@ pub async fn obstacle_mesh_3d(app: tauri::AppHandle, request: ObstacleMeshReques
             .atmosphere()
             .terrain_k;
         let data = load_data(&state, camera.latitude().degrees(), camera.longitude().degrees());
+        let surface: Vec<&pp_geo::obstacles::CanopyGrid> = if request.options.surface {
+            data.surface.iter().map(|g| g.as_ref()).collect()
+        } else {
+            Vec::new()
+        };
         let mesh = obstacle_mesh(
             &camera,
             set,
             data.buildings.as_ref().filter(|_| request.options.buildings),
             data.canopy.as_deref().filter(|_| request.options.vegetation),
+            &surface,
             k,
         )?;
         let mut out = Vec::new();
@@ -101,6 +108,7 @@ pub async fn obstacle_mesh_3d(app: tauri::AppHandle, request: ObstacleMeshReques
         };
         out.extend_from_slice(&(mesh.buildings.len() as u32).to_le_bytes());
         out.extend_from_slice(&(mesh.vegetation.len() as u32).to_le_bytes());
+        out.extend_from_slice(&(mesh.surface.len() as u32).to_le_bytes());
         for b in &mesh.buildings {
             out.extend_from_slice(&(b.base.len() as u32).to_le_bytes());
             out.extend_from_slice(&u32::from(b.estimated).to_le_bytes());
@@ -108,6 +116,7 @@ pub async fn obstacle_mesh_3d(app: tauri::AppHandle, request: ObstacleMeshReques
             put(&mut out, &b.top);
         }
         put(&mut out, &mesh.vegetation);
+        put(&mut out, &mesh.surface);
         Ok(tauri::ipc::Response::new(out))
     })
     .await

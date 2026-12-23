@@ -26,7 +26,7 @@ Stand: 2026-12-21, nach Abschluss P7. Alle Phasen P1 bis P7 sind abgenommen; in 
 | Punkt | Herkunft | Hinweis |
 |---|---|---|
 | Höhenbezug LN02 genau (CHGeo2004), automatische Regionalwahl | GEO-005 (P1) | swissALTI3D 2 m ist seit P9 H1–H3 da (ADR-0056 Entwurf); offen: Lizenz von swissALTI3D ausdrücklich bestätigen, Umrechnung LN02/LHN95 (Geoid-Datei nicht gefunden). Die Landeskarte ist seit P9 als Online-Ebene da. Das Luftbild ist seit P7 D2 online vorhanden |
-| swisstopo-Oberfläche (swissSURFACE3D), Rest | TER-004 (P3) | Ebene «Oberfläche» in Silhouette, Sucher und Panorama sowie Download in der App stehen (ADR-0056, Nachtrag). Sichtlinie zum Ziel prüft sie seit 22.12.2026 ebenfalls. Es fehlt: die 3D-Ansicht gegen die Oberfläche, Rechenzeit im Entwicklungsbau mit vielen Kacheln messen (Umkreis 1,5 km vorläufig), echter Download über den Katalog (Handtest), Lizenzbestätigung |
+| swisstopo-Oberfläche (swissSURFACE3D), Rest | TER-004 (P3) | Ebene «Oberfläche» in Silhouette, Sucher und Panorama sowie Download in der App stehen (ADR-0056, Nachtrag). Sichtlinie zum Ziel prüft sie seit 22.12.2026 ebenfalls. 3D-Ansicht zeigt sie seit 23.12.2026 als Säulen zu 8 m (bis 1 km). Es fehlt: Rechenzeit im Entwicklungsbau mit vielen Kacheln messen (Umkreis 1,5 km vorläufig), echter Download über den Katalog (Handtest), Lizenzbestätigung |
 | Umrechnung LN02/LHN95 (CHGeo2004) | ADR-0004 | EGM2008 ist mit P7 D1 umgesetzt; Schweizer Höhenbezüge bleiben unumgerechnet |
 | Gaia-Auszug (Sterne schwächer als Hipparcos) | AST-005 (P3) | Zurückgestellt 2026-12-21 (P7 D5); Lizenz CC BY-NC 3.0 IGO |
 | Kartenebenen: Schutzgebiete ausserhalb der Schweiz und Angaben per Klick; Luftbild ausserhalb der Schweiz | GEO-001 (P1/P2) | neue Anbieter, Lizenzprüfung. Luftbild Schweiz, NASA-Nachtlichter und Schutzgebiete Schweiz sind mit P7 D2–D4 vorhanden |
@@ -54,6 +54,7 @@ Stand: 2026-12-21, nach Abschluss P7. Alle Phasen P1 bis P7 sind abgenommen; in 
 |---|---|---|
 | Secret-Scanning: Git-Vorgeschichte; `chrono`/`chrono-tz` ersetzen | NFR-07 | Mustersuche und `cargo audit` laufen in `npm run verify`; die beiden Bibliotheken gelten als nicht gepflegt |
 | Performance: schwächere Grafik, Mehrmonitor-Last, Karte mit Linien und Flächen | P5-Messreihe | Suchkern, 3D, Karte und App-Start sind gemessen |
+| Geländespeicher der App (swissALTI3D) | P9, 23.12.2026 | Rahmen 800 MB (rund 780 Kacheln zu 1 km²); ein grösseres Gebiet verdrängt Kacheln und macht jede Szene wieder langsam (gemessen: 687 Kacheln bei 400 MB, 2 500 Ladevorgänge, bis 28 s). Mehr Speicher ist keine Lösung; gebraucht wird ein gröberer Fernbereich (Kacheln über 5 km nur in 16 m halten) |
 | Neue Modelle und Kataloge: Gate-Prüfung vor dem Fixieren der Performancebudgets | NFR-03 | Benchmark vor Fixierung |
 | Schwellen der fotografischen Chancen, Höhenwind, Transparenz mit eigenen Beobachtungen kalibrieren | MET-002/003 (P4) | heute Annahmen |
 | Schwellen des Vertrauensindikators (Mobile) am Gerät prüfen | VIS-006 (P6) | heute gesetzt, nicht gemessen |

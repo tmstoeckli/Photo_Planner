@@ -1,5 +1,5 @@
 /**
- * Gebäude und Bewuchs der 3D-Szene (VIS-003, ADR-0051): Binärformat aus dem Kern und daraus Dreiecke im Three-Rahmen
+ * Gebäude, Bewuchs und Oberfläche der 3D-Szene (VIS-003, ADR-0051): Binärformat aus dem Kern und daraus Dreiecke im Three-Rahmen
  * (x = Ost, y = oben, z = Süd). Die Lage aller Ecken kommt fertig aus dem Kern; hier wird nur verbunden.
  */
 import { ShapeUtils, Vector2 } from "three";
@@ -8,6 +8,8 @@ export interface ObstacleSolids {
   /** Wände und Dächer als Dreiecke (je 9 Zahlen). */
   buildings: Float32Array;
   vegetation: Float32Array;
+  /** Oberfläche (swisstopo) als Dreiecke, je 9 Zahlen. */
+  surface: Float32Array;
   buildingCount: number;
   /** Gebäude mit angenommener Höhe. */
   estimatedCount: number;
@@ -30,6 +32,7 @@ export function parseObstacleMesh(buffer: ArrayBuffer): ObstacleSolids {
   };
   const buildingCount = u32();
   const vegetationVertices = u32();
+  const surfaceVertices = u32();
   const triangles: number[] = [];
   let estimatedCount = 0;
   for (let b = 0; b < buildingCount; b++) {
@@ -52,6 +55,8 @@ export function parseObstacleMesh(buffer: ArrayBuffer): ObstacleSolids {
   }
   const vegetation = floats(3 * vegetationVertices);
   for (let i = 2; i < vegetation.length; i += 3) vegetation[i] = -(vegetation[i] ?? 0);
+  const surface = floats(3 * surfaceVertices);
+  for (let i = 2; i < surface.length; i += 3) surface[i] = -(surface[i] ?? 0);
   if (offset !== buffer.byteLength) throw new Error("Hindernisse: Aufbau der Antwort stimmt nicht");
-  return { buildings: Float32Array.from(triangles), vegetation, buildingCount, estimatedCount };
+  return { buildings: Float32Array.from(triangles), vegetation, surface, buildingCount, estimatedCount };
 }

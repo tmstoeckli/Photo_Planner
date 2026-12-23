@@ -68,9 +68,16 @@ interface Rig {
   nearTexture: MeshLambertMaterial;
   buildings: Mesh;
   vegetation: Mesh;
+  /** Oberfläche (swisstopo). */
+  surface: Mesh;
   /** Gewählte Linie der Kamerafahrt am Boden. */
   route: Line;
-  obstacleMaterials: { building: MeshLambertMaterial; vegetation: MeshLambertMaterial; precision: MeshBasicMaterial };
+  obstacleMaterials: {
+    building: MeshLambertMaterial;
+    vegetation: MeshLambertMaterial;
+    surface: MeshLambertMaterial;
+    precision: MeshBasicMaterial;
+  };
 }
 
 function solidGeometry(positions: Float32Array): BufferGeometry {
@@ -139,11 +146,13 @@ function createRig(canvas: HTMLCanvasElement): Rig {
   const obstacleMaterials = {
     building: new MeshLambertMaterial({ color: "#b9ada0", flatShading: true, side: DoubleSide }),
     vegetation: new MeshLambertMaterial({ color: "#3f5c34", flatShading: true, side: DoubleSide }),
+    surface: new MeshLambertMaterial({ color: "#8a7ab5", flatShading: true, side: DoubleSide }),
     precision: new MeshBasicMaterial({ color: "#262626", fog: false, side: DoubleSide }),
   };
   const buildings = new Mesh(new BufferGeometry(), obstacleMaterials.building);
   const route = new Line(new BufferGeometry(), new LineBasicMaterial({ color: "#ffd400", fog: false }));
   const vegetation = new Mesh(new BufferGeometry(), obstacleMaterials.vegetation);
+  const surface = new Mesh(new BufferGeometry(), obstacleMaterials.surface);
   const dome = new Mesh(
     new SphereGeometry(SKY_RADIUS_M, 96, 48),
     new MeshBasicMaterial({ vertexColors: true, side: BackSide, depthWrite: false, depthTest: false, fog: false }),
@@ -157,9 +166,9 @@ function createRig(canvas: HTMLCanvasElement): Rig {
   const moonLight = new DirectionalLight("#9db4ff", 0);
   const ambient = new AmbientLight("#ffffff", 0.5);
   const fog = new FogExp2("#aaaaaa", extinctionPerM(60));
-  scene.add(dome, terrain, near, buildings, vegetation, route, sun, moon, marker, sunLight, moonLight, ambient);
+  scene.add(dome, terrain, near, buildings, vegetation, surface, route, sun, moon, marker, sunLight, moonLight, ambient);
   scene.fog = fog;
-  return { renderer, scene, camera, terrain, dome, sun, moon, marker, sunLight, moonLight, ambient, fog, photoMaterial, precisionMaterial, near, farTexture, nearTexture, buildings, vegetation, obstacleMaterials, route };
+  return { renderer, scene, camera, terrain, dome, sun, moon, marker, sunLight, moonLight, ambient, fog, photoMaterial, precisionMaterial, near, farTexture, nearTexture, buildings, vegetation, surface, obstacleMaterials, route };
 }
 
 /** Färbt die Himmelskuppel; ohne `sky` einfarbig (Präzision). */
@@ -272,6 +281,7 @@ export function Terrain3DPanel({ camera, refraction, scene, hasDem, texture, onT
       rig.near.geometry.dispose();
       rig.buildings.geometry.dispose();
       rig.vegetation.geometry.dispose();
+      rig.surface.geometry.dispose();
       rig.route.geometry.dispose();
       rig.farTexture.map?.dispose();
       rig.nearTexture.map?.dispose();
@@ -314,7 +324,7 @@ export function Terrain3DPanel({ camera, refraction, scene, hasDem, texture, onT
   // Gebäude und Bewuchs holen.
   useEffect(() => {
     setSolids(null);
-    if (!camera || !hasDem || (!obstacles.buildings && !obstacles.vegetation)) return;
+    if (!camera || !hasDem || (!obstacles.buildings && !obstacles.vegetation && !obstacles.surface)) return;
     let live = true;
     obstacleMesh(camera, refraction, obstacles)
       .then((s) => live && setSolids(s))
@@ -323,15 +333,17 @@ export function Terrain3DPanel({ camera, refraction, scene, hasDem, texture, onT
       live = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cameraKey, refractionKey, hasDem, obstacles.buildings, obstacles.vegetation]);
+  }, [cameraKey, refractionKey, hasDem, obstacles.buildings, obstacles.vegetation, obstacles.surface]);
 
   useEffect(() => {
     const rig = rigRef.current;
     if (!rig) return;
     rig.buildings.geometry.dispose();
     rig.vegetation.geometry.dispose();
+    rig.surface.geometry.dispose();
     rig.buildings.geometry = solids ? solidGeometry(solids.buildings) : new BufferGeometry();
     rig.vegetation.geometry = solids ? solidGeometry(solids.vegetation) : new BufferGeometry();
+    rig.surface.geometry = solids ? solidGeometry(solids.surface) : new BufferGeometry();
     draw();
   }, [solids, draw, noGl, canvasEl]);
 
@@ -413,6 +425,7 @@ export function Terrain3DPanel({ camera, refraction, scene, hasDem, texture, onT
     rig.near.material = drape ? rig.nearTexture : rig.photoMaterial;
     rig.buildings.material = precision ? rig.obstacleMaterials.precision : rig.obstacleMaterials.building;
     rig.vegetation.material = precision ? rig.obstacleMaterials.precision : rig.obstacleMaterials.vegetation;
+    rig.surface.material = precision ? rig.obstacleMaterials.precision : rig.obstacleMaterials.surface;
     const l = light ?? lighting(30, null);
     const heaven = sky(l, sun?.azimuthDeg ?? 180, sun?.elevationApparentDeg ?? 30, visibilityKm);
     paintDome(rig.dome, precision ? null : heaven, "#f2f4f7");
@@ -792,7 +805,10 @@ export function Terrain3DPanel({ camera, refraction, scene, hasDem, texture, onT
         {mesh && mesh.missing > 0 && `${mesh.missing.toLocaleString("de-CH")} Gitterpunkte ohne Höhendaten bleiben leer. `}
         {solids && solids.buildingCount > 0 && `${solids.buildingCount.toLocaleString("de-CH")} Gebäude bis 2 km (${solids.estimatedCount.toLocaleString("de-CH")} mit angenommener Höhe). `}
         {solids && solids.vegetation.length > 0 && "Bewuchs ab 10 m bis 1 km (Stand 2020). "}
-        {((!obstacles.buildings && !obstacles.vegetation) || (solids && solids.buildingCount === 0 && solids.vegetation.length === 0)) && "Gebäude und Bewuchs: keine Daten oder ausgeschaltet. "}
+        {solids && solids.surface.length > 0 && "Oberfläche (swisstopo, violett: Gebäude und Bäume nicht getrennt) ab 3 m bis 1 km in Säulen zu 8 m. "}
+        {((!obstacles.buildings && !obstacles.vegetation && !obstacles.surface) ||
+          (solids && solids.buildingCount === 0 && solids.vegetation.length === 0 && solids.surface.length === 0)) &&
+          "Gebäude, Bewuchs und Oberfläche: keine Daten oder ausgeschaltet. "}
         Das Mondlicht ist fest und folgt der Phase nicht.
       </p>
     </div>

@@ -9,12 +9,18 @@ use crate::direction_to;
 use pp_core::coords::{GeodeticPosition, Height};
 use pp_core::{CoreError, CoreResult};
 use pp_geo::obstacles::{
-    BuildingLayer, CanopyGrid, BUILDING_RADIUS_M, CANOPY_NO_DATA, NEAR_EXCLUSION_M, VEGETATION_MIN_HEIGHT_M,
-    VEGETATION_RADIUS_M,
+    BuildingLayer, CanopyGrid, BUILDING_RADIUS_M, CANOPY_NO_DATA, NEAR_EXCLUSION_M, SURFACE_MIN_HEIGHT_M,
+    SURFACE_NEAR_EXCLUSION_M, VEGETATION_MIN_HEIGHT_M, VEGETATION_RADIUS_M,
 };
 use pp_geo::ElevationModel;
 
 const EARTH_RADIUS_M: f64 = 6_371_008.8;
+
+/// Umkreis der Oberfläche (swisstopo) in der 3D-Szene [m]: kleiner als in der Silhouette (1,5 km), damit die Zahl der
+/// Dreiecke überschaubar bleibt.
+pub const SURFACE_MESH_RADIUS_M: f64 = 1_000.0;
+/// Zellgrösse der Oberfläche in der 3D-Szene [m] (der höchste Wert aus 4 × 4 Zellen zu 2 m).
+pub const SURFACE_MESH_CELL_M: f64 = 8.0;
 
 /// Lage (Ost, oben, Nord) [m] relativ zur Kamera.
 pub type Vertex = [f32; 3];
@@ -37,6 +43,8 @@ pub struct ObstacleMesh {
     pub buildings: Vec<BuildingSolid>,
     /// Bewuchs als Dreiecke (je drei Ecken): Kronendach und Seiten am Rand.
     pub vegetation: Vec<Vertex>,
+    /// Oberfläche (swisstopo: Gebäude, Bäume, Brücken) als Dreiecke in Säulen zu 8 m: Dach und Seiten am Rand.
+    pub surface: Vec<Vertex>,
 }
 
 struct Frame<'a> {
@@ -146,15 +154,34 @@ fn vegetation(f: &Frame, g: &CanopyGrid) -> CoreResult<Vec<Vertex>> {
         }
     }
 
+    columns(
+        f,
+        &cells,
+        (rows, cols),
+        &|r| g.south_deg + (row0 + r) as f64 * g.step_lat_deg,
+        &|c| g.west_deg + (col0 + c) as f64 * g.step_lon_deg,
+        (g.step_lat_deg / 2.0, g.step_lon_deg / 2.0),
+    )
+}
+
+/// Säulen aus einem Zellenraster: Dach je Zelle, Wand zu jedem niedrigeren oder fehlenden Nachbarn.
+/// `cells`: (Oberkante, Boden) je Zelle (Zeilen von Süd nach Nord, Spalten von West nach Ost).
+fn columns(
+    f: &Frame,
+    cells: &[Option<(f64, f64)>],
+    (rows, cols): (usize, usize),
+    lat_of: &dyn Fn(usize) -> f64,
+    lon_of: &dyn Fn(usize) -> f64,
+    (hlat, hlon): (f64, f64),
+) -> CoreResult<Vec<Vertex>> {
     let mut out = Vec::new();
-    let (hlat, hlon) = (g.step_lat_deg / 2.0, g.step_lon_deg / 2.0);
     for r in 0..rows {
-        let lat = g.south_deg + (row0 + r) as f64 * g.step_lat_deg;
+        let lat = lat_of(r);
         for c in 0..cols {
             let Some((top, ground)) = cells[r * cols + c] else {
                 continue;
             };
-            let lon = g.west_deg + (col0 + c) as f64 * g.step_lon_deg;
+            let lon = lon_of(c);
             // Ecken im Umlauf: SW, SO, NO, NW.
             let corners = [
                 (lat - hlat, lon - hlon),
@@ -193,12 +220,56 @@ fn vegetation(f: &Frame, g: &CanopyGrid) -> CoreResult<Vec<Vertex>> {
     Ok(out)
 }
 
+/// Oberfläche (swisstopo) als Säulen zu [`SURFACE_MESH_CELL_M`]: Zellen ab [`SURFACE_MIN_HEIGHT_M`] über Grund im
+/// Umkreis [`SURFACE_MESH_RADIUS_M`]. Die Kacheln werden als ein Mosaik gelesen, die Säulen laufen über die Nähte.
+fn surface(f: &Frame, grids: &[&CanopyGrid]) -> CoreResult<Vec<Vertex>> {
+    if grids.is_empty() {
+        return Ok(Vec::new());
+    }
+    let dlat = (SURFACE_MESH_CELL_M / EARTH_RADIUS_M).to_degrees();
+    let dlon = dlat / f.cos_lat;
+    let half = (SURFACE_MESH_RADIUS_M / SURFACE_MESH_CELL_M).ceil() as usize;
+    let n = 2 * half;
+    let lat_of = |r: usize| f.lat0 + (r as f64 - half as f64 + 0.5) * dlat;
+    let lon_of = |c: usize| f.lon0 + (c as f64 - half as f64 + 0.5) * dlon;
+    // Teilproben zu 2 m: vier je Richtung um die Zellmitte.
+    let sub = [-0.375, -0.125, 0.125, 0.375];
+    let mut cells: Vec<Option<(f64, f64)>> = vec![None; n * n];
+    for r in 0..n {
+        let lat = lat_of(r);
+        for c in 0..n {
+            let lon = lon_of(c);
+            let (x, y) = f.xy(lat, lon);
+            if !(SURFACE_NEAR_EXCLUSION_M..=SURFACE_MESH_RADIUS_M).contains(&x.hypot(y)) {
+                continue;
+            }
+            let mut top: Option<f64> = None;
+            for da in sub {
+                for db in sub {
+                    let (la, lo) = (lat + da * dlat, lon + db * dlon);
+                    if let Some(Some(h)) = grids.iter().find_map(|g| g.height_at(la, lo)) {
+                        top = Some(top.map_or(h, |t: f64| t.max(h)));
+                    }
+                }
+            }
+            let Some(h) = top.filter(|h| *h >= SURFACE_MIN_HEIGHT_M) else {
+                continue;
+            };
+            if let Some(ground) = f.dem.elevation_m(lat, lon)? {
+                cells[r * n + c] = Some((ground + h, ground));
+            }
+        }
+    }
+    columns(f, &cells, (n, n), &lat_of, &lon_of, (dlat / 2.0, dlon / 2.0))
+}
+
 /// Baut die Körper um `camera`; fehlende Ebenen bleiben leer.
 pub fn obstacle_mesh(
     camera: &GeodeticPosition,
     dem: &dyn ElevationModel,
     building_layer: Option<&BuildingLayer>,
     canopy: Option<&CanopyGrid>,
+    surface_grids: &[&CanopyGrid],
     refraction_k: f64,
 ) -> CoreResult<ObstacleMesh> {
     if !refraction_k.is_finite() || !(-1.0..=1.0).contains(&refraction_k) {
@@ -222,6 +293,7 @@ pub fn obstacle_mesh(
             .transpose()?
             .unwrap_or_default(),
         vegetation: canopy.map(|g| vegetation(&frame, g)).transpose()?.unwrap_or_default(),
+        surface: surface(&frame, surface_grids)?,
     })
 }
 
@@ -291,7 +363,7 @@ mod tests {
             covered: vec![],
             source: source(),
         };
-        let m = obstacle_mesh(&camera(), &Flat, Some(&layer), None, 0.13).unwrap();
+        let m = obstacle_mesh(&camera(), &Flat, Some(&layer), None, &[], 0.13).unwrap();
         assert_eq!(m.buildings.len(), 1);
         let b = &m.buildings[0];
         assert_eq!((b.base.len(), b.top.len()), (4, 4));
@@ -318,7 +390,7 @@ mod tests {
     #[test]
     fn vegetation_has_a_roof_and_walls_only_at_the_edge() {
         let count = |h: Vec<u8>| {
-            obstacle_mesh(&camera(), &Flat, None, Some(&grid(h)), 0.13)
+            obstacle_mesh(&camera(), &Flat, None, Some(&grid(h)), &[], 0.13)
                 .unwrap()
                 .vegetation
                 .len()
@@ -332,7 +404,47 @@ mod tests {
     }
 
     #[test]
+    fn surface_columns_rise_to_the_top_over_two_tiles() {
+        // Zwei Kacheln (West und Ost) mit einem 30 m hohen Block 100 m nördlich; 2-m-Zellen.
+        let step = 2.0 / 111_195.0;
+        let tile = |west: f64| CanopyGrid {
+            south_deg: 46.5 + 100.0 / 111_195.0,
+            west_deg: west,
+            step_lat_deg: step,
+            step_lon_deg: step / 46.5_f64.to_radians().cos(),
+            rows: 20,
+            cols: 20,
+            heights: vec![30; 400],
+            source: source(),
+        };
+        let (west, east) = (tile(8.0 - 40.0 * step / 46.5_f64.to_radians().cos()), tile(8.0));
+        let none = obstacle_mesh(&camera(), &Flat, None, None, &[], 0.13).unwrap();
+        assert!(none.surface.is_empty());
+        let m = obstacle_mesh(&camera(), &Flat, None, None, &[&west, &east], 0.13).unwrap();
+        assert!(
+            !m.surface.is_empty() && m.surface.len().is_multiple_of(3),
+            "{}",
+            m.surface.len()
+        );
+        let top = m.surface.iter().map(|v| v[1]).fold(f32::MIN, f32::max);
+        // Kamera 502 m, Dach 500 + 30 m, Erdkrümmung und Refraktion auf 100 m unter 1 m
+        assert!((top - 28.0).abs() < 1.0, "{top}");
+        // alle Ecken nördlich der Kamera und innerhalb des Blocks (rund 100 bis 140 m)
+        assert!(
+            m.surface.iter().all(|v| v[2] > 90.0 && v[2] < 150.0),
+            "{:?}",
+            m.surface.first()
+        );
+        // ohne Naht: die Säulen decken beide Kacheln ab (Ost-West-Ausdehnung über 40 m)
+        let (lo, hi) = m
+            .surface
+            .iter()
+            .fold((f32::MAX, f32::MIN), |(a, b), v| (a.min(v[0]), b.max(v[0])));
+        assert!(hi - lo > 60.0, "{lo} {hi}");
+    }
+
+    #[test]
     fn rejects_a_bad_refraction_coefficient() {
-        assert!(obstacle_mesh(&camera(), &Flat, None, None, 2.0).is_err());
+        assert!(obstacle_mesh(&camera(), &Flat, None, None, &[], 2.0).is_err());
     }
 }
