@@ -1,5 +1,7 @@
 # P2 – Übersicht, Backlog und Etappenplan
 
+Abschluss: [p2-abschlussbericht.md](p2-abschlussbericht.md) (23.12.2026).
+
 Auftrag: «Phase P2 beginnen» (2026-12-15). Grundlage: Masterprompt §14 P2 («Erweiterte Planung»: Geländehorizont,
 Standortsuche, Terminsuche, Rückwärtssuche, Offline-Datenpakete, Objektivprofile), Pflichtenheft (Anforderungen mit
 Zielphase P2, Phasentabelle: Exit-Kriterium «Standort- und Terminsuche mit erklärbarer Bewertung») und der P2-Backlog aus

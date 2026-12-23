@@ -63,7 +63,7 @@ Stand: 2026-12-21, nach Abschluss P7. Alle Phasen P1 bis P7 sind abgenommen; in 
 | LV95 gegen amtliche Kontrollpunkte (mm-Niveau) | HANDOVER | bisher ≈ 1 m gegen Näherungsformeln |
 | Schaltsekundentabelle erneuern | Kern | Eingebaut ist IERS Bulletin C 72 (2026-07), gültig bis 2027-06-28 (geprüft 23.12.2026: nichts fällig). Fällig mit dem nächsten Bulletin C im Januar 2027 oder spätestens Juni 2027; die App aktualisiert sie auf Wunsch online (Daten, «Schaltsekunden aktualisieren») |
 | Zeitplan für die Datensicherung (FreeFileSync) | HANDOVER | läuft nur von Hand |
-| Eigener Abschlussbericht P2 | – | nur Etappenberichte vorhanden (geprüft) |
+| Eigener Abschlussbericht P2 | – | Erledigt am 23.12.2026: [p2-abschlussbericht.md](p2-abschlussbericht.md) |
 
 ## 6. Bewusst belassen (kein Backlog)
 
